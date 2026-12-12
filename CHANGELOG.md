@@ -213,6 +213,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- iPhone HEIC photos show the photo itself, the right way up, in galleries and grids. Some previously showed a magnified corner or a gray depth map. Photos already in a library update when their thumbnails are regenerated.
+
 - Resuming deep into a large movie after a long pause no longer gets stuck loading. The transcode cache limit could delete the video being prepared while the player was still waiting for it, restarting the wait each time.
 
 - Gallery, series, season, album, artist, author, book, and comic pages list every item again instead of stopping at the first 250 of each kind. Next and previous in the reader, and Identify reviews of large series, include every item too.

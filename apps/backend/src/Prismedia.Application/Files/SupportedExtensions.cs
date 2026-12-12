@@ -22,7 +22,7 @@ public static class SupportedExtensions {
 
     public static readonly IReadOnlySet<string> Image = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff", ".tif", ".heic", ".avif",
+        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff", ".tif", ".heic", ".heif", ".avif",
         ".svg", ".ico", ".tga", ".psd",
         // Gallery items can be animated image-like clips commonly used on the web.
         ".webm", ".mp4", ".m4v", ".mkv", ".mov", ".avi", ".wmv", ".flv"

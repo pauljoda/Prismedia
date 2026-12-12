@@ -124,12 +124,47 @@ public sealed class ThumbnailService {
         var tools = toolOptions ?? _toolOptions;
         var threads = Threads(tools);
 
+        if (HeifPrimaryImage.IsHeifFile(inputPath) && HeifPrimaryImage.Read(inputPath) is { } photo) {
+            return await GenerateHeifThumbnailAsync(photo, inputPath, outputPath, targetWidth, quality, tools, cancellationToken);
+        }
+
         var result = await _processExecutor.RunAsync(tools.FfmpegPath,
             ["-hide_banner", "-loglevel", "error", "-y",
              "-threads", threads,
              "-i", inputPath,
              "-frames:v", "1",
              "-vf", $"scale={targetWidth}:-1",
+             "-q:v", quality.ToString(),
+             "-update", "1",
+             outputPath],
+            null, cancellationToken, lowPriority: true);
+
+        return result.ExitCode == 0 && File.Exists(outputPath);
+    }
+
+    private async Task<bool> GenerateHeifThumbnailAsync(
+        HeifPrimaryImage photo,
+        string inputPath,
+        string outputPath,
+        int targetWidth,
+        int quality,
+        MediaToolOptions tools,
+        CancellationToken cancellationToken) {
+        var probe = await _processExecutor.RunAsync(tools.FfprobePath,
+            ["-v", "error", "-show_streams", "-show_stream_groups", "-of", "json", inputPath],
+            null, cancellationToken, lowPriority: true);
+        if (probe.ExitCode != 0 || HeifThumbnailFilter.Build(photo, probe.StandardOutput, targetWidth) is not { } filter) {
+            return false;
+        }
+
+        // The filter already applies the photo's orientation, so ffmpeg must not apply it again.
+        var result = await _processExecutor.RunAsync(tools.FfmpegPath,
+            ["-hide_banner", "-loglevel", "error", "-y",
+             "-threads", Threads(tools),
+             "-noautorotate",
+             "-i", inputPath,
+             "-filter_complex", filter,
+             "-frames:v", "1",
              "-q:v", quality.ToString(),
              "-update", "1",
              outputPath],
