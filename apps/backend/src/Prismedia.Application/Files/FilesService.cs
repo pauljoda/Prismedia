@@ -317,7 +317,8 @@ public sealed class FilesService(
     private static FileConflictException SourceLifecycleConflict(string relativePath) =>
         new($"The Entity linked to '{relativePath}' is currently being changed. Try again when that operation finishes.");
 
-    private async Task<ResolvedFilePath> ResolveAsync(
+    /// <summary>Resolves a path inside a watched root, rejecting anything that would escape it.</summary>
+    internal async Task<ResolvedFilePath> ResolveAsync(
         Guid rootId,
         string? relativePath,
         bool hideNsfw,
@@ -403,7 +404,8 @@ public sealed class FilesService(
         return excluded.Contains(relativePath);
     }
 
-    private async Task EnsureVisiblePathAsync(
+    /// <summary>Rejects a path that belongs to content hidden from the current viewer.</summary>
+    internal async Task EnsureVisiblePathAsync(
         ResolvedFilePath path,
         bool hideNsfw,
         CancellationToken cancellationToken) {
@@ -451,7 +453,8 @@ public sealed class FilesService(
         return queued;
     }
 
-    private Task<int> QueueChangedScansAsync(
+    /// <summary>Queues the scans that cover exact changed paths.</summary>
+    internal Task<int> QueueChangedScansAsync(
         FileLibraryRoot root,
         IReadOnlyCollection<string> absolutePaths,
         CancellationToken cancellationToken) =>

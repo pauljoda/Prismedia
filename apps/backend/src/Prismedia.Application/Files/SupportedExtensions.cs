@@ -28,6 +28,12 @@ public static class SupportedExtensions {
         ".webm", ".mp4", ".m4v", ".mkv", ".mov", ".avi", ".wmv", ".flv"
     };
 
+    /// <summary>Camera originals kept by a photo backup. Galleries do not show them.</summary>
+    public static readonly IReadOnlySet<string> CameraRaw = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ".dng", ".cr2", ".cr3", ".nef", ".arw", ".raf", ".orf", ".rw2", ".pef", ".srw"
+    };
+
     public static readonly IReadOnlySet<string> Audio = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         ".mp3", ".flac", ".wav", ".ogg", ".aac", ".m4a", ".m4b", ".wma", ".opus",

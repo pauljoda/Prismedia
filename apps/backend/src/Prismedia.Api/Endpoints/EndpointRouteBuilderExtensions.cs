@@ -32,6 +32,7 @@ public static class EndpointRouteBuilderExtensions {
         routes.MapNavLayoutEndpoints();
         routes.MapLibraryEndpoints();
         routes.MapFilesEndpoints();
+        routes.MapPhotoBackupEndpoints();
         routes.MapUpdateCheckEndpoints();
         routes.MapPluginEndpoints();
         routes.MapConnectionEndpoints();

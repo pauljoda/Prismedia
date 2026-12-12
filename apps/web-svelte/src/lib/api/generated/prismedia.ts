@@ -71,6 +71,7 @@ import type {
   CreateFileFolderParams,
   CreateFirstAdminRequest,
   CreateManagedControlRequest,
+  CreatePhotoBackupFolderParams,
   CustomFormatSaveRequest,
   CustomFormatView,
   DatabaseBackupDto,
@@ -206,6 +207,8 @@ import type {
   ListMoviesParams,
   ListMusicArtistsParams,
   ListPeopleParams,
+  ListPhotoBackupFoldersParams,
+  ListPhotoBackupLibrariesParams,
   ListReleaseCalendarParams,
   ListRequestActivityParams,
   ListStudiosParams,
@@ -235,6 +238,7 @@ import type {
   ManualReplacementSearchRequest,
   ManualReplacementSearchResult,
   MappedLibrarySnapshot,
+  MatchPhotoBackupFileParams,
   MetadataFieldResponse,
   MissingChildrenCommitRequest,
   MissingChildrenCommitResponse,
@@ -250,6 +254,13 @@ import type {
   OrganizeApplyResponse,
   OrganizePlanRequest,
   OrganizePlanResponse,
+  PhotoBackupFile,
+  PhotoBackupFolder,
+  PhotoBackupFolderCreateRequest,
+  PhotoBackupFoldersResponse,
+  PhotoBackupLibrariesResponse,
+  PhotoBackupMatchRequest,
+  PhotoBackupMatchResponse,
   PluginAuthUpdateRequest,
   PluginProvider,
   PrepareFileArchiveParams,
@@ -303,6 +314,7 @@ import type {
   SetupStatusResponse,
   StartBulkIdentifyParams,
   StashScraperListing,
+  Stream,
   SubtitleProviderTestResponse,
   TrackManagedHoldingRequest,
   TranscodeCacheStatusResponse,
@@ -315,6 +327,7 @@ import type {
   UpdateOpenSubtitlesConfigurationRequest,
   UpdateOwnProfileRequest,
   UploadAcquisitionTorrentBody,
+  UploadPhotoBackupFileParams,
   UserCreateRequest,
   UserLibraryAccessUpdateRequest,
   UserResponse,
@@ -9016,6 +9029,270 @@ export const headFileContent = async (params: HeadFileContentParams, options?: R
     method: 'HEAD'
 
 
+  }
+);}
+
+
+
+export type listPhotoBackupLibrariesResponse200 = {
+  data: PhotoBackupLibrariesResponse
+  status: 200
+}
+
+export type listPhotoBackupLibrariesResponseSuccess = (listPhotoBackupLibrariesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listPhotoBackupLibrariesResponse = (listPhotoBackupLibrariesResponseSuccess)
+
+export const getListPhotoBackupLibrariesUrl = (params?: ListPhotoBackupLibrariesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photo-backup/libraries?${stringifiedParams}` : `/api/photo-backup/libraries`
+}
+
+/**
+ * @summary Lists the libraries that can receive backed-up photos.
+ */
+export const listPhotoBackupLibraries = async (params?: ListPhotoBackupLibrariesParams, options?: RequestInit): Promise<listPhotoBackupLibrariesResponse> => {
+
+  return orvalFetch<listPhotoBackupLibrariesResponse>(getListPhotoBackupLibrariesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPhotoBackupFoldersResponse200 = {
+  data: PhotoBackupFoldersResponse
+  status: 200
+}
+
+export type listPhotoBackupFoldersResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type listPhotoBackupFoldersResponseSuccess = (listPhotoBackupFoldersResponse200) & {
+  headers: Headers;
+};
+export type listPhotoBackupFoldersResponseError = (listPhotoBackupFoldersResponse404) & {
+  headers: Headers;
+};
+
+export type listPhotoBackupFoldersResponse = (listPhotoBackupFoldersResponseSuccess | listPhotoBackupFoldersResponseError)
+
+export const getListPhotoBackupFoldersUrl = (params: ListPhotoBackupFoldersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photo-backup/folders?${stringifiedParams}` : `/api/photo-backup/folders`
+}
+
+/**
+ * @summary Lists folders that can hold a device's photos.
+ */
+export const listPhotoBackupFolders = async (params: ListPhotoBackupFoldersParams, options?: RequestInit): Promise<listPhotoBackupFoldersResponse> => {
+
+  return orvalFetch<listPhotoBackupFoldersResponse>(getListPhotoBackupFoldersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createPhotoBackupFolderResponse200 = {
+  data: PhotoBackupFolder
+  status: 200
+}
+
+export type createPhotoBackupFolderResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type createPhotoBackupFolderResponse409 = {
+  data: ApiProblem
+  status: 409
+}
+
+export type createPhotoBackupFolderResponseSuccess = (createPhotoBackupFolderResponse200) & {
+  headers: Headers;
+};
+export type createPhotoBackupFolderResponseError = (createPhotoBackupFolderResponse400 | createPhotoBackupFolderResponse409) & {
+  headers: Headers;
+};
+
+export type createPhotoBackupFolderResponse = (createPhotoBackupFolderResponseSuccess | createPhotoBackupFolderResponseError)
+
+export const getCreatePhotoBackupFolderUrl = (params?: CreatePhotoBackupFolderParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photo-backup/folders?${stringifiedParams}` : `/api/photo-backup/folders`
+}
+
+/**
+ * @summary Creates a device's backup folder.
+ */
+export const createPhotoBackupFolder = async (photoBackupFolderCreateRequest: PhotoBackupFolderCreateRequest,
+    params?: CreatePhotoBackupFolderParams, options?: RequestInit): Promise<createPhotoBackupFolderResponse> => {
+
+  return orvalFetch<createPhotoBackupFolderResponse>(getCreatePhotoBackupFolderUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoBackupFolderCreateRequest,)
+  }
+);}
+
+
+
+export type matchPhotoBackupFileResponse200 = {
+  data: PhotoBackupMatchResponse
+  status: 200
+}
+
+export type matchPhotoBackupFileResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type matchPhotoBackupFileResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type matchPhotoBackupFileResponseSuccess = (matchPhotoBackupFileResponse200) & {
+  headers: Headers;
+};
+export type matchPhotoBackupFileResponseError = (matchPhotoBackupFileResponse400 | matchPhotoBackupFileResponse404) & {
+  headers: Headers;
+};
+
+export type matchPhotoBackupFileResponse = (matchPhotoBackupFileResponseSuccess | matchPhotoBackupFileResponseError)
+
+export const getMatchPhotoBackupFileUrl = (params?: MatchPhotoBackupFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photo-backup/files/match?${stringifiedParams}` : `/api/photo-backup/files/match`
+}
+
+/**
+ * @summary Reports whether an identical photo is already in the backup folder.
+ */
+export const matchPhotoBackupFile = async (photoBackupMatchRequest: PhotoBackupMatchRequest,
+    params?: MatchPhotoBackupFileParams, options?: RequestInit): Promise<matchPhotoBackupFileResponse> => {
+
+  return orvalFetch<matchPhotoBackupFileResponse>(getMatchPhotoBackupFileUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoBackupMatchRequest,)
+  }
+);}
+
+
+
+export type uploadPhotoBackupFileResponse200 = {
+  data: PhotoBackupFile
+  status: 200
+}
+
+export type uploadPhotoBackupFileResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type uploadPhotoBackupFileResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type uploadPhotoBackupFileResponseSuccess = (uploadPhotoBackupFileResponse200) & {
+  headers: Headers;
+};
+export type uploadPhotoBackupFileResponseError = (uploadPhotoBackupFileResponse400 | uploadPhotoBackupFileResponse404) & {
+  headers: Headers;
+};
+
+export type uploadPhotoBackupFileResponse = (uploadPhotoBackupFileResponseSuccess | uploadPhotoBackupFileResponseError)
+
+export const getUploadPhotoBackupFileUrl = (params: UploadPhotoBackupFileParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photo-backup/files?${stringifiedParams}` : `/api/photo-backup/files`
+}
+
+/**
+ * @summary Stores one photo or video from the raw request body.
+ */
+export const uploadPhotoBackupFile = async (uploadPhotoBackupFileBody: Blob,
+    params: UploadPhotoBackupFileParams, options?: RequestInit): Promise<uploadPhotoBackupFileResponse> => {
+
+  return orvalFetch<uploadPhotoBackupFileResponse>(getUploadPhotoBackupFileUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream', ...options?.headers },
+    body: JSON.stringify(
+      uploadPhotoBackupFileBody,)
   }
 );}
 

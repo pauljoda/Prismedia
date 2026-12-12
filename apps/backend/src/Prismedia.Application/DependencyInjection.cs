@@ -16,6 +16,7 @@ using Prismedia.Application.Health;
 using Prismedia.Application.Navigation;
 using Prismedia.Application.Jobs.Ports;
 using Prismedia.Application.Jobs.Scanning;
+using Prismedia.Application.PhotoBackup;
 using Prismedia.Domain.Entities;
 using Prismedia.Application.Plugins;
 using Prismedia.Application.Playback;
@@ -50,6 +51,7 @@ public static class DependencyInjection {
         services.AddScoped<MusicPlayerStateService>();
         services.AddScoped<OrganizeService>();
         services.AddScoped<FilesService>();
+        services.AddScoped<PhotoBackupService>();
         services.AddScoped<EntitySourcePathMutationCoordinator>();
         services.AddScoped<RequestPluginSearchService>();
         services.AddScoped<RequestEntityReviewService>();

@@ -233,6 +233,7 @@ public sealed class AuthEndpointTests {
     [InlineData("/api/settings")]
     [InlineData("/api/files/detail?rootId=00000000-0000-0000-0000-000000000001")]
     [InlineData("/api/identify/queue")]
+    [InlineData("/api/photo-backup/libraries")]
     public async Task AdminSurfacesRejectMembersWithForbidden(string path) {
         using var factory = CreateFactory();
         using var admin = factory.CreateAuthenticatedClient();

@@ -259,7 +259,7 @@ public sealed class LocalManagedFileStorage(ILibraryFileMutationGuard mutations)
          mimeType.StartsWith("text/", StringComparison.OrdinalIgnoreCase) ||
          mimeType is "application/json" or "application/xml");
 
-    private static void EnsureNoSymlinkAncestor(ResolvedFilePath path) {
+    internal static void EnsureNoSymlinkAncestor(ResolvedFilePath path) {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path.Root.Path));
         var current = Path.GetFullPath(path.AbsolutePath);
         var probe = Directory.Exists(current) || File.Exists(current)

@@ -7,7 +7,7 @@ using Prismedia.Infrastructure.Files;
 
 namespace Prismedia.Infrastructure.Tests;
 
-public sealed class FilesServiceTests : IDisposable {
+public sealed partial class FilesServiceTests : IDisposable {
     private readonly DirectoryInfo _tempRoot = Directory.CreateTempSubdirectory("prismedia-files-");
     private readonly Guid _rootId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
 

@@ -23,6 +23,7 @@ using Prismedia.Application.Books;
 using Prismedia.Application.Plugins;
 using Prismedia.Application.Playback;
 using Prismedia.Application.Acquisition;
+using Prismedia.Application.PhotoBackup;
 using Prismedia.Application.Requests;
 using Prismedia.Application.Security;
 using Prismedia.Application.Videos;
@@ -413,6 +414,7 @@ public static class DependencyInjection {
         services.AddScoped<IFilesPersistence, EfFilesPersistence>();
         services.AddScoped<IEntitySourcePathOwnerReader, EfEntitySourcePathOwnerReader>();
         services.AddSingleton<IManagedFileStorage, LocalManagedFileStorage>();
+        services.AddSingleton<IPhotoBackupStorage, LocalPhotoBackupStorage>();
         services.AddSingleton<PostgresLibraryFileMutationGuard>();
         services.AddSingleton<ILibraryFileMutationGuard>(provider => provider.GetRequiredService<PostgresLibraryFileMutationGuard>());
         services.AddSingleton<IFileArchivePreparationService, FileArchivePreparationService>();
