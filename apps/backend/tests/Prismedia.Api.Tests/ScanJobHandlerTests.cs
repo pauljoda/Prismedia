@@ -1854,6 +1854,48 @@ public sealed class ScanJobHandlerTests {
         Assert.Equal([root.Id], persistence.LastScannedRootIds);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(1)]
+    public async Task GalleryReceivingNewImagesLeavesTheRestOfTheLibraryAlone(int existingImages) {
+        var root = new LibraryRootData(
+            Guid.NewGuid(), "/media/images", "Images",
+            Enabled: true, Recursive: true,
+            ScanVideos: false, ScanImages: true, ScanAudio: false, ScanBooks: false, IsNsfw: false);
+        string[] existing = [
+            "/media/images/Other/1.png", "/media/images/Other/2.png", "/media/images/Phone/Scans/z.png",
+            .. new[] { "/media/images/Phone/IMG_1.png", "/media/images/Phone/IMG_3.png" }.Take(existingImages)
+        ];
+        const string added = "/media/images/Phone/IMG_2.png";
+        var persistence = new FakeScanPersistence([root]) { Settings = DisabledGeneratedWorkSettings };
+        var phone = await persistence.UpsertGalleryAsync("/media/images/Phone", "Phone", root.Id, false, default);
+        persistence.UpsertedGalleries.Clear();
+        var snapshots = new FakeScanSnapshotStore();
+        snapshots.Seed(root.Id, JobType.ScanGallery.ToCode(), existing);
+        var handler = new ScanGalleryJobHandler(
+            NullLogger<ScanGalleryJobHandler>.Instance,
+            new RecordingFileDiscovery([.. existing, added]),
+            persistence, persistence, persistence, snapshots);
+
+        await handler.HandleAsync(new JobContext(GalleryJob(root), new RecordingJobQueue()), CancellationToken.None);
+
+        var image = Assert.Single(persistence.UpsertedImages, image => image.FilePath == added);
+        Assert.Equal(phone, image.GalleryEntityId);
+        Assert.Equal(1, image.SortOrder);
+        Assert.Equal(1, snapshots.ApplyCount);
+        if (existingImages == 1) {
+            // The folder was not certain to be a gallery before, so the full scan decides.
+            Assert.Equal(existing.Length + 1, persistence.UpsertedImages.Count);
+            return;
+        }
+
+        Assert.Single(persistence.UpsertedImages);
+        Assert.Empty(persistence.UpsertedGalleries);
+        Assert.Equal(
+            ["/media/images/Phone/IMG_1.png", added, "/media/images/Phone/IMG_3.png", "/media/images/Phone/Scans/z.png"],
+            persistence.ReorderedImages[phone].OrderBy(entry => entry.Value).Select(entry => entry.Key));
+    }
+
     [Fact]
     public async Task GalleryScanUsesImageProcessingPolicyForFingerprintAndThumbnail() {
         var root = new LibraryRootData(
@@ -3855,6 +3897,20 @@ public sealed class ScanJobHandlerTests {
         public Task<int> RemoveStaleMoviesByRootAsync(Guid rootId, IReadOnlySet<string> validFolderPaths, CancellationToken cancellationToken) {
             ValidMoviePaths = validFolderPaths.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
             return Task.FromResult(0);
+        }
+
+        public Dictionary<Guid, IReadOnlyDictionary<string, int>> ReorderedImages { get; } = [];
+
+        public Task<IReadOnlyDictionary<string, Guid>> FindGalleriesByFolderAsync(
+            Guid rootId, IReadOnlyCollection<string> folderPaths, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<string, Guid>>(folderPaths
+                .Where(path => _entityIdsBySource.ContainsKey($"gallery:{path}"))
+                .ToDictionary(path => path, path => IdFor($"gallery:{path}")));
+
+        public Task ReorderGalleryImagesAsync(
+            Guid galleryEntityId, IReadOnlyDictionary<string, int> sortOrderByPath, CancellationToken cancellationToken) {
+            ReorderedImages[galleryEntityId] = sortOrderByPath;
+            return Task.CompletedTask;
         }
 
         public Task<int> RemoveStaleLooseImagesInRootAsync(Guid rootId, IReadOnlySet<string> validPaths, CancellationToken cancellationToken) {

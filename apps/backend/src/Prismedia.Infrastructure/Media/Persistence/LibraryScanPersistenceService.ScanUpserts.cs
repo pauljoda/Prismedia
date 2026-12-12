@@ -106,6 +106,50 @@ public sealed partial class LibraryScanPersistenceService {
         return paths.ToHashSet(FileSystemPathComparison.Comparer);
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, Guid>> FindGalleriesByFolderAsync(
+        Guid rootId, IReadOnlyCollection<string> folderPaths, CancellationToken cancellationToken) {
+        var folderCode = EntitySourceCode.Folder.ToCode();
+        var galleryCode = EntityKind.Gallery.ToCode();
+        var paths = folderPaths.ToArray();
+        var galleries = await (from source in _db.EntitySources.AsNoTracking()
+            join entity in _db.Entities.AsNoTracking() on source.EntityId equals entity.Id
+            join root in _db.EntityLibraryRoots.AsNoTracking() on entity.Id equals root.EntityId
+            where source.Code == folderCode && entity.KindCode == galleryCode
+                && root.LibraryRootId == rootId && paths.Contains(source.Value)
+            select new { source.Value, entity.Id }).ToArrayAsync(cancellationToken);
+        return galleries
+            .DistinctBy(gallery => gallery.Value, FileSystemPathComparison.Comparer)
+            .ToDictionary(gallery => gallery.Value, gallery => gallery.Id, FileSystemPathComparison.Comparer);
+    }
+
+    /// <inheritdoc />
+    public async Task ReorderGalleryImagesAsync(
+        Guid galleryEntityId, IReadOnlyDictionary<string, int> sortOrderByPath, CancellationToken cancellationToken) {
+        var imageCode = EntityKind.Image.ToCode();
+        var images = await (from entity in _db.Entities.AsNoTracking()
+            join file in _db.EntityFiles.AsNoTracking() on entity.Id equals file.EntityId
+            where entity.ParentEntityId == galleryEntityId && entity.KindCode == imageCode
+                && file.Role == EntityFileRole.Source
+            select new { entity.Id, entity.SortOrder, file.Path }).ToArrayAsync(cancellationToken);
+        var moved = images
+            .Where(image => sortOrderByPath.TryGetValue(image.Path, out var position) && image.SortOrder != position)
+            .DistinctBy(image => image.Id)
+            .ToDictionary(image => image.Id, image => sortOrderByPath[image.Path]);
+        if (moved.Count == 0) {
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var movedIds = moved.Keys.ToArray();
+        foreach (var row in await _db.Entities.Where(entity => movedIds.Contains(entity.Id)).ToListAsync(cancellationToken)) {
+            row.SortOrder = moved[row.Id];
+            row.UpdatedAt = now;
+        }
+
+        await SaveChangesWithLifecycleAsync(cancellationToken);
+    }
+
     public async Task<Guid> UpsertGalleryAsync(
         string folderPath,
         string title,

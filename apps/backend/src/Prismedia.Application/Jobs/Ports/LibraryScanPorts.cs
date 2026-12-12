@@ -192,6 +192,23 @@ public interface IImageGalleryScanPersistence {
     Task<IReadOnlySet<string>> GetPreservedGalleryPathsAsync(Guid rootId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
 
+    /// <summary>
+    /// Finds the galleries already catalogued for exact folders. Folders without one are absent from the result.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, Guid>> FindGalleriesByFolderAsync(
+        Guid rootId, IReadOnlyCollection<string> folderPaths, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<string, Guid>>(new Dictionary<string, Guid>());
+
+    /// <summary>
+    /// Moves a gallery's catalogued images to the given positions, writing only those that changed.
+    /// </summary>
+    /// <param name="galleryEntityId">Gallery whose images are reordered.</param>
+    /// <param name="sortOrderByPath">Position of each image by source path.</param>
+    /// <param name="cancellationToken">Cancels the operation.</param>
+    Task ReorderGalleryImagesAsync(
+        Guid galleryEntityId, IReadOnlyDictionary<string, int> sortOrderByPath, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
     Task<int> RemoveStaleLooseImagesInRootAsync(Guid rootId, IReadOnlySet<string> validPaths, CancellationToken cancellationToken);
     Task<int> RemoveStaleImagesInGalleryAsync(Guid galleryEntityId, IReadOnlySet<string> validPaths, CancellationToken cancellationToken);
     Task<int> RemoveStaleGalleriesInRootAsync(Guid rootId, IReadOnlySet<string> validFolderPaths, CancellationToken cancellationToken);

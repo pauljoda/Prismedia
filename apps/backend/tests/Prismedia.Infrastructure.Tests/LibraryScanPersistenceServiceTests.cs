@@ -1810,6 +1810,33 @@ public sealed class LibraryScanPersistenceServiceTests {
     }
 
     [Fact]
+    public async Task InsertingIntoAGalleryMovesOnlyTheImagesAfterIt() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        SeedLibraryRoot(db, RootId, "/media/images");
+        await db.SaveChangesAsync();
+        var service = new LibraryScanPersistenceService(db);
+        const string folder = "/media/images/Phone";
+        var gallery = await service.UpsertGalleryAsync(folder, "Phone", RootId, null, 0, false, default);
+        var ids = await service.UpsertImagesBatchAsync([
+            new($"{folder}/1.jpg", "1", RootId, gallery, 1, 0, false),
+            new($"{folder}/3.jpg", "3", RootId, gallery, 1, 1, false)
+        ], default);
+        var untouched = (await db.Entities.AsNoTracking().SingleAsync(entity => entity.Id == ids[0])).UpdatedAt;
+
+        var found = await service.FindGalleriesByFolderAsync(RootId, [folder, "/media/images/Missing"], default);
+        await service.ReorderGalleryImagesAsync(gallery, new Dictionary<string, int> {
+            [$"{folder}/1.jpg"] = 0, [$"{folder}/2.jpg"] = 1, [$"{folder}/3.jpg"] = 2
+        }, default);
+
+        Assert.Equal(new KeyValuePair<string, Guid>(folder, gallery), Assert.Single(found));
+        var images = await db.Entities.AsNoTracking()
+            .Where(entity => entity.ParentEntityId == gallery).OrderBy(entity => entity.SortOrder).ToArrayAsync();
+        Assert.Equal([0, 2], images.Select(image => image.SortOrder));
+        Assert.Equal(untouched, images[0].UpdatedAt);
+    }
+
+    [Fact]
     public async Task UpsertGalleryStoresFolderParentAndSortOrder() {
         await using var db = CreateContext();
         var service = new LibraryScanPersistenceService(db);

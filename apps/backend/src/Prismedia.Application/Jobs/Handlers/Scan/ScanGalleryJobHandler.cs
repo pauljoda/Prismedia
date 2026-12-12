@@ -36,11 +36,7 @@ public sealed class ScanGalleryJobHandler(
         logger.LogInformation("ScanGallery: found {DirCount} directories with images in {Label}",
             dirGroups.Count, root.Label);
 
-        var settings = await Roots.GetSettingsAsync(cancellationToken);
-        if (!root.AutoIdentify) {
-            // Honor this root's Auto Identify opt-out without touching other generation settings.
-            settings = settings with { AutoIdentifyEnabled = false };
-        }
+        var settings = await ScanSettingsAsync(root, cancellationToken);
         var allContainerPaths = ContainerPathsFor(root.Path, dirGroups.Keys);
         // A folder that directly holds exactly one image and has no nested gallery is "collapsed":
         // its single image is reparented to the nearest surviving ancestor gallery (or becomes a
@@ -129,33 +125,10 @@ public sealed class ScanGalleryJobHandler(
             }
         }
 
-        var imageIds = await images.UpsertImagesBatchAsync(imageItems, cancellationToken);
-        var needs = imageIds.Count == 0
-            ? new Dictionary<Guid, DownstreamNeeds>()
-            : await downstreamNeeds.CheckDownstreamNeedsBatchAsync(imageIds, cancellationToken);
-        var downstreamRequests = new List<EnqueueJobRequest>();
-        for (var i = 0; i < imageItems.Count && i < imageIds.Count; i++) {
-            var item = imageItems[i];
-            var imageId = imageIds[i];
-            if (needs.TryGetValue(imageId, out var imageNeeds)) {
-                downstreamRequests.AddRange(EntityProcessingPlanRequests.ForEntity(
-                    EntityKind.Image,
-                    imageId,
-                    item.Title,
-                    settings,
-                    imageNeeds));
-            }
-
-            // Loose images (no owning gallery) are their own auto-identify roots; images inside a
-            // gallery are covered by that gallery's identification.
-            if (item.GalleryEntityId is null) {
-                autoIdentifyIds.Add(imageId);
-            }
-        }
-
-        if (downstreamRequests.Count > 0) {
-            await context.EnqueueBatchAsync(downstreamRequests, cancellationToken);
-        }
+        var imageIds = await UpsertImagesAndQueueProcessingAsync(context, settings, imageItems, cancellationToken);
+        // Loose images (no owning gallery) are their own auto-identify roots; images inside a
+        // gallery are covered by that gallery's identification.
+        autoIdentifyIds.AddRange(imageIds.Where((_, index) => imageItems[index].GalleryEntityId is null));
 
         await images.RemoveStaleLooseImagesInRootAsync(root.Id, validLooseImagePaths, cancellationToken);
         await Roots.RemoveEntitiesInExcludedPathsAsync(root.Id, cancellationToken);
@@ -175,6 +148,108 @@ public sealed class ScanGalleryJobHandler(
         await AutoIdentifyScanEnqueue.EnqueueRootsAsync(context, settings, downstreamNeeds, autoIdentifyIds, cancellationToken);
 
         return ScanRootOutcome.Success;
+    }
+
+    /// <summary>
+    /// Adds new images to galleries that already exist without revisiting the rest of the library, so a
+    /// folder that keeps receiving photos, such as a phone backup, does not rescan every image each time.
+    /// Any change that could create, remove, collapse, or re-parent a gallery runs the full reconciler.
+    /// </summary>
+    protected override async Task<ScanRootOutcome> ScanRootDeltaAsync(
+        JobContext context,
+        LibraryRootData root,
+        IReadOnlyList<FileSignature> current,
+        ScanDelta delta,
+        bool authoritativeSnapshot,
+        CancellationToken cancellationToken) {
+        if (delta.Removed.Count > 0 || delta.Changed.Count > 0) {
+            return await ScanRootCoreAsync(context, root, cancellationToken);
+        }
+
+        var added = delta.Added.Select(signature => signature.Path).ToHashSet(FileSystemPathComparison.Comparer);
+        var dirGroups = current
+            .Select(signature => signature.Path)
+            .GroupBy(path => Path.GetDirectoryName(path)!, FileSystemPathComparison.Comparer)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<string>)group.Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+                FileSystemPathComparison.Comparer);
+        var receiving = added
+            .Select(path => Path.GetDirectoryName(path)!)
+            .Distinct(FileSystemPathComparison.Comparer)
+            .ToArray();
+        // Two images before the change means the folder was already a gallery and stays one.
+        if (receiving.Any(folder => SamePath(folder, root.Path) ||
+                dirGroups[folder].Count(path => !added.Contains(path)) < 2)) {
+            return await ScanRootCoreAsync(context, root, cancellationToken);
+        }
+
+        var galleryIds = await images.FindGalleriesByFolderAsync(root.Id, receiving, cancellationToken);
+        if (receiving.Any(folder => !galleryIds.ContainsKey(folder))) {
+            return await ScanRootCoreAsync(context, root, cancellationToken);
+        }
+
+        logger.LogInformation("ScanGallery: adding {Added} of {Total} images to {Galleries} existing galleries in {Label}",
+            added.Count, current.Count, receiving.Length, root.Label);
+        var preserved = await images.GetPreservedGalleryPathsAsync(root.Id, cancellationToken);
+        var mergedByGallery = ComputeCollapsedGalleries(root.Path, dirGroups, preserved)
+            .Where(target => target.Value is not null)
+            .OrderBy(target => PathDepth(root.Path, target.Key))
+            .ThenBy(target => target.Key, StringComparer.OrdinalIgnoreCase)
+            .ToLookup(target => target.Value!, target => dirGroups[target.Key][0], FileSystemPathComparison.Comparer);
+        var items = new List<ImageUpsertItem>();
+        foreach (var folder in receiving) {
+            // Same order as the full scan: the gallery's own files, then images merged from collapsed folders.
+            var positions = dirGroups[folder]
+                .Concat(mergedByGallery[folder])
+                .Select((path, index) => (path, index))
+                .ToDictionary(entry => entry.path, entry => entry.index, FileSystemPathComparison.Comparer);
+            await images.ReorderGalleryImagesAsync(galleryIds[folder], positions, cancellationToken);
+            foreach (var path in dirGroups[folder].Where(added.Contains)) {
+                long? size = null;
+                try { size = new FileInfo(path).Length; } catch { }
+                items.Add(new(path, await ImportedTitleAsync(root, path, cancellationToken), root.Id,
+                    galleryIds[folder], size, positions[path], root.IsNsfw));
+            }
+        }
+
+        var settings = await ScanSettingsAsync(root, cancellationToken);
+        await UpsertImagesAndQueueProcessingAsync(context, settings, items, cancellationToken);
+        await AutoIdentifyScanEnqueue.EnqueueRootsAsync(
+            context, settings, downstreamNeeds, galleryIds.Values.ToArray(), cancellationToken);
+        return ScanRootOutcome.Success;
+    }
+
+    private async Task<LibrarySettingsData> ScanSettingsAsync(LibraryRootData root, CancellationToken cancellationToken) {
+        var settings = await Roots.GetSettingsAsync(cancellationToken);
+        // Honor this root's Auto Identify opt-out without touching other generation settings.
+        return root.AutoIdentify ? settings : settings with { AutoIdentifyEnabled = false };
+    }
+
+    private async Task<IReadOnlyList<Guid>> UpsertImagesAndQueueProcessingAsync(
+        JobContext context,
+        LibrarySettingsData settings,
+        IReadOnlyList<ImageUpsertItem> items,
+        CancellationToken cancellationToken) {
+        var imageIds = await images.UpsertImagesBatchAsync(items, cancellationToken);
+        if (imageIds.Count == 0) {
+            return imageIds;
+        }
+
+        var needs = await downstreamNeeds.CheckDownstreamNeedsBatchAsync(imageIds, cancellationToken);
+        var requests = new List<EnqueueJobRequest>();
+        for (var i = 0; i < imageIds.Count; i++) {
+            if (needs.TryGetValue(imageIds[i], out var imageNeeds)) {
+                requests.AddRange(EntityProcessingPlanRequests.ForEntity(
+                    EntityKind.Image, imageIds[i], items[i].Title, settings, imageNeeds));
+            }
+        }
+
+        if (requests.Count > 0) {
+            await context.EnqueueBatchAsync(requests, cancellationToken);
+        }
+
+        return imageIds;
     }
 
     /// <summary>Materializes exact loose images or one explicit child-folder gallery without discovery or stale cleanup.</summary>
