@@ -75,6 +75,36 @@ public sealed class HlsAssetServiceTests : IDisposable {
     }
 
     [Fact]
+    public async Task AWaitingRequestKeepsTheItemLiveHoweverLongItWaits() {
+        var videoId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+        var sources = new BlockingVideoSourceService();
+        var service = new HlsAssetService(
+            new HlsAssetServiceOptions(_cacheRoot),
+            sources,
+            new ManifestWritingProcessExecutor(),
+            NullLogger<HlsAssetService>.Instance);
+
+        // Two requests wait on output that is still being generated. A zero-length window makes their
+        // arrival times stale, so only the requests still being in flight can keep the item live.
+        using var abandoned = new CancellationTokenSource();
+        var first = service.GetAssetAsync(videoId, "v/remux/seg_00578.m4s", null, abandoned.Token);
+        var second = service.GetAssetAsync(videoId, "v/remux/seg_00579.m4s", null, CancellationToken.None);
+        Assert.Contains(videoId, HlsAssetService.RecentlyRequestedItemIds(TimeSpan.Zero));
+
+        // One client giving up must not drop protection for the one still waiting.
+        await abandoned.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+        Assert.Contains(videoId, HlsAssetService.RecentlyRequestedItemIds(TimeSpan.Zero));
+
+        // Once nothing is waiting the window applies again, measured from when the last wait ended.
+        sources.Release();
+        await second;
+        Assert.Contains(videoId, HlsAssetService.RecentlyRequestedItemIds(TimeSpan.FromMinutes(2)));
+        await Task.Delay(TimeSpan.FromMilliseconds(5));
+        Assert.DoesNotContain(videoId, HlsAssetService.RecentlyRequestedItemIds(TimeSpan.Zero));
+    }
+
+    [Fact]
     public void RemuxSegmentDurationsMatchFfmpegStreamCopyBoundaries() {
         // Models a 1080p source with a 2.002s GOP (keyframe every 2.002s) over ~1951.296s, which is
         // exactly what ffmpeg's stream-copy HLS muxer cuts into 325 segments: 324 of 6.006s (three
@@ -1394,6 +1424,17 @@ public sealed class HlsAssetServiceTests : IDisposable {
 
         public Task<VideoSourceFile?> GetSourceAsync(Guid id, CancellationToken cancellationToken) {
             return Task.FromResult(id == _source.EntityId ? _source : null);
+        }
+    }
+
+    private sealed class BlockingVideoSourceService : IVideoSourceService {
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void Release() => _released.TrySetResult();
+
+        public async Task<VideoSourceFile?> GetSourceAsync(Guid id, CancellationToken cancellationToken) {
+            await _released.Task.WaitAsync(cancellationToken);
+            return null;
         }
     }
 

@@ -47,6 +47,12 @@ public sealed partial class HlsAssetService : IHlsAssetService, IRemuxTimelinePr
     // a client is still reading out from under it.
     private static readonly ConcurrentDictionary<Guid, DateTimeOffset> ItemLastRequestedUtc = new();
 
+    // How many asset requests are being served right now, keyed by item id. A request for a segment
+    // deep in a cold remux waits for the linear copy to reach it, which can outlast any recency window,
+    // and a waiting player sends nothing else. Arrival time alone would expire mid-wait and let eviction
+    // delete the very output being waited on, so a request counts as a live viewer until it ends.
+    private static readonly ConcurrentDictionary<Guid, int> ItemRequestsInFlight = new();
+
     private readonly HlsAssetServiceOptions _options;
     private readonly IVideoSourceService? _sources;
     private readonly ProcessExecutor? _processes;
@@ -110,21 +116,39 @@ public sealed partial class HlsAssetService : IHlsAssetService, IRemuxTimelinePr
             return null;
         }
 
-        // Record the request before serving, so an actively-fetched item is protected from reaping and
-        // eviction even if this particular request goes on to fail or time out.
-        ItemLastRequestedUtc[id] = DateTimeOffset.UtcNow;
+        // Track the request before serving, so an actively-fetched item is protected from reaping and
+        // eviction for as long as the request waits, even if it goes on to fail or time out.
+        BeginItemRequest(id);
+        try {
+            var virtualAsset = await TryGetVirtualAssetAsync(
+                id,
+                normalizedAssetPath,
+                audioStreamIndex,
+                copyAudio,
+                cancellationToken);
+            if (virtualAsset is not null) {
+                return virtualAsset;
+            }
 
-        var virtualAsset = await TryGetVirtualAssetAsync(
-            id,
-            normalizedAssetPath,
-            audioStreamIndex,
-            copyAudio,
-            cancellationToken);
-        if (virtualAsset is not null) {
-            return virtualAsset;
+            return FindAsset(id, normalizedAssetPath);
+        } finally {
+            EndItemRequest(id);
         }
+    }
 
-        return FindAsset(id, normalizedAssetPath);
+    private static void BeginItemRequest(Guid id) {
+        ItemRequestsInFlight.AddOrUpdate(id, 1, (_, count) => count + 1);
+        ItemLastRequestedUtc[id] = DateTimeOffset.UtcNow;
+    }
+
+    private static void EndItemRequest(Guid id) {
+        // Restart the recency window before giving up the in-flight claim, so there is no gap between the
+        // two in which the item looks abandoned just as its segment is handed to the client.
+        ItemLastRequestedUtc[id] = DateTimeOffset.UtcNow;
+        ItemRequestsInFlight.AddOrUpdate(id, 0, (_, count) => count - 1);
+
+        // Removes the entry only while it is still zero, so a request that began meanwhile keeps its claim.
+        ItemRequestsInFlight.TryRemove(KeyValuePair.Create(id, 0));
     }
 
     private IEnumerable<string> CandidatePackageRoots(Guid id) {
@@ -480,7 +504,8 @@ public sealed partial class HlsAssetService : IHlsAssetService, IRemuxTimelinePr
     }
 
     /// <summary>
-    /// Reports the ids of items whose generated assets were requested within <paramref name="within"/>.
+    /// Reports the ids of items with an asset request still being served, or one that started or finished
+    /// within <paramref name="within"/>.
     /// </summary>
     /// <remarks>
     /// This is the second, independent half of viewer liveness. The first half is the playback session
@@ -489,17 +514,28 @@ public sealed partial class HlsAssetService : IHlsAssetService, IRemuxTimelinePr
     /// asset request proves a viewer regardless of heartbeats, so both the reaper and cache eviction take
     /// the union of the two rather than trusting sessions alone.
     /// </remarks>
-    /// <param name="within">How recently an asset request must have arrived to count as live.</param>
-    /// <returns>Item ids with a recent asset request.</returns>
+    /// <param name="within">
+    /// How long an item stays live after its last request. Requests still being served count regardless.
+    /// </param>
+    /// <returns>Item ids with an in-flight or recent asset request.</returns>
     internal static IReadOnlySet<Guid> RecentlyRequestedItemIds(TimeSpan within) {
         var now = DateTimeOffset.UtcNow;
         var live = new HashSet<Guid>();
-        foreach (var (id, requestedAt) in ItemLastRequestedUtc) {
-            if (now - requestedAt <= within) {
+
+        // In-flight requests are read first: one that ends after this has already renewed its timestamp.
+        foreach (var (id, count) in ItemRequestsInFlight) {
+            if (count > 0) {
                 live.Add(id);
+            }
+        }
+
+        foreach (var entry in ItemLastRequestedUtc) {
+            if (now - entry.Value <= within) {
+                live.Add(entry.Key);
             } else {
-                // Drop stale entries as we go so the map cannot grow with every item ever played.
-                ItemLastRequestedUtc.TryRemove(id, out _);
+                // Drop stale entries as we go so the map cannot grow with every item ever played, but
+                // only if unchanged, so a request that renewed the timestamp meanwhile keeps it.
+                ItemLastRequestedUtc.TryRemove(entry);
             }
         }
 
