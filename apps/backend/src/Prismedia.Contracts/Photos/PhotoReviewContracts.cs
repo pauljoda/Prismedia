@@ -64,8 +64,8 @@ public sealed record PhotosComparedRequest(IReadOnlyList<Guid> PhotoIds, bool Co
 
 /// <summary>Sets when photos were taken. Their files are not changed.</summary>
 /// <param name="PhotoIds">Photos to change.</param>
-/// <param name="TakenAt">Local time where the photos were taken.</param>
-public sealed record PhotoDateUpdateRequest(IReadOnlyList<Guid> PhotoIds, DateTime TakenAt);
+/// <param name="TakenAt">Local time where the photos were taken; null goes back to what their files say.</param>
+public sealed record PhotoDateUpdateRequest(IReadOnlyList<Guid> PhotoIds, DateTime? TakenAt);
 
 /// <summary>Result of changing several photos.</summary>
 /// <param name="UpdatedCount">Number of photos that changed.</param>

@@ -79,7 +79,10 @@ public sealed class PhotoReviewPostgresTests : IAsyncLifetime {
 
         // Keeping shots one by one is not comparing them, and organizing everything is not looking at it.
         await StoreAsync(store => store.SetKeptAsync([_ids["lake"], _ids["lake again"], _ids["settings"]], true, CancellationToken.None));
-        Assert.Equal(2, await StoreAsync(store => store.OrganizeAllAsync(CancellationToken.None)));
+        await using (var db = _database.CreateContext()) {
+            var unseen = await Reads(db).ListNewPhotoIdsAsync(new PhotoQuery(), CancellationToken.None);
+            Assert.Equal(2, await StoreAsync(store => store.OrganizeAsync(unseen, CancellationToken.None)));
+        }
         var organized = await CountsAsync();
         Assert.Equal((0, 1, 1), (organized[PhotoReviewList.New], organized[PhotoReviewList.Similar], organized[PhotoReviewList.Duplicates]));
         Assert.Equal((0, 1), (organized[PhotoReviewList.Screenshots], organized[PhotoReviewList.Blurry]));
@@ -133,6 +136,11 @@ public sealed class PhotoReviewPostgresTests : IAsyncLifetime {
         var detail = await read.ImageDetails.FindAsync(_ids["lake sent"]);
         Assert.Equal((takenAt, PhotoDateSource.Manual, "Camera"), (detail!.TakenAtLocal, detail.DateSource, detail.CameraModel));
         Assert.Equal(0, (await CountsAsync())[PhotoReviewList.NoDate]);
+
+        await StoreAsync(store => store.SetTakenAtAsync([_ids["lake sent"]], null, CancellationToken.None));
+        await using var after = _database.CreateContext();
+        var reset = await after.ImageDetails.FindAsync(_ids["lake sent"]);
+        Assert.Equal((null, null, 0), (reset!.TakenAtLocal, reset.DateSource, reset.ReaderVersion));
     }
 
     private async Task<int> StoreAsync(Func<EfPhotoReviewStore, Task<int>> change) {

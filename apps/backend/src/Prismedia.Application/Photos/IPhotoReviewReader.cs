@@ -18,6 +18,9 @@ public interface IPhotoReviewReader {
         PhotoReviewList list,
         int limit,
         CancellationToken cancellationToken);
+
+    /// <summary>Reads which photos nobody has organized yet.</summary>
+    Task<IReadOnlyList<Guid>> ListNewPhotoIdsAsync(PhotoQuery query, CancellationToken cancellationToken);
 }
 
 /// <summary>Stores decisions made while reviewing photos.</summary>
@@ -40,15 +43,17 @@ public interface IPhotoReviewStore {
     Task<int> SetComparedAsync(IReadOnlyCollection<Guid> photoIds, bool compared, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Marks every photo as organized without anyone having looked at them, so suggestions about them stay.
+    /// Marks photos as organized without anyone having looked at them, so suggestions about them stay.
     /// </summary>
+    /// <param name="photoIds">Photos to change.</param>
+    /// <param name="cancellationToken">Cancels the change.</param>
     /// <returns>Number of photos that changed.</returns>
-    Task<int> OrganizeAllAsync(CancellationToken cancellationToken);
+    Task<int> OrganizeAsync(IReadOnlyCollection<Guid> photoIds, CancellationToken cancellationToken);
 
     /// <summary>Sets when photos were taken. The date stays when their files are read again.</summary>
     /// <param name="photoIds">Photos to change.</param>
-    /// <param name="takenAt">Local time where the photos were taken.</param>
+    /// <param name="takenAt">Local time where the photos were taken; null has the files read again for their own date.</param>
     /// <param name="cancellationToken">Cancels the change.</param>
     /// <returns>Number of photos that changed.</returns>
-    Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime takenAt, CancellationToken cancellationToken);
+    Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime? takenAt, CancellationToken cancellationToken);
 }

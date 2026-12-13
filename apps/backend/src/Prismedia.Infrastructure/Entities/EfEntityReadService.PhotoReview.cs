@@ -46,6 +46,12 @@ public sealed partial class EfEntityReadService : IPhotoReviewReader {
             groups.Count);
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ListNewPhotoIdsAsync(PhotoQuery query, CancellationToken cancellationToken) {
+        var photos = (await FilterPhotosAsync(query, cancellationToken)).Query;
+        return await InReviewList(photos, PhotoReviewList.New).Select(photo => photo.Id).ToArrayAsync(cancellationToken);
+    }
+
     /// <summary>Lists that hold groups of photos instead of single ones.</summary>
     private static bool IsGrouped(PhotoReviewList list) => list is PhotoReviewList.Similar or PhotoReviewList.Duplicates;
 

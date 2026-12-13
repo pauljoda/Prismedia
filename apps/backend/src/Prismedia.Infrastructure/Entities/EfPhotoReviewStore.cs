@@ -8,10 +8,9 @@ namespace Prismedia.Infrastructure.Entities;
 
 /// <summary>Stores review decisions. A kept photo is an organized one, so every other list can filter by it too.</summary>
 public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStore {
-    private IQueryable<EntityRow> Photos(IReadOnlyCollection<Guid>? photoIds) {
+    private IQueryable<EntityRow> Photos(IReadOnlyCollection<Guid> photoIds) {
         var imageKind = EntityKind.Image.ToCode();
-        var photos = db.Entities.Where(entity => entity.KindCode == imageKind);
-        return photoIds is null ? photos : photos.Where(entity => photoIds.Contains(entity.Id));
+        return db.Entities.Where(entity => entity.KindCode == imageKind && photoIds.Contains(entity.Id));
     }
 
     /// <inheritdoc />
@@ -40,9 +39,9 @@ public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStor
     }
 
     /// <inheritdoc />
-    public Task<int> OrganizeAllAsync(CancellationToken cancellationToken) {
+    public Task<int> OrganizeAsync(IReadOnlyCollection<Guid> photoIds, CancellationToken cancellationToken) {
         var now = DateTimeOffset.UtcNow;
-        return Photos(null)
+        return Photos(photoIds)
             .Where(photo => !photo.IsOrganized)
             .ExecuteUpdateAsync(
                 update => update
@@ -52,7 +51,7 @@ public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStor
     }
 
     /// <inheritdoc />
-    public async Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime takenAt, CancellationToken cancellationToken) {
+    public async Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime? takenAt, CancellationToken cancellationToken) {
         var ids = await Photos(photoIds).Select(photo => photo.Id).ToArrayAsync(cancellationToken);
         var details = await db.ImageDetails
             .Where(detail => ids.Contains(detail.EntityId))
@@ -62,9 +61,10 @@ public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStor
                 detail = new ImageDetailRow { EntityId = id };
                 db.ImageDetails.Add(detail);
             }
-            detail.TakenAtLocal = DateTime.SpecifyKind(takenAt, DateTimeKind.Unspecified);
+            detail.TakenAtLocal = takenAt is { } time ? DateTime.SpecifyKind(time, DateTimeKind.Unspecified) : null;
             detail.UtcOffsetMinutes = null;
-            detail.DateSource = PhotoDateSource.Manual;
+            detail.DateSource = takenAt is null ? null : PhotoDateSource.Manual;
+            if (takenAt is null) detail.ReaderVersion = 0;
         }
         await db.SaveChangesAsync(cancellationToken);
         return ids.Length;

@@ -89,11 +89,18 @@ internal static class PhotoReviewEndpoints {
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 
         group.MapPost("/organize-all", async (
-            IPhotoReviewStore review,
-            CancellationToken cancellationToken) =>
-            Results.Ok(new PhotosUpdatedResponse(await review.OrganizeAllAsync(cancellationToken))))
-            .WithName("OrganizeAllPhotos")
-            .WithSummary("Marks every photo as organized. Suggestions about photos nobody looked at stay.")
+            PhotoReviewRequest request,
+            [FromQuery] bool? hideNsfw,
+            HttpContext httpContext,
+            IPhotoReviewReader review,
+            IPhotoReviewStore store,
+            CancellationToken cancellationToken) => {
+                var query = Query(request.ExcludedPhotoIds, hideNsfw, httpContext);
+                var photoIds = await review.ListNewPhotoIdsAsync(query, cancellationToken);
+                return Results.Ok(new PhotosUpdatedResponse(await store.OrganizeAsync(photoIds, cancellationToken)));
+            })
+            .WithName("OrganizeNewPhotos")
+            .WithSummary("Marks every new photo as organized. Suggestions about photos nobody looked at stay.")
             .Produces<PhotosUpdatedResponse>();
 
         group.MapPost("/date", async (
