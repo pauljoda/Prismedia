@@ -218,7 +218,7 @@ Registered handler families:
 | Family | Examples | What they do |
 | --- | --- | --- |
 | Scanning | `ScanLibraryJobHandler`, `ScanGalleryJobHandler`, `ScanBookJobHandler`, `ScanAudioJobHandler` | Walk roots, classify folders/files, upsert entities, enqueue downstream work. |
-| Probe | `ProbeVideoJobHandler`, `ProbeAudioJobHandler` | Run media probes and persist technical metadata. |
+| Probe | `ProbeVideoJobHandler`, `ProbeAudioJobHandler`, `ProbeImageJobHandler`, `PhotoMetadataSweepJobHandler` | Run media probes and persist technical metadata, and read capture details from photos. The sweep covers photos added before they were read. |
 | Fingerprint | `FingerprintJobHandler` for video, image, audio | Compute MD5/oshash-style fingerprints where enabled and needed. |
 | Asset generation | Grid thumbnails, image thumbnails, book covers/pages, audio waveforms, video previews, subtitles | Produce generated assets and capability state. |
 | Identify | Search, one-provider-per-Entity expansion, reviewed apply, auto identify | Call providers/plugins, wait durably for review, apply metadata, and append structural work in the same lane. |

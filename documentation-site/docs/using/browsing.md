@@ -91,7 +91,7 @@ thumbnails and downloaded artwork.
 
 Grids sort and filter across the **entire** collection, not just the loaded page:
 
-- **Sort:** Date added (newest, the default), Title (ignoring leading "The/A/An"), Rating, and Random (a stable shuffle across pages, with a reshuffle button).
+- **Sort:** Date added (newest, the default), Title (ignoring leading "The/A/An"), Rating, and Random (a stable shuffle across pages, with a reshuffle button). Images also sort by Date taken.
 - **Filter:** adaptive playback/reading state (Watched/Unwatched/In progress or Read/Unread/Reading),
   Favorites, Organized, NSFW, ratings, and shared **Availability** states. Availability distinguishes real
   **On disk** source ownership from **Wanted**, Pending, Searching, Downloading, Imported, Failed,
