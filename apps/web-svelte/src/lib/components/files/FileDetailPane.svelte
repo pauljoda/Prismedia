@@ -26,7 +26,6 @@
   interface Props {
     detail: FileDetail | null;
     loading?: boolean;
-    error?: string | null;
     mobile?: boolean;
     downloadBusy?: boolean;
     isReadOnly?: boolean;
@@ -41,7 +40,6 @@
   let {
     detail,
     loading = false,
-    error = null,
     mobile = false,
     downloadBusy = false,
     isReadOnly = false,
@@ -161,6 +159,12 @@
     return rows;
   });
 
+  function pickFiles(input: HTMLInputElement, onPicked: Props["onUploadFiles"]): void {
+    onPicked?.(input.files);
+    // Without a reset, picking the same files again after a failed upload fires no change event.
+    input.value = "";
+  }
+
   function handleDragOver(event: DragEvent): void {
     if (!event.dataTransfer?.types.includes("Files")) return;
     event.preventDefault();
@@ -215,9 +219,7 @@
     </Button>
   </div>
 
-  {#if error}
-    <div class="state-panel error">{error}</div>
-  {:else if loading}
+  {#if loading}
     <div class="state-panel">Loading...</div>
   {:else if !detail || !entry}
     <div class="state-panel empty">
@@ -260,7 +262,7 @@
       class="hidden-input"
       type="file"
       multiple
-      onchange={(event) => onUploadFiles?.(event.currentTarget.files)}
+      onchange={(event) => pickFiles(event.currentTarget, onUploadFiles)}
     />
     <input
       bind:this={folderInput}
@@ -268,7 +270,7 @@
       type="file"
       multiple
       webkitdirectory
-      onchange={(event) => onUploadFolder?.(event.currentTarget.files)}
+      onchange={(event) => pickFiles(event.currentTarget, onUploadFolder)}
     />
 
     <div class="detail-body">

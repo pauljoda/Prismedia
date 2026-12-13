@@ -217,6 +217,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Dropping a folder onto Files uploads everything in it. Folders with more than about 100 entries were cut short without warning, and the Upload files menu action could send nothing. If part of a drop cannot be read, nothing is uploaded and the item is named. File errors now appear at the top of the page, including on phones.
+
 - The Files page accepts uploads larger than 30 MB. An upload that is interrupted no longer leaves a partial file that looks finished and blocks a retry, and files that finished before an upload stopped are still added to the library.
 
 - Scanning all libraries while one of them is already being scanned no longer adds the same book, comic, gallery, or audio twice or fails the scan. Library scans now wait for each other.

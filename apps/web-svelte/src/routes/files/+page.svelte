@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { X } from "@lucide/svelte";
+  import { Alert, Button } from "@prismedia/ui-svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import FileDetailPane from "$lib/components/files/FileDetailPane.svelte";
@@ -26,8 +28,10 @@
     type FileRoot,
     type FileUploadItem,
   } from "$lib/api/files";
-  import { FILE_ENTRY_KIND } from "$lib/api/generated/codes";
+  import { FILE_ENTRY_KIND, PROBLEM_CODE } from "$lib/api/generated/codes";
+  import { ApiError } from "$lib/api/orval-fetch";
   import { refreshEntity } from "$lib/api/entities";
+  import { collectDroppedFiles } from "$lib/files/dropped-files";
   import { fileContextActions, type FileActionId } from "$lib/files/file-actions";
   import {
     createFileTreeRegistry,
@@ -390,7 +394,9 @@
     items: FileUploadItem[],
     target = directoryTarget(selectedMeta),
   ): Promise<void> {
-    if (!target || items.length === 0) return;
+    if (items.length === 0) return;
+    error = null;
+    if (!target) { error = "Nothing was uploaded because no folder is selected. Select a folder, then try again."; return; }
     if (target.isReadOnly) { error = "This library is managed by the connected application and is read-only."; return; }
     try {
       await apiUploadFiles(target.rootId, target.path, items);
@@ -401,8 +407,11 @@
       if (selectedMeta?.treePath === target.treePath) await loadDetail(target);
       else if (selectedMeta?.kind === "file") await loadDetail(target);
     } catch (uploadError) {
-      const message = uploadError instanceof Error ? uploadError.message : "Upload failed";
-      error = message.includes("already exists")
+      // fetch rejects with a TypeError when the request never completed, with no usable message.
+      const message = uploadError instanceof TypeError
+        ? "The upload was interrupted. Check the connection and that the files are still available, then try again."
+        : uploadError instanceof Error ? uploadError.message : "Upload failed";
+      error = uploadError instanceof ApiError && uploadError.problemCode === PROBLEM_CODE.fileConflict
         ? `${message} Rename the incoming file or upload into a new folder.`
         : message;
     }
@@ -436,63 +445,28 @@
   function onFolderUploadPicked(input: HTMLInputElement): void {
     const target = folderUploadTarget;
     folderUploadTarget = null;
-    const files = input.files;
+    if (target) uploadFileList(input.files, target);
+    // Clearing the input also empties its FileList, so the files must be taken first.
     input.value = "";
-    if (target) uploadFileList(files, target);
-  }
-
-  async function collectDroppedFiles(dataTransfer: DataTransfer | null): Promise<FileUploadItem[]> {
-    if (!dataTransfer) return [];
-    const items = [...dataTransfer.items].filter((item) => item.kind === "file");
-    const collected = await Promise.all(items.map(async (item) => {
-      const entry = "webkitGetAsEntry" in item
-        ? (item as DataTransferItem & { webkitGetAsEntry: () => FileSystemEntry | null }).webkitGetAsEntry()
-        : null;
-      if (entry) return traverseEntry(entry, "");
-      const file = item.getAsFile();
-      return file ? [{ file, relativePath: file.name }] : [];
-    }));
-    const flattened = collected.flat();
-    return flattened.length
-      ? flattened
-      : Array.from(dataTransfer.files).map((file) => ({ file, relativePath: file.name }));
-  }
-
-  interface FileSystemEntry {
-    isFile: boolean;
-    isDirectory: boolean;
-    name: string;
-  }
-
-  interface FileSystemFileEntry extends FileSystemEntry {
-    file: (success: (file: File) => void, error?: (error: DOMException) => void) => void;
-  }
-
-  interface FileSystemDirectoryEntry extends FileSystemEntry {
-    createReader: () => {
-      readEntries: (success: (entries: FileSystemEntry[]) => void, error?: (error: DOMException) => void) => void;
-    };
-  }
-
-  async function traverseEntry(entry: FileSystemEntry, basePath: string): Promise<FileUploadItem[]> {
-    const relativePath = [basePath, entry.name].filter(Boolean).join("/");
-    if (entry.isFile) {
-      const file = await new Promise<File>((resolve, reject) => {
-        (entry as FileSystemFileEntry).file(resolve, reject);
-      });
-      return [{ file, relativePath }];
-    }
-    if (!entry.isDirectory) return [];
-    const reader = (entry as FileSystemDirectoryEntry).createReader();
-    const entries = await new Promise<FileSystemEntry[]>((resolve, reject) => {
-      reader.readEntries(resolve, reject);
-    });
-    const nested = await Promise.all(entries.map((child) => traverseEntry(child, relativePath)));
-    return nested.flat();
   }
 
   async function handleExternalDrop(dataTransfer: DataTransfer | null): Promise<void> {
-    await uploadItems(await collectDroppedFiles(dataTransfer));
+    // Reading a large folder takes time, so keep the folder that was selected at the drop.
+    const target = directoryTarget(selectedMeta);
+    error = null;
+    const { items, unreadablePaths } = await collectDroppedFiles(dataTransfer);
+    if (unreadablePaths.length > 0) {
+      const unreadable = unreadablePaths.length === 1
+        ? `“${unreadablePaths[0]}”`
+        : `${unreadablePaths.length.toLocaleString()} items, including “${unreadablePaths[0]}”,`;
+      error = `Nothing was uploaded because ${unreadable} could not be read. Check file permissions, then drop again.`;
+      return;
+    }
+    if (items.length === 0) {
+      error = "Nothing was uploaded because the drop contained no files.";
+      return;
+    }
+    await uploadItems(items, target);
   }
 
   $effect(() => {
@@ -559,9 +533,23 @@
 <main
   class:show-detail={mobileDetail}
   class:resizing
+  class:has-error={error !== null}
   class="files-page"
   style:--tree-width="{treeWidthPx}px"
 >
+  {#if error}
+    <div class="page-error">
+      <Alert.Root variant="destructive">
+        <Alert.Description class="[overflow-wrap:anywhere]">{error}</Alert.Description>
+        <Alert.Action>
+          <Button variant="ghost" size="icon-sm" type="button" aria-label="Dismiss error" onclick={() => (error = null)}>
+            <X class="h-3.5 w-3.5" />
+          </Button>
+        </Alert.Action>
+      </Alert.Root>
+    </div>
+  {/if}
+
   <FileTreePane
     paths={treePaths}
     {registry}
@@ -586,7 +574,6 @@
     {detail}
     isReadOnly={Boolean(selectedMeta?.isReadOnly)}
     loading={loadingDetail}
-    {error}
     mobile={mobileDetail}
     downloadBusy={downloadActivity !== null}
     onBack={() => (mobileDetail = false)}
@@ -655,6 +642,16 @@
     background: var(--color-bg);
     margin: -1.25rem;
     height: calc(100% + 2.5rem);
+  }
+
+  .files-page.has-error {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .page-error {
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 0.5rem 0.75rem;
   }
 
   .files-page :global(.detail-pane) {
