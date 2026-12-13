@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.IO.Compression;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Prismedia.Api.Endpoints;
 using Prismedia.Application.Files;
 using Prismedia.Application.Jobs;
 using Prismedia.Application.Jobs.Ports;
@@ -157,6 +160,43 @@ public sealed class FilesEndpointTests : IDisposable {
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<FileOperationResponse>();
         Assert.Equal(1, body?.ScansQueued);
+    }
+
+    [Fact]
+    public async Task UploadEndpointStoresMultipartFilesAtTheirRelativePaths() {
+        using var factory = CreateFactory();
+        using var client = factory.CreateAuthenticatedClient();
+        using var form = new MultipartFormDataContent {
+            { new StringContent(RootId.ToString()), "rootId" },
+            { new StringContent("Incoming"), "targetPath" },
+            { new StringContent("Season 1/episode.mkv"), "relativePaths" },
+            { new StringContent("episode"), "files", "episode.mkv" },
+        };
+
+        using var response = await client.PostAsync("/api/files/upload", form);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            "episode",
+            await File.ReadAllTextAsync(Path.Combine(_tempRoot.FullName, "Incoming", "Season 1", "episode.mkv")));
+    }
+
+    [Theory]
+    [InlineData("UploadFiles")]
+    [InlineData("UploadAcquisitionContent")]
+    public void MediaUploadEndpointsRaiseBothFrameworkSizeLimits(string endpointName) {
+        using var factory = CreateFactory();
+        _ = factory.Server;
+
+        var endpoint = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.Single(candidate =>
+            candidate.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == endpointName);
+
+        Assert.Equal(
+            UploadLimits.MultipartMediaBytes,
+            endpoint.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize);
+        Assert.Equal(
+            UploadLimits.MultipartMediaBytes,
+            endpoint.Metadata.GetMetadata<IFormOptionsMetadata>()?.MultipartBodyLengthLimit);
     }
 
     public void Dispose() {

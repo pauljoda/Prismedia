@@ -217,6 +217,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- The Files page accepts uploads larger than 30 MB. An upload that is interrupted no longer leaves a partial file that looks finished and blocks a retry, and files that finished before an upload stopped are still added to the library.
+
 - Scanning all libraries while one of them is already being scanned no longer adds the same book, comic, gallery, or audio twice or fails the scan. Library scans now wait for each other.
 
 - A file uploaded from an item's page is kept and imported even if the browser disconnects or the import cannot be queued right after the upload is accepted. Previously its files were deleted, so the import could not finish.

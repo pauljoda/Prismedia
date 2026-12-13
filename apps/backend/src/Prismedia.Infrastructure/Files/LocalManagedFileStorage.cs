@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Prismedia.Application.Files;
 using Prismedia.Contracts.Files;
 using Prismedia.Domain.Entities;
@@ -14,6 +15,11 @@ namespace Prismedia.Infrastructure.Files;
 public sealed class LocalManagedFileStorage(ILibraryFileMutationGuard mutations) : IManagedFileStorage {
     /// <summary>Longest a directory detail may spend walking the tree for file count/size stats.</summary>
     private static readonly TimeSpan DirectoryStatsBudget = TimeSpan.FromSeconds(2);
+
+    private const string TemporaryUploadPrefix = ".prismedia-upload-";
+    private const string TemporaryUploadExtension = ".part";
+    private static readonly TimeSpan AbandonedUploadAge = TimeSpan.FromDays(1);
+    private readonly ConcurrentDictionary<string, DateTime> _uploadFoldersCleared = new(FileSystemPathComparison.Comparer);
 
     /// <inheritdoc />
     public Task<IReadOnlyList<FileEntry>> ListChildrenAsync(
@@ -128,19 +134,41 @@ public sealed class LocalManagedFileStorage(ILibraryFileMutationGuard mutations)
         ResolvedFilePath path,
         Stream content,
         CancellationToken cancellationToken) {
-        await using var protection = await mutations.EnterAsync([path.AbsolutePath], cancellationToken);
-        EnsureNoSymlinkAncestor(path);
-        if (File.Exists(path.AbsolutePath) || Directory.Exists(path.AbsolutePath)) {
-            throw new FileConflictException($"A file or folder already exists at {path.RelativePath}.");
-        }
-
-        var parent = Path.GetDirectoryName(path.AbsolutePath);
-        if (!string.IsNullOrWhiteSpace(parent)) {
+        // The content lands in a hidden file beside the destination and takes its final name only when
+        // complete, so an interrupted write never leaves a partial file that blocks a retry. A slow copy must
+        // not hold the shared mutation lease, so it is taken to open the temporary file and again to publish.
+        FileStream output;
+        await using (await mutations.EnterAsync([path.AbsolutePath], cancellationToken)) {
+            EnsureNoSymlinkAncestor(path);
+            EnsureAvailable(path);
+            var parent = Path.GetDirectoryName(path.AbsolutePath)!;
             Directory.CreateDirectory(parent);
+            RemoveAbandonedUploads(parent);
+            output = new FileStream(
+                Path.Combine(parent, TemporaryUploadName(Guid.NewGuid())),
+                FileMode.CreateNew, FileAccess.Write, FileShare.None);
         }
 
-        await using var output = new FileStream(path.AbsolutePath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        await content.CopyToAsync(output, cancellationToken);
+        var temporary = output.Name;
+        try {
+            await using (output) {
+                await content.CopyToAsync(output, cancellationToken);
+                await output.FlushAsync(cancellationToken);
+                output.Flush(flushToDisk: true);
+            }
+
+            await using var protection = await mutations.EnterAsync([path.AbsolutePath], cancellationToken);
+            EnsureNoSymlinkAncestor(path);
+            EnsureAvailable(path);
+            try {
+                File.Move(temporary, path.AbsolutePath, overwrite: false);
+            } catch (IOException) when (File.Exists(path.AbsolutePath) || Directory.Exists(path.AbsolutePath)) {
+                throw Conflict(path);
+            }
+        } catch {
+            TryDelete(temporary);
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -190,6 +218,58 @@ public sealed class LocalManagedFileStorage(ILibraryFileMutationGuard mutations)
         }
 
         throw new FileOperationException(ApiProblemCodes.NotFound, "Path was not found.");
+    }
+
+    private static void EnsureAvailable(ResolvedFilePath path) {
+        if (File.Exists(path.AbsolutePath) || Directory.Exists(path.AbsolutePath)) {
+            throw Conflict(path);
+        }
+    }
+
+    private static FileConflictException Conflict(ResolvedFilePath path) =>
+        new($"A file or folder already exists at {path.RelativePath}.");
+
+    /// <summary>Removes a temporary file without hiding the failure that made it useless.</summary>
+    private static void TryDelete(string path) {
+        try {
+            File.Delete(path);
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            // A later cleanup of this folder clears it as abandoned.
+        }
+    }
+
+    private static string TemporaryUploadName(Guid id) =>
+        $"{TemporaryUploadPrefix}{id:N}{TemporaryUploadExtension}";
+
+    /// <summary>Whether a file name is exactly one this class generates, so no other file is ever cleared.</summary>
+    private static bool IsTemporaryUploadName(string name) =>
+        name.Length == TemporaryUploadName(Guid.Empty).Length &&
+        Guid.TryParseExact(name.AsSpan(TemporaryUploadPrefix.Length, 32), "N", out var id) &&
+        name.Equals(TemporaryUploadName(id), StringComparison.Ordinal);
+
+    /// <summary>
+    /// Clears temporary files left by a server that stopped in the middle of an upload. A folder is scanned at
+    /// most once per <see cref="AbandonedUploadAge"/>, so a large batch does not list its folder for every file,
+    /// and a failed cleanup never fails the upload.
+    /// </summary>
+    private void RemoveAbandonedUploads(string folder) {
+        var now = DateTime.UtcNow;
+        var oldest = now - AbandonedUploadAge;
+        if (_uploadFoldersCleared.TryGetValue(folder, out var cleared) && cleared > oldest) {
+            return;
+        }
+
+        _uploadFoldersCleared[folder] = now;
+        try {
+            foreach (var path in Directory.EnumerateFiles(
+                folder, $"{TemporaryUploadPrefix}*{TemporaryUploadExtension}")) {
+                if (IsTemporaryUploadName(Path.GetFileName(path)) && File.GetLastWriteTimeUtc(path) < oldest) {
+                    TryDelete(path);
+                }
+            }
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) {
+            // The next cleanup of this folder tries again.
+        }
     }
 
     private static IEnumerable<FileSystemInfo> SafeEnumerate(DirectoryInfo directory) {

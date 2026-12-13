@@ -445,6 +445,7 @@ public sealed partial class FilesServiceTests : IDisposable {
         public Task<JobRunSnapshot> EnqueueAsync(
             EnqueueJobRequest request,
             CancellationToken cancellationToken) {
+            cancellationToken.ThrowIfCancellationRequested();
             Enqueued.Add(request);
             return Task.FromResult(new JobRunSnapshot(
                 Guid.NewGuid(),

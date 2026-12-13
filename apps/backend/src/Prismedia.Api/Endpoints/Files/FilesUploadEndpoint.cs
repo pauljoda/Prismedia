@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Prismedia.Application.Files;
 using Prismedia.Contracts.Files;
 using Prismedia.Contracts.System;
@@ -28,19 +29,22 @@ internal static class FilesUploadEndpoint {
                         : file.FileName,
                     file.OpenReadStream())).ToArray();
 
-            var result = await FilesEndpoints.RunAsync(() =>
-                files.UploadAsync(
-                    new FileUploadRequest(rootId, targetPath, uploadItems),
-                    NsfwVisibility.ShouldHide(null, request.HttpContext),
-                    cancellationToken));
-            foreach (var item in uploadItems) {
-                await item.Content.DisposeAsync();
+            try {
+                return FilesEndpoints.ToResult(await FilesEndpoints.RunAsync(() =>
+                    files.UploadAsync(
+                        new FileUploadRequest(rootId, targetPath, uploadItems),
+                        NsfwVisibility.ShouldHide(null, request.HttpContext),
+                        cancellationToken)));
+            } finally {
+                foreach (var item in uploadItems) {
+                    await item.Content.DisposeAsync();
+                }
             }
-
-            return FilesEndpoints.ToResult(result);
         })
             .WithName("UploadFiles")
             .WithSummary("Uploads files into a watched-root folder.")
+            .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = UploadLimits.MultipartMediaBytes })
+            .WithMetadata(new RequestSizeLimitAttribute(UploadLimits.MultipartMediaBytes))
             .DisableAntiforgery()
             .Produces<FileOperationResponse>();
 

@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Mvc;
 namespace Prismedia.Api.Endpoints;
 
 public static class AcquisitionEndpoints {
-    private const long AcquisitionUploadLimitBytes = 250L * 1024 * 1024 * 1024;
     public static RouteGroupBuilder MapAcquisitionEndpoints(this IEndpointRouteBuilder routes) {
         routes.MapGet("/api/acquisitions/profiles", (
             HttpContext httpContext,
@@ -244,8 +243,8 @@ public static class AcquisitionEndpoints {
             })
             .WithName("UploadAcquisitionContent")
             .WithSummary("Uploads local content through the completed-acquisition import or replacement workflow; wrapped ZIP payloads are inspected and safely expanded.")
-            .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = AcquisitionUploadLimitBytes })
-            .WithMetadata(new RequestSizeLimitAttribute(AcquisitionUploadLimitBytes))
+            .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = UploadLimits.MultipartMediaBytes })
+            .WithMetadata(new RequestSizeLimitAttribute(UploadLimits.MultipartMediaBytes))
             .DisableAntiforgery()
             .Produces<AcquisitionDetail>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
