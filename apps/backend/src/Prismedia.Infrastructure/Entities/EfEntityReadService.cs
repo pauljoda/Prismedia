@@ -153,102 +153,19 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         bool includeTotalCount,
         ThumbnailProjectionMode projectionMode,
         CancellationToken cancellationToken) {
-        var kind = request.Kind;
-        var query = request.Query;
-        var cursor = request.Cursor;
         var hideNsfw = request.HideNsfw;
-        var limit = request.Limit;
-        var referencedBy = request.ReferencedBy;
-        var relationshipCode = request.RelationshipCode;
-        var sort = request.Sort;
         var sortDirection = request.SortDirection;
         var seed = request.Seed;
-        var favorite = request.Favorite;
-        var organized = request.Organized;
-        var ratingMin = request.RatingMin;
-        var ratingMax = request.RatingMax;
-        var unrated = request.Unrated;
-        var status = request.Status;
-        var bookType = request.BookType;
-        var bookFormat = request.BookFormat;
-        var nsfw = request.Nsfw;
-        var hasFile = request.HasFile;
-        var engaged = request.Engaged;
-        var orphaned = request.Orphaned;
-        var wanted = request.Wanted;
-        var acquisitionStatus = request.AcquisitionStatus;
-        var pageSize = Math.Clamp(limit ?? DefaultPageSize, 1, MaxPageSize);
-        var sortKey = sort ?? EntityListSort.Title;
+        var pageSize = Math.Clamp(request.Limit ?? DefaultPageSize, 1, MaxPageSize);
+        var sortKey = request.Sort ?? EntityListSort.Title;
         var activityShelfStatus = projectionMode == ThumbnailProjectionMode.Compact &&
             sortKey == EntityListSort.LastActive
-                ? ParseActivityShelfStatus(status)
+                ? ParseActivityShelfStatus(request.Status)
                 : null;
-        var kindCodes = ParseKindCodes(kind);
-        var normalizedRelationshipCode = string.IsNullOrWhiteSpace(relationshipCode)
-            ? null
-            : relationshipCode.Trim();
-        var allEntities = _db.Entities.AsNoTracking();
-        var entityQuery = allEntities;
-
-        if (kindCodes.Length > 0) {
-            entityQuery = entityQuery.Where(entity => kindCodes.Contains(entity.KindCode));
-            entityQuery = EntityCatalogQueryPolicy.Apply(
-                entityQuery,
-                allEntities,
-                EntityCatalogSurface.KindBrowse,
-                kindCodes);
-        } else {
-            entityQuery = EntityCatalogQueryPolicy.Apply(
-                entityQuery,
-                allEntities,
-                EntityCatalogSurface.Discovery);
-        }
-
-        entityQuery = ApplyCollectionVisibility(entityQuery);
-
-        // Some wanted kinds are acquisition placeholders rather than library entries. Their
-        // definitions keep them available to explicit wanted queries and parent-detail children
-        // while excluding them from ordinary browse/search results.
-        if (wanted is null) {
-            entityQuery = entityQuery.Where(entity =>
-                !DefaultWantedExcludedKindCodes.Contains(entity.KindCode) || !entity.IsWanted);
-        }
-
-        if (!string.IsNullOrWhiteSpace(query)) {
-            var normalized = query.Trim().ToLower();
-            entityQuery = entityQuery.Where(entity => entity.Title.ToLower().Contains(normalized));
-        }
-
-        if (referencedBy is { } targetEntityId) {
-            entityQuery = entityQuery.Where(entity =>
-                _db.EntityRelationshipLinks.Any(link =>
-                    link.TargetEntityId == targetEntityId &&
-                    link.EntityId == entity.Id &&
-                    (normalizedRelationshipCode == null || link.RelationshipCode == normalizedRelationshipCode)));
-        }
-
-        var enforceLibraryVisibility = await RequiresLibraryVisibilityAsync(cancellationToken);
-        if (enforceLibraryVisibility) {
-            var knownKindCode = kindCodes.Length == 1 ? kindCodes[0] : null;
-            entityQuery = ApplyEnabledLibraryVisibility(entityQuery, knownKindCode);
-        }
-        entityQuery = ApplyNsfwVisibility(entityQuery, hideNsfw == true);
-        entityQuery = ApplyListFilters(
-            entityQuery,
-            favorite,
-            organized,
-            ratingMin,
-            ratingMax,
-            unrated,
-            activityShelfStatus is null ? status : null,
-            bookType,
-            bookFormat,
-            nsfw,
-            engaged,
-            orphaned,
-            wanted);
-        entityQuery = await _acquisitionStatuses.ApplyFilterAsync(entityQuery, acquisitionStatus, cancellationToken);
-        entityQuery = await _sourceOwnershipFilter.ApplyFilterAsync(entityQuery, hasFile, cancellationToken);
+        // An activity shelf applies its status while ordering, not as a filter.
+        var (entityQuery, enforceLibraryVisibility) = await FilterEntitiesAsync(
+            activityShelfStatus is null ? request : request with { Status = null },
+            cancellationToken);
 
         // Snapshot the unbounded filtered total before applying the cursor; this is what
         // drives the client's page-of-pages and seek-to-end behaviour and must stay
@@ -257,7 +174,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             ? await entityQuery.CountAsync(cancellationToken)
             : (int?)null;
 
-        var offset = DecodeOffsetCursor(cursor);
+        var offset = DecodeOffsetCursor(request.Cursor);
         var descending = sortDirection == EntitySortDirection.Descending;
 
         EntityRow[] rows;
@@ -310,6 +227,88 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             projectionMode: projectionMode);
         var nextCursor = rows.Length > pageSize ? EncodeOffsetCursor(offset + pageSize) : null;
         return new EntityListPage(thumbnails, nextCursor, totalCount);
+    }
+
+    /// <summary>Entities matching a list request, and whether the viewer's library access limited them.</summary>
+    private sealed record FilteredEntities(IQueryable<EntityRow> Query, bool EnforceLibraryVisibility);
+
+    /// <summary>
+    /// Applies everything in a list request that decides which Entities match: kind, visibility, search, and
+    /// filters. Ordering and paging stay with the caller.
+    /// </summary>
+    private async Task<FilteredEntities> FilterEntitiesAsync(
+        EntityListQuery request,
+        CancellationToken cancellationToken) {
+        var kindCodes = ParseKindCodes(request.Kind);
+        var normalizedRelationshipCode = string.IsNullOrWhiteSpace(request.RelationshipCode)
+            ? null
+            : request.RelationshipCode.Trim();
+        var allEntities = _db.Entities.AsNoTracking();
+        var entityQuery = allEntities;
+
+        if (kindCodes.Length > 0) {
+            entityQuery = entityQuery.Where(entity => kindCodes.Contains(entity.KindCode));
+            entityQuery = EntityCatalogQueryPolicy.Apply(
+                entityQuery,
+                allEntities,
+                EntityCatalogSurface.KindBrowse,
+                kindCodes);
+        } else {
+            entityQuery = EntityCatalogQueryPolicy.Apply(
+                entityQuery,
+                allEntities,
+                EntityCatalogSurface.Discovery);
+        }
+
+        entityQuery = ApplyCollectionVisibility(entityQuery);
+
+        // Some wanted kinds are acquisition placeholders rather than library entries. Their
+        // definitions keep them available to explicit wanted queries and parent-detail children
+        // while excluding them from ordinary browse/search results.
+        if (request.Wanted is null) {
+            entityQuery = entityQuery.Where(entity =>
+                !DefaultWantedExcludedKindCodes.Contains(entity.KindCode) || !entity.IsWanted);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Query)) {
+            var normalized = request.Query.Trim().ToLower();
+            entityQuery = entityQuery.Where(entity => entity.Title.ToLower().Contains(normalized));
+        }
+
+        if (request.ReferencedBy is { } targetEntityId) {
+            entityQuery = entityQuery.Where(entity =>
+                _db.EntityRelationshipLinks.Any(link =>
+                    link.TargetEntityId == targetEntityId &&
+                    link.EntityId == entity.Id &&
+                    (normalizedRelationshipCode == null || link.RelationshipCode == normalizedRelationshipCode)));
+        }
+
+        var enforceLibraryVisibility = await RequiresLibraryVisibilityAsync(cancellationToken);
+        if (enforceLibraryVisibility) {
+            var knownKindCode = kindCodes.Length == 1 ? kindCodes[0] : null;
+            entityQuery = ApplyEnabledLibraryVisibility(entityQuery, knownKindCode);
+        }
+        entityQuery = ApplyNsfwVisibility(entityQuery, request.HideNsfw == true);
+        entityQuery = ApplyListFilters(
+            entityQuery,
+            request.Favorite,
+            request.Organized,
+            request.RatingMin,
+            request.RatingMax,
+            request.Unrated,
+            request.Status,
+            request.BookType,
+            request.BookFormat,
+            request.Nsfw,
+            request.Engaged,
+            request.Orphaned,
+            request.Wanted);
+        entityQuery = await _acquisitionStatuses.ApplyFilterAsync(
+            entityQuery,
+            request.AcquisitionStatus,
+            cancellationToken);
+        entityQuery = await _sourceOwnershipFilter.ApplyFilterAsync(entityQuery, request.HasFile, cancellationToken);
+        return new FilteredEntities(entityQuery, enforceLibraryVisibility);
     }
 
     private sealed record EntityListPage(

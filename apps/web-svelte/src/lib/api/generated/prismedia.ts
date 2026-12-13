@@ -146,6 +146,7 @@ import type {
   GetOpdsTagBooksParams,
   GetOpdsTagsParams,
   GetOrganizePlanParams,
+  GetPhotoTimelineParams,
   GetPluginIconParams,
   GetSettingValuesParams,
   GetUpdateCheckParams,
@@ -209,6 +210,8 @@ import type {
   ListPeopleParams,
   ListPhotoBackupFoldersParams,
   ListPhotoBackupLibrariesParams,
+  ListPhotoDayCoversParams,
+  ListPhotosParams,
   ListReleaseCalendarParams,
   ListRequestActivityParams,
   ListStudiosParams,
@@ -261,6 +264,9 @@ import type {
   PhotoBackupLibrariesResponse,
   PhotoBackupMatchRequest,
   PhotoBackupMatchResponse,
+  PhotoDayCoversResponse,
+  PhotoPageResponse,
+  PhotoTimelineResponse,
   PluginAuthUpdateRequest,
   PluginProvider,
   PrepareFileArchiveParams,
@@ -4431,6 +4437,142 @@ export const getImagePatch = async (id: string,
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       entityMetadataUpdateRequest,)
+  }
+);}
+
+
+
+export type getPhotoTimelineResponse200 = {
+  data: PhotoTimelineResponse
+  status: 200
+}
+
+export type getPhotoTimelineResponseSuccess = (getPhotoTimelineResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getPhotoTimelineResponse = (getPhotoTimelineResponseSuccess)
+
+export const getGetPhotoTimelineUrl = (params?: GetPhotoTimelineParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/timeline?${stringifiedParams}` : `/api/photos/timeline`
+}
+
+/**
+ * @summary Gets the days that have photos, newest first, with the shape of each photo.
+ */
+export const getPhotoTimeline = async (params?: GetPhotoTimelineParams, options?: RequestInit): Promise<getPhotoTimelineResponse> => {
+
+  return orvalFetch<getPhotoTimelineResponse>(getGetPhotoTimelineUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPhotosResponse200 = {
+  data: PhotoPageResponse
+  status: 200
+}
+
+export type listPhotosResponseSuccess = (listPhotosResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listPhotosResponse = (listPhotosResponseSuccess)
+
+export const getListPhotosUrl = (params?: ListPhotosParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos?${stringifiedParams}` : `/api/photos`
+}
+
+/**
+ * @summary Lists photos by their position in the timeline.
+ */
+export const listPhotos = async (params?: ListPhotosParams, options?: RequestInit): Promise<listPhotosResponse> => {
+
+  return orvalFetch<listPhotosResponse>(getListPhotosUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPhotoDayCoversResponse200 = {
+  data: PhotoDayCoversResponse
+  status: 200
+}
+
+export type listPhotoDayCoversResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type listPhotoDayCoversResponseSuccess = (listPhotoDayCoversResponse200) & {
+  headers: Headers;
+};
+export type listPhotoDayCoversResponseError = (listPhotoDayCoversResponse400) & {
+  headers: Headers;
+};
+
+export type listPhotoDayCoversResponse = (listPhotoDayCoversResponseSuccess | listPhotoDayCoversResponseError)
+
+export const getListPhotoDayCoversUrl = (params: ListPhotoDayCoversParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/covers?${stringifiedParams}` : `/api/photos/covers`
+}
+
+/**
+ * @summary Picks one photo to represent each requested day.
+ */
+export const listPhotoDayCovers = async (params: ListPhotoDayCoversParams, options?: RequestInit): Promise<listPhotoDayCoversResponse> => {
+
+  return orvalFetch<listPhotoDayCoversResponse>(getListPhotoDayCoversUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
