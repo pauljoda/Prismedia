@@ -59,7 +59,7 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
         var trip = new PhotoQuery { TakenFrom = new DateOnly(2025, 5, 12), TakenTo = new DateOnly(2025, 5, 14) };
 
         var overview = await map.GetOverviewAsync(trip, CancellationToken.None);
-        Assert.Equal((10, 2, 14), (overview.PlacedCount, overview.UnplacedCount, overview.Days.Count));
+        Assert.Equal((10, 1, 14), (overview.PlacedCount, overview.UnplacedCount, overview.Days.Count));
 
         var markers = (await map.GetPlacesAsync(trip, 8, GeoArea.World, CancellationToken.None)).Places;
         Assert.Equal(["Wanaka", "Oamaru"], markers.Select(place => place.Name));

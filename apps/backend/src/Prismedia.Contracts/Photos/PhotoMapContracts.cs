@@ -6,7 +6,7 @@ namespace Prismedia.Contracts.Photos;
 /// <summary>What the photo map holds, before any of it is drawn.</summary>
 /// <param name="Area">Smallest area around the matching photos, or null when none has a place.</param>
 /// <param name="PlacedCount">Matching photos that have a place.</param>
-/// <param name="UnplacedCount">Matching photos that have none.</param>
+/// <param name="UnplacedCount">Matching photos that have none, other than screenshots.</param>
 /// <param name="Days">
 /// Days that have photos with a place, oldest first. They ignore the dates asked for, so that other dates can be chosen.
 /// </param>

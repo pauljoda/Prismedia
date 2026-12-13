@@ -21,7 +21,7 @@ public sealed class PhotoMapService(IPhotoSpotReader photos, IPlaceDirectory pla
         return new PhotoMapOverview(
             located.Length == 0 ? null : ToArea(GeoArea.Around(located.Select(Coordinates))),
             located.Length,
-            matching.Length - located.Length,
+            matching.Count(photo => photo is { Location: null, IsScreenshot: false }),
             all.Where(photo => photo.Location is not null && photo.TakenAt is not null)
                 .CountBy(photo => DateOnly.FromDateTime(photo.TakenAt!.Value))
                 .Select(day => new PhotoMapDay(day.Key, day.Value))

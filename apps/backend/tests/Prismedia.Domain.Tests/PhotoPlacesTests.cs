@@ -78,11 +78,13 @@ public sealed class PhotoPlacesTests {
         var wanaka = new PlaceName("Wanaka", "Otago", "New Zealand");
         var queenstown = new PlaceName("Queenstown", "Otago", "New Zealand");
         var tekapo = new PlaceName(null, "Canterbury", "New Zealand");
+        var nelson = new PlaceName("Nelson", "Nelson", "New Zealand");
         var paris = new PlaceName("Paris", "Île-de-France", "France");
 
         Assert.Equal("Wanaka", PlaceName.Covering([(wanaka, 9), (queenstown, 1)]));
         Assert.Equal("Otago", PlaceName.Covering([(wanaka, 6), (queenstown, 4)]));
-        Assert.Equal("New Zealand", PlaceName.Covering([(wanaka, 5), (tekapo, 5)]));
+        Assert.Equal("Otago and Canterbury", PlaceName.Covering([(wanaka, 5), (tekapo, 5)]));
+        Assert.Equal("New Zealand", PlaceName.Covering([(wanaka, 4), (tekapo, 3), (nelson, 3)]));
         Assert.Equal("France and New Zealand", PlaceName.Covering([(wanaka, 5), (paris, 5)]));
         Assert.Null(PlaceName.Covering([]));
 
