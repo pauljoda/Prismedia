@@ -129,11 +129,12 @@ describe("reviewed request route", () => {
     mocks.reviewManagerTitle.mockResolvedValue({ connectionRevision: 7, review });
     setRoute(REQUEST_MEDIA_KIND.movie, review.externalIdentity.value, `connection=manager&namespace=${EXTERNAL_ID_PROVIDER.tmdb}`);
     render(Page);
+    // Let the debounced review run before querying the entire accessibility tree.
+    await waitFor(() => expect(mocks.fetchReviewedManagedRequest).toHaveBeenCalledWith("manager", expect.objectContaining({
+      managerDiscoveryRevision: 7, request: expect.objectContaining({ proposalRevision: review.revision }),
+    })), { timeout: 3_000 });
     await waitFor(() => expect(screen.getByRole("button", { name: "Request" })).toBeEnabled());
     expect(mocks.reviewManagerTitle).toHaveBeenCalledWith("manager", { entityKind: ENTITY_KIND.movie, externalIdentity: review.externalIdentity });
-    expect(mocks.fetchReviewedManagedRequest).toHaveBeenCalledWith("manager", expect.objectContaining({
-      managerDiscoveryRevision: 7, request: expect.objectContaining({ proposalRevision: review.revision }),
-    }));
     expect(mocks.saveReviewedManagedRequest).not.toHaveBeenCalled();
     expect(mocks.prepareManagerTitle).not.toHaveBeenCalled();
     expect(screen.getByRole("checkbox", { name: "Accept Title" })).toBeInTheDocument();

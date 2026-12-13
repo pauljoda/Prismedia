@@ -15,7 +15,8 @@ function componentFiles(directory: string): string[] {
 }
 
 describe("shared UI foundation ownership", () => {
-  it("composes production controls from the UI package, retaining native file pickers", () => {
+  // This check parses every production component, including on cold CI workers.
+  it("composes production controls from the UI package, retaining native file pickers", { timeout: 15_000 }, () => {
     const violations: string[] = [];
     for (const path of componentFiles(sourceRoot)) {
       const source = readFileSync(path, "utf8");
