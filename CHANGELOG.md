@@ -235,6 +235,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Stopping or updating the Docker container now shuts its database down cleanly, instead of leaving it to crash recovery at the next start. A copy of `/data` made while the container is stopped is now clean too.
+
 - Collection rules work again for Rating, and for Added Date on servers whose time zone is not UTC. Both stopped a dynamic collection from previewing, saving, or refreshing.
 
 - Opening a link to a library in Files now selects it as soon as the folder list loads.
