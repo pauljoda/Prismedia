@@ -5,8 +5,10 @@ using Prismedia.Application.Jobs.Handlers.Probe;
 using Prismedia.Application.Jobs.Handlers.Scan;
 using Prismedia.Application.Jobs.Ports;
 using Prismedia.Application.Jobs.Scanning;
+using Prismedia.Application.Photos;
 using Prismedia.Contracts.Entities;
 using Prismedia.Domain.Entities;
+using Prismedia.Domain.Media;
 using Prismedia.Infrastructure.Entities;
 using Prismedia.Infrastructure.Entities.Mappers;
 using Prismedia.Infrastructure.Entities.Thumbnails;
@@ -108,6 +110,35 @@ public sealed class PhotoMetadataPostgresTests : IAsyncLifetime {
         Assert.Null(damaged.Capabilities.OfType<TechnicalCapability>().SingleOrDefault()?.Width);
     }
 
+    [Fact]
+    public async Task TakingBackAnEnteredDateAndPlaceRestoresTheOnesInTheFileAtOnce() {
+        await ScanAsync();
+        await SweepAsync();
+        Guid[] photo = [(await DocumentAsync("c-middle")).Id];
+
+        await EditAsync(async editor => {
+            await editor.SetTakenAtAsync(photo, new DateTime(1998, 8, 2, 15, 30, 0), CancellationToken.None);
+            await editor.SetLocationAsync(photo, new PhotoLocation(51.4552, -2.5967, null), false, CancellationToken.None);
+        });
+        var entered = Assert.Single((await DocumentAsync("c-middle")).Capabilities.OfType<PhotoMetadataCapability>());
+        Assert.Equal((new DateTime(1998, 8, 2, 15, 30, 0), 51.4552), (entered.TakenAt, entered.Latitude));
+
+        await EditAsync(async editor => {
+            await editor.SetTakenAtAsync(photo, null, CancellationToken.None);
+            await editor.SetLocationAsync(photo, null, false, CancellationToken.None);
+        });
+        var restored = Assert.Single((await DocumentAsync("c-middle")).Capabilities.OfType<PhotoMetadataCapability>());
+        Assert.Equal(
+            (new DateTime(2021, 3, 3, 12, 0, 0), PhotoDateSource.Embedded, -33.85, 151.2),
+            (restored.TakenAt, restored.DateSource, restored.Latitude, restored.Longitude));
+    }
+
+    private async Task EditAsync(Func<PhotoDetailEditor, Task> change) {
+        await using var db = _database.CreateContext();
+        var persistence = new LibraryScanPersistenceService(db);
+        await change(new PhotoDetailEditor(new EfPhotoReviewStore(db), persistence, Recorder(persistence)));
+    }
+
     private static byte[] Photo(string taken, Tag[]? location = null) =>
         Jpeg(40, 30, main: [Text(0x010F, "Camera")], exposure: [Text(0x9003, taken)], location: location);
 
@@ -128,6 +159,9 @@ public sealed class PhotoMetadataPostgresTests : IAsyncLifetime {
         return queue.Enqueued;
     }
 
+    private static PhotoMetadataRecorder Recorder(LibraryScanPersistenceService persistence) => new(
+        NullLogger<PhotoMetadataRecorder>.Instance, new PhotoMetadataReader(), new NoMediaProbe(), persistence);
+
     private async Task SweepAsync() {
         await using var db = _database.CreateContext();
         var persistence = new LibraryScanPersistenceService(db);
@@ -135,7 +169,7 @@ public sealed class PhotoMetadataPostgresTests : IAsyncLifetime {
             NullLogger<PhotoMetadataSweepJobHandler>.Instance,
             persistence,
             persistence,
-            new PhotoMetadataRecorder(new PhotoMetadataReader(), new NoMediaProbe(), persistence))
+            Recorder(persistence))
             .HandleAsync(Job(JobType.PhotoMetadataSweep, new MergedImportTestSupport.RecordingJobQueue()), CancellationToken.None);
     }
 

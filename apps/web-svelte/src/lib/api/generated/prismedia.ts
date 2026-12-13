@@ -83,6 +83,7 @@ import type {
   DeleteConnectionParams,
   DeleteEntityParams,
   DeleteFileParams,
+  DescribePhotoSelectionParams,
   DiscoveryPageResponse,
   DownloadClientSaveRequest,
   DownloadClientSummary,
@@ -278,6 +279,7 @@ import type {
   PhotoBackupLibrariesResponse,
   PhotoBackupMatchRequest,
   PhotoBackupMatchResponse,
+  PhotoDateShiftRequest,
   PhotoDateUpdateRequest,
   PhotoDayCoversResponse,
   PhotoGroupsResponse,
@@ -286,9 +288,12 @@ import type {
   PhotoPageResponse,
   PhotoPlaceSuggestion,
   PhotoPlaceUpdateRequest,
+  PhotoRatingUpdateRequest,
   PhotoReviewListRequest,
   PhotoReviewListsResponse,
   PhotoReviewRequest,
+  PhotoSelectionRequest,
+  PhotoSelectionSummary,
   PhotoTagsResponse,
   PhotoTagsSelectionRequest,
   PhotoTagsUpdateRequest,
@@ -4939,6 +4944,50 @@ export const listSelectedPhotoTags = async (photoTagsSelectionRequest: PhotoTags
 
 
 
+export type ratePhotosResponse200 = {
+  data: PhotosUpdatedResponse
+  status: 200
+}
+
+export type ratePhotosResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type ratePhotosResponseSuccess = (ratePhotosResponse200) & {
+  headers: Headers;
+};
+export type ratePhotosResponseError = (ratePhotosResponse400) & {
+  headers: Headers;
+};
+
+export type ratePhotosResponse = (ratePhotosResponseSuccess | ratePhotosResponseError)
+
+export const getRatePhotosUrl = () => {
+
+
+
+
+  return `/api/photos/rating`
+}
+
+/**
+ * @summary Gives several photos the same rating from the current user.
+ */
+export const ratePhotos = async (photoRatingUpdateRequest: PhotoRatingUpdateRequest, options?: RequestInit): Promise<ratePhotosResponse> => {
+
+  return orvalFetch<ratePhotosResponse>(getRatePhotosUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoRatingUpdateRequest,)
+  }
+);}
+
+
+
 export type getPhotoMapResponse200 = {
   data: PhotoMapOverview
   status: 200
@@ -5446,6 +5495,107 @@ export const organizeNewPhotos = async (photoReviewRequest: PhotoReviewRequest,
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       photoReviewRequest,)
+  }
+);}
+
+
+
+export type describePhotoSelectionResponse200 = {
+  data: PhotoSelectionSummary
+  status: 200
+}
+
+export type describePhotoSelectionResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type describePhotoSelectionResponseSuccess = (describePhotoSelectionResponse200) & {
+  headers: Headers;
+};
+export type describePhotoSelectionResponseError = (describePhotoSelectionResponse400) & {
+  headers: Headers;
+};
+
+export type describePhotoSelectionResponse = (describePhotoSelectionResponseSuccess | describePhotoSelectionResponseError)
+
+export const getDescribePhotoSelectionUrl = (params?: DescribePhotoSelectionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/review/selection?${stringifiedParams}` : `/api/photos/review/selection`
+}
+
+/**
+ * @summary Describes the dates and places of photos picked to be changed together.
+ */
+export const describePhotoSelection = async (photoSelectionRequest: PhotoSelectionRequest,
+    params?: DescribePhotoSelectionParams, options?: RequestInit): Promise<describePhotoSelectionResponse> => {
+
+  return orvalFetch<describePhotoSelectionResponse>(getDescribePhotoSelectionUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoSelectionRequest,)
+  }
+);}
+
+
+
+export type shiftPhotoDatesResponse200 = {
+  data: PhotosUpdatedResponse
+  status: 200
+}
+
+export type shiftPhotoDatesResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type shiftPhotoDatesResponse409 = {
+  data: ApiProblem
+  status: 409
+}
+
+export type shiftPhotoDatesResponseSuccess = (shiftPhotoDatesResponse200) & {
+  headers: Headers;
+};
+export type shiftPhotoDatesResponseError = (shiftPhotoDatesResponse400 | shiftPhotoDatesResponse409) & {
+  headers: Headers;
+};
+
+export type shiftPhotoDatesResponse = (shiftPhotoDatesResponseSuccess | shiftPhotoDatesResponseError)
+
+export const getShiftPhotoDatesUrl = () => {
+
+
+
+
+  return `/api/photos/review/date/shift`
+}
+
+/**
+ * @summary Moves the dates of photos by the same amount, without changing their files.
+ */
+export const shiftPhotoDates = async (photoDateShiftRequest: PhotoDateShiftRequest, options?: RequestInit): Promise<shiftPhotoDatesResponse> => {
+
+  return orvalFetch<shiftPhotoDatesResponse>(getShiftPhotoDatesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoDateShiftRequest,)
   }
 );}
 

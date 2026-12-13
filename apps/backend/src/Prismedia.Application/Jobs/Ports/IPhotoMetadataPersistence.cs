@@ -4,7 +4,7 @@ namespace Prismedia.Application.Jobs.Ports;
 public interface IPhotoMetadataPersistence {
     /// <summary>
     /// Replaces everything stored from an image's file with a new reading, so values the file no longer
-    /// holds disappear. A capture date that a person entered stays.
+    /// holds disappear. A date or place that a person entered stays.
     /// </summary>
     /// <param name="imageId">Image that owns the file.</param>
     /// <param name="reading">Result of reading the file.</param>
@@ -22,6 +22,9 @@ public interface IPhotoMetadataPersistence {
     /// <param name="limit">Largest number of images to return.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     Task<IReadOnlyList<UnreadPhoto>> ListUnreadPhotosAsync(Guid? afterId, int limit, CancellationToken cancellationToken);
+
+    /// <summary>Lists which of the given images are unread.</summary>
+    Task<IReadOnlyList<UnreadPhoto>> ListUnreadPhotosAsync(IReadOnlyCollection<Guid> imageIds, CancellationToken cancellationToken);
 
     /// <summary>Marks the images behind changed files as unread while keeping their values until then.</summary>
     Task MarkPhotosUnreadAsync(IReadOnlyCollection<string> sourcePaths, CancellationToken cancellationToken);

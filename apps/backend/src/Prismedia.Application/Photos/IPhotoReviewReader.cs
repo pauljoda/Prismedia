@@ -58,10 +58,30 @@ public interface IPhotoReviewStore {
     /// <returns>Number of photos that changed.</returns>
     Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime? takenAt, CancellationToken cancellationToken);
 
+    /// <summary>Moves the dates of photos by the same amount. Photos without a date are left alone.</summary>
+    /// <param name="photoIds">Photos to change.</param>
+    /// <param name="firstTakenAt">
+    /// Date of the earliest of these photos as the caller knows it. Nothing changes when it is another one by
+    /// now, so sending the same shift twice never moves photos twice.
+    /// </param>
+    /// <param name="shift">How far to move the dates.</param>
+    /// <param name="cancellationToken">Cancels the change.</param>
+    /// <returns>Number of photos that changed, or null when the dates are no longer what the caller knows.</returns>
+    Task<int?> ShiftTakenAtAsync(
+        IReadOnlyCollection<Guid> photoIds,
+        DateTime firstTakenAt,
+        TimeSpan shift,
+        CancellationToken cancellationToken);
+
     /// <summary>Sets where photos were taken. The place stays when their files are read again.</summary>
     /// <param name="photoIds">Photos to change.</param>
     /// <param name="location">Where the photos were taken; null has the files read again for their own place.</param>
+    /// <param name="onlyMissing">Whether photos that already have a place keep it.</param>
     /// <param name="cancellationToken">Cancels the change.</param>
     /// <returns>Number of photos that changed.</returns>
-    Task<int> SetLocationAsync(IReadOnlyCollection<Guid> photoIds, PhotoLocation? location, CancellationToken cancellationToken);
+    Task<int> SetLocationAsync(
+        IReadOnlyCollection<Guid> photoIds,
+        PhotoLocation? location,
+        bool onlyMissing,
+        CancellationToken cancellationToken);
 }

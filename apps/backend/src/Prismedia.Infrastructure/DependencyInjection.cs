@@ -389,6 +389,7 @@ public static class DependencyInjection {
         services.AddScoped<IPhotoAlbumReader>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IPhotoReviewReader>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IPhotoReviewStore, EfPhotoReviewStore>();
+        services.AddScoped<IPhotoRatingStore, EfPhotoRatingStore>();
         services.AddScoped<IPhotoSpotReader>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IPhotoTripDismissals, EfPhotoTripDismissals>();
         services.AddSingleton<IPlaceDirectory, PlaceDirectory>();

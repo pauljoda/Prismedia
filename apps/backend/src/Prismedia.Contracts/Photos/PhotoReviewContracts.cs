@@ -67,6 +67,39 @@ public sealed record PhotosComparedRequest(IReadOnlyList<Guid> PhotoIds, bool Co
 /// <param name="TakenAt">Local time where the photos were taken; null goes back to what their files say.</param>
 public sealed record PhotoDateUpdateRequest(IReadOnlyList<Guid> PhotoIds, DateTime? TakenAt);
 
+/// <summary>Moves the dates of photos by the same amount. Photos without a date are left alone.</summary>
+/// <param name="PhotoIds">Photos to change, all in one request so that they can only move together.</param>
+/// <param name="FirstTakenAt">Date of the earliest of these photos, which has to be current.</param>
+/// <param name="Minutes">How far to move the dates; negative for earlier.</param>
+public sealed record PhotoDateShiftRequest(IReadOnlyList<Guid> PhotoIds, DateTime FirstTakenAt, int Minutes);
+
+/// <summary>Asks what photos picked to be changed together have in common.</summary>
+/// <param name="PhotoIds">Photos to look at.</param>
+/// <param name="ShiftMinutes">How far their dates are about to be moved.</param>
+public sealed record PhotoSelectionRequest(IReadOnlyList<Guid> PhotoIds, int ShiftMinutes);
+
+/// <summary>The dates and places of photos picked to be changed together.</summary>
+/// <param name="Count">Number of photos.</param>
+/// <param name="DatedCount">Number of photos with a date.</param>
+/// <param name="FirstTakenAt">Local time of the earliest photo, or null when none has a date.</param>
+/// <param name="EnteredDateCount">Number of photos whose date a person entered.</param>
+/// <param name="PlacedCount">Number of photos with a place.</param>
+/// <param name="EnteredPlaceCount">Number of photos whose place a person entered.</param>
+/// <param name="Suggestion">Where the photos without a place were probably taken, at their moved dates.</param>
+public sealed record PhotoSelectionSummary(
+    int Count,
+    int DatedCount,
+    DateTime? FirstTakenAt,
+    int EnteredDateCount,
+    int PlacedCount,
+    int EnteredPlaceCount,
+    PhotoPlaceSuggestion Suggestion);
+
+/// <summary>Gives photos the same rating from the current user.</summary>
+/// <param name="PhotoIds">Photos to rate.</param>
+/// <param name="Value">Rating from 1 to 5, or null to take the ratings back.</param>
+public sealed record PhotoRatingUpdateRequest(IReadOnlyList<Guid> PhotoIds, int? Value);
+
 /// <summary>Result of changing several photos.</summary>
 /// <param name="UpdatedCount">Number of photos that changed.</param>
 public sealed record PhotosUpdatedResponse(int UpdatedCount);

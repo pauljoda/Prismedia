@@ -17,4 +17,5 @@ export interface PhotoPlaceUpdateRequest {
      * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
      */
   longitude: number | string | null;
+  onlyMissing?: boolean;
 }

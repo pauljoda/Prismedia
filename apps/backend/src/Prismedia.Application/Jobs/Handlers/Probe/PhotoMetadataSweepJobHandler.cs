@@ -32,7 +32,7 @@ public sealed class PhotoMetadataSweepJobHandler(
         Guid? last = null;
         while (await persistence.ListUnreadPhotosAsync(last, PageSize, cancellationToken) is { Count: > 0 } page) {
             foreach (var photo in page) {
-                if (await TryRecordAsync(photo, cancellationToken)) read++;
+                if (await recorder.TryRecordAsync(photo, cancellationToken)) read++;
             }
 
             last = page[^1].Id;
@@ -43,17 +43,5 @@ public sealed class PhotoMetadataSweepJobHandler(
 
         logger.LogInformation("PhotoMetadataSweep: read {Read} of {Visited} photos", read, visited);
         await context.ReportProgressAsync(100, $"Read {read} photos", cancellationToken);
-    }
-
-    private async Task<bool> TryRecordAsync(UnreadPhoto photo, CancellationToken cancellationToken) {
-        if (!File.Exists(photo.SourcePath)) return false;
-        try {
-            await recorder.RecordAsync(photo.Id, photo.SourcePath, cancellationToken);
-            return true;
-        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
-            // The photo stays unread, so the next sweep tries it again.
-            logger.LogWarning(exception, "PhotoMetadataSweep: could not read the file of image {ImageId}", photo.Id);
-            return false;
-        }
     }
 }

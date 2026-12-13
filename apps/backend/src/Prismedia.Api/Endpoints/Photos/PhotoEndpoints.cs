@@ -15,6 +15,9 @@ public static class PhotoEndpoints {
     /// <summary>Two full calendar months, which is as many covers as a client shows at once.</summary>
     private const int MaximumCoverDays = 62;
 
+    /// <summary>Most photos one request may rate.</summary>
+    private const int MaximumRatedPhotos = 1000;
+
     /// <summary>Maps the photo timeline routes.</summary>
     public static RouteGroupBuilder MapPhotoEndpoints(this IEndpointRouteBuilder routes) {
         var group = routes.MapGroup("/api/photos").WithTags("Photos");
@@ -127,6 +130,21 @@ public static class PhotoEndpoints {
             .WithName("UpdatePhotoTags")
             .WithSummary("Adds tags to, and removes them from, several photos at once.")
             .Produces<PhotoTagsUpdateResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        group.MapPost("/rating", async (
+            PhotoRatingUpdateRequest request,
+            IPhotoRatingStore ratings,
+            CancellationToken cancellationToken) =>
+            request.PhotoIds is { Count: > 0 and <= MaximumRatedPhotos } && request.Value is null or (>= 1 and <= 5)
+                ? Results.Ok(new PhotosUpdatedResponse(
+                    await ratings.SetAsync(request.PhotoIds, request.Value, cancellationToken)))
+                : Results.BadRequest(new ApiProblem(
+                    ApiProblemCodes.RequestInvalid,
+                    $"List between 1 and {MaximumRatedPhotos} photos, and a rating from 1 to 5 or none.")))
+            .WithName("RatePhotos")
+            .WithSummary("Gives several photos the same rating from the current user.")
+            .Produces<PhotosUpdatedResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 
         return group.MapPhotoMapEndpoints().MapPhotoReviewEndpoints();

@@ -69,6 +69,15 @@ public sealed partial class LibraryScanPersistenceService {
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<UnreadPhoto>> ListUnreadPhotosAsync(
+        IReadOnlyCollection<Guid> imageIds,
+        CancellationToken cancellationToken) =>
+        await UnreadPhotos()
+            .Where(file => imageIds.Contains(file.EntityId))
+            .Select(file => new UnreadPhoto(file.EntityId, file.Path))
+            .ToArrayAsync(cancellationToken);
+
+    /// <inheritdoc />
     public async Task MarkPhotosUnreadAsync(IReadOnlyCollection<string> sourcePaths, CancellationToken cancellationToken) {
         var imageIds = await GetSourceEntityIdsForPathsAsync(sourcePaths, cancellationToken);
         if (imageIds.Length == 0) return;

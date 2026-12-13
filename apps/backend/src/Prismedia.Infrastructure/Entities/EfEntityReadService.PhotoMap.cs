@@ -27,6 +27,7 @@ public sealed partial class EfEntityReadService : IPhotoSpotReader {
                     detail.DateSource,
                     detail.Latitude,
                     detail.Longitude,
+                    IsPlaceManual = detail != null && detail.IsPlaceManual,
                     IsScreenshot = detail != null && detail.IsScreenshot,
                     IsFavorite = state != null && state.IsFavorite,
                     Rating = state == null ? 0 : state.RatingValue ?? 0
@@ -42,7 +43,9 @@ public sealed partial class EfEntityReadService : IPhotoSpotReader {
                     : null,
                 row.IsScreenshot,
                 row.IsFavorite,
-                row.Rating))
+                row.Rating,
+                row.DateSource is PhotoDateSource.Manual,
+                row.IsPlaceManual))
             .ToArray();
     }
 

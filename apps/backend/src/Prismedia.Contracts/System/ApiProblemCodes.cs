@@ -224,6 +224,9 @@ public static class ApiProblemCodes {
     /// <summary>Problem code <c>plugin_update_not_found</c>.</summary>
     public const string PluginUpdateNotFound = "plugin_update_not_found";
 
+    /// <summary>The dates of photos are no longer the ones a shift was worked out from.</summary>
+    public const string PhotoDatesChanged = "photo_dates_changed";
+
     /// <summary>A plugin still owns connected work or library authority and cannot be changed yet.</summary>
     public const string PluginInUse = "plugin_in_use";
 

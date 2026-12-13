@@ -45,6 +45,7 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
         for (var shot = 0; shot < 4; shot++) AddPhoto(db, $"oamaru {shot}", TripStart.AddDays(2).AddMinutes(shot), -45.0966, 170.9714);
         AddPhoto(db, "camera", TripStart.AddDays(2).AddMinutes(40), null, null);
         AddPhoto(db, "receipt", TripStart.AddDays(1), null, null, screenshot: true);
+        AddPhoto(db, "undated", null, null, null, screenshot: true);
         await db.SaveChangesAsync();
     }
 
@@ -114,7 +115,7 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
         Assert.Equal(("Oamaru", 37), (suggestion.Place!.Name, suggestion.MinutesApart));
 
         await new EfPhotoReviewStore(db).SetLocationAsync(
-            [_ids["camera"]], new PhotoLocation(suggestion.Place.Latitude, suggestion.Place.Longitude, null), CancellationToken.None);
+            [_ids["camera"]], new PhotoLocation(suggestion.Place.Latitude, suggestion.Place.Longitude, null), false, CancellationToken.None);
         await using (var scan = _database.CreateContext()) {
             await new LibraryScanPersistenceService(scan).SavePhotoReadingAsync(
                 _ids["camera"], new PhotoFileReading(PhotoMetadata.Empty, 4000, 3000, null, "jpg"), CancellationToken.None);
@@ -122,10 +123,58 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
         Assert.Empty(await WithoutPlaceAsync());
 
         await using var undo = _database.CreateContext();
-        await new EfPhotoReviewStore(undo).SetLocationAsync([_ids["camera"]], null, CancellationToken.None);
+        await new EfPhotoReviewStore(undo).SetLocationAsync([_ids["camera"]], null, false, CancellationToken.None);
         var detail = await undo.ImageDetails.FindAsync(_ids["camera"]);
         Assert.Equal((null, false, 0), (detail!.Latitude, detail.IsPlaceManual, detail.ReaderVersion));
         Assert.Equal(["camera"], await WithoutPlaceAsync());
+    }
+
+    [Fact]
+    public async Task PhotosFromACameraWithAWrongClockMoveTogetherOnceAndFindTheirPlace() {
+        Guid[] selected = [_ids["camera"], _ids["receipt"], _ids["undated"]];
+        var recorded = TripStart.AddDays(1);
+        // Both were really taken while the phone was in Wanaka, a day and ten minutes earlier.
+        var shift = TimeSpan.FromMinutes(-(24 * 60 + 10));
+
+        await using (var db = _database.CreateContext()) {
+            var before = await Map(db).DescribeSelectionAsync(selected, TimeSpan.Zero, false, CancellationToken.None);
+            Assert.Equal((3, 2, recorded, 0, 0), (before.Count, before.DatedCount, before.FirstTakenAt, before.EnteredDateCount, before.PlacedCount));
+            Assert.Null(before.Suggestion.Place);
+            var moved = await Map(db).DescribeSelectionAsync([_ids["receipt"]], shift, false, CancellationToken.None);
+            Assert.Equal(("Wanaka", 10), (moved.Suggestion.Place!.Name, moved.Suggestion.MinutesApart));
+        }
+
+        Assert.Equal(2, await StoreAsync(store => store.ShiftTakenAtAsync(selected, recorded, shift, CancellationToken.None)));
+        // The same request again, as after a lost answer, has to leave the photos where they are.
+        Assert.Null(await StoreAsync(store => store.ShiftTakenAtAsync(selected, recorded, shift, CancellationToken.None)));
+
+        await using var read = _database.CreateContext();
+        var after = await Map(read).DescribeSelectionAsync(selected, TimeSpan.Zero, false, CancellationToken.None);
+        Assert.Equal((2, recorded + shift, 2), (after.DatedCount, after.FirstTakenAt, after.EnteredDateCount));
+        var camera = await read.ImageDetails.FindAsync(_ids["camera"]);
+        Assert.Equal((TripStart.AddDays(2).AddMinutes(40) + shift, PhotoDateSource.Manual), (camera!.TakenAtLocal, camera.DateSource));
+        Assert.Null((await read.ImageDetails.FindAsync(_ids["undated"]))!.DateSource);
+    }
+
+    [Fact]
+    public async Task FillingInAPlaceLeavesTheOnesPhotosAlreadyHave() {
+        Guid[] selected = [_ids["camera"], _ids["oamaru 0"]];
+        var bristol = new PhotoLocation(51.4552, -2.5967, null);
+
+        Assert.Equal(1, await StoreAsync(async store => await store.SetLocationAsync(selected, bristol, true, CancellationToken.None)));
+        await using (var db = _database.CreateContext()) {
+            Assert.Equal(-45.0966, (await db.ImageDetails.FindAsync(_ids["oamaru 0"]))!.Latitude);
+            Assert.Equal(bristol.Latitude, (await db.ImageDetails.FindAsync(_ids["camera"]))!.Latitude);
+        }
+
+        Assert.Equal(2, await StoreAsync(async store => await store.SetLocationAsync(selected, bristol, false, CancellationToken.None)));
+        await using var read = _database.CreateContext();
+        Assert.Equal(bristol.Latitude, (await read.ImageDetails.FindAsync(_ids["oamaru 0"]))!.Latitude);
+    }
+
+    private async Task<int?> StoreAsync(Func<EfPhotoReviewStore, Task<int?>> change) {
+        await using var db = _database.CreateContext();
+        return await change(new EfPhotoReviewStore(db));
     }
 
     private async Task<IReadOnlyList<PhotoTripSummary>> TripsAsync() {
@@ -162,7 +211,7 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
     private void AddPhoto(
         PrismediaDbContext db,
         string title,
-        DateTime takenAt,
+        DateTime? takenAt,
         double? latitude,
         double? longitude,
         bool screenshot = false) {
@@ -172,7 +221,7 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
         });
         db.EntityLibraryRoots.Add(new EntityLibraryRootRow { EntityId = id, LibraryRootId = Library });
         db.ImageDetails.Add(new ImageDetailRow {
-            EntityId = id, TakenAtLocal = takenAt, DateSource = PhotoDateSource.Embedded,
+            EntityId = id, TakenAtLocal = takenAt, DateSource = takenAt is null ? null : PhotoDateSource.Embedded,
             Latitude = latitude, Longitude = longitude, IsScreenshot = screenshot, ReadAt = Added
         });
         db.EntityFiles.Add(new EntityFileRow {

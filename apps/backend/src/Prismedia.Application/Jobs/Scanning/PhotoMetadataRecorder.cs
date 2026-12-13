@@ -1,9 +1,11 @@
+using Microsoft.Extensions.Logging;
 using Prismedia.Application.Jobs.Ports;
 
 namespace Prismedia.Application.Jobs.Scanning;
 
 /// <summary>Reads one image file and stores the result, the same way for a new photo and a backfilled one.</summary>
 public sealed class PhotoMetadataRecorder(
+    ILogger<PhotoMetadataRecorder> logger,
     IPhotoMetadataReader reader,
     IMediaProbe mediaProbe,
     IPhotoMetadataPersistence persistence) {
@@ -21,5 +23,18 @@ public sealed class PhotoMetadataRecorder(
         }
 
         await persistence.SavePhotoReadingAsync(imageId, reading, cancellationToken);
+    }
+
+    /// <summary>Reads a photo's file when it can be reached. Otherwise the photo stays unread for a later pass.</summary>
+    /// <returns>Whether the file was read.</returns>
+    public async Task<bool> TryRecordAsync(UnreadPhoto photo, CancellationToken cancellationToken) {
+        if (!File.Exists(photo.SourcePath)) return false;
+        try {
+            await RecordAsync(photo.Id, photo.SourcePath, cancellationToken);
+            return true;
+        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+            logger.LogWarning(exception, "Could not read the file of image {ImageId}", photo.Id);
+            return false;
+        }
     }
 }

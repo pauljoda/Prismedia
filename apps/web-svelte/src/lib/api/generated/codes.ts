@@ -2000,6 +2000,7 @@ export const PROBLEM_CODE = {
   metadataFieldConflict: "metadata_field_conflict",
   notFound: "not_found",
   passwordInvalid: "password_invalid",
+  photoDatesChanged: "photo_dates_changed",
   playbackItemNotFound: "playback_item_not_found",
   playbackSourceNotFound: "playback_source_not_found",
   pluginInUse: "plugin_in_use",

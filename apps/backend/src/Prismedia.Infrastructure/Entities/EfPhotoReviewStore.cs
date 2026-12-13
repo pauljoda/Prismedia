@@ -54,7 +54,7 @@ public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStor
     /// <inheritdoc />
     public Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime? takenAt, CancellationToken cancellationToken) =>
         ChangeDetailsAsync(
-            photoIds,
+            Photos(photoIds),
             detail => {
                 detail.TakenAtLocal = takenAt is { } time ? DateTime.SpecifyKind(time, DateTimeKind.Unspecified) : null;
                 detail.UtcOffsetMinutes = null;
@@ -64,9 +64,33 @@ public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStor
             cancellationToken);
 
     /// <inheritdoc />
-    public Task<int> SetLocationAsync(IReadOnlyCollection<Guid> photoIds, PhotoLocation? location, CancellationToken cancellationToken) =>
+    public async Task<int?> ShiftTakenAtAsync(
+        IReadOnlyCollection<Guid> photoIds,
+        DateTime firstTakenAt,
+        TimeSpan shift,
+        CancellationToken cancellationToken) {
+        var dated = db.ImageDetails.Where(detail =>
+            detail.TakenAtLocal != null && Photos(photoIds).Any(photo => photo.Id == detail.EntityId));
+        if (await dated.MinAsync(detail => detail.TakenAtLocal, cancellationToken) != firstTakenAt) return null;
+
+        // Nothing tells whether the clock or its time zone was wrong, so the offset is unknown from here on.
+        return await dated.ExecuteUpdateAsync(
+            update => update
+                .SetProperty(detail => detail.TakenAtLocal, detail => detail.TakenAtLocal!.Value + shift)
+                .SetProperty(detail => detail.UtcOffsetMinutes, (int?)null)
+                .SetProperty(detail => detail.DateSource, PhotoDateSource.Manual),
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<int> SetLocationAsync(
+        IReadOnlyCollection<Guid> photoIds,
+        PhotoLocation? location,
+        bool onlyMissing,
+        CancellationToken cancellationToken) =>
         ChangeDetailsAsync(
-            photoIds,
+            Photos(photoIds).Where(photo => !onlyMissing || !db.ImageDetails.Any(detail =>
+                detail.EntityId == photo.Id && detail.Latitude != null && detail.Longitude != null)),
             detail => {
                 detail.Latitude = location?.Latitude;
                 detail.Longitude = location?.Longitude;
@@ -77,10 +101,10 @@ public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStor
             cancellationToken);
 
     private async Task<int> ChangeDetailsAsync(
-        IReadOnlyCollection<Guid> photoIds,
+        IQueryable<EntityRow> photos,
         Action<ImageDetailRow> change,
         CancellationToken cancellationToken) {
-        var ids = await Photos(photoIds).Select(photo => photo.Id).ToArrayAsync(cancellationToken);
+        var ids = await photos.Select(photo => photo.Id).ToArrayAsync(cancellationToken);
         var details = await db.ImageDetails
             .Where(detail => ids.Contains(detail.EntityId))
             .ToDictionaryAsync(detail => detail.EntityId, cancellationToken);

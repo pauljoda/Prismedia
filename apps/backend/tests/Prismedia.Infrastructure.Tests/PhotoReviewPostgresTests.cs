@@ -1,7 +1,9 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Prismedia.Application.Jobs;
 using Prismedia.Application.Jobs.Handlers.Generate;
 using Prismedia.Application.Jobs.Ports;
+using Prismedia.Application.Security;
 using Prismedia.Contracts.Photos;
 using Prismedia.Domain.Entities;
 using Prismedia.Domain.Media;
@@ -142,6 +144,44 @@ public sealed class PhotoReviewPostgresTests : IAsyncLifetime {
         await using var after = _database.CreateContext();
         var reset = await after.ImageDetails.FindAsync(_ids["lake sent"]);
         Assert.Equal((null, null, 0), (reset!.TakenAtLocal, reset.DateSource, reset.ReaderVersion));
+    }
+
+    [Fact]
+    public async Task RatingSeveralPhotosIsOnlyTheRatersOpinionOfPhotosTheyMaySee() {
+        var member = Guid.NewGuid();
+        Guid[] photos = [_ids["lake"], _ids["shaken"]];
+        await using (var db = _database.CreateContext()) {
+            db.Users.Add(new UserRow {
+                Id = member, Username = "member", NormalizedUsername = "member", DisplayName = "member",
+                Role = UserRole.Member, Enabled = true, CreatedAt = Added, UpdatedAt = Added
+            });
+            db.UserEntityStates.Add(new UserEntityStateRow { UserId = member, EntityId = _ids["lake"], IsFavorite = true, RatingValue = 1 });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(2, await RateAsync(TestUserContext.Admin(), photos, 4));
+        Assert.Equal(0, await RateAsync(TestUserContext.Member(Guid.NewGuid()), photos, 2));
+        Assert.Equal(["lake:1", "lake:4", "shaken:4"], await RatingsAsync());
+
+        Assert.Equal(2, await RateAsync(TestUserContext.MemberAs(member), photos, null));
+        await using var read = _database.CreateContext();
+        Assert.True((await read.UserEntityStates.FindAsync(member, _ids["lake"]))!.IsFavorite);
+        Assert.Equal(["lake:", "lake:4", "shaken:4"], await RatingsAsync());
+    }
+
+    private async Task<int> RateAsync(ICurrentUserContext user, Guid[] photos, int? rating) {
+        await using var db = _database.CreateContext();
+        return await new EfPhotoRatingStore(db, user, new EfEntityLibraryVisibilityFilter(db, user))
+            .SetAsync(photos, rating, CancellationToken.None);
+    }
+
+    private async Task<string[]> RatingsAsync() {
+        await using var db = _database.CreateContext();
+        var titles = _ids.ToDictionary(entry => entry.Value, entry => entry.Key);
+        return (await db.UserEntityStates.AsNoTracking().ToArrayAsync())
+            .Select(state => $"{titles[state.EntityId]}:{state.RatingValue}")
+            .Order(StringComparer.Ordinal)
+            .ToArray();
     }
 
     private async Task<int> StoreAsync(Func<EfPhotoReviewStore, Task<int>> change) {

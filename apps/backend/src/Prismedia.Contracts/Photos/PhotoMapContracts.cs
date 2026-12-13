@@ -108,4 +108,9 @@ public sealed record PhotoPlaceSuggestion(Place? Place, int? MinutesApart);
 /// <param name="PhotoIds">Photos to change.</param>
 /// <param name="Latitude">Degrees north of the equator; null goes back to what the files say.</param>
 /// <param name="Longitude">Degrees east of Greenwich; null together with <paramref name="Latitude"/>.</param>
-public sealed record PhotoPlaceUpdateRequest(IReadOnlyList<Guid> PhotoIds, double? Latitude, double? Longitude);
+/// <param name="OnlyMissing">Whether photos that already have a place keep it.</param>
+public sealed record PhotoPlaceUpdateRequest(
+    IReadOnlyList<Guid> PhotoIds,
+    double? Latitude,
+    double? Longitude,
+    bool OnlyMissing = false);

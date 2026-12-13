@@ -12,6 +12,8 @@ namespace Prismedia.Application.Photos;
 /// <param name="IsScreenshot">Whether the picture shows a screen.</param>
 /// <param name="IsFavorite">Whether the viewer marked the photo as a favorite.</param>
 /// <param name="Rating">The viewer's rating, or zero.</param>
+/// <param name="IsDateEntered">Whether a person entered the date.</param>
+/// <param name="IsPlaceEntered">Whether a person entered the place.</param>
 public sealed record PhotoSpot(
     Guid Id,
     DateTime? TakenAt,
@@ -19,7 +21,9 @@ public sealed record PhotoSpot(
     PhotoLocation? Location,
     bool IsScreenshot,
     bool IsFavorite,
-    int Rating);
+    int Rating,
+    bool IsDateEntered,
+    bool IsPlaceEntered);
 
 /// <summary>Reads what the photo map needs to know about photos.</summary>
 public interface IPhotoSpotReader {

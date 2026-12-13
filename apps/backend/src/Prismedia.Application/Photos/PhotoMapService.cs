@@ -76,31 +76,80 @@ public sealed class PhotoMapService(IPhotoSpotReader photos, IPlaceDirectory pla
     public PlaceSearchResponse SearchPlaces(string text, int limit) =>
         new(places.Search(text, limit).Select(town => ToPlace(town.Name, town.Latitude, town.Longitude)).ToArray());
 
-    /// <summary>Guesses where a photo was taken from the photo with a place taken closest in time.</summary>
-    public async Task<PhotoPlaceSuggestion> SuggestPlaceAsync(Guid photoId, bool hideNsfw, CancellationToken cancellationToken) {
-        var nothing = new PhotoPlaceSuggestion(null, null);
-        var photo = (await photos.ListSpotsAsync(
-            new PhotoQuery { HideNsfw = hideNsfw, PhotoIds = [photoId] }, cancellationToken)).FirstOrDefault();
-        if (photo is not { TakenAt: { } takenAt, HasRealDate: true }) return nothing;
+    /// <summary>Describes the dates and places of photos picked to be changed together.</summary>
+    /// <param name="photoIds">Photos to look at.</param>
+    /// <param name="shift">How far their dates are about to be moved, which decides what was taken around then.</param>
+    /// <param name="hideNsfw">Withholds NSFW photos because of the viewer's privacy setting.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    public async Task<PhotoSelectionSummary> DescribeSelectionAsync(
+        IReadOnlyCollection<Guid> photoIds,
+        TimeSpan shift,
+        bool hideNsfw,
+        CancellationToken cancellationToken) {
+        var selected = await photos.ListSpotsAsync(
+            new PhotoQuery { HideNsfw = hideNsfw, PhotoIds = photoIds.Distinct().ToArray() }, cancellationToken);
+        return new PhotoSelectionSummary(
+            selected.Count,
+            selected.Count(photo => photo.TakenAt is not null),
+            selected.Min(photo => photo.TakenAt),
+            selected.Count(photo => photo.IsDateEntered),
+            selected.Count(photo => photo.Location is not null),
+            selected.Count(photo => photo.IsPlaceEntered),
+            await SuggestPlaceAsync(selected, shift, hideNsfw, cancellationToken));
+    }
 
+    /// <summary>Guesses where a photo was taken from the photo with a place taken closest in time.</summary>
+    public async Task<PhotoPlaceSuggestion> SuggestPlaceAsync(Guid photoId, bool hideNsfw, CancellationToken cancellationToken) =>
+        await SuggestPlaceAsync(
+            await photos.ListSpotsAsync(new PhotoQuery { HideNsfw = hideNsfw, PhotoIds = [photoId] }, cancellationToken),
+            TimeSpan.Zero,
+            hideNsfw,
+            cancellationToken);
+
+    /// <summary>
+    /// Guesses where photos were taken. The answer has to fit all that have no place yet, so there is none for
+    /// photos taken too far apart.
+    /// </summary>
+    private async Task<PhotoPlaceSuggestion> SuggestPlaceAsync(
+        IReadOnlyList<PhotoSpot> selected,
+        TimeSpan shift,
+        bool hideNsfw,
+        CancellationToken cancellationToken) {
+        var nothing = new PhotoPlaceSuggestion(null, null);
+        var isShifted = shift != TimeSpan.Zero;
+        // A date that stands in from the file says nothing about the picture until someone corrects it.
+        var times = selected
+            .Where(photo => photo is { Location: null, TakenAt: not null } && (photo.HasRealDate || isShifted))
+            .Select(photo => photo.TakenAt!.Value + shift)
+            .ToArray();
+        if (times.Length == 0) return nothing;
+
+        var earliest = times.Max() - SuggestionReach;
+        var latest = times.Min() + SuggestionReach;
+        if (earliest > latest) return nothing;
+
+        // The dates of selected photos with a place are about to move as well, so they cannot be compared with.
+        var moving = isShifted ? selected.Select(photo => photo.Id).ToHashSet() : [];
         var closest = (await photos.ListSpotsAsync(
                 new PhotoQuery {
                     HideNsfw = hideNsfw,
                     IsPlaced = true,
-                    TakenFrom = DateOnly.FromDateTime(takenAt - SuggestionReach),
-                    TakenTo = DateOnly.FromDateTime(takenAt + SuggestionReach)
+                    TakenFrom = DateOnly.FromDateTime(earliest),
+                    TakenTo = DateOnly.FromDateTime(latest)
                 },
                 cancellationToken))
-            .Where(other => other is { HasRealDate: true, Location: not null } && (other.TakenAt!.Value - takenAt).Duration() <= SuggestionReach)
-            .MinBy(other => (other.TakenAt!.Value - takenAt).Duration());
-        return closest is null
+            .Where(photo => photo is { HasRealDate: true, Location: not null } &&
+                photo.TakenAt >= earliest && photo.TakenAt <= latest && !moving.Contains(photo.Id))
+            .Select(photo => (
+                Location: photo.Location!,
+                Apart: times.Min(time => (photo.TakenAt!.Value - time).Duration())))
+            .OrderBy(candidate => candidate.Apart)
+            .FirstOrDefault();
+        return closest.Location is not { } location
             ? nothing
             : new PhotoPlaceSuggestion(
-                ToPlace(
-                    places.Find(closest.Location!.Latitude, closest.Location.Longitude),
-                    closest.Location.Latitude,
-                    closest.Location.Longitude),
-                (int)Math.Round((closest.TakenAt!.Value - takenAt).Duration().TotalMinutes));
+                ToPlace(places.Find(location.Latitude, location.Longitude), location.Latitude, location.Longitude),
+                (int)Math.Round(closest.Apart.TotalMinutes));
     }
 
     /// <summary>Counts photos by the name of their place.</summary>

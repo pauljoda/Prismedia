@@ -16,6 +16,9 @@ internal static class PhotoReviewEndpoints {
     /// <summary>Most photos one request may change.</summary>
     private const int MaximumPhotos = 1000;
 
+    /// <summary>Most photos whose dates move together, which cannot be split over requests.</summary>
+    private const int MaximumSelection = 100_000;
+
     internal static RouteGroupBuilder MapPhotoReviewEndpoints(this RouteGroupBuilder photos) {
         var group = photos.MapGroup("/review").RequireAdmin();
 
@@ -104,13 +107,51 @@ internal static class PhotoReviewEndpoints {
             .WithSummary("Marks every new photo as organized. Suggestions about photos nobody looked at stay.")
             .Produces<PhotosUpdatedResponse>();
 
+        group.MapPost("/selection", async (
+            PhotoSelectionRequest request,
+            [FromQuery] bool? hideNsfw,
+            HttpContext httpContext,
+            PhotoMapService map,
+            CancellationToken cancellationToken) =>
+            request.PhotoIds is { Count: > 0 and <= MaximumSelection } && IsShift(request.ShiftMinutes)
+                ? Results.Ok(await map.DescribeSelectionAsync(
+                    request.PhotoIds,
+                    TimeSpan.FromMinutes(request.ShiftMinutes),
+                    NsfwVisibility.ShouldHide(hideNsfw, httpContext),
+                    cancellationToken))
+                : Invalid($"List between 1 and {MaximumSelection} photos, moved by at most a hundred years."))
+            .WithName("DescribePhotoSelection")
+            .WithSummary("Describes the dates and places of photos picked to be changed together.")
+            .Produces<PhotoSelectionSummary>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        group.MapPost("/date/shift", async (
+            PhotoDateShiftRequest request,
+            IPhotoReviewStore review,
+            CancellationToken cancellationToken) => {
+                if (request.PhotoIds is not { Count: > 0 and <= MaximumSelection } || !IsShift(request.Minutes)) {
+                    return Invalid($"List between 1 and {MaximumSelection} photos, moved by at most a hundred years.");
+                }
+                return await review.ShiftTakenAtAsync(
+                        request.PhotoIds, request.FirstTakenAt, TimeSpan.FromMinutes(request.Minutes), cancellationToken)
+                    is { } changed
+                    ? Results.Ok(new PhotosUpdatedResponse(changed))
+                    : Results.Conflict(new ApiProblem(
+                        ApiProblemCodes.PhotoDatesChanged, "The dates of these photos changed in the meantime."));
+            })
+            .WithName("ShiftPhotoDates")
+            .WithSummary("Moves the dates of photos by the same amount, without changing their files.")
+            .Produces<PhotosUpdatedResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
+            .Produces<ApiProblem>(StatusCodes.Status409Conflict);
+
         group.MapPost("/date", async (
             PhotoDateUpdateRequest request,
-            IPhotoReviewStore review,
+            PhotoDetailEditor editor,
             CancellationToken cancellationToken) =>
             request.PhotoIds is { Count: > 0 and <= MaximumPhotos }
                 ? Results.Ok(new PhotosUpdatedResponse(
-                    await review.SetTakenAtAsync(request.PhotoIds, request.TakenAt, cancellationToken)))
+                    await editor.SetTakenAtAsync(request.PhotoIds, request.TakenAt, cancellationToken)))
                 : Invalid($"List between 1 and {MaximumPhotos} photos."))
             .WithName("SetPhotoDate")
             .WithSummary("Sets when photos were taken, without changing their files.")
@@ -119,7 +160,7 @@ internal static class PhotoReviewEndpoints {
 
         group.MapPost("/place", async (
             PhotoPlaceUpdateRequest request,
-            IPhotoReviewStore review,
+            PhotoDetailEditor editor,
             CancellationToken cancellationToken) => {
                 if (request.PhotoIds is not { Count: > 0 and <= MaximumPhotos }) {
                     return Invalid($"List between 1 and {MaximumPhotos} photos.");
@@ -130,7 +171,8 @@ internal static class PhotoReviewEndpoints {
                 return location is null && (request.Latitude is not null || request.Longitude is not null)
                     ? Invalid("Give a latitude between -90 and 90 and a longitude between -180 and 180.")
                     : Results.Ok(new PhotosUpdatedResponse(
-                        await review.SetLocationAsync(request.PhotoIds, location, cancellationToken)));
+                        await editor.SetLocationAsync(
+                            request.PhotoIds, location, request.OnlyMissing && location is not null, cancellationToken)));
             })
             .WithName("SetPhotoPlace")
             .WithSummary("Sets where photos were taken, without changing their files.")
@@ -152,6 +194,8 @@ internal static class PhotoReviewEndpoints {
     }
 
     private static bool IsGrouped(PhotoReviewList list) => list is PhotoReviewList.Similar or PhotoReviewList.Duplicates;
+
+    private static bool IsShift(int minutes) => TimeSpan.FromMinutes(minutes).Duration() <= PhotoDetailEditor.MaximumShift;
 
     private static PhotoQuery Query(IReadOnlyList<Guid>? excluded, bool? hideNsfw, HttpContext httpContext) => new() {
         HideNsfw = NsfwVisibility.ShouldHide(hideNsfw, httpContext),
