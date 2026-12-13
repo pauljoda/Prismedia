@@ -43,9 +43,20 @@ Browse images and galleries as **Grid**, **List**, or **Feed** (a full-width col
 - **On this day** shows photos taken on today's date in earlier years.
 - The **month track** on the right jumps to any month: click or drag it, or focus it and use the arrow, Page Up, Page Down, Home, and End keys. On phones, drag the handle at the right edge.
 - **Search**, the **library** menu, and **Filters** narrow the timeline.
-- **Select** picks photos or whole days to tag, favorite, add to an album, mark NSFW, or delete. On a phone, hold a photo to start selecting.
+- **Select** picks photos or whole days to [edit together](#editing-several-photos), favorite, add to an album, mark NSFW, or delete. On a phone, hold a photo to start selecting.
 
 Clicking a photo opens the universal lightbox, where next and previous continue through the whole timeline.
+
+### Editing several photos
+
+Select photos in **Timeline**, **Tags**, or an album and choose **Edit**. Nothing changes until you choose **Apply**. Prismedia stores the changes and leaves the files as they are.
+
+- **Tags** lists the tags of the selected photos with the number of photos that have each one. Check a tag to give it to all of them, or clear it to remove it. A tag that only some have stays as it is unless you change it.
+- **Date and time** moves all selected photos by the same amount, for example when a camera's clock was wrong. Step by hours, or enter the right time for the first photo. Photos without a date stay without one. If none of the selected photos has a date, the date you enter goes to all of them.
+- **Place** is the town you choose. If other photos were taken close in time, their town is suggested. Photos that already have a place keep it unless you choose to replace it.
+- **Rating** sets your own rating for all selected photos.
+
+**Use the dates in their files** and **Use the places in their files** take back dates and places that were entered. Tags, dates, and places are for administrators; everyone can rate.
 
 ### Map
 
@@ -53,7 +64,7 @@ Clicking a photo opens the universal lightbox, where next and previous continue 
 
 - **Trips** are at least two days and eight photos away from where you usually take photos. Their lines follow the stops in the order you visited them. **Make album** puts a trip's photos in an album, and new trips are also offered at the top of **Albums** until you make an album or dismiss them there.
 - Drag across the bars at the bottom, or select the dates above them, to see only some days. On phones, both are behind the date button.
-- **No place** counts photos without a location and leads to their list in **Review**. Administrators can also select photos and choose **Set place** under **Actions**. The place is the town you choose. Prismedia stores it and leaves the files as they are.
+- **No place** counts photos without a location and leads to their list in **Review**. Administrators can also select photos and set their place under **Edit**.
 
 The map and its place names come with Prismedia, so photo locations are not sent to a map service. The map shows coastlines, borders, rivers, and towns, but no streets. Very small places are missing from the town names, and photos there carry the name of the nearest town or region. Names come from [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and outlines from [Natural Earth](https://www.naturalearthdata.com/).
 
@@ -61,7 +72,7 @@ The map and its place names come with Prismedia, so photo locations are not sent
 
 The **Tags** view shows a row of recent photos for each tag. Choose a tag, or several, to see the photos that have all of them by day or month. **Often with** suggests further tags that those photos share, and **Untagged** lists photos without any tag.
 
-To tag photos together, select them and choose **Edit tags** from the actions menu. Tags that only some of the selected photos have are listed separately and stay as they are unless you add them to all or remove them.
+To tag photos together, select them and choose [**Edit**](#editing-several-photos).
 
 ### Albums
 

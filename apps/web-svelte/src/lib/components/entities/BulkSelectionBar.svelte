@@ -96,7 +96,8 @@
   {/if}
 
   {#if selectionActive || !showSelectionToggle}
-    <span class="bulk-count">{selectedCount}<span class="sr-only min-[520px]:not-sr-only">&nbsp;selected</span></span>
+    <span class="bulk-count sr-only min-[520px]:not-sr-only">{selectedCount} selected</span>
+    <span class="bulk-count min-[520px]:hidden" aria-hidden="true">{selectedCount}</span>
 
     <div class="bulk-controls">
       {#if onSelectAllVisible}
