@@ -123,14 +123,17 @@ public sealed class AcquisitionUploadService(
                     ApiProblemCodes.AcquisitionInvalid,
                     "The acquisition changed before the upload could be imported. Refresh and try again.");
             }
-            await completion.ScheduleAsync(acquisitionId, cancellationToken);
-            return await acquisitions.GetAsync(acquisitionId, cancellationToken)
-                ?? throw new AcquisitionConfigurationException(
-                    ApiProblemCodes.AcquisitionNotFound,
-                    "The uploaded acquisition no longer exists.");
         } catch {
             await uploads.DeleteAsync(staged.ClientItemId, CancellationToken.None);
             throw;
         }
+
+        // The recorded acquisition now owns the staged files: a disconnect must not stop their import,
+        // and after any later failure the scheduler still needs them to queue that import again.
+        await completion.ScheduleAsync(acquisitionId, CancellationToken.None);
+        return await acquisitions.GetAsync(acquisitionId, cancellationToken)
+            ?? throw new AcquisitionConfigurationException(
+                ApiProblemCodes.AcquisitionNotFound,
+                "The uploaded acquisition no longer exists.");
     }
 }
