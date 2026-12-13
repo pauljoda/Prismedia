@@ -10,6 +10,10 @@ public enum EntityListSort {
     [Code("date-added")]
     DateAdded,
 
+    /// <summary>When an image was taken, by the local time at the place it was taken.</summary>
+    [Code("date-taken")]
+    DateTaken,
+
     /// <summary>Current user's rating.</summary>
     [Code("rating")]
     Rating,

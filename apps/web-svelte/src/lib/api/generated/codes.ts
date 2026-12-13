@@ -898,6 +898,7 @@ export type EntityLifecycleClaimKindCode = (typeof ENTITY_LIFECYCLE_CLAIM_KIND)[
 export const ENTITY_LIST_SORT = {
   title: "title",
   dateAdded: "date-added",
+  dateTaken: "date-taken",
   rating: "rating",
   random: "random",
   lastActive: "last-active",
@@ -1237,6 +1238,8 @@ export const JOB_TYPE = {
   reconcileEntity: "reconcile-entity",
   probeVideo: "probe-video",
   probeAudio: "probe-audio",
+  probeImage: "probe-image",
+  photoMetadataSweep: "photo-metadata-sweep",
   fingerprintVideo: "fingerprint-video",
   fingerprintImage: "fingerprint-image",
   fingerprintAudio: "fingerprint-audio",
@@ -1497,6 +1500,14 @@ export const PAGE_TYPE = {
 } as const;
 
 export type PageTypeCode = (typeof PAGE_TYPE)[keyof typeof PAGE_TYPE];
+
+// source: enum PhotoDateSource
+export const PHOTO_DATE_SOURCE = {
+  embedded: "embedded",
+  fileModified: "file-modified",
+} as const;
+
+export type PhotoDateSourceCode = (typeof PHOTO_DATE_SOURCE)[keyof typeof PHOTO_DATE_SOURCE];
 
 // source: enum PlaybackMode
 export const PLAYBACK_MODE = {
@@ -1779,6 +1790,7 @@ export const CAPABILITY_KIND = {
   orderedSequence: "ordered-sequence",
   pageSequence: "page-sequence",
   personProfile: "person-profile",
+  photoMetadata: "photo-metadata",
   playableAudio: "playable-audio",
   playableVideo: "playable-video",
   position: "position",

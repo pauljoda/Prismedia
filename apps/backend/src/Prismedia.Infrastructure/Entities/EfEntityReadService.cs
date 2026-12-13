@@ -388,6 +388,10 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             return ordered.Select(item => item.entity);
         }
 
+        if (sort == EntityListSort.DateTaken) {
+            return ApplyDateTakenOrdering(query, descending);
+        }
+
         return sort switch {
             EntityListSort.DateAdded => descending
                 ? query.OrderByDescending(entity => entity.CreatedAt).ThenByDescending(entity => entity.Id)
@@ -396,6 +400,28 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                 ? query.OrderByDescending(entity => entity.SortName).ThenByDescending(entity => entity.Id)
                 : query.OrderBy(entity => entity.SortName).ThenBy(entity => entity.Id),
         };
+    }
+
+    /// <summary>
+    /// Orders images by when they were taken. Entities without a capture time, including every other kind
+    /// and images not read yet, follow in the order they were added regardless of direction.
+    /// </summary>
+    private IQueryable<EntityRow> ApplyDateTakenOrdering(IQueryable<EntityRow> query, bool descending) {
+        var keyed =
+            from entity in query
+            join detail in _db.ImageDetails on entity.Id equals detail.EntityId into details
+            from detail in details.DefaultIfEmpty()
+            select new { entity, taken = detail == null ? null : detail.TakenAtLocal };
+        var ordered = descending
+            ? keyed.OrderBy(item => item.taken == null)
+                .ThenByDescending(item => item.taken)
+                .ThenByDescending(item => item.entity.CreatedAt)
+                .ThenBy(item => item.entity.Id)
+            : keyed.OrderBy(item => item.taken == null)
+                .ThenBy(item => item.taken)
+                .ThenBy(item => item.entity.CreatedAt)
+                .ThenBy(item => item.entity.Id);
+        return ordered.Select(item => item.entity);
     }
 
     /// <summary>

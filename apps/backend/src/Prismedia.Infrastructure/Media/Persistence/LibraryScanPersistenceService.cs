@@ -27,6 +27,7 @@ public sealed partial class LibraryScanPersistenceService(
     IComicScanPersistence,
     IDownstreamNeedsPersistence,
     IMediaProcessingStatePersistence,
+    IPhotoMetadataPersistence,
     IEntityRefreshTreePersistence,
     IScanMetadataPersistence {
     private readonly PrismediaDbContext _db = db;

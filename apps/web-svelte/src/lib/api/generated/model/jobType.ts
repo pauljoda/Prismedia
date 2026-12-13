@@ -19,6 +19,8 @@ export const JobType = {
   'reconcile-entity': 'reconcile-entity',
   'probe-video': 'probe-video',
   'probe-audio': 'probe-audio',
+  'probe-image': 'probe-image',
+  'photo-metadata-sweep': 'photo-metadata-sweep',
   'fingerprint-video': 'fingerprint-video',
   'fingerprint-image': 'fingerprint-image',
   'fingerprint-audio': 'fingerprint-audio',

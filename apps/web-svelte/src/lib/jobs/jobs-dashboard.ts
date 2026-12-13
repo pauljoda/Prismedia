@@ -76,6 +76,18 @@ const _JOB_DEFINITIONS = [
     label: "Audio Probe",
     description: "Extracts technical metadata and embedded tags from audio files.",
   },
+  {
+    type: JOB_TYPE.probeImage,
+    queueName: "image-probe",
+    label: "Photo Metadata",
+    description: "Reads capture date, camera, and location from image files.",
+  },
+  {
+    type: JOB_TYPE.photoMetadataSweep,
+    queueName: "image-probe",
+    label: "Photo Metadata Sweep",
+    description: "Reads photo metadata for images that are missing it across the library.",
+  },
   // Fingerprinting
   {
     type: JOB_TYPE.fingerprintVideo,

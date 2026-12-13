@@ -3198,6 +3198,87 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.ToTable("identify_results", (string)null);
                 });
 
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.ImageDetailRow", b =>
+                {
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<double?>("AltitudeMeters")
+                        .HasColumnType("double precision")
+                        .HasColumnName("altitude_meters");
+
+                    b.Property<double?>("Aperture")
+                        .HasColumnType("double precision")
+                        .HasColumnName("aperture");
+
+                    b.Property<string>("CameraMake")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("camera_make");
+
+                    b.Property<string>("CameraModel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("camera_model");
+
+                    b.Property<string>("DateSource")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("date_source");
+
+                    b.Property<double?>("ExposureSeconds")
+                        .HasColumnType("double precision")
+                        .HasColumnName("exposure_seconds");
+
+                    b.Property<double?>("FocalLength35Mm")
+                        .HasColumnType("double precision")
+                        .HasColumnName("focal_length_35mm");
+
+                    b.Property<double?>("FocalLengthMm")
+                        .HasColumnType("double precision")
+                        .HasColumnName("focal_length_mm");
+
+                    b.Property<int?>("Iso")
+                        .HasColumnType("integer")
+                        .HasColumnName("iso");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<string>("LensModel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("lens_model");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<DateTimeOffset>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<int>("ReaderVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("reader_version");
+
+                    b.Property<DateTime?>("TakenAtLocal")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("taken_at_local");
+
+                    b.Property<int?>("UtcOffsetMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("utc_offset_minutes");
+
+                    b.HasKey("EntityId");
+
+                    b.HasIndex("TakenAtLocal");
+
+                    b.ToTable("image_details", (string)null);
+                });
+
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.IndexerConfigRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6167,6 +6248,15 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ProviderConfigId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.ImageDetailRow", b =>
+                {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.EntityRow", null)
+                        .WithOne()
+                        .HasForeignKey("Prismedia.Infrastructure.Persistence.Entities.ImageDetailRow", "EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.IndexerCredentialRow", b =>

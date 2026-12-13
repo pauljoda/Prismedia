@@ -85,3 +85,49 @@ public sealed class AudioTrackDetailRow {
     /// </summary>
     public DateTimeOffset? TagsRecordedAt { get; set; }
 }
+
+/// <summary>
+/// What the camera recorded about one image, read from its source file. A row exists for every image that has
+/// been read, including those that turned out to hold nothing.
+/// </summary>
+public sealed class ImageDetailRow {
+    /// <summary>Owning image Entity identifier.</summary>
+    public Guid EntityId { get; set; }
+
+    /// <summary>Wall-clock time where the photo was taken, without a time zone. Photos sort by it.</summary>
+    public DateTime? TakenAtLocal { get; set; }
+
+    /// <summary>Offset of <see cref="TakenAtLocal"/> from UTC in minutes, when known.</summary>
+    public int? UtcOffsetMinutes { get; set; }
+
+    /// <summary>Whether the date was recorded by the camera or stands in from the file.</summary>
+    public PhotoDateSource? DateSource { get; set; }
+
+    public string? CameraMake { get; set; }
+    public string? CameraModel { get; set; }
+    public string? LensModel { get; set; }
+
+    /// <summary>Aperture as an f-number.</summary>
+    public double? Aperture { get; set; }
+
+    public double? ExposureSeconds { get; set; }
+    public int? Iso { get; set; }
+    public double? FocalLengthMm { get; set; }
+    public double? FocalLength35Mm { get; set; }
+
+    /// <summary>Degrees north of the equator; set together with <see cref="Longitude"/>.</summary>
+    public double? Latitude { get; set; }
+
+    /// <summary>Degrees east of Greenwich; set together with <see cref="Latitude"/>.</summary>
+    public double? Longitude { get; set; }
+
+    public double? AltitudeMeters { get; set; }
+
+    /// <summary>
+    /// Version of the reader that filled this row. Zero marks a file that changed on disk. Anything below the
+    /// current version is read again.
+    /// </summary>
+    public int ReaderVersion { get; set; }
+
+    public DateTimeOffset ReadAt { get; set; }
+}

@@ -101,6 +101,8 @@ public sealed class PrismediaDbContext : DbContext {
 
     public DbSet<AudioTrackDetailRow> AudioTrackDetails => Set<AudioTrackDetailRow>();
 
+    public DbSet<ImageDetailRow> ImageDetails => Set<ImageDetailRow>();
+
     public DbSet<PersonDetailRow> PersonDetails => Set<PersonDetailRow>();
 
     public DbSet<TagDetailRow> TagDetails => Set<TagDetailRow>();

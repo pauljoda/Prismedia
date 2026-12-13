@@ -68,6 +68,11 @@ public sealed partial class LibraryScanPersistenceService {
             .Select(entity => new { entity.Id, entity.KindCode })
             .ToDictionaryAsync(entity => entity.Id, entity => entity.KindCode, cancellationToken);
 
+        var unreadPhotos = (await UnreadPhotos()
+            .Where(file => ids.Contains(file.EntityId))
+            .Select(file => file.EntityId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
         var hasThumbnail = await LoadUsableAssetIdsAsync(ids, [EntityFileRole.Thumbnail], cancellationToken);
 
         var hasPreview = await LoadUsableAssetIdsAsync(ids, [EntityFileRole.Preview], cancellationToken);
@@ -161,7 +166,10 @@ public sealed partial class LibraryScanPersistenceService {
                   (kindCode is not null && NeedsAnimatedImagePreviewClip(kindCode, id, sourcePaths, hasPreview));
 
             result[id] = new DownstreamNeeds(
-                NeedsProbe: !unreadable && (!hasTechnical.Contains(id) || !hasMediaSource.Contains(id)),
+                // Images have no duration or streams to look for; a stored reading is what completes them.
+                NeedsProbe: string.Equals(kindCode, EntityKind.Image.ToCode(), StringComparison.OrdinalIgnoreCase)
+                    ? unreadPhotos.Contains(id)
+                    : !unreadable && (!hasTechnical.Contains(id) || !hasMediaSource.Contains(id)),
                 MissingOshash: !hasOshash.Contains(id),
                 MissingMd5: !hasMd5.Contains(id),
                 NeedsPreview: !unreadable && needsPreview,

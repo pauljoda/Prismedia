@@ -1,11 +1,13 @@
 using Prismedia.Domain.Capabilities;
 using Prismedia.Domain.Entities;
+using ContractCapability = Prismedia.Contracts.Entities.EntityCapability;
 using MediaContentTypes = Prismedia.Contracts.Media.MediaContentTypes;
+using PhotoMetadataDocumentCapability = Prismedia.Contracts.Entities.PhotoMetadataCapability;
 
 namespace Prismedia.Domain.Media;
 
-/// <summary>Defines the image kind and its shared-root construction.</summary>
-public sealed class ImageEntityKindDefinition() : RootEntityKindDefinition<Image>(
+/// <summary>Defines the image kind and the camera metadata its document carries.</summary>
+public sealed class ImageEntityKindDefinition() : EntityKindDefinition<Image>(
     EntityKind.Image,
     "image",
     "Image",
@@ -22,11 +24,12 @@ public sealed class ImageEntityKindDefinition() : RootEntityKindDefinition<Image
         EntityArtworkFit.Cover),
     new EntityKindNavigation(EntityKind.Image, "images", "/images", "/images/{id}"),
     new EntityKindSearch(9),
-    static root => new Image(root.Id, root.Title),
     behavior: new EntityKindBehavior(
         identification: new(AutoIdentifySelectorKind.Image),
         processing: new EntityProcessingPolicy(
             assetFamily: GeneratedAssetFamily.Image,
+            probeJobType: JobType.ProbeImage,
+            probeRequiresAutomaticMetadata: true,
             fingerprintJobType: JobType.FingerprintImage,
             previewJobType: JobType.GenerateImageThumbnail,
             previewRequiresAutomaticGeneration: true,
@@ -56,13 +59,46 @@ public sealed class ImageEntityKindDefinition() : RootEntityKindDefinition<Image
 
     /// <inheritdoc />
     public override JobType? ImportScanJobType => JobType.ScanGallery;
+
+    /// <inheritdoc />
+    public override IReadOnlyList<Type> ProjectedCapabilityTypes => [typeof(PhotoMetadataDocumentCapability)];
+
+    /// <inheritdoc />
+    protected override IReadOnlyList<ContractCapability> ProjectCapabilities(
+        Image entity,
+        EntityKindProjectionContext context) {
+        var photo = entity.Photo;
+        return [new PhotoMetadataDocumentCapability(
+            photo.Taken?.Local,
+            photo.Taken?.UtcOffsetMinutes,
+            photo.Taken?.Source,
+            photo.CameraMake,
+            photo.CameraModel,
+            photo.LensModel,
+            photo.Aperture,
+            photo.ExposureSeconds,
+            photo.Iso,
+            photo.FocalLengthMm,
+            photo.FocalLength35Mm,
+            photo.Location?.Latitude,
+            photo.Location?.Longitude,
+            photo.Location?.AltitudeMeters)];
+    }
 }
 
 /// <summary>
 /// Domain model for a single image entity.
 /// </summary>
 public sealed class Image : Entity<ImageEntityKindDefinition> {
-    public Image(Guid id, string title, IEnumerable<EntityCapability>? capabilities = null)
+    public Image(
+        Guid id,
+        string title,
+        IEnumerable<EntityCapability>? capabilities = null,
+        PhotoMetadata? photo = null)
         : base(id, title, capabilities) {
+        Photo = photo ?? PhotoMetadata.Empty;
     }
+
+    /// <summary>What the camera recorded, or an empty record for an image not read yet.</summary>
+    public PhotoMetadata Photo { get; }
 }

@@ -173,7 +173,7 @@ public static class AppSettings {
 
         public static readonly SettingDefinition<bool> AutoGenerateMetadata = Bool(
             Group, "generation.autoGenerateMetadata", "Technical metadata",
-            "Probe runtime, resolution, codec, and bitrate on import.", true, 10);
+            "Probe runtime, resolution, codec, and bitrate on import, and read when and where photos were taken.", true, 10);
         public static readonly SettingDefinition<bool> AutoGenerateOshash = Bool(
             Group, "generation.autoGenerateOshash", "OpenSubtitles hash (oshash)",
             "Compute the lightweight oshash from each file's head and tail for fast matching. " +

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Prismedia.Application.Backups;
 using Prismedia.Application.Jobs.Handlers;
+using Prismedia.Application.Jobs.Ports;
 using Prismedia.Application.Integrations;
 using Prismedia.Application.Settings;
 using Prismedia.Domain.Entities;
@@ -60,6 +61,7 @@ public sealed class JobScheduler(
             ScheduleRecycleBinCleanupAsync,
             ScheduleGridThumbnailSweepAsync,
             ScheduleBookAlignmentBackfillAsync,
+            SchedulePhotoMetadataSweepAsync,
         ];
         foreach (var step in steps) {
             cancellationToken.ThrowIfCancellationRequested();
@@ -472,6 +474,32 @@ public sealed class JobScheduler(
                 maps.Count);
         }
         _bookAlignmentBackfillQueuedOnStartup = true;
+    }
+
+    /// <summary>True once this worker run has checked for images without photo metadata.</summary>
+    private bool _photoMetadataSweepCheckedOnStartup;
+
+    /// <summary>
+    /// Once per worker run, queues a library-wide photo metadata pass when any image has not been read by
+    /// the current reader. New and changed files are read by their own scan, so later ticks have nothing to do.
+    /// </summary>
+    internal async Task SchedulePhotoMetadataSweepAsync(CancellationToken cancellationToken) {
+        if (_photoMetadataSweepCheckedOnStartup) {
+            return;
+        }
+
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var unread = await scope.ServiceProvider.GetRequiredService<IPhotoMetadataPersistence>()
+            .CountUnreadPhotosAsync(cancellationToken);
+        var queue = scope.ServiceProvider.GetRequiredService<IJobQueueService>();
+        if (unread > 0 && !await queue.HasPendingAsync(JobType.PhotoMetadataSweep, null, cancellationToken)) {
+            await queue.EnqueueAsync(
+                new EnqueueJobRequest(JobType.PhotoMetadataSweep, TargetLabel: "Photo metadata"),
+                cancellationToken);
+            logger.LogInformation("Scheduled photo metadata sweep for {Count} image(s).", unread);
+        }
+
+        _photoMetadataSweepCheckedOnStartup = true;
     }
 
     internal async Task ScheduleRecycleBinCleanupAsync(CancellationToken cancellationToken) {

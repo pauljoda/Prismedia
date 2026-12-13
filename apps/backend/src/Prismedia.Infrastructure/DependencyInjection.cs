@@ -326,6 +326,9 @@ public static class DependencyInjection {
         services.AddScoped<IImportedEntityReadinessPersistence, EfImportedEntityReadinessPersistence>();
         services.AddScoped<IMediaProcessingStatePersistence>(provider =>
             provider.GetRequiredService<LibraryScanPersistenceService>());
+        services.AddScoped<IPhotoMetadataPersistence>(provider =>
+            provider.GetRequiredService<LibraryScanPersistenceService>());
+        services.AddSingleton<IPhotoMetadataReader, Media.Photos.PhotoMetadataReader>();
         services.AddScoped<IEntityRefreshTreePersistence>(provider =>
             provider.GetRequiredService<LibraryScanPersistenceService>());
         services.AddScoped<IScanMetadataPersistence>(provider =>

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Domain.Entities;
+using Prismedia.Domain.Media;
 using Prismedia.Infrastructure.Persistence.Entities;
 
 namespace Prismedia.Infrastructure.Persistence;
@@ -30,6 +31,7 @@ internal static partial class PrismediaModelConfiguration {
         ConfigureBooks(modelBuilder);
         ConfigureComics(modelBuilder);
         ConfigureAudio(modelBuilder);
+        ConfigureImages(modelBuilder);
     }
 
     private static void ConfigureComics(ModelBuilder modelBuilder) {
@@ -186,6 +188,37 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.EmbeddedTrackNumber).HasColumnName("embedded_track_number");
             entity.Property(row => row.TagsRecordedAt).HasColumnName("tags_recorded_at");
             entity.HasOne<EntityRow>().WithOne().HasForeignKey<AudioTrackDetailRow>(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureImages(ModelBuilder modelBuilder) {
+        modelBuilder.Entity<ImageDetailRow>(entity => {
+            entity.ToTable("image_details");
+            entity.HasKey(row => row.EntityId);
+            entity.Property(row => row.EntityId).HasColumnName("entity_id");
+            entity.Property(row => row.TakenAtLocal).HasColumnName("taken_at_local").HasColumnType("timestamp without time zone");
+            entity.Property(row => row.UtcOffsetMinutes).HasColumnName("utc_offset_minutes");
+            entity.Property(row => row.DateSource)
+                .HasColumnName("date_source")
+                .HasConversion(
+                    value => value == null ? null : value.Value.ToCode(),
+                    value => value == null ? null : value.DecodeAs<PhotoDateSource>())
+                .HasMaxLength(32);
+            entity.Property(row => row.CameraMake).HasColumnName("camera_make").HasMaxLength(PhotoMetadata.MaximumNameLength);
+            entity.Property(row => row.CameraModel).HasColumnName("camera_model").HasMaxLength(PhotoMetadata.MaximumNameLength);
+            entity.Property(row => row.LensModel).HasColumnName("lens_model").HasMaxLength(PhotoMetadata.MaximumNameLength);
+            entity.Property(row => row.Aperture).HasColumnName("aperture");
+            entity.Property(row => row.ExposureSeconds).HasColumnName("exposure_seconds");
+            entity.Property(row => row.Iso).HasColumnName("iso");
+            entity.Property(row => row.FocalLengthMm).HasColumnName("focal_length_mm");
+            entity.Property(row => row.FocalLength35Mm).HasColumnName("focal_length_35mm");
+            entity.Property(row => row.Latitude).HasColumnName("latitude");
+            entity.Property(row => row.Longitude).HasColumnName("longitude");
+            entity.Property(row => row.AltitudeMeters).HasColumnName("altitude_meters");
+            entity.Property(row => row.ReaderVersion).HasColumnName("reader_version");
+            entity.Property(row => row.ReadAt).HasColumnName("read_at");
+            entity.HasIndex(row => row.TakenAtLocal);
+            entity.HasOne<EntityRow>().WithOne().HasForeignKey<ImageDetailRow>(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

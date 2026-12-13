@@ -52,6 +52,7 @@ public static class DependencyInjection {
         services.AddScoped<OrganizeService>();
         services.AddScoped<FilesService>();
         services.AddScoped<PhotoBackupService>();
+        services.AddScoped<PhotoMetadataRecorder>();
         services.AddScoped<EntitySourcePathMutationCoordinator>();
         services.AddScoped<RequestPluginSearchService>();
         services.AddScoped<RequestEntityReviewService>();

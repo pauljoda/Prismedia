@@ -30,6 +30,8 @@ const SECTION_BY_TYPE = {
   [JOB_TYPE.scanAudio]: JOB_LANE_SECTION.scans,
   [JOB_TYPE.probeVideo]: JOB_LANE_SECTION.media,
   [JOB_TYPE.probeAudio]: JOB_LANE_SECTION.media,
+  [JOB_TYPE.probeImage]: JOB_LANE_SECTION.media,
+  [JOB_TYPE.photoMetadataSweep]: JOB_LANE_SECTION.media,
   [JOB_TYPE.fingerprintVideo]: JOB_LANE_SECTION.media,
   [JOB_TYPE.fingerprintImage]: JOB_LANE_SECTION.media,
   [JOB_TYPE.fingerprintAudio]: JOB_LANE_SECTION.media,

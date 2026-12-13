@@ -21,10 +21,17 @@ public sealed class ScanGalleryJobHandler(
     IDownstreamNeedsPersistence downstreamNeeds,
     IScanSnapshotStore? snapshots = null,
     ILibraryFileChangeIntake? changeIntake = null,
-    IImportedPublicationTitleResolver? importedTitles = null) : ScanJobHandler(logger, fileDiscovery, roots, snapshots, changeIntake: changeIntake) {
+    IImportedPublicationTitleResolver? importedTitles = null,
+    IPhotoMetadataPersistence? photoMetadata = null) : ScanJobHandler(logger, fileDiscovery, roots, snapshots, changeIntake: changeIntake) {
     protected override bool IsEligibleRoot(LibraryRootData root) => root.ScanImages;
 
     protected override IReadOnlyList<MediaCategory> ScanCategories => [MediaCategory.Image];
+
+    /// <summary>An edited or replaced photo may carry a different date, place, or size, so it is read again.</summary>
+    protected override Task OnChangedFileSignaturesAsync(
+        IReadOnlyCollection<string> changedPaths,
+        CancellationToken cancellationToken) =>
+        photoMetadata?.MarkPhotosUnreadAsync(changedPaths, cancellationToken) ?? Task.CompletedTask;
 
     protected override async Task<ScanRootOutcome> ScanRootCoreAsync(JobContext context, LibraryRootData root, CancellationToken cancellationToken) {
         logger.LogInformation("ScanGallery: discovering images in {Path}", root.Path);

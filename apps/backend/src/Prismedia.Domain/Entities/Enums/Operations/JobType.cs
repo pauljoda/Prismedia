@@ -47,6 +47,14 @@ public enum JobType {
     [Code("probe-audio")]
     ProbeAudio,
 
+    /// <summary>Reads the capture date, camera, location, and size an image file carries.</summary>
+    [Code("probe-image")]
+    ProbeImage,
+
+    /// <summary>Reads photo metadata for every image that is missing it or was read by an older version.</summary>
+    [Code("photo-metadata-sweep")]
+    PhotoMetadataSweep,
+
     // ── Fingerprinting ──────────────────────────────────────────
     /// <summary>Computes MD5 and oshash for a video.</summary>
     [Code("fingerprint-video")]
