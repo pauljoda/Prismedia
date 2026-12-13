@@ -52,6 +52,12 @@ export interface FileUploadItem {
   relativePath: string;
 }
 
+/**
+ * Most files sent in one upload request. The server accepts at most 1024 form sections per request,
+ * and every file takes two: its relative path and its content.
+ */
+const UPLOAD_BATCH_SIZE = 250;
+
 export interface FileArchivePreparation {
   id: string;
   fileName: string;
@@ -159,7 +165,25 @@ export async function createFileFolder(
   );
 }
 
+/**
+ * Uploads files in order, one batch at a time. The first failed batch rejects with its own error and
+ * later batches are not sent; files from completed batches stay in the library.
+ */
 export async function uploadFiles(
+  rootId: string,
+  targetPath: string,
+  items: FileUploadItem[],
+  options?: RequestOptions,
+): Promise<FileOperationResponse> {
+  let scansQueued = 0;
+  for (let start = 0; start < items.length; start += UPLOAD_BATCH_SIZE) {
+    const batch = items.slice(start, start + UPLOAD_BATCH_SIZE);
+    scansQueued += (await uploadFileBatch(rootId, targetPath, batch, options)).scansQueued;
+  }
+  return { scansQueued };
+}
+
+async function uploadFileBatch(
   rootId: string,
   targetPath: string,
   items: FileUploadItem[],

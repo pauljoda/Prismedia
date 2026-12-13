@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PROBLEM_CODE } from "$lib/api/generated/codes";
 import {
   excludeFile,
   fetchFileDetail,
@@ -33,6 +34,46 @@ describe("files API", () => {
     expect(form.get("targetPath")).toBe("Incoming");
     expect(form.get("relativePaths")).toBe("Season 1/clip.mp4");
     expect(form.get("files")).toBeInstanceOf(File);
+  });
+
+  it("uploads large drops in ordered batches and totals the queued scans", async () => {
+    const fetchMock = mockFetchSequence(
+      [{ scansQueued: 1 }, { scansQueued: "2" }, { scansQueued: 1 }],
+      [200, 200, 200],
+    );
+    const items = uploadItems(513);
+    const { signal } = new AbortController();
+
+    const response = await uploadFiles("root-1", "Incoming", items, { signal });
+
+    expect(response.scansQueued).toBe(4);
+    const forms = fetchMock.mock.calls.map(([, init]) => init?.body as FormData);
+    expect(forms.map((form) => form.getAll("files").length)).toEqual([250, 250, 13]);
+    expect(forms.flatMap((form) => form.getAll("relativePaths"))).toEqual(
+      items.map((item) => item.relativePath),
+    );
+    expect(forms.flatMap((form) => form.getAll("files").map((file) => (file as File).name))).toEqual(
+      items.map((item) => item.file.name),
+    );
+    for (const form of forms) {
+      expect(form.get("rootId")).toBe("root-1");
+      expect(form.get("targetPath")).toBe("Incoming");
+    }
+    expect(fetchMock.mock.calls.every(([, init]) => init?.signal === signal)).toBe(true);
+  });
+
+  it("stops at the first failed batch and keeps its problem code", async () => {
+    const fetchMock = mockFetchSequence(
+      [{ scansQueued: 1 }, { code: PROBLEM_CODE.fileConflict, message: "Already exists." }],
+      [200, 409],
+    );
+
+    await expect(uploadFiles("root-1", "", uploadItems(513))).rejects.toMatchObject({
+      message: "Already exists.",
+      problemCode: PROBLEM_CODE.fileConflict,
+      status: 409,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("builds encoded file content urls", () => {
@@ -147,6 +188,13 @@ describe("files API", () => {
     expect(init.method).toBe("DELETE");
   });
 });
+
+function uploadItems(count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    file: new File(["page"], `${index}.jpg`),
+    relativePath: `Gallery/${index}.jpg`,
+  }));
+}
 
 function mockFetch(data: unknown) {
   const fetchMock = vi.fn(async () => new Response(JSON.stringify(data), {
