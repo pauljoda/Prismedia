@@ -373,7 +373,8 @@
     await reloadChanged();
     if (!day) return;
     await tick();
-    openDay(day);
+    // Photos that left the chosen days or tags have nowhere to go here.
+    if (days) openDay(day);
   }
 
   function messageOf(error: unknown): string {
@@ -434,7 +435,7 @@
         {:else if store.total === 0 && empty}
           {@render empty()}
         {:else if store.total === 0}
-          <StatePlaceholder icon={Camera} title="No photos" description="Add a library with images and scan it to get started." />
+          <StatePlaceholder icon={Camera} title="No photos" description={Object.keys(scope).length > 0 ? undefined : "Add a library with images and scan it to get started."} />
         {:else}
           <div class="timeline" class:is-compact={compact.current} class:shows-months={!showsDays}>
             <div class="timeline-main">

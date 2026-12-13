@@ -96,7 +96,7 @@
   {/if}
 
   {#if selectionActive || !showSelectionToggle}
-    <span class="bulk-count">{selectedCount} selected</span>
+    <span class="bulk-count">{selectedCount}<span class="sr-only min-[520px]:not-sr-only">&nbsp;selected</span></span>
 
     <div class="bulk-controls">
       {#if onSelectAllVisible}
@@ -253,6 +253,17 @@
   @media (min-width: 520px) {
     .bulk-btn-label {
       display: inline;
+    }
+  }
+
+  /* Keeps the controls on one line on a phone. */
+  @media (max-width: 519.98px) {
+    .bulk-controls {
+      gap: 0.2rem;
+    }
+
+    .bulk-controls > :global([data-slot="separator"]) {
+      display: none;
     }
   }
 </style>

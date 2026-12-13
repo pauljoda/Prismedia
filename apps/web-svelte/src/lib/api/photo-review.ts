@@ -24,6 +24,7 @@ import { PROBLEM_CODE, type PhotoReviewListCode } from "$lib/api/generated/codes
 import type { EntityCard } from "$lib/api/entities";
 import { toPlace, type Place } from "$lib/api/photo-map";
 import { requestInit, unwrapGenerated, type RequestOptions } from "$lib/api/generated-response";
+import { ApiError } from "$lib/api/orval-fetch";
 import { numberValue } from "$lib/utils/format";
 
 /** Which photos a review works with. */
@@ -130,10 +131,16 @@ export function setPhotoDate(photoIds: string[], takenAt: string | null): Promis
  * @returns Whether the photos still had the dates the shift was worked out from.
  */
 export async function shiftPhotoDates(photoIds: string[], firstTakenAt: string, minutes: number): Promise<boolean> {
-  const response = await shiftPhotoDatesRequest({ photoIds, firstTakenAt, minutes });
-  if (response.status === 409 && response.data.code === PROBLEM_CODE.photoDatesChanged) return false;
-  unwrapGenerated<PhotosUpdatedResponse>(response, "Failed to change the dates");
-  return true;
+  try {
+    unwrapGenerated<PhotosUpdatedResponse>(
+      await shiftPhotoDatesRequest({ photoIds, firstTakenAt, minutes }),
+      "Failed to change the dates",
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.problemCode === PROBLEM_CODE.photoDatesChanged) return false;
+    throw error;
+  }
 }
 
 /**
