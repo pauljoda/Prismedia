@@ -1,6 +1,6 @@
 import { cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchFileChildren, fetchFileDetail, fetchFileRoots, uploadFiles, type FileUploadItem } from "$lib/api/files";
+import { fetchFileChildren, fetchFileDetail, fetchFileRoots, rescanFileRoot, uploadFiles, type FileUploadItem } from "$lib/api/files";
 import { FILE_ENTRY_KIND, PROBLEM_CODE } from "$lib/api/generated/codes";
 import { ApiError } from "$lib/api/orval-fetch";
 import Page from "./+page.svelte";
@@ -10,6 +10,7 @@ vi.mock("$lib/api/files", async (importOriginal) => ({
   fetchFileRoots: vi.fn(),
   fetchFileChildren: vi.fn(),
   fetchFileDetail: vi.fn(),
+  rescanFileRoot: vi.fn(),
   uploadFiles: vi.fn(),
 }));
 
@@ -84,7 +85,7 @@ async function expectPageError(message: string | RegExp): Promise<void> {
   expect(alert.closest(".detail-pane")).toBeNull();
 }
 
-describe("files page uploads", () => {
+describe("files page", () => {
   beforeEach(() => {
     vi.mocked(fetchFileRoots).mockResolvedValue({
       roots: [{ id: ROOT_ID, label: "Photos", path: "/media/photos" }],
@@ -102,6 +103,19 @@ describe("files page uploads", () => {
   afterEach(() => {
     cleanup();
     vi.resetAllMocks();
+  });
+
+  it("requires confirmation before a full rescan can remove missing items", async () => {
+    await openRoot();
+    const rescan = screen.getByRole("button", { name: "Rescan" });
+    await fireEvent.click(rescan);
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/drive or network share/);
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(rescanFileRoot).not.toHaveBeenCalled();
+    await fireEvent.click(rescan);
+    await fireEvent.click(await screen.findByRole("button", { name: "Rescan library" }));
+    expect(rescanFileRoot).toHaveBeenCalledExactlyOnceWith({ rootId: ROOT_ID, path: null });
   });
 
   it("uploads every batch of nested folders with their paths", async () => {

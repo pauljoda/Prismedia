@@ -32,7 +32,7 @@
   import { ApiError } from "$lib/api/orval-fetch";
   import { refreshEntity } from "$lib/api/entities";
   import { collectDroppedFiles } from "$lib/files/dropped-files";
-  import { fileContextActions, type FileActionId } from "$lib/files/file-actions";
+  import { fileContextActions, libraryRescanConfirmation, type FileActionId } from "$lib/files/file-actions";
   import {
     createFileTreeRegistry,
     fileTreeRootPath,
@@ -379,7 +379,10 @@
       if (action === "rename") await renameFile(meta);
       if (action === "move") await moveFile(meta);
       if (action === "delete") await deleteFile(meta);
-      if (action === "rescan") await rescan(meta);
+      if (action === "rescan") {
+        if (meta.path || meta.isReadOnly) await rescan(meta);
+        else pendingConfirmation = libraryRescanConfirmation(meta.name, () => rescan(meta));
+      }
       if (action === "exclude") await excludePath(meta);
       if (action === "remove-exclusion") await removeExclusion(meta);
     } catch (operationError) {

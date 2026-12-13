@@ -39,6 +39,17 @@ const fileActions: FileAction[] = [
 
 const removeExclusionAction: FileAction = { id: "remove-exclusion", label: "Remove exclusion" };
 
+/** A manual whole-library scan accepts removals even when the mounted folder looks empty. */
+export function libraryRescanConfirmation(label: string, onConfirm: () => Promise<void>) {
+  return {
+    title: `Rescan ${label}?`,
+    message: "Prismedia will remove missing items from the catalog. If the folder appears empty, this can remove every item in the library. Check that the drive or network share is connected before continuing.",
+    confirmLabel: "Rescan library",
+    danger: true,
+    onConfirm,
+  };
+}
+
 export function fileContextActions(kind: FileEntryKindCode, isRoot?: boolean, excluded?: boolean, isReadOnly?: boolean): FileAction[] {
   if (isReadOnly) return rootActions.filter((action) => action.id === "open" || action.id === "download" || action.id === "rescan");
   if (isRoot) return rootActions;

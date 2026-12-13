@@ -15,6 +15,7 @@
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { useSession } from "$lib/stores/session.svelte";
   import { rescanFileRoot } from "$lib/api/files";
+  import { libraryRescanConfirmation } from "$lib/files/file-actions";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import LibraryAccessDialog from "./LibraryAccessDialog.svelte";
@@ -35,6 +36,7 @@
   const session = useSession();
   let accessDialogRoot = $state<LibraryRoot | null>(null);
   let removeDialogRoot = $state<LibraryRoot | null>(null);
+  let scanConfirmation = $state<ReturnType<typeof libraryRescanConfirmation> | null>(null);
   let scanningRootId = $state<string | null>(null);
 
   const nsfw = useNsfw();
@@ -117,6 +119,11 @@
       apply(!next);
       onError(err instanceof Error ? err.message : "Failed to update library");
     }
+  }
+
+  function requestScan(root: LibraryRoot) {
+    if (root.isReadOnly) void handleScanRoot(root);
+    else scanConfirmation = libraryRescanConfirmation(root.label, () => handleScanRoot(root));
   }
 
   async function handleScanRoot(root: LibraryRoot) {
@@ -327,7 +334,7 @@
           canManageAccess={session.isAdmin}
           showNsfw={session.allowNsfw}
           onToggle={(target, flag) => void handleToggle(target, flag)}
-          onScan={(target) => void handleScanRoot(target)}
+          onScan={requestScan}
           onAccess={(target) => (accessDialogRoot = target)}
           onRemove={(target) => (removeDialogRoot = target)}
         />
@@ -348,6 +355,10 @@
     }}
     onClose={() => (accessDialogRoot = null)}
   />
+{/if}
+
+{#if scanConfirmation}
+  <ConfirmDialog open {...scanConfirmation} onClose={() => (scanConfirmation = null)} />
 {/if}
 
 <ConfirmDialog
