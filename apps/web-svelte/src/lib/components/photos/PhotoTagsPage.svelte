@@ -1,15 +1,17 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Tags, X } from "@lucide/svelte";
+  import { Images, Tags, X } from "@lucide/svelte";
   import { Alert, Button } from "@prismedia/ui-svelte";
   import type { EntityCard } from "$lib/api/entities";
   import { fetchPhotoTags, type PhotoFilters, type PhotoTag, type PhotoTags } from "$lib/api/photos";
   import EntityLightbox from "$lib/components/EntityLightbox.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import { entityCardToThumbnailCard } from "$lib/entities/entity-grid";
+  import { rulesForPhotos } from "$lib/photos/album-rules";
   import { PhotoControls } from "$lib/photos/photo-controls.svelte";
   import { requestMainScrollTop } from "$lib/stores/main-scroll";
+  import NewAlbumDialog from "./NewAlbumDialog.svelte";
   import PhotoBrowser from "./PhotoBrowser.svelte";
   import PhotoTagList from "./PhotoTagList.svelte";
   import PhotoTagShelf from "./PhotoTagShelf.svelte";
@@ -27,6 +29,7 @@
   let error = $state<string | null>(null);
   /** Raised when tags changed, so that they are counted again. */
   let version = $state(0);
+  let savingAlbum = $state(false);
   let viewer = $state.raw<{ photos: EntityCard[]; index: number } | null>(null);
 
   // The choice lives in the address, so that Back, a reload, and links keep it.
@@ -47,6 +50,7 @@
     id,
     name: [...(matching?.tags ?? []), ...(all?.tags ?? [])].find((tag) => tag.id === id)?.name,
   })));
+  const chosenNames = $derived(chosenTags.flatMap((tag) => tag.name ?? []));
   // A tag that every photo has would not narrow anything.
   const related = $derived((matching?.tags ?? [])
     .filter((tag) => !chosen.includes(tag.id) && tag.count < (matching?.total ?? 0))
@@ -134,6 +138,9 @@
       {#if chosen.length > 1}
         <Button variant="ghost" size="sm" onclick={() => choose([])}>Clear</Button>
       {/if}
+      {#if chosen.length > 0 && chosenNames.length === chosen.length}
+        <Button variant="ghost" size="sm" onclick={() => (savingAlbum = true)}><Images class="size-3.5" />Save as smart album</Button>
+      {/if}
       {#if matching}<span class="choice-total">{matching.total.toLocaleString()}</span>{/if}
     </div>
     {#if related.length > 0}
@@ -176,6 +183,13 @@
     </div>
   {/if}
 {/snippet}
+
+<NewAlbumDialog
+  open={savingAlbum}
+  onClose={() => (savingAlbum = false)}
+  rules={rulesForPhotos(controls.filters, chosenNames)}
+  suggestedTitle={chosenNames.join(", ")}
+/>
 
 {#if viewer}
   <EntityLightbox

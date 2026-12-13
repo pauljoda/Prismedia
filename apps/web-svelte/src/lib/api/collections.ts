@@ -16,7 +16,6 @@ import type {
   CollectionItemsResponse,
   CollectionMembershipOption,
   CollectionMembershipOptionsResponse,
-  CollectionRemoveItemsRequest,
   CollectionReorderItemsRequest,
   CollectionRulePreviewRequest,
   CollectionRulePreviewResponse as GeneratedCollectionRulePreviewResponse,
@@ -40,6 +39,8 @@ interface CollectionItemMutationResponse {
 interface CollectionRefreshResponse {
   refreshed: boolean;
   itemCount: number;
+  /** Whether any item was added or removed. */
+  changed: boolean;
 }
 
 export async function fetchCollections(
@@ -126,9 +127,20 @@ export function removeCollectionItems(
 ): Promise<CollectionItemMutationResponse> {
   return removeCollectionItemsRequest(
     collectionId,
-    { itemIds } as CollectionRemoveItemsRequest,
+    { itemIds },
     requestInit(options),
   ).then((response) => unwrapGenerated(response, "Failed to remove collection items"));
+}
+
+/** Takes entities out of a collection, without knowing which rows hold them. */
+export function removeCollectionEntities(
+  collectionId: string,
+  entityIds: string[],
+  options?: RequestOptions,
+): Promise<CollectionItemMutationResponse> {
+  return removeCollectionItemsRequest(collectionId, { entityIds }, requestInit(options)).then((response) =>
+    unwrapGenerated(response, "Failed to remove collection items"),
+  );
 }
 
 export function reorderCollectionItems(

@@ -1,5 +1,5 @@
 import { COLLECTION_RULE_OPERATOR as OP } from "$lib/api/generated/codes";
-import { COLLECTION_RULE_FIELDS, type CollectionConditionValue, type CollectionOperator, type CollectionRuleFieldDef, type CollectionRuleGroup, type CollectionRuleCondition } from "./models";
+import { COLLECTION_RULE_FIELDS, type CollectionConditionValue, type CollectionEntityType, type CollectionOperator, type CollectionRuleFieldDef, type CollectionRuleGroup, type CollectionRuleCondition } from "./models";
 
 /** Operators whose meaning is complete without a comparison value. */
 export function isNullaryOperator(operator: CollectionOperator): boolean {
@@ -30,7 +30,23 @@ export function conditionValueForOperator(
   return previousMultiple === nextMultiple ? value : defaultConditionValue(field, next);
 }
 
-export const collectionFieldOptions = COLLECTION_RULE_FIELDS.map(field => ({ value: field.field, label: field.label }));
+/** Limits which rules an editor offers. */
+export interface CollectionRuleScope {
+  /** The only kind of entity that new conditions apply to. */
+  kind: CollectionEntityType;
+  fields: CollectionRuleFieldDef[];
+}
+
+/** A new condition on a field, limited to the scope's kind. */
+export function newCondition(field: CollectionRuleFieldDef, scope?: CollectionRuleScope): CollectionRuleCondition {
+  return {
+    type: "condition",
+    entityTypes: scope ? [scope.kind] : [],
+    field: field.field,
+    operator: field.operators[0],
+    value: defaultConditionValue(field, field.operators[0]),
+  };
+}
 
 /** A preview must describe complete conditions, including every saved nested group. */
 export function rulesReadyForPreview(group: CollectionRuleGroup): boolean {

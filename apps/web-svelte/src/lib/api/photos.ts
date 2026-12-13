@@ -1,5 +1,7 @@
 import {
+  getPhotoAlbum,
   getPhotoTimeline,
+  listPhotoAlbums,
   listPhotoDayCovers,
   listPhotos,
   listPhotoTags,
@@ -8,6 +10,8 @@ import {
 } from "$lib/api/generated/prismedia";
 import type {
   GetPhotoTimelineParams,
+  PhotoAlbum as PhotoAlbumResponse,
+  PhotoAlbumsResponse,
   PhotoDayCoversResponse,
   PhotoPageResponse,
   PhotoTagsResponse,
@@ -127,4 +131,30 @@ function toPhotoTags(response: { data: unknown; status: number }): PhotoTags {
     untagged: Number(untaggedCount),
     total: Number(totalCount),
   };
+}
+
+/** A collection that holds photos, or the folder a phone backs its photos up to. */
+export interface PhotoAlbum extends Omit<PhotoAlbumResponse, "photoCount"> {
+  count: number;
+}
+
+/** Loads every album the viewer may open, by title. */
+export async function fetchPhotoAlbums(hideNsfw: boolean, options?: RequestOptions): Promise<PhotoAlbum[]> {
+  const { albums } = unwrapGenerated<PhotoAlbumsResponse>(
+    await listPhotoAlbums({ hideNsfw }, requestInit(options)),
+    "Failed to load albums",
+  );
+  return albums.map(toPhotoAlbum);
+}
+
+/** Loads one album. */
+export async function fetchPhotoAlbum(id: string, hideNsfw: boolean, options?: RequestOptions): Promise<PhotoAlbum> {
+  return toPhotoAlbum(unwrapGenerated<PhotoAlbumResponse>(
+    await getPhotoAlbum(id, { hideNsfw }, requestInit(options)),
+    "Failed to load the album",
+  ));
+}
+
+function toPhotoAlbum({ photoCount, ...album }: PhotoAlbumResponse): PhotoAlbum {
+  return { ...album, count: Number(photoCount) };
 }

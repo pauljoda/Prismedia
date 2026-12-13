@@ -4,7 +4,7 @@
   import { COLLECTION_RULE_OPERATOR as OP } from "$lib/api/generated/codes";
   import { COLLECTION_ENTITY_TYPES, COLLECTION_RULE_FIELDS, type CollectionConditionValue,
     type CollectionRuleCondition, type CollectionOperator } from "$lib/collections/models";
-  import { collectionFieldOptions, conditionValueForOperator, defaultConditionValue, isNullaryOperator } from "$lib/collections/rule-editor";
+  import { conditionValueForOperator, isNullaryOperator, newCondition, type CollectionRuleScope } from "$lib/collections/rule-editor";
   import { displayNameForEntityKind } from "$lib/entities/entity-codes";
   import DateField from "$lib/components/forms/DateField.svelte";
   import FormField from "$lib/components/forms/FormField.svelte";
@@ -18,12 +18,14 @@
     onRemove: () => void;
     disabled?: boolean;
     libraryOptions?: { value: string; label: string }[];
+    scope?: CollectionRuleScope;
   }
-  let { condition, onChange, onRemove, disabled = false, libraryOptions = [] }: Props = $props();
+  let { condition, onChange, onRemove, disabled = false, libraryOptions = [], scope }: Props = $props();
   const id = $props.id();
   let typeQuery = $state("");
   let valueQuery = $state("");
   const field = $derived(COLLECTION_RULE_FIELDS.find(field => field.field === condition.field) ?? COLLECTION_RULE_FIELDS[0]);
+  const fieldOptions = $derived((scope?.fields ?? COLLECTION_RULE_FIELDS).map(field => ({ value: field.field, label: field.label })));
   const nullary = $derived(isNullaryOperator(condition.operator));
   const between = $derived(condition.operator === OP.between);
   const multiple = $derived(condition.operator === OP.in || condition.operator === OP.notIn);
@@ -61,8 +63,7 @@
     if (!next) return;
     typeQuery = "";
     valueQuery = "";
-    onChange({ ...condition, field: next.field, entityTypes: [],
-      operator: next.operators[0], value: defaultConditionValue(next, next.operators[0]) });
+    onChange(newCondition(next, scope));
   }
 
   function changeOperator(value: string) {
@@ -87,7 +88,7 @@
   <Field.Group>
     <Field.Group class="grid grid-cols-1 items-start @2xl/rule:grid-cols-3">
       <FormField label="Field" htmlFor={id + "-field"}>
-        <Select id={id + "-field"} ariaLabel="Rule field" options={collectionFieldOptions}
+        <Select id={id + "-field"} ariaLabel="Rule field" options={fieldOptions}
           value={condition.field} {disabled} onchange={changeField} />
       </FormField>
       <FormField label="Comparison" htmlFor={id + "-operator"}>
@@ -142,12 +143,14 @@
       {/if}
     </Field.Group>
     <div class="flex min-w-0 flex-col gap-4 @lg/rule:flex-row @lg/rule:items-end">
-      <FormField label="Entity types" htmlFor={id + "-types"} class="@lg/rule:max-w-md">
-        <ChoicePicker id={id + "-types"} label="entity types" multiple selected={selectedKinds}
-          options={availableKinds} bind:query={typeQuery} {disabled}
-          placeholder={selectedKinds.length ? "Add a type…" : "All supported types"} onSelect={addType}
-          onRemove={(value) => onChange({ ...condition, entityTypes: condition.entityTypes.filter(kind => kind !== value) })} />
-      </FormField>
+      {#if !scope}
+        <FormField label="Entity types" htmlFor={id + "-types"} class="@lg/rule:max-w-md">
+          <ChoicePicker id={id + "-types"} label="entity types" multiple selected={selectedKinds}
+            options={availableKinds} bind:query={typeQuery} {disabled}
+            placeholder={selectedKinds.length ? "Add a type…" : "All supported types"} onSelect={addType}
+            onRemove={(value) => onChange({ ...condition, entityTypes: condition.entityTypes.filter(kind => kind !== value) })} />
+        </FormField>
+      {/if}
       <Button variant="ghost" class="self-end @lg/rule:ml-auto" aria-label="Remove condition" {disabled} onclick={onRemove}>
         <Trash2 data-icon="inline-start" />Remove
       </Button>

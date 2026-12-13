@@ -40,21 +40,34 @@
   } from "$lib/collections/models";
   import { rulesReadyForPreview } from "$lib/collections/rule-editor";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
+  import { clearEntityIndexPageCache } from "$lib/components/entities/entity-index-page.svelte";
   import EntityShelf from "$lib/components/entities/EntityShelf.svelte";
   import TextAreaField from "$lib/components/forms/TextAreaField.svelte";
   import TextField from "$lib/components/forms/TextField.svelte";
   import { entityCardToThumbnailCard } from "$lib/entities/entity-grid";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
   import { useNsfw } from "$lib/nsfw/store.svelte";
+  import { areForPhotos, PHOTO_RULES } from "$lib/photos/album-rules";
   import { useAppChrome } from "$lib/stores/app-chrome.svelte";
   import ConditionBuilder from "./ConditionBuilder.svelte";
 
   interface Props {
+    /** Edits the collection as a photo album. A new one follows rules. */
+    album?: boolean;
     collection?: EntityCard | null;
     isNew?: boolean;
   }
 
-  let { collection = null, isNew = false }: Props = $props();
+  let { album = false, collection = null, isNew = false }: Props = $props();
+
+  const home = $derived(album ? "/photos/albums" : "/collections");
+  const section = $derived(album
+    ? [{ label: "Photos", href: "/photos" }, { label: "Albums", href: home }]
+    : [{ label: "Collections", href: home }]);
+  const heading = $derived(album
+    ? { new: "New smart album", edit: "Edit album" }
+    : { new: "New Collection", edit: "Edit Collection" });
+  const noun = $derived(album ? { one: "photo", many: "photos" } : { one: "item", many: "items" });
 
   const appChrome = useAppChrome();
   const nsfw = useNsfw();
@@ -87,6 +100,8 @@
   let previewToken = 0;
   let previewController: AbortController | undefined;
 
+  // Rules that also match other media keep the full editor, which can show all of them.
+  const ruleScope = $derived(album && areForPhotos(ruleTree) ? PHOTO_RULES : undefined);
   const showRules = $derived(mode === COLLECTION_MODE.dynamic || mode === COLLECTION_MODE.hybrid);
   const hasConditions = $derived(ruleTree.children.length > 0);
   const rulesReady = $derived(rulesReadyForPreview(ruleTree));
@@ -106,11 +121,11 @@
     if (previewError) return "Preview failed";
     if (previewing && previewCards.length === 0) return "Building preview";
     if (previewTotal === null) return "Ready to preview";
-    return `${previewTotal} matching ${previewTotal === 1 ? "item" : "items"}`;
+    return `${previewTotal} matching ${previewTotal === 1 ? noun.one : noun.many}`;
   });
   const previewLabel = $derived(previewTotal !== null && previewCards.length < previewTotal
     ? `Preview sample · ${previewCards.length} of ${previewTotal}`
-    : `Preview · ${previewCards.length} matching ${previewCards.length === 1 ? "item" : "items"}`);
+    : `Preview · ${previewCards.length} matching ${previewCards.length === 1 ? noun.one : noun.many}`);
 
   onMount(() => {
     const controller = new AbortController();
@@ -120,15 +135,12 @@
 
   $effect(() => {
     if (isNew) {
-      return appChrome.setBreadcrumbs([
-        { label: "Collections", href: "/collections" },
-        { label: "New" },
-      ]);
+      return appChrome.setBreadcrumbs([...section, { label: "New" }]);
     }
     if (!collection) return;
     return appChrome.setBreadcrumbs([
-      { label: "Collections", href: "/collections" },
-      { label: collection.title, href: `/collections/${collection.id}` },
+      ...section,
+      { label: collection.title, href: `${home}/${collection.id}` },
       { label: "Edit" },
     ]);
   });
@@ -141,7 +153,7 @@
     if (!collection) {
       title = "";
       description = "";
-      mode = COLLECTION_MODE.manual;
+      mode = album ? COLLECTION_MODE.dynamic : COLLECTION_MODE.manual;
       coverMode = COLLECTION_COVER_MODE.mosaic;
       isNsfw = false;
       isShared = false;
@@ -245,7 +257,8 @@
       const saved = isNew || !collection
         ? await createCollection(buildRequest())
         : await updateCollection(collection.id, buildRequest());
-      await goto(resolve(`/collections/${saved.id}` as "/"));
+      clearEntityIndexPageCache();
+      await goto(resolve(`${home}/${saved.id}` as "/"), { replaceState: album });
     } catch (err) {
       saveError = err instanceof Error ? err.message : "Failed to save collection.";
     } finally {
@@ -292,20 +305,20 @@
 </script>
 
 <svelte:head>
-  <title>{isNew ? "New Collection" : `Edit ${collection?.title ?? "Collection"}`} · Prismedia</title>
+  <title>{isNew ? heading.new : `Edit ${collection?.title ?? "Collection"}`} · Prismedia</title>
 </svelte:head>
 
 <section class="grid min-w-0 max-w-[96rem] gap-4">
   <header class="flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-3">
     <div>
-      <p class="text-kicker mb-1">Library · Collection</p>
+      <p class="text-kicker mb-1">{album ? "Photos · Album" : "Library · Collection"}</p>
       <h1 class="m-0 font-heading text-[clamp(1.35rem,2vw,2rem)] text-text-primary">
-        {isNew ? "New Collection" : "Edit Collection"}
+        {isNew ? heading.new : heading.edit}
       </h1>
     </div>
     <div class="flex items-center gap-2">
       <a
-        href={resolve((collection ? `/collections/${collection.id}` : "/collections") as "/")}
+        href={resolve((collection ? `${home}/${collection.id}` : home) as "/")}
         class={buttonVariants({ variant: "outline", size: "sm" })}
       >
         <XCircle class="h-3.5 w-3.5" />
@@ -342,19 +355,21 @@
           onChange={(value) => (title = value)}
           label="Title"
           icon={Type}
-          placeholder="Collection name"
+          placeholder={album ? "Album name" : "Collection name"}
           required
           disabled={saving}
         />
-        <TextAreaField
-          value={description}
-          onChange={(value) => (description = value)}
-          label="Description"
-          placeholder="What this collection is about..."
-          rows={4}
-          minHeightRem={5.25}
-          disabled={saving}
-        />
+        {#if !album}
+          <TextAreaField
+            value={description}
+            onChange={(value) => (description = value)}
+            label="Description"
+            placeholder="What this collection is about..."
+            rows={4}
+            minHeightRem={5.25}
+            disabled={saving}
+          />
+        {/if}
       </div>
 
       <aside class="grid content-start gap-4 border-t border-border-subtle bg-surface-1/40 p-4 sm:p-5 lg:border-l lg:border-t-0">
@@ -376,36 +391,38 @@
             checked={isShared}
             disabled={saving}
             onchange={(checked) => (isShared = checked)}
-            ariaLabel="Share collection with household users"
+            ariaLabel={`Share ${album ? "album" : "collection"} with household users`}
           />
         </div>
-        <div class="grid gap-2">
-          <h3 class="text-kicker m-0 flex items-center gap-1.5">
-            <FolderPlus class="h-3 w-3" /> Cover
-          </h3>
-          <ToggleGroup.Root type="single" variant="outline" disabled={saving} aria-label="Cover mode" class="grid grid-cols-2 gap-1.5"
-            bind:value={() => coverMode, next => { const option = coverModes.find(item => item.value === next); if (option) coverMode = option.value; }}>
-            {#each coverModes as cm (cm.value)}
-              <ToggleGroup.Item value={cm.value}><FolderPlus />{cm.label}</ToggleGroup.Item>
-            {/each}
-          </ToggleGroup.Root>
-        </div>
-        <div class="grid gap-2">
-          <h3 class="text-kicker m-0">Collection Mode</h3>
-          <RadioGroup.Root disabled={saving} aria-label="Collection mode" class="gap-1.5"
-            bind:value={() => mode, next => { const option = modes.find(item => item.value === next); if (option) mode = option.value; }}>
-            {#each modes as option (option.value)}
-              {@const Icon = option.icon}
-              <label class="flex cursor-pointer items-start gap-3 rounded-sm border border-border bg-card p-3 has-[[data-state=checked]]:border-ring">
-                <RadioGroup.Item value={option.value} aria-label={option.label} class="mt-0.5" />
-                <span class="grid gap-1">
-                  <span class="flex items-center gap-2 font-heading text-sm font-medium"><Icon class="size-4" />{option.label}</span>
-                  <span class="text-xs leading-relaxed text-muted-foreground">{option.desc}</span>
-                </span>
-              </label>
-            {/each}
-          </RadioGroup.Root>
-        </div>
+        {#if !album}
+          <div class="grid gap-2">
+            <h3 class="text-kicker m-0 flex items-center gap-1.5">
+              <FolderPlus class="h-3 w-3" /> Cover
+            </h3>
+            <ToggleGroup.Root type="single" variant="outline" disabled={saving} aria-label="Cover mode" class="grid grid-cols-2 gap-1.5"
+              bind:value={() => coverMode, next => { const option = coverModes.find(item => item.value === next); if (option) coverMode = option.value; }}>
+              {#each coverModes as cm (cm.value)}
+                <ToggleGroup.Item value={cm.value}><FolderPlus />{cm.label}</ToggleGroup.Item>
+              {/each}
+            </ToggleGroup.Root>
+          </div>
+          <div class="grid gap-2">
+            <h3 class="text-kicker m-0">Collection Mode</h3>
+            <RadioGroup.Root disabled={saving} aria-label="Collection mode" class="gap-1.5"
+              bind:value={() => mode, next => { const option = modes.find(item => item.value === next); if (option) mode = option.value; }}>
+              {#each modes as option (option.value)}
+                {@const Icon = option.icon}
+                <label class="flex cursor-pointer items-start gap-3 rounded-sm border border-border bg-card p-3 has-[[data-state=checked]]:border-ring">
+                  <RadioGroup.Item value={option.value} aria-label={option.label} class="mt-0.5" />
+                  <span class="grid gap-1">
+                    <span class="flex items-center gap-2 font-heading text-sm font-medium"><Icon class="size-4" />{option.label}</span>
+                    <span class="text-xs leading-relaxed text-muted-foreground">{option.desc}</span>
+                  </span>
+                </label>
+              {/each}
+            </RadioGroup.Root>
+          </div>
+        {/if}
       </aside>
     </div>
   </section>
@@ -415,7 +432,7 @@
       <div class="surface-panel overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-4 py-3">
           <div>
-            <h2 class="m-0 font-heading text-base font-semibold">Collection rules</h2>
+            <h2 class="m-0 font-heading text-base font-semibold">{album ? "Rules" : "Collection rules"}</h2>
             <p class="mt-1 text-sm text-muted-foreground" role="status">{previewSummary}</p>
           </div>
           <div class="flex flex-wrap items-center justify-end gap-2">
@@ -440,6 +457,7 @@
           <ConditionBuilder
             rule={ruleTree}
             {libraryOptions}
+            scope={ruleScope}
             onChange={(next) => (ruleTree = next)}
             disabled={saving}
           />
@@ -448,21 +466,21 @@
 
       {#if !rulesReady}
         <StatePlaceholder icon={SlidersHorizontal}
-          title={hasConditions ? "Complete your conditions" : "Build a collection rule"}
-          description={hasConditions ? "Enter the missing values to preview matching items." : "Add a condition to choose what belongs in this collection."} />
+          title={hasConditions ? "Complete your conditions" : album ? "No conditions" : "Build a collection rule"}
+          description={hasConditions ? `Enter the missing values to preview matching ${noun.many}.` : `Add a condition to choose what belongs in this ${album ? "album" : "collection"}.`} />
       {:else if previewError}
         <StatePlaceholder icon={ShieldAlert} title="Couldn't load preview" description={previewError}>
           <Button variant="outline" onclick={() => void runPreview()}>Retry preview</Button>
         </StatePlaceholder>
       {:else if previewing || previewTotal === null}
-        <StatePlaceholder icon={Eye} title="Loading matching items" busy />
+        <StatePlaceholder icon={Eye} title={`Loading matching ${noun.many}`} busy />
       {:else if previewCards.length}
         <EntityShelf label={previewLabel} cards={previewCards} sizing="height" />
       {:else if previewTotal > 0}
         <StatePlaceholder icon={Eye} title="No preview artwork available"
-          description={`${previewTotal} matching items were found. Their thumbnails could not be loaded.`} />
+          description={`${previewTotal} matching ${noun.many} were found. Their thumbnails could not be loaded.`} />
       {:else}
-        <StatePlaceholder icon={Eye} title="No matching items" description="No items match the current rule set." />
+        <StatePlaceholder icon={Eye} title={`No matching ${noun.many}`} description={`No ${noun.many} match the current rule set.`} />
       {/if}
     </section>
   {/if}

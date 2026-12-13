@@ -255,6 +255,26 @@ export const COLLECTION_RULE_TARGET_KINDS = {
     "movie",
     "video",
     "video-episode"
+  ],
+  "favorite": [
+    "audio-library",
+    "audio-track",
+    "book",
+    "comic-installment",
+    "comic-series",
+    "gallery",
+    "image",
+    "movie",
+    "music-artist",
+    "video",
+    "video-episode",
+    "video-series"
+  ],
+  "takenAt": [
+    "image"
+  ],
+  "camera": [
+    "image"
   ]
 } as const satisfies Record<CollectionRuleFieldCode, readonly EntityKindCode[]>;
 
@@ -611,6 +631,9 @@ export const COLLECTION_RULE_FIELD = {
   format: "format",
   createdAt: "createdAt",
   interactive: "interactive",
+  favorite: "favorite",
+  takenAt: "takenAt",
+  camera: "camera",
 } as const;
 
 export type CollectionRuleFieldCode = (typeof COLLECTION_RULE_FIELD)[keyof typeof COLLECTION_RULE_FIELD];
@@ -1500,6 +1523,15 @@ export const PAGE_TYPE = {
 } as const;
 
 export type PageTypeCode = (typeof PAGE_TYPE)[keyof typeof PAGE_TYPE];
+
+// source: enum PhotoAlbumKind
+export const PHOTO_ALBUM_KIND = {
+  album: "album",
+  smart: "smart",
+  device: "device",
+} as const;
+
+export type PhotoAlbumKindCode = (typeof PHOTO_ALBUM_KIND)[keyof typeof PHOTO_ALBUM_KIND];
 
 // source: enum PhotoDateSource
 export const PHOTO_DATE_SOURCE = {

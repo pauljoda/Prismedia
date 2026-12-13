@@ -21,6 +21,7 @@ ratingMax?: number | string;
 unrated?: boolean;
 nsfw?: boolean;
 libraryRootId?: string;
+albumId?: string;
 tagIds?: string;
 untagged?: boolean;
 /**

@@ -145,6 +145,7 @@
       {bulkActions}
       class={compact ? "is-alone" : undefined}
       {collectionItems}
+      collectionNoun="album"
       onClearSelection={() => selection.clear()}
       onSelectionActiveChange={() => selection.close()}
       onToggleNsfwFlag={onToggleNsfw}

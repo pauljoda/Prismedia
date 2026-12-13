@@ -54,13 +54,21 @@
     /** Leaves out photos beyond what the toolbar filters. */
     scope?: PhotoFilters;
     showAnniversaries?: boolean;
+    /** Name of the page, when it shows something more specific than all photos. */
+    title?: string;
+    /** A change loads the photos again. */
+    revision?: number;
+    /** Extra actions for the selected photos. The photos are loaded again after one ran. */
+    selectionActions?: { id: string; label: string; run: (photoIds: string[]) => Promise<void> }[];
     /** Controls beside the photos, or above them where there is no room. */
     aside?: Snippet;
     /** Content between the toolbar and the photos. */
     lead?: Snippet;
     /** Shown in place of the photos. */
     overview?: Snippet;
-    /** Called after tags changed or photos were deleted. */
+    /** Shown when there are no photos and no filter hides any. */
+    empty?: Snippet;
+    /** Called after an action that can change which photos belong here, such as editing tags or deleting. */
     onPhotosChanged?: () => void;
   }
 
@@ -69,9 +77,13 @@
     surfaceId,
     scope = {},
     showAnniversaries = false,
+    title,
+    revision = 0,
+    selectionActions = [],
     aside,
     lead,
     overview,
+    empty,
     onPhotosChanged,
   }: Props = $props();
 
@@ -152,6 +164,7 @@
 
   $effect(() => {
     void filterKey;
+    void revision;
     const load = showsPhotos;
     untrack(() => {
       if (load) {
@@ -279,6 +292,7 @@
       label: allFavorite ? "Remove favorite" : "Favorite",
       onRun: () => void changeFlags({ isFavorite: !allFavorite }),
     },
+    ...selectionActions.map(({ id, label, run }) => ({ id, label, onRun: (ids: string[]) => void runAction(run, ids) })),
     {
       id: "delete",
       label: "Delete files",
@@ -294,6 +308,16 @@
     } catch (error) {
       actionError = messageOf(error);
     }
+  }
+
+  async function runAction(run: (photoIds: string[]) => Promise<void>, photoIds: string[]) {
+    try {
+      await run(photoIds);
+      actionError = null;
+    } catch (error) {
+      actionError = messageOf(error);
+    }
+    await reloadChanged();
   }
 
   async function changeFlags(change: Partial<Pick<EntityCard, "isFavorite" | "isNsfw">>) {
@@ -328,7 +352,7 @@
 </script>
 
 <svelte:head>
-  <title>Photos · Prismedia</title>
+  <title>{title ?? "Photos"} · Prismedia</title>
 </svelte:head>
 
 <div class="header-probe" bind:offsetHeight={headerHeight} aria-hidden="true"></div>
@@ -375,6 +399,8 @@
           <StatePlaceholder icon={SearchX} title="No matching photos">
             <Button variant="outline" size="sm" onclick={() => controls.clear()}>Clear filters</Button>
           </StatePlaceholder>
+        {:else if store.total === 0 && empty}
+          {@render empty()}
         {:else if store.total === 0}
           <StatePlaceholder icon={Camera} title="No photos" description="Add a library with images and scan it to get started." />
         {:else}

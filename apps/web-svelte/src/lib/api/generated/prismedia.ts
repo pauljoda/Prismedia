@@ -146,6 +146,7 @@ import type {
   GetOpdsTagBooksParams,
   GetOpdsTagsParams,
   GetOrganizePlanParams,
+  GetPhotoAlbumParams,
   GetPhotoTimelineParams,
   GetPluginIconParams,
   GetSettingValuesParams,
@@ -208,6 +209,7 @@ import type {
   ListMoviesParams,
   ListMusicArtistsParams,
   ListPeopleParams,
+  ListPhotoAlbumsParams,
   ListPhotoBackupFoldersParams,
   ListPhotoBackupLibrariesParams,
   ListPhotoDayCoversParams,
@@ -259,6 +261,8 @@ import type {
   OrganizeApplyResponse,
   OrganizePlanRequest,
   OrganizePlanResponse,
+  PhotoAlbum,
+  PhotoAlbumsResponse,
   PhotoBackupFile,
   PhotoBackupFolder,
   PhotoBackupFolderCreateRequest,
@@ -4574,6 +4578,101 @@ export const getListPhotoDayCoversUrl = (params: ListPhotoDayCoversParams,) => {
 export const listPhotoDayCovers = async (params: ListPhotoDayCoversParams, options?: RequestInit): Promise<listPhotoDayCoversResponse> => {
 
   return orvalFetch<listPhotoDayCoversResponse>(getListPhotoDayCoversUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPhotoAlbumsResponse200 = {
+  data: PhotoAlbumsResponse
+  status: 200
+}
+
+export type listPhotoAlbumsResponseSuccess = (listPhotoAlbumsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listPhotoAlbumsResponse = (listPhotoAlbumsResponseSuccess)
+
+export const getListPhotoAlbumsUrl = (params?: ListPhotoAlbumsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/albums?${stringifiedParams}` : `/api/photos/albums`
+}
+
+/**
+ * @summary Lists collections that hold photos and the folders devices back up to.
+ */
+export const listPhotoAlbums = async (params?: ListPhotoAlbumsParams, options?: RequestInit): Promise<listPhotoAlbumsResponse> => {
+
+  return orvalFetch<listPhotoAlbumsResponse>(getListPhotoAlbumsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getPhotoAlbumResponse200 = {
+  data: PhotoAlbum
+  status: 200
+}
+
+export type getPhotoAlbumResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type getPhotoAlbumResponseSuccess = (getPhotoAlbumResponse200) & {
+  headers: Headers;
+};
+export type getPhotoAlbumResponseError = (getPhotoAlbumResponse404) & {
+  headers: Headers;
+};
+
+export type getPhotoAlbumResponse = (getPhotoAlbumResponseSuccess | getPhotoAlbumResponseError)
+
+export const getGetPhotoAlbumUrl = (id: string,
+    params?: GetPhotoAlbumParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/albums/${id}?${stringifiedParams}` : `/api/photos/albums/${id}`
+}
+
+/**
+ * @summary Gets one photo album.
+ */
+export const getPhotoAlbum = async (id: string,
+    params?: GetPhotoAlbumParams, options?: RequestInit): Promise<getPhotoAlbumResponse> => {
+
+  return orvalFetch<getPhotoAlbumResponse>(getGetPhotoAlbumUrl(id,params),
   {
     ...options,
     method: 'GET'

@@ -6,5 +6,8 @@
  */
 
 export interface CollectionRemoveItemsRequest {
-  itemIds: string[];
+  /** @nullable */
+  itemIds?: string[] | null;
+  /** @nullable */
+  entityIds?: string[] | null;
 }

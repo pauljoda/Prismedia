@@ -13,9 +13,11 @@
   interface Props {
     /** Collection-eligible members resolved from the current selection. */
     items: { entityType: CollectionEntityType; entityId: string }[];
+    /** What the page calls a collection. */
+    noun?: "collection" | "album";
   }
 
-  let { items }: Props = $props();
+  let { items, noun = "collection" }: Props = $props();
 
   type LoadState = "idle" | "loading" | "ready" | "error";
 
@@ -49,7 +51,7 @@
       collections = await fetchAddableCollections();
       loadState = "ready";
     } catch (err) {
-      errorMessage = err instanceof Error ? err.message : "Failed to load collections.";
+      errorMessage = err instanceof Error ? err.message : `Failed to load ${noun}s.`;
       loadState = "error";
     }
   }
@@ -78,7 +80,7 @@
       creating = false;
       await addTo(collection);
     } catch (err) {
-      errorMessage = err instanceof Error ? err.message : "Failed to create collection.";
+      errorMessage = err instanceof Error ? err.message : `Failed to create the ${noun}.`;
     } finally {
       creating = false;
     }
@@ -93,7 +95,7 @@
       const response = await addCollectionItems(collection.id, { items });
       lastResult = { id: collection.id, title: collection.title, count: response.count };
     } catch (err) {
-      errorMessage = err instanceof Error ? err.message : "Failed to add to collection.";
+      errorMessage = err instanceof Error ? err.message : `Failed to add to the ${noun}.`;
     } finally {
       pendingId = null;
     }
@@ -101,19 +103,19 @@
 </script>
 
 <Popover.Root {open} onOpenChange={setOpen}>
-  <Popover.Trigger class={buttonVariants({ variant: "outline", size: "sm" })} aria-label="Add selection to a collection">
+  <Popover.Trigger class={buttonVariants({ variant: "outline", size: "sm" })} aria-label={`Add selection to ${noun === "album" ? "an album" : "a collection"}`}>
     <FolderPlus />
-    <span class="hidden min-[520px]:inline">Add to Collection</span>
+    <span class="hidden min-[520px]:inline">{noun === "album" ? "Add to album" : "Add to Collection"}</span>
   </Popover.Trigger>
   <Popover.Content align="end" class="w-72 p-0">
     <Command.Root shouldFilter={false}>
-      <Command.Input placeholder="Find or name a collection…" aria-label="Find or name a collection" bind:value={query} />
+      <Command.Input placeholder={`Find or name ${noun === "album" ? "an album" : "a collection"}…`} aria-label={`Find or name ${noun === "album" ? "an album" : "a collection"}`} bind:value={query} />
       <p class="px-3 py-2 text-xs text-muted-foreground">Add {items.length} {items.length === 1 ? "item" : "items"} to…</p>
       {#if loadState === "loading"}
-        <p role="status" class="flex items-center gap-2 px-3 py-4 text-sm text-muted-foreground"><Loader2 class="animate-spin" />Loading collections…</p>
+        <p role="status" class="flex items-center gap-2 px-3 py-4 text-sm text-muted-foreground"><Loader2 class="animate-spin" />Loading {noun}s…</p>
       {:else if loadState === "error"}
         <div class="space-y-2 p-3">
-          <p role="alert" class="text-sm text-destructive">{errorMessage ?? "Failed to load collections."}</p>
+          <p role="alert" class="text-sm text-destructive">{errorMessage ?? `Failed to load ${noun}s.`}</p>
           <Button variant="outline" size="sm" onkeydown={event => event.stopPropagation()} onclick={() => void loadCollections()}>Retry</Button>
         </div>
       {:else}
@@ -126,7 +128,7 @@
             <Command.Group>
               <Command.Item value="create-collection" disabled={creating || pendingId !== null} onSelect={() => void createAndAdd()}>
                 {#if creating}<Loader2 class="animate-spin" />{:else}<Plus />{/if}
-                <span class="min-w-0 flex-1 truncate">New collection “{newTitle}”</span>
+                <span class="min-w-0 flex-1 truncate">New {noun} “{newTitle}”</span>
               </Command.Item>
             </Command.Group>
           {/if}
@@ -139,7 +141,7 @@
               </Command.Item>
             {:else}
               {#if !canCreate}
-                <p class="px-3 py-4 text-center text-sm text-muted-foreground">{collections.length ? "No matches." : "No collections yet."}</p>
+                <p class="px-3 py-4 text-center text-sm text-muted-foreground">{collections.length ? "No matches." : `No ${noun}s yet.`}</p>
               {/if}
             {/each}
           </Command.Group>

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { goto } from "$app/navigation";
 import CollectionEditor from "./CollectionEditor.svelte";
 import { personCard } from "../thumbnails/entity-thumbnail-test-fixtures";
 
@@ -109,5 +110,26 @@ describe("collection rule preview", () => {
     expect(await screen.findByText("No preview artwork available")).toBeInTheDocument();
     expect(screen.getByText("5 matching items")).toBeInTheDocument();
     expect(screen.queryByText("No matching items")).not.toBeInTheDocument();
+  });
+
+  it("limits a new photo album to rules about photos", async () => {
+    mocks.save.mockResolvedValue({ id: "saved" });
+    render(CollectionEditor, { album: true, isNew: true });
+    await fireEvent.input(screen.getByRole("textbox", { name: /^Title/ }), { target: { value: "Sea" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Add condition" }));
+    expect(screen.queryByRole("radio", { name: "Manual" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Entity types")).not.toBeInTheDocument();
+    await fireEvent.keyDown(screen.getByRole("button", { name: "Rule field" }), { key: "ArrowDown" });
+    expect(screen.queryByRole("option", { name: "Duration" })).not.toBeInTheDocument();
+    await fireEvent.pointerUp(screen.getByRole("option", { name: "Favorite" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const request = mocks.save.mock.lastCall?.[0];
+    expect(request.mode).toBe("dynamic");
+    expect(JSON.parse(request.ruleTreeJson).children).toEqual([
+      { type: "condition", entityTypes: ["image"], field: "favorite", operator: "is_true", value: null },
+    ]);
+    expect(goto).toHaveBeenCalledWith("/photos/albums/saved", expect.anything());
   });
 });

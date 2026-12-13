@@ -9,4 +9,5 @@ export interface CollectionRefreshResponse {
   refreshed: boolean;
   /** @pattern ^-?(?:0|[1-9]\d*)$ */
   itemCount: number | string;
+  changed: boolean;
 }

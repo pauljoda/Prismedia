@@ -43,7 +43,7 @@ Browse images and galleries as **Grid**, **List**, or **Feed** (a full-width col
 - **On this day** shows photos taken on today's date in earlier years.
 - The **month track** on the right jumps to any month: click or drag it, or focus it and use the arrow, Page Up, Page Down, Home, and End keys. On phones, drag the handle at the right edge.
 - **Search**, the **library** menu, and **Filters** narrow the timeline.
-- **Select** picks photos or whole days to tag, favorite, add to a collection, mark NSFW, or delete. On a phone, hold a photo to start selecting.
+- **Select** picks photos or whole days to tag, favorite, add to an album, mark NSFW, or delete. On a phone, hold a photo to start selecting.
 
 Clicking a photo opens the universal lightbox, where next and previous continue through the whole timeline.
 
@@ -52,6 +52,16 @@ Clicking a photo opens the universal lightbox, where next and previous continue 
 The **Tags** view shows a row of recent photos for each tag. Choose a tag, or several, to see the photos that have all of them by day or month. **Often with** suggests further tags that those photos share, and **Untagged** lists photos without any tag.
 
 To tag photos together, select them and choose **Edit tags** from the actions menu. Tags that only some of the selected photos have are listed separately and stay as they are unless you add them to all or remove them.
+
+### Albums
+
+Albums are [collections](./collections.md) that hold photos, so they appear in both places.
+
+- **Albums** hold the photos you choose. Create one with **New album**, or select photos anywhere in Photos and choose **Add to album**. Inside an album, **Remove from album** in the actions menu takes photos out without deleting them.
+- **Smart albums** follow rules, such as a tag, a rating, or a range of dates, and stay up to date on their own. Create one with **New smart album**, or choose tags in the **Tags** view and then **Save as smart album**, which also keeps the filters that are on.
+- **Phones** lists each folder that the iPhone app backs up to, with its photos and the last backup. A folder appears after the next backup to it.
+
+Deleting an album keeps its photos.
 
 ## Comics, eBooks, and audiobooks
 

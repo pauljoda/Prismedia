@@ -6,14 +6,18 @@
   const VIEWS = [
     { href: "/photos", label: "Timeline" },
     { href: "/photos/tags", label: "Tags" },
+    { href: "/photos/albums", label: "Albums" },
   ];
+
+  // The Timeline's address begins every other one, so only the longest match is current.
+  const current = $derived(VIEWS.findLast(({ href }) => `${page.url.pathname}/`.startsWith(`${href}/`))?.href);
 </script>
 
 <div>
   <PageHeader icon={Camera} title="Photos" />
   <nav class="photo-views" aria-label="Photo views">
     {#each VIEWS as view (view.href)}
-      <a href={view.href} aria-current={page.url.pathname === view.href ? "page" : undefined}>{view.label}</a>
+      <a href={view.href} aria-current={current === view.href ? "page" : undefined}>{view.label}</a>
     {/each}
   </nav>
 </div>

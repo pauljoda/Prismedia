@@ -59,9 +59,12 @@ export interface CollectionRuleFieldDef {
 const fieldDefinitions: Omit<CollectionRuleFieldDef, "entityTypes">[] = [
   { field: FIELD.title, label: "Title", fieldType: "text", operators: [OP.contains, OP.notContains, OP.equals, OP.notEquals] },
   { field: FIELD.rating, label: "Rating", fieldType: "number", operators: [OP.equals, OP.notEquals, OP.greaterThan, OP.lessThan, OP.greaterEqual, OP.lessEqual, OP.between, OP.isNull, OP.isNotNull] },
+  { field: FIELD.favorite, label: "Favorite", fieldType: "boolean", operators: [OP.isTrue, OP.isFalse] },
   { field: FIELD.date, label: "Date", fieldType: "date", operators: [OP.equals, OP.notEquals, OP.greaterThan, OP.lessThan, OP.between, OP.isNull, OP.isNotNull] },
   { field: FIELD.organized, label: "Organized", fieldType: "boolean", operators: [OP.isTrue, OP.isFalse] },
   { field: FIELD.isNsfw, label: "NSFW", fieldType: "boolean", operators: [OP.isTrue, OP.isFalse] },
+  { field: FIELD.takenAt, label: "Date Taken", fieldType: "date", operators: [OP.equals, OP.greaterThan, OP.lessThan, OP.between, OP.isNull, OP.isNotNull] },
+  { field: FIELD.camera, label: "Camera", fieldType: "text", operators: [OP.contains, OP.notContains, OP.isNull, OP.isNotNull] },
   { field: FIELD.tags, label: "Tags", fieldType: "relation", operators: [OP.in, OP.notIn] },
   { field: FIELD.performers, label: "Performers", fieldType: "relation", operators: [OP.in, OP.notIn] },
   { field: FIELD.studio, label: "Studio", fieldType: "relation", operators: [OP.in, OP.notIn, OP.isNull, OP.isNotNull] },

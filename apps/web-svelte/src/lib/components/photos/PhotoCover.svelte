@@ -3,14 +3,15 @@
   import EntityThumbnail from "$lib/components/thumbnails/EntityThumbnail.svelte";
   import { entityCardToThumbnailCard } from "$lib/entities/entity-grid";
 
-  /** A photo that stands for a whole day and leads to it. */
+  /** A photo that stands for a group of photos, such as a day or an album. */
   interface Props {
-    /** Name of the day, read out in place of the photo's title. */
+    /** Name of the group, read out in place of the photo's title. */
     label: string;
     photo: EntityCard | undefined;
     width: number;
     height: number;
-    onOpen: () => void;
+    /** Opens the group. Left out where the photo is part of a larger link. */
+    onOpen?: () => void;
   }
 
   let { label, photo, width, height, onOpen }: Props = $props();
@@ -33,6 +34,7 @@
     artworkReactive={false}
     hoverPreviewsEnabled={false}
     imageSizes={`${Math.round(width)}px`}
+    interactive={onOpen !== undefined}
     linkable={false}
     mediaOnly
     onActivate={onOpen}

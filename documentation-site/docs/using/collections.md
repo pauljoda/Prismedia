@@ -26,6 +26,8 @@ Create a collection from the Collections page, then use the collection editor to
 
 Use **Add to Collection** from any library grid: turn on selection, pick one or more items, and add them to an existing collection from the selection toolbar. Curation happens wherever the media lives; a collection's detail page simply shows its items.
 
+Collections that hold photos also appear as [albums](./browsing.md#albums) on the Photos page.
+
 ## Cover art
 
 A collection shows its own cover, or falls back to a configured cover item or the first item.

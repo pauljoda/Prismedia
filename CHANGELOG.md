@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Dynamic collections have rules for Favorite, and for the Date Taken and Camera of photos.
 
+- Photos can be kept in albums. The Albums view on the Photos page lists albums of chosen photos, smart albums that follow rules such as a tag, rating, or date, and the folders that phones back up to. Photos can be added to an album or removed from it while they are selected, and tags chosen in the Tags view can be saved as a smart album. Albums are collections, so existing collections with photos appear there too.
+
 - Photos can be browsed by tag. The Tags view on the Photos page shows recent photos for each tag, narrows to photos that have every chosen tag, suggests tags that often go together, and lists untagged photos. Edit tags changes the tags of all selected photos at once and keeps their other tags.
 
 - Photos show when and where they were taken, with the camera, lens, and exposure, in a Photo section of their details, and Images can be sorted by Date taken. Times read as they did where the photo was taken. A photo without a capture date uses its file's date, labeled File date. Existing photos are read in the background after upgrading, and a photo is read again when its file changes. This follows the existing setting for reading technical metadata, and never changes the files.

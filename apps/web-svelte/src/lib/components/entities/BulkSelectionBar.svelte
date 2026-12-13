@@ -16,6 +16,8 @@
     bulkActions?: EntityGridBulkAction[];
     class?: string;
     collectionItems?: { entityType: CollectionEntityType; entityId: string }[];
+    /** What the page calls a collection. */
+    collectionNoun?: "collection" | "album";
     onClearSelection: () => void;
     /** Selects everything the host shows. Left out where that is not offered. */
     onSelectAllVisible?: () => void;
@@ -37,6 +39,7 @@
     bulkActions = [],
     class: className = "",
     collectionItems = [],
+    collectionNoun,
     onClearSelection,
     onSelectAllVisible,
     onSelectionActiveChange,
@@ -146,7 +149,7 @@
         {/if}
 
         {#if collectionItems.length > 0}
-          <AddToCollectionMenu items={collectionItems} />
+          <AddToCollectionMenu items={collectionItems} noun={collectionNoun} />
         {/if}
 
         {#if availableBulkActions.length > 0}
