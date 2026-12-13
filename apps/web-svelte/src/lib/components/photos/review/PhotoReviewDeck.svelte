@@ -22,10 +22,10 @@
   import type { PhotoTrash } from "$lib/photos/photo-trash.svelte";
   import { TRASH_VIEW } from "$lib/photos/review-lists";
   import PhotoCover from "../PhotoCover.svelte";
-  import PhotoTagsDialog from "../PhotoTagsDialog.svelte";
   import PlaceField from "../PlaceField.svelte";
   import PhotoQuickTags from "./PhotoQuickTags.svelte";
   import PhotoStage from "./PhotoStage.svelte";
+  import PhotoTagsDialog from "./PhotoTagsDialog.svelte";
 
   /** Goes through a list one photo at a time, with a key for every decision. */
   interface Props {
@@ -393,7 +393,7 @@
 <PhotoTagsDialog
   open={tagging}
   hideNsfw={hideNsfw || undefined}
-  photoIds={photo ? [photo.id] : []}
+  photoId={photo?.id ?? null}
   onClose={() => (tagging = false)}
   onSaved={reloadTags}
 />

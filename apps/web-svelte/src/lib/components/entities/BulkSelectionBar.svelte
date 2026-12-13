@@ -1,5 +1,6 @@
 <script lang="ts">
   import { BellOff, CheckCheck, EllipsisVertical, Flame, ListChecks, X } from "@lucide/svelte";
+  import type { Snippet } from "svelte";
   import { cubicOut } from "svelte/easing";
   import { slide } from "svelte/transition";
   import { Button, buttonVariants, cn, DropdownMenu, Separator } from "@prismedia/ui-svelte";
@@ -8,6 +9,8 @@
   import AddToCollectionMenu from "./AddToCollectionMenu.svelte";
 
   interface Props {
+    /** Actions of the host that stay in view beside the menu. */
+    actions?: Snippet;
     allSelectedNsfw?: boolean;
     /** True when every selected card is a wanted placeholder; enables the Remove wanted action. */
     allSelectedWanted?: boolean;
@@ -33,6 +36,7 @@
   }
 
   let {
+    actions,
     allSelectedNsfw = false,
     allSelectedWanted = false,
     onRemoveWanted,
@@ -147,6 +151,8 @@
             <span class="bulk-btn-label">Remove wanted</span>
           </Button>
         {/if}
+
+        {@render actions?.()}
 
         {#if collectionItems.length > 0}
           <AddToCollectionMenu items={collectionItems} noun={collectionNoun} />

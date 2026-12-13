@@ -53,7 +53,7 @@ public interface IPhotoReviewStore {
 
     /// <summary>Sets when photos were taken. The date stays when their files are read again.</summary>
     /// <param name="photoIds">Photos to change.</param>
-    /// <param name="takenAt">Local time where the photos were taken; null has the files read again for their own date.</param>
+    /// <param name="takenAt">Local time where the photos were taken; null takes back dates that someone entered, and has those files read again.</param>
     /// <param name="cancellationToken">Cancels the change.</param>
     /// <returns>Number of photos that changed.</returns>
     Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime? takenAt, CancellationToken cancellationToken);
@@ -75,7 +75,7 @@ public interface IPhotoReviewStore {
 
     /// <summary>Sets where photos were taken. The place stays when their files are read again.</summary>
     /// <param name="photoIds">Photos to change.</param>
-    /// <param name="location">Where the photos were taken; null has the files read again for their own place.</param>
+    /// <param name="location">Where the photos were taken; null takes back places that someone entered, and has those files read again.</param>
     /// <param name="onlyMissing">Whether photos that already have a place keep it.</param>
     /// <param name="cancellationToken">Cancels the change.</param>
     /// <returns>Number of photos that changed.</returns>

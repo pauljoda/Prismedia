@@ -54,7 +54,8 @@ public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStor
     /// <inheritdoc />
     public Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime? takenAt, CancellationToken cancellationToken) =>
         ChangeDetailsAsync(
-            Photos(photoIds),
+            Photos(photoIds).Where(photo => takenAt != null || db.ImageDetails.Any(detail =>
+                detail.EntityId == photo.Id && detail.DateSource == PhotoDateSource.Manual)),
             detail => {
                 detail.TakenAtLocal = takenAt is { } time ? DateTime.SpecifyKind(time, DateTimeKind.Unspecified) : null;
                 detail.UtcOffsetMinutes = null;
@@ -89,8 +90,10 @@ public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStor
         bool onlyMissing,
         CancellationToken cancellationToken) =>
         ChangeDetailsAsync(
-            Photos(photoIds).Where(photo => !onlyMissing || !db.ImageDetails.Any(detail =>
-                detail.EntityId == photo.Id && detail.Latitude != null && detail.Longitude != null)),
+            location is null
+                ? Photos(photoIds).Where(photo => db.ImageDetails.Any(detail => detail.EntityId == photo.Id && detail.IsPlaceManual))
+                : Photos(photoIds).Where(photo => !onlyMissing || !db.ImageDetails.Any(detail =>
+                    detail.EntityId == photo.Id && detail.Latitude != null && detail.Longitude != null)),
             detail => {
                 detail.Latitude = location?.Latitude;
                 detail.Longitude = location?.Longitude;

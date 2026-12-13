@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { onMount, untrack, type Snippet } from "svelte";
+  import { onMount, tick, untrack, type Snippet } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
-  import { Alert, Button } from "@prismedia/ui-svelte";
+  import { Alert, Button, Dialog } from "@prismedia/ui-svelte";
   import { Camera, SearchX } from "@lucide/svelte";
   import type { EntityCard } from "$lib/api/entities";
   import { updateEntityFlags } from "$lib/api/entity-mutations";
@@ -29,6 +29,7 @@
     photosInRange,
     type PhotoAnchor,
   } from "$lib/photos/photo-layout";
+  import { PhotoEdit } from "$lib/photos/photo-edit.svelte";
   import { PHOTO_VIEW, photoRowHeight, type PhotoView } from "$lib/photos/photo-prefs";
   import { PhotoScroll } from "$lib/photos/photo-scroll.svelte";
   import { PhotoSelection } from "$lib/photos/photo-selection.svelte";
@@ -37,11 +38,10 @@
   import { useSession } from "$lib/stores/session.svelte";
   import PhotoAnniversaries from "./PhotoAnniversaries.svelte";
   import PhotoDays from "./PhotoDays.svelte";
+  import PhotoEditForm from "./PhotoEditForm.svelte";
   import PhotoMonths from "./PhotoMonths.svelte";
   import PhotoPageHeader from "./PhotoPageHeader.svelte";
-  import PhotoPlaceDialog from "./PhotoPlaceDialog.svelte";
   import PhotoScrubber from "./PhotoScrubber.svelte";
-  import PhotoTagsDialog from "./PhotoTagsDialog.svelte";
   import PhotoToolbar from "./PhotoToolbar.svelte";
   import PhotoViewer from "./PhotoViewer.svelte";
 
@@ -101,6 +101,8 @@
   /** Space kept between the bars at the top and the first visible photos. */
   const TOP_SPACING = 8;
   const LOAD_DELAY_MS = 80;
+  /** Width, in pixels, from which photos can be edited beside the others, without and with other controls there. */
+  const EDIT_WIDTH = { alone: 800, withAside: 1050 };
   /** Rendered range moves in steps, so that small scrolls do not rebuild the page. */
   const RANGE_STEP = 200;
 
@@ -114,8 +116,6 @@
   const prefs = $derived(controls.prefs);
   let actionError = $state<string | null>(null);
   let deleteOpen = $state(false);
-  let tagsOpen = $state(false);
-  let placeOpen = $state(false);
   let headerHeight = $state(0);
   let toolbarHeight = $state(0);
   let leadHeight = $state(0);
@@ -126,6 +126,7 @@
   const inset = $derived(headerHeight + (toolbarSticky ? toolbarHeight : 0) + TOP_SPACING);
   const scroll = new PhotoScroll(() => inset);
   const size = elementSize();
+  const body = elementSize();
 
   const showsPhotos = $derived(!overview);
   const filters = $derived<PhotoFilters>({ ...controls.filters, ...scope });
@@ -263,8 +264,6 @@
 
   const allFavorite = $derived(selection.photos.length > 0 && selection.photos.every((photo) => photo.isFavorite));
   const bulkActions = $derived<EntityGridBulkAction[]>([
-    { id: "tags", label: "Edit tags", onRun: () => (tagsOpen = true) },
-    ...(session.isAdmin ? [{ id: "place", label: "Set place", onRun: () => (placeOpen = true) }] : []),
     {
       id: "favorite",
       label: allFavorite ? "Remove favorite" : "Favorite",
@@ -339,6 +338,44 @@
     await store.load();
   }
 
+  // ---- Editing ----
+
+  /** Changes to the selected photos that are being put together. */
+  let edit = $state.raw<PhotoEdit | null>(null);
+  const editsBeside = $derived(body.width >= (aside ? EDIT_WIDTH.withAside : EDIT_WIDTH.alone));
+
+  $effect(() => {
+    if (!selection.active) edit = null;
+  });
+
+  /** Keeps the whole panel in view, also while it has not reached the top of the page yet. */
+  function fitToView(panel: HTMLElement) {
+    void inset;
+    const fit = () => panel.style.setProperty("--edit-top", `${Math.round(panel.getBoundingClientRect().top)}px`);
+    fit();
+    window.addEventListener("scroll", fit, { capture: true, passive: true });
+    window.addEventListener("resize", fit);
+    return () => {
+      window.removeEventListener("scroll", fit, { capture: true });
+      window.removeEventListener("resize", fit);
+    };
+  }
+
+  async function closeEdit() {
+    const saved = edit?.saved;
+    edit = null;
+    // Some of the changes were saved before one failed.
+    if (saved) await reloadChanged();
+  }
+
+  async function finishEdit(day: string | null) {
+    edit = null;
+    await reloadChanged();
+    if (!day) return;
+    await tick();
+    openDay(day);
+  }
+
   function messageOf(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
   }
@@ -360,9 +397,11 @@
   <PhotoToolbar
     {bulkActions}
     compact={compact.current}
+    editing={edit !== null}
     errorMessage={actionError ?? store.photoError}
     bind:height={toolbarHeight}
     onRetry={retry}
+    onToggleEditing={() => (edit ? void closeEdit() : (edit = new PhotoEdit(() => selection.ids.length)))}
     onToggleNsfw={(isNsfw) => void changeFlags({ isNsfw })}
     onViewChange={changeView}
     {controls}
@@ -373,7 +412,7 @@
   />
 
   <div class="browser" style:--photo-page-top={`${inset}px`}>
-    <div class="browser-body">
+    <div class="browser-body" use:body.attach>
       {#if aside}
         <div class="browser-aside">{@render aside()}</div>
       {/if}
@@ -441,6 +480,9 @@
           </div>
         {/if}
       </div>
+      {#if edit && editsBeside}
+        <aside class="browser-edit" aria-label="Edit photos" {@attach fitToView}>{@render editForm(edit)}</aside>
+      {/if}
     </div>
   </div>
 </section>
@@ -454,15 +496,20 @@
   onClose={() => (deleteOpen = false)}
 />
 
-<PhotoTagsDialog
-  open={tagsOpen}
-  hideNsfw={filters.hideNsfw}
-  photoIds={selection.ids}
-  onSaved={reloadChanged}
-  onClose={() => (tagsOpen = false)}
-/>
+<Dialog open={edit !== null && !editsBeside} ariaLabel="Edit photos" onClose={() => void closeEdit()} dismissible={!edit?.saving} class="w-[28rem]">
+  {#if edit}<div class="edit-dialog">{@render editForm(edit)}</div>{/if}
+</Dialog>
 
-<PhotoPlaceDialog open={placeOpen} photoIds={selection.ids} onSaved={reloadChanged} onClose={() => (placeOpen = false)} />
+{#snippet editForm(changes: PhotoEdit)}
+  <PhotoEditForm
+    edit={changes}
+    hideNsfw={filters.hideNsfw}
+    onClose={() => void closeEdit()}
+    onSaved={finishEdit}
+    photos={selection.photos}
+    ratingOnly={!session.isAdmin}
+  />
+{/snippet}
 
 <style>
   /* Measures the app header, whose height is only known to CSS. */
@@ -488,6 +535,31 @@
     top: var(--photo-page-top);
     flex: 0 0 15rem;
     min-width: 0;
+  }
+
+  .browser-edit {
+    position: sticky;
+    top: var(--photo-page-top);
+    flex: 0 0 20rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-height: 18rem;
+    max-height: calc(100dvh - var(--edit-top) - 1rem);
+    min-width: 0;
+    padding: var(--edit-padding);
+    --edit-padding: 1rem;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md, 10px);
+    background: var(--color-surface-1);
+  }
+
+  .edit-dialog {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: var(--edit-padding);
+    --edit-padding: 1.25rem;
   }
 
   .browser-main {

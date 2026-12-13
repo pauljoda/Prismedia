@@ -115,6 +115,9 @@ public sealed class PhotoMetadataPostgresTests : IAsyncLifetime {
         await ScanAsync();
         await SweepAsync();
         Guid[] photo = [(await DocumentAsync("c-middle")).Id];
+        Guid[] both = [.. photo, (await DocumentAsync("a-newest")).Id];
+        // Nobody entered anything for this one, so nothing may be taken from it while its file is out of reach.
+        File.Delete(Path.Combine(_root.FullName, "a-newest.jpg"));
 
         await EditAsync(async editor => {
             await editor.SetTakenAtAsync(photo, new DateTime(1998, 8, 2, 15, 30, 0), CancellationToken.None);
@@ -124,13 +127,15 @@ public sealed class PhotoMetadataPostgresTests : IAsyncLifetime {
         Assert.Equal((new DateTime(1998, 8, 2, 15, 30, 0), 51.4552), (entered.TakenAt, entered.Latitude));
 
         await EditAsync(async editor => {
-            await editor.SetTakenAtAsync(photo, null, CancellationToken.None);
-            await editor.SetLocationAsync(photo, null, false, CancellationToken.None);
+            Assert.Equal(1, await editor.SetTakenAtAsync(both, null, CancellationToken.None));
+            Assert.Equal(1, await editor.SetLocationAsync(both, null, false, CancellationToken.None));
         });
         var restored = Assert.Single((await DocumentAsync("c-middle")).Capabilities.OfType<PhotoMetadataCapability>());
         Assert.Equal(
             (new DateTime(2021, 3, 3, 12, 0, 0), PhotoDateSource.Embedded, -33.85, 151.2),
             (restored.TakenAt, restored.DateSource, restored.Latitude, restored.Longitude));
+        var untouched = Assert.Single((await DocumentAsync("a-newest")).Capabilities.OfType<PhotoMetadataCapability>());
+        Assert.Equal(new DateTime(2024, 8, 1, 9, 0, 0), untouched.TakenAt);
     }
 
     private async Task EditAsync(Func<PhotoDetailEditor, Task> change) {

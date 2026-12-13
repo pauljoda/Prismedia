@@ -6,6 +6,7 @@ import {
   listPhotos,
   listPhotoTags,
   listSelectedPhotoTags,
+  ratePhotos as ratePhotosRequest,
   updatePhotoTags as updatePhotoTagsRequest,
 } from "$lib/api/generated/prismedia";
 import type {
@@ -14,6 +15,7 @@ import type {
   PhotoAlbumsResponse,
   PhotoDayCoversResponse,
   PhotoPageResponse,
+  PhotosUpdatedResponse,
   PhotoTagsResponse,
   PhotoTagsUpdateResponse,
   PhotoTimelineResponse,
@@ -98,6 +100,8 @@ export interface PhotoTags {
 
 /** Most photos the server retags in one request. */
 const TAG_UPDATE_SIZE = 200;
+/** Most photos the server rates in one request. */
+const RATING_UPDATE_SIZE = 1000;
 
 /** Counts the tags of every matching photo. */
 export async function fetchPhotoTags(filters: PhotoFilters, options?: RequestOptions): Promise<PhotoTags> {
@@ -120,6 +124,16 @@ export async function updatePhotoTags(photoIds: string[], add: string[], remove:
     unwrapGenerated<PhotoTagsUpdateResponse>(
       await updatePhotoTagsRequest({ photoIds: batch, add, remove }),
       "Failed to update tags",
+    );
+  }
+}
+
+/** Gives photos the same rating from the signed-in user, or takes their ratings back. */
+export async function ratePhotos(photoIds: string[], value: number | null): Promise<void> {
+  for (let start = 0; start < photoIds.length; start += RATING_UPDATE_SIZE) {
+    unwrapGenerated<PhotosUpdatedResponse>(
+      await ratePhotosRequest({ photoIds: photoIds.slice(start, start + RATING_UPDATE_SIZE), value }),
+      "Failed to rate photos",
     );
   }
 }

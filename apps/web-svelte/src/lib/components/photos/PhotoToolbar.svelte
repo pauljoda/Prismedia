@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ListChecks, SlidersHorizontal } from "@lucide/svelte";
+  import { ListChecks, PencilLine, SlidersHorizontal } from "@lucide/svelte";
   import { Badge, Button, SearchInput, Select, ToggleGroup } from "@prismedia/ui-svelte";
   import { CAPABILITY_KIND, ENTITY_KIND } from "$lib/entities/entity-codes";
   import {
@@ -22,10 +22,13 @@
     bulkActions: EntityGridBulkAction[];
     compact: boolean;
     controls: PhotoControls;
+    /** Whether the selected photos are being edited. */
+    editing: boolean;
     /** Set when something on the page failed and can be tried again. */
     errorMessage: string | null;
     height: number;
     onRetry: () => void;
+    onToggleEditing: () => void;
     onToggleNsfw: (nsfw: boolean) => void;
     onViewChange: (view: PhotoView) => void;
     selection: PhotoSelection;
@@ -39,9 +42,11 @@
     bulkActions,
     compact,
     controls,
+    editing,
     errorMessage,
     height = $bindable(),
     onRetry,
+    onToggleEditing,
     onToggleNsfw,
     onViewChange,
     selection,
@@ -141,6 +146,7 @@
 
   {#if selection.active}
     <BulkSelectionBar
+      actions={editButton}
       allSelectedNsfw={selection.photos.length > 0 && selection.photos.every((photo) => photo.isNsfw)}
       {bulkActions}
       class={compact ? "is-alone" : undefined}
@@ -173,6 +179,13 @@
     />
   {/if}
 </ToolbarShell>
+
+{#snippet editButton()}
+  <Button variant={editing ? "secondary" : "ghost"} size="sm" aria-label="Edit" aria-expanded={editing} onclick={onToggleEditing}>
+    <PencilLine class="size-3.5" />
+    <span class="hidden min-[520px]:inline">Edit</span>
+  </Button>
+{/snippet}
 
 {#snippet filtersButton()}
   <Button

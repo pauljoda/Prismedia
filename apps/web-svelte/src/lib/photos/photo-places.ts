@@ -1,5 +1,5 @@
 import { localDateKey, parseLocalDate } from "$lib/calendar/release-calendar";
-import { areaParam, type DayRange, type MapArea, type PhotoMapDay } from "$lib/api/photo-map";
+import { areaParam, type DayRange, type MapArea, type PhotoMapDay, type Place } from "$lib/api/photo-map";
 import type { PhotoFilters } from "$lib/api/photos";
 
 /** Names used in the addresses of the Map and Timeline. */
@@ -80,6 +80,12 @@ export function formatDays({ from, to }: DayRange, today = new Date()): string {
     month: "long",
     year: thisYear ? undefined : "numeric",
   }).formatRange(first, last);
+}
+
+/** A town with its region and country. Cities often share their region's name, which is enough once. */
+export function formatPlace({ name, area, latitude, longitude }: Place): string {
+  if (!name) return area || `${latitude}, ${longitude}`;
+  return area === name || area.startsWith(`${name}, `) ? area : [name, area].filter(Boolean).join(", ");
 }
 
 /** Whether a location is inside an area. */
