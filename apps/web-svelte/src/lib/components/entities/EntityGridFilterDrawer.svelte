@@ -24,6 +24,8 @@
     entityKind?: string;
     /** Hide the book type/format chips (constrained views that already lock those filters). */
     lockBookFilters?: boolean;
+    /** Whether chips show how many loaded cards match. Off where options are not built from cards. */
+    showCounts?: boolean;
     onActiveFilterIdsChange: (ids: string[]) => void;
   }
 
@@ -32,6 +34,7 @@
     filterOptions,
     entityKind,
     lockBookFilters = false,
+    showCounts = true,
     onActiveFilterIdsChange,
   }: Props = $props();
 
@@ -139,7 +142,7 @@
 
 
   function countFor(id: string): number | null {
-    return optionMap.get(id)?.count ?? null;
+    return showCounts ? optionMap.get(id)?.count ?? null : null;
   }
 
   function dateValue(prefix: string): string {

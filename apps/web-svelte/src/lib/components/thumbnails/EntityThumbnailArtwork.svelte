@@ -32,6 +32,7 @@
     hoverPreviewSuppressed?: () => boolean;
     imageFetchPriority: "auto" | "high" | "low";
     imageLoading: "eager" | "lazy";
+    imageSizes: string;
     layout: "grid" | "list";
     mediaOnly: boolean;
     onActivationSuppressed: () => void;
@@ -54,6 +55,7 @@
     hoverPreviewSuppressed,
     imageFetchPriority,
     imageLoading,
+    imageSizes,
     layout,
     mediaOnly,
     onActivationSuppressed,
@@ -148,7 +150,6 @@
     if (!cover.thumbSrc) return undefined;
     return cover.thumbSrc2x ? `${cover.thumbSrc} 480w, ${cover.thumbSrc2x} 960w` : `${cover.thumbSrc} 480w`;
   }
-  const coverSizes = "240px";
 
   function canUseHoverPreviews(): boolean {
     return hoverPreviewsEnabled && !(hoverPreviewSuppressed?.() ?? false);
@@ -384,9 +385,9 @@
   {:else if sequenceRestCover}
     <img src={sequenceRestCover.src} alt={sequenceRestCover.alt} decoding="async" loading={imageLoading} fetchpriority={imageFetchPriority} referrerpolicy="no-referrer" style:object-fit={imageFit} onload={markImageLoaded} onerror={() => { imageFailed = true; }} />
   {:else if isSpriteHover && card.cover}
-    <img src={card.cover.thumbSrc ?? card.cover.src} srcset={coverSrcset(card.cover)} sizes={card.cover.thumbSrc ? coverSizes : undefined} alt={card.cover.alt} decoding="async" loading={imageLoading} fetchpriority={imageFetchPriority} referrerpolicy="no-referrer" style:object-fit={imageFit} class:sprite-active={activeSpriteFrame !== null} onload={markImageLoaded} onerror={() => { imageFailed = true; }} />
+    <img src={card.cover.thumbSrc ?? card.cover.src} srcset={coverSrcset(card.cover)} sizes={card.cover.thumbSrc ? imageSizes : undefined} alt={card.cover.alt} decoding="async" loading={imageLoading} fetchpriority={imageFetchPriority} referrerpolicy="no-referrer" style:object-fit={imageFit} class:sprite-active={activeSpriteFrame !== null} onload={markImageLoaded} onerror={() => { imageFailed = true; }} />
   {:else if asset && !showPlaceholder}
-    <img src={asset.thumbSrc ?? asset.src} srcset={coverSrcset(asset)} sizes={asset.thumbSrc ? coverSizes : undefined} alt={asset.alt} decoding="async" loading={imageLoading} fetchpriority={imageFetchPriority} referrerpolicy="no-referrer" style:object-fit={imageFit} onload={markImageLoaded} onerror={() => { imageFailed = true; if (pointerRatio !== null) { hoverBroken = true; pointerRatio = null; } }} />
+    <img src={asset.thumbSrc ?? asset.src} srcset={coverSrcset(asset)} sizes={asset.thumbSrc ? imageSizes : undefined} alt={asset.alt} decoding="async" loading={imageLoading} fetchpriority={imageFetchPriority} referrerpolicy="no-referrer" style:object-fit={imageFit} onload={markImageLoaded} onerror={() => { imageFailed = true; if (pointerRatio !== null) { hoverBroken = true; pointerRatio = null; } }} />
   {:else}
     <div class="placeholder-glow" aria-hidden="true"></div>
     <div class="placeholder" aria-hidden="true">

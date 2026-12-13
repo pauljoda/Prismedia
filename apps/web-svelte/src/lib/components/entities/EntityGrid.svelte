@@ -836,8 +836,5 @@
     padding-top: 0;
   }
 
-  .entity-grid.is-static :global(.toolbar-shell::before) {
-    display: none;
-  }
 
 </style>

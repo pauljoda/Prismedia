@@ -14,6 +14,7 @@
   import EntityGridPresetDropdown from "./EntityGridPresetDropdown.svelte";
   import EntityGridToolbarSearch from "./EntityGridToolbarSearch.svelte";
   import EntityGridToolbarViewControls from "./EntityGridToolbarViewControls.svelte";
+  import ToolbarPanel from "./ToolbarPanel.svelte";
 
   interface Props {
     activeFilterCount: number;
@@ -80,7 +81,7 @@
   }: Props = $props();
 </script>
 
-<div class="toolbar-hero">
+<ToolbarPanel>
   <EntityGridToolbarSearch
     {entityKind}
     {onQueryChange}
@@ -149,37 +150,9 @@
       {/if}
     </div>
   </div>
-</div>
+</ToolbarPanel>
 
 <style>
-  .toolbar-hero {
-    position: relative;
-    z-index: 3;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    border: 1px solid var(--toolbar-detail-border);
-    border-radius: var(--radius-sm, 6px);
-    background: var(--color-card);
-    padding: 1rem 1.05rem;
-  }
-
-  .toolbar-hero::before {
-    content: "";
-    position: absolute;
-    inset: 0 var(--radius-sm, 6px) auto var(--radius-sm, 6px);
-    height: 2px;
-    background: linear-gradient(
-      to right,
-      transparent 0%,
-      color-mix(in srgb, var(--toolbar-page-accent) 46%, transparent) 12%,
-      color-mix(in srgb, var(--toolbar-page-accent) 78%, #c7c9cc) 50%,
-      color-mix(in srgb, var(--toolbar-page-accent) 46%, transparent) 88%,
-      transparent 100%
-    );
-    pointer-events: none;
-  }
-
   .controls-row {
     display: flex;
     align-items: center;
@@ -201,11 +174,5 @@
     justify-content: flex-end;
     flex-wrap: nowrap;
     flex-shrink: 0;
-  }
-
-  @media (max-width: 520px) {
-    .toolbar-hero {
-      padding: 0.8rem 0.75rem;
-    }
   }
 </style>

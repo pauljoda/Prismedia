@@ -25,6 +25,12 @@
     onIndexChange?: (index: number) => void;
     onRatingChange?: (entityId: string, rating: number | null) => void;
     detailsContent?: Snippet<[UniversalLightboxEntity]>;
+    /** Position of the first entity in a longer list, for the counter. */
+    counterStart?: number;
+    /** Length of the longer list the entities are part of, for the counter. */
+    counterTotal?: number;
+    /** Whether stepping past the last entity returns to the first. */
+    loop?: boolean;
     sharedKey?: string;
     showRatingControls?: boolean;
   }
@@ -41,6 +47,9 @@
     onIndexChange,
     onRatingChange,
     detailsContent,
+    counterStart = 0,
+    counterTotal,
+    loop = true,
     showRatingControls = true,
   }: Props = $props();
 
@@ -49,7 +58,14 @@
   const DOUBLE_TAP_MS = 300;
 
   let navigationRoot = $state<HTMLDivElement | null>(null);
-  let index = $state(untrack(() => initialIndex));
+  // The current entity, not its position, is what the viewer holds on to: a host may add entities on
+  // either side while it is open. The last position stands in when the current entity is removed.
+  let currentId = $state(untrack(() => entities[initialIndex]?.id));
+  let lastIndex = untrack(() => initialIndex);
+  const index = $derived.by(() => {
+    const found = entities.findIndex((entity) => entity.id === currentId);
+    return found >= 0 ? found : Math.max(0, Math.min(untrack(() => lastIndex), entities.length - 1));
+  });
   let scale = $state(1);
   let translateX = $state(0);
   let translateY = $state(0);
@@ -121,7 +137,7 @@
   const preloadImageSources = $derived(
     preloadSources.filter((source) => source.as === "image").map((source) => source.src),
   );
-  const counterText = $derived(`${index + 1} / ${entities.length}`);
+  const counterText = $derived(`${counterStart + index + 1} / ${counterTotal ?? entities.length}`);
   const canOpenDetails = $derived(Boolean(detailsContent && current));
   const keyboardHintText = $derived.by(() => {
     const ratingHint = showRatingControls ? " · 1-5 rate" : "";
@@ -132,6 +148,7 @@
   const downloadHref = $derived(currentImageSource?.src ?? primaryVideoSource?.src ?? undefined);
 
   $effect(() => {
+    lastIndex = index;
     onIndexChange?.(index);
   });
 
@@ -189,13 +206,18 @@
   });
 
   function goPrev() {
-    if (entities.length === 0) return;
-    index = (index - 1 + entities.length) % entities.length;
+    step(-1);
   }
 
   function goNext() {
+    step(1);
+  }
+
+  function step(offset: number) {
     if (entities.length === 0) return;
-    index = (index + 1) % entities.length;
+    const next = index + offset;
+    if (!loop && (next < 0 || next >= entities.length)) return;
+    currentId = entities[(next + entities.length) % entities.length].id;
   }
 
   function resetTransform() {
@@ -679,7 +701,7 @@
     <div class="thumb-strip">
       {#each entities as item, i (item.id)}
         <Button variant="outline" size="icon"
-          onclick={() => (index = i)}
+          onclick={() => (currentId = item.id)}
           bind:ref={() => stripThumbEls[i] ?? null, next => stripThumbEls[i] = next ?? undefined}
           class={cn("size-13 shrink-0 overflow-hidden p-0 opacity-60 hover:opacity-100 sm:size-12", i === index && "border-ring opacity-100")}
           aria-label={`Image ${i + 1}`}

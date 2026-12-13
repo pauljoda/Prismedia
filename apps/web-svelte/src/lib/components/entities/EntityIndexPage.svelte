@@ -4,20 +4,13 @@
   import { onMount, untrack } from "svelte";
   import { Plus } from "@lucide/svelte";
   import { goto } from "$app/navigation";
-  import {
-    getImagesCapability,
-    getRatingValue,
-    isNsfw as hasNsfwFlag,
-    withRatingCapability,
-  } from "$lib/api/capabilities";
   import { useNsfw } from "$lib/nsfw/store.svelte";
-  import {
-    lightboxEntityFromCard,
-    type UniversalLightboxEntity,
-  } from "$lib/components/universal-lightbox-media";
+  import EntityLightbox from "$lib/components/EntityLightbox.svelte";
+  import PageHeader from "$lib/components/PageHeader.svelte";
   import EntityGrid from "./EntityGrid.svelte";
   import NameInputDialog from "./NameInputDialog.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
+  import DeleteMediaDialog from "./DeleteMediaDialog.svelte";
   import {
     clearEntityIndexPageCache,
     EntityIndexPageState,
@@ -29,16 +22,14 @@
   } from "$lib/entities/entity-grid";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
   import { resolveEntityHref } from "$lib/entities/entity-routes";
-  import { updateEntityRating } from "$lib/api/entity-mutations";
   import {
     createTaxonomyEntity,
     deleteTaxonomyEntity,
     isManageableTaxonomyKind,
   } from "$lib/api/taxonomy";
-  import { bulkDeleteMediaEntities, isDeletableMediaKind } from "$lib/api/entity-deletion";
-  import { fetchEntity, type EntityCard, type EntityCardFull } from "$lib/api/entities";
+  import { isDeletableMediaKind } from "$lib/api/entity-deletion";
+  import type { EntityCard } from "$lib/api/entities";
   import { entityAccentForKind } from "$lib/entities/entity-accent";
-  import { ENTITY_KIND } from "$lib/entities/entity-codes";
 
   interface Props {
     actionHref?: string;
@@ -70,9 +61,6 @@
      */
     itemNoun?: string;
   }
-
-  type UniversalLightboxComponent = typeof import("$lib/components/UniversalLightbox.svelte").default;
-  type ImageLightboxDetailsComponent = typeof import("$lib/components/ImageLightboxDetails.svelte").default;
 
   let {
     actionHref,
@@ -141,25 +129,17 @@
   }
 
   async function handleConfirmDelete() {
-    const ids = pendingDeleteIds;
-    let failureMessage: string | null = null;
-    if (isManageableTaxonomyKind(kind)) {
-      await Promise.all(ids.map((id) => deleteTaxonomyEntity(kind, id)));
-    } else if (isDeletableMediaKind(kind)) {
-      const result = await bulkDeleteMediaEntities(ids, true);
-      if (result.failures.length > 0) {
-        failureMessage = result.failures.map((failure) => failure.message).join(" · ");
-      }
-    } else {
-      return;
-    }
+    if (!isManageableTaxonomyKind(kind)) return;
+    await Promise.all(pendingDeleteIds.map((id) => deleteTaxonomyEntity(kind, id)));
+    await reloadAfterDelete();
+  }
+
+  async function reloadAfterDelete() {
     pendingDeleteIds = [];
     clearEntityIndexPageCache();
     await page.loadInitial();
-    if (failureMessage) {
-      throw new Error(failureMessage);
-    }
   }
+
   const page = new EntityIndexPageState({
     getKind: () => kind,
     getHideNsfw: () => nsfw.mode === "off",
@@ -171,15 +151,7 @@
   let lastNsfwMode = $state(nsfw.mode);
   let lightboxCards = $state.raw<EntityThumbnailCard[]>([]);
   let lightboxIndex = $state(0);
-  let hydratedLightboxEntities = $state.raw<Record<string, UniversalLightboxEntity>>({});
-  let ImageLightboxDetailsLazy = $state<ImageLightboxDetailsComponent | null>(null);
-  let UniversalLightboxLazy = $state<UniversalLightboxComponent | null>(null);
   let remoteTotalCount = $derived(page.totalCount);
-  const lightboxEntities = $derived(
-    lightboxCards.map((card) => hydratedLightboxEntities[card.entity.id] ?? lightboxEntityFromCard(card)),
-  );
-  let lightboxHydrationInFlight = $state.raw<string[]>([]);
-  let lightboxComponentLoad: Promise<void> | null = null;
 
   onMount(() => {
     void page.ensureLoaded();
@@ -192,14 +164,6 @@
     }
   });
 
-  $effect(() => {
-    if (!enableLightbox || lightboxCards.length === 0) return;
-    const currentCard = lightboxCards[lightboxIndex];
-    if (!currentCard || (currentCard.entity.kind !== ENTITY_KIND.image && currentCard.entity.kind !== ENTITY_KIND.video)) return;
-    if (hydratedLightboxEntities[currentCard.entity.id]) return;
-    void hydrateLightboxEntity(currentCard.entity.id);
-  });
-
   function handleRequestChange(request: EntityGridRequest) {
     page.setQuery(request.query ?? "");
     page.setServerQuery(request.server);
@@ -208,8 +172,6 @@
   function handleCardActivate(card: EntityThumbnailCard, visibleCards: EntityThumbnailCard[]) {
     if (!enableLightbox) return;
 
-    void ensureLightboxComponents();
-
     const nextCards = visibleCards.length > 0 ? visibleCards : [card];
     const nextIndex = nextCards.findIndex((candidate) => candidate.entity.id === card.entity.id);
 
@@ -217,86 +179,9 @@
     lightboxIndex = Math.max(0, nextIndex);
   }
 
-  async function ensureLightboxComponents() {
-    if (UniversalLightboxLazy && ImageLightboxDetailsLazy) return;
-    lightboxComponentLoad ??= Promise.all([
-      import("$lib/components/UniversalLightbox.svelte"),
-      import("$lib/components/ImageLightboxDetails.svelte"),
-    ]).then(([lightbox, details]) => {
-      UniversalLightboxLazy = lightbox.default;
-      ImageLightboxDetailsLazy = details.default;
-    });
-
-    await lightboxComponentLoad;
-  }
-
   function closeLightbox() {
     lightboxCards = [];
     lightboxIndex = 0;
-    hydratedLightboxEntities = {};
-  }
-
-  function updateLightboxCardRating(entityId: string, rating: number | null) {
-    lightboxCards = lightboxCards.map((card) =>
-      card.entity.id === entityId
-        ? {
-            ...card,
-            entity: {
-              ...card.entity,
-              capabilities: withRatingCapability(card.entity.capabilities, rating),
-            },
-          }
-        : card,
-    );
-
-    const hydrated = hydratedLightboxEntities[entityId];
-    if (hydrated) {
-      hydratedLightboxEntities = {
-        ...hydratedLightboxEntities,
-        [entityId]: {
-          ...hydrated,
-          capabilities: withRatingCapability(hydrated.capabilities, rating),
-          rating,
-        },
-      };
-    }
-  }
-
-  async function handleLightboxRatingChange(entityId: string, rating: number | null) {
-    updateLightboxCardRating(entityId, rating);
-    await updateEntityRating(entityId, rating);
-    clearEntityIndexPageCache();
-  }
-
-  function lightboxEntityFromEntity(entity: EntityCardFull): UniversalLightboxEntity {
-    const rating = getRatingValue(entity.capabilities);
-    return {
-      id: entity.id,
-      kind: entity.kind,
-      title: entity.title,
-      capabilities: entity.capabilities,
-      coverUrl: getImagesCapability(entity.capabilities)?.coverUrl ?? null,
-      isNsfw: hasNsfwFlag(entity.capabilities),
-      rating: rating > 0 ? rating : null,
-    };
-  }
-
-  async function hydrateLightboxEntity(entityId: string) {
-    if (lightboxHydrationInFlight.includes(entityId)) return;
-    const currentCard = lightboxCards[lightboxIndex];
-    const kind = currentCard?.entity.kind;
-    if (kind !== ENTITY_KIND.image && kind !== ENTITY_KIND.video) return;
-
-    lightboxHydrationInFlight = [...lightboxHydrationInFlight, entityId];
-    try {
-      const entity = lightboxEntityFromEntity(await fetchEntity(entityId));
-      hydratedLightboxEntities = {
-        ...hydratedLightboxEntities,
-        [entityId]: entity,
-      };
-    } finally {
-      lightboxHydrationInFlight = lightboxHydrationInFlight.filter((id) => id !== entityId);
-    }
   }
 </script>
 
@@ -309,14 +194,7 @@
   style:--entity-accent={pageAccent.primary}
   style:--entity-accent-secondary={pageAccent.secondary}
 >
-  <header class="page-head">
-    <div class="page-head-meta">
-      <h1 class="page-head-title">
-        <Icon class="h-5 w-5 page-head-icon" />
-        {title}
-      </h1>
-    </div>
-
+  <PageHeader icon={Icon} {title}>
     {#if actionHref && actionLabel}
       <a
         href={actionHref}
@@ -333,7 +211,7 @@
         <span>Add {noun}</span>
       </Button>
     {/if}
-  </header>
+  </PageHeader>
 
   {#if page.loadState === "error"}
     <Alert.Root variant="destructive" class="flex flex-wrap items-center justify-between gap-4 p-4">
@@ -391,63 +269,20 @@
     onClose={() => (confirmDeleteOpen = false)}
   />
 {:else if canDeleteMedia}
-  <ConfirmDialog
+  <DeleteMediaDialog
     open={confirmDeleteOpen}
-    title={`Delete ${pendingDeleteIds.length === 1 ? "this item" : `${pendingDeleteIds.length} items`} permanently?`}
-    message={`This permanently removes ${pendingDeleteIds.length === 1 ? "the Entity and every structural child" : "these Entities and every structural child"} from the library, deletes ${pendingDeleteIds.length === 1 ? "its" : "their"} managed source files and generated assets, and stops all monitoring and acquisition work — including stuck operations. This cannot be undone.`}
-    confirmLabel="Delete files"
-    danger
-    onConfirm={handleConfirmDelete}
+    ids={pendingDeleteIds}
+    onDeleted={reloadAfterDelete}
     onClose={() => (confirmDeleteOpen = false)}
   />
 {/if}
 
-{#if enableLightbox && lightboxEntities.length > 0 && UniversalLightboxLazy && ImageLightboxDetailsLazy}
-  <UniversalLightboxLazy
-    entities={lightboxEntities}
+{#if lightboxCards.length > 0}
+  <EntityLightbox
+    cards={lightboxCards}
     initialIndex={lightboxIndex}
     onClose={closeLightbox}
-    onIndexChange={(index: number) => (lightboxIndex = index)}
-    onRatingChange={(entityId: string, rating: number | null) => void handleLightboxRatingChange(entityId, rating)}
+    onRatingChange={clearEntityIndexPageCache}
     sharedKey={`index-${lightboxTitle}`}
-  >
-    {#snippet detailsContent(entity: UniversalLightboxEntity)}
-      <ImageLightboxDetailsLazy {entity} onRatingChange={updateLightboxCardRating} />
-    {/snippet}
-  </UniversalLightboxLazy>
+  />
 {/if}
-
-<style>
-  .page-head {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--color-border-subtle);
-    position: relative;
-  }
-
-  .page-head-meta {
-    min-width: 0;
-    display: flex;
-    align-items: center;
-  }
-
-  .page-head-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 1.55rem;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    line-height: 1.05;
-  }
-
-  .page-head-title :global(.page-head-icon) {
-    color: color-mix(in srgb, var(--entity-accent) 80%, var(--color-text-primary));
-  }
-
-</style>

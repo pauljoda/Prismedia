@@ -10,6 +10,9 @@
     onIndexChange?: (index: number) => void;
     onRatingChange?: (entityId: string, rating: number | null) => void;
     showRatingControls?: boolean;
+    counterStart?: number;
+    counterTotal?: number;
+    loop?: boolean;
   }
 
   let {
@@ -19,6 +22,9 @@
     onIndexChange,
     onRatingChange,
     showRatingControls = true,
+    counterStart,
+    counterTotal,
+    loop,
   }: Props = $props();
 
   provideNsfw(() => ({ initialMode: "show", allowed: true }));
@@ -31,4 +37,7 @@
   {onIndexChange}
   {onRatingChange}
   {showRatingControls}
+  {counterStart}
+  {counterTotal}
+  {loop}
 />

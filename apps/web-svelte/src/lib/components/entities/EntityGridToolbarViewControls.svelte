@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Grid2x2, Grid3x3, Image, LayoutGrid, List, Rows3 } from "@lucide/svelte";
-  import { Button, buttonVariants, Popover, Slider, ToggleGroup } from "@prismedia/ui-svelte";
+  import { Image, LayoutGrid, List, Rows3 } from "@lucide/svelte";
+  import { Button, ToggleGroup } from "@prismedia/ui-svelte";
   import { ENTITY_GRID_VIEW_MODE, type EntityGridViewMode } from "$lib/entities/entity-grid";
+  import ThumbnailSizeControl from "./ThumbnailSizeControl.svelte";
 
   interface Props {
     enableFeedView?: boolean;
@@ -56,26 +57,7 @@
       <Image class="size-3.5" />
     </Button>
 
-    <div class="thumb-size-inline" title="Drag to change thumbnail size">
-      <Grid2x2 class="size-3 shrink-0 text-text-disabled" aria-hidden="true" />
-      <Slider type="single" min={minScale} max={maxScale} step={1}
-        bind:value={() => scale, onScaleChange} thumbLabel="Thumbnail columns" class="min-h-0 w-20" />
-      <Grid3x3 class="size-3.5 shrink-0 text-text-disabled" aria-hidden="true" />
-    </div>
-
-    <div class="thumb-size-compact">
-      <Popover.Root>
-        <Popover.Trigger class={buttonVariants({ variant: "ghost", size: "icon-sm" })} title="Thumbnail size" aria-label="Thumbnail size">
-          <LayoutGrid class="size-3.5" />
-        </Popover.Trigger>
-        <Popover.Content align="end" aria-label="Thumbnail size" class="w-52 flex-row items-center gap-3 px-3 py-2">
-          <Grid2x2 class="size-3.5 shrink-0 text-text-disabled" aria-hidden="true" />
-          <Slider type="single" min={minScale} max={maxScale} step={1}
-            bind:value={() => scale, onScaleChange} thumbLabel="Thumbnail columns" />
-          <Grid3x3 class="size-4 shrink-0 text-text-disabled" aria-hidden="true" />
-        </Popover.Content>
-      </Popover.Root>
-    </div>
+    <ThumbnailSizeControl min={minScale} max={maxScale} value={scale} label="Thumbnail columns" onChange={onScaleChange} />
   {/if}
 </div>
 
@@ -85,26 +67,4 @@
     align-items: center;
     gap: 0.3rem;
   }
-
-  .thumb-size-inline {
-    display: none;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0 0.55rem;
-    height: 2rem;
-  }
-
-  .thumb-size-compact {
-    display: inline-flex;
-  }
-
-  @media (min-width: 520px) {
-    .thumb-size-inline {
-      display: inline-flex;
-    }
-    .thumb-size-compact {
-      display: none;
-    }
-  }
-
 </style>

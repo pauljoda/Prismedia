@@ -163,6 +163,22 @@ describe("UniversalLightbox", () => {
     expect(onIndexChange).toHaveBeenCalledWith(0);
   });
 
+  it("stays on the current entity while its host adds others before it, and stops at the ends", async () => {
+    const third = { ...still, id: "image-3", title: "Third" };
+    const props = { initialIndex: 0, onClose: vi.fn(), loop: false, counterTotal: 300 };
+    const { rerender } = render(UniversalLightboxHarness, {
+      props: { ...props, entities: [second, third], counterStart: 101 },
+    });
+    expect(screen.getAllByText("102 / 300").length).toBeGreaterThan(0);
+
+    await rerender({ ...props, entities: [still, second, third], counterStart: 100 });
+    expect(screen.getAllByText("102 / 300").length).toBeGreaterThan(0);
+
+    await fireEvent.keyDown(window, { key: "ArrowRight" });
+    await fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getAllByText("103 / 300").length).toBeGreaterThan(0);
+  });
+
   it("reports rating hotkeys without rendering inline detail controls", async () => {
     const onRatingChange = vi.fn();
     render(UniversalLightboxHarness, {

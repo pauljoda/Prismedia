@@ -16,6 +16,7 @@
     highlighted = false,
     imageFetchPriority = "low",
     imageLoading = "lazy",
+    imageSizes = "240px",
     layout = "grid",
     linkable = true,
     linkTarget,
@@ -130,6 +131,7 @@
     {hoverPreviewSuppressed}
     {imageFetchPriority}
     {imageLoading}
+    {imageSizes}
     {layout}
     {mediaOnly}
     onActivationSuppressed={() => (suppressNextActivation = true)}

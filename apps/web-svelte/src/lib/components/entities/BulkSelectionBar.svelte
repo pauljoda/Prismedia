@@ -17,7 +17,8 @@
     class?: string;
     collectionItems?: { entityType: CollectionEntityType; entityId: string }[];
     onClearSelection: () => void;
-    onSelectAllVisible: () => void;
+    /** Selects everything the host shows. Left out where that is not offered. */
+    onSelectAllVisible?: () => void;
     onSelectionActiveChange?: (active: boolean) => void;
     onToggleNsfwFlag?: (markNsfw: boolean) => void;
     selectedCount: number;
@@ -91,16 +92,18 @@
     <span class="bulk-count">{selectedCount} selected</span>
 
     <div class="bulk-controls">
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label="Select all"
-        title="Select all visible"
-        onclick={onSelectAllVisible}
-      >
-        <CheckCheck class="h-3.5 w-3.5" />
-        <span class="bulk-btn-label">Select all</span>
-      </Button>
+      {#if onSelectAllVisible}
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Select all"
+          title="Select all visible"
+          onclick={onSelectAllVisible}
+        >
+          <CheckCheck class="h-3.5 w-3.5" />
+          <span class="bulk-btn-label">Select all</span>
+        </Button>
+      {/if}
       <Button
         variant="ghost"
         size="sm"

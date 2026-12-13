@@ -17,6 +17,8 @@ export interface EntityThumbnailProps {
   highlighted?: boolean;
   imageFetchPriority?: EntityThumbnailImageFetchPriority;
   imageLoading?: EntityThumbnailImageLoading;
+  /** Displayed artwork width as a CSS `sizes` value, so larger cards request the sharper variant. */
+  imageSizes?: string;
   layout?: "grid" | "list";
   linkable?: boolean;
   linkTarget?: "_self" | "_blank" | "_parent" | "_top";

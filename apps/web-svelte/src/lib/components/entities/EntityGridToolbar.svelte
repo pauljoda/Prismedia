@@ -13,6 +13,7 @@
   import BulkSelectionBar from "./BulkSelectionBar.svelte";
   import EntityGridToolbarActiveFilters from "./EntityGridToolbarActiveFilters.svelte";
   import EntityGridToolbarHero from "./EntityGridToolbarHero.svelte";
+  import ToolbarShell from "./ToolbarShell.svelte";
   import { EntityGridToolbarCollapseController } from "./entity-grid-toolbar-collapse-controller.svelte";
 
   interface Props {
@@ -152,111 +153,65 @@
 
 </script>
 
-<div class="toolbar-shell">
-  <div class="toolbar-stack">
-    <EntityGridToolbarHero
-      activeFilterCount={activeFilterIds.length}
-      {activePresetId}
-      barsCollapsed={collapse.barsCollapsed}
-      {drawerOpen}
-      {enableFeedView}
-      {entityKind}
-      {hasCollapsibleRows}
-      {maxScale}
-      {mediaWall}
-      {minScale}
-      {onApplyPreset}
-      {onDeletePreset}
-      {onDrawerOpenChange}
-      {onMediaWallChange}
-      {onOverwritePreset}
-      {onQueryChange}
-      {onReshuffle}
-      {onSavePreset}
-      {onScaleChange}
-      {onSortByChange}
-      {onSortDirChange}
-      onToggleCollapse={() => collapse.toggle()}
-      {onViewModeChange}
-      {presets}
-      {query}
-      {scale}
-      {sortBy}
-      {sortDir}
-      {viewMode}
+<ToolbarShell>
+  <EntityGridToolbarHero
+    activeFilterCount={activeFilterIds.length}
+    {activePresetId}
+    barsCollapsed={collapse.barsCollapsed}
+    {drawerOpen}
+    {enableFeedView}
+    {entityKind}
+    {hasCollapsibleRows}
+    {maxScale}
+    {mediaWall}
+    {minScale}
+    {onApplyPreset}
+    {onDeletePreset}
+    {onDrawerOpenChange}
+    {onMediaWallChange}
+    {onOverwritePreset}
+    {onQueryChange}
+    {onReshuffle}
+    {onSavePreset}
+    {onScaleChange}
+    {onSortByChange}
+    {onSortDirChange}
+    onToggleCollapse={() => collapse.toggle()}
+    {onViewModeChange}
+    {presets}
+    {query}
+    {scale}
+    {sortBy}
+    {sortDir}
+    {viewMode}
+  />
+
+  {#if !collapse.barsCollapsed && (activeFilters.length > 0 || canClearFilters)}
+    <EntityGridToolbarActiveFilters
+      {activeFilterIds}
+      {activeFilters}
+      {canClearFilters}
+      {onActiveFilterIdsChange}
+      {onClearFilters}
     />
+  {/if}
 
-    {#if !collapse.barsCollapsed && (activeFilters.length > 0 || canClearFilters)}
-      <EntityGridToolbarActiveFilters
-        {activeFilterIds}
-        {activeFilters}
-        {canClearFilters}
-        {onActiveFilterIdsChange}
-        {onClearFilters}
-      />
-    {/if}
-
-    {#if showBulkSelectionBar}
-      <BulkSelectionBar
-        {allSelectedNsfw}
-        {allSelectedWanted}
-        {onRemoveWanted}
-        {bulkActions}
-        {collectionItems}
-        {onClearSelection}
-        {onSelectAllVisible}
-        {onSelectionActiveChange}
-        {onToggleNsfwFlag}
-        {showNsfwAction}
-        {selectedCount}
-        {selectedIds}
-        {selectionActive}
-        tuckedAfterPrevious={activeFilters.length > 0 || canClearFilters}
-      />
-    {/if}
-  </div>
-</div>
-
-<style>
-  .toolbar-shell {
-    position: sticky;
-    top: var(--prismedia-canvas-header-height, 3.5rem);
-    z-index: 4;
-    display: flex;
-    flex-direction: column;
-    padding-top: 0.5rem;
-    background: transparent;
-    pointer-events: none;
-
-    --toolbar-detail-border: var(--color-border, #1c2235);
-    --toolbar-detail-glass: rgb(12 15 21);
-    --toolbar-detail-slideout-inset: 5px;
-    --toolbar-bar-overlap: 0.5rem;
-    --toolbar-page-accent: var(--page-accent, var(--entity-accent, #739b96));
-  }
-
-  .toolbar-shell::before {
-    display: none;
-  }
-
-  .toolbar-stack {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    pointer-events: auto;
-  }
-
-  .toolbar-stack :global(.toolbar-bar) {
-    position: relative;
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    margin-inline: var(--toolbar-detail-slideout-inset);
-    margin-top: calc(-1 * var(--toolbar-bar-overlap));
-    border: 1px solid var(--toolbar-detail-border);
-    border-top: 0;
-    border-radius: 0 0 var(--radius-md, 10px) var(--radius-md, 10px);
-    background: var(--toolbar-detail-glass);
-  }
-
-</style>
+  {#if showBulkSelectionBar}
+    <BulkSelectionBar
+      {allSelectedNsfw}
+      {allSelectedWanted}
+      {onRemoveWanted}
+      {bulkActions}
+      {collectionItems}
+      {onClearSelection}
+      {onSelectAllVisible}
+      {onSelectionActiveChange}
+      {onToggleNsfwFlag}
+      {showNsfwAction}
+      {selectedCount}
+      {selectedIds}
+      {selectionActive}
+      tuckedAfterPrevious={activeFilters.length > 0 || canClearFilters}
+    />
+  {/if}
+</ToolbarShell>
