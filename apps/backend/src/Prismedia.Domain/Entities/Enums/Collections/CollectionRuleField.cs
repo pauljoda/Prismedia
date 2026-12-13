@@ -115,5 +115,17 @@ public enum CollectionRuleField {
 
     /// <summary>Whether the entity is interactive.</summary>
     [Code("interactive")]
-    Interactive
+    Interactive,
+
+    /// <summary>Whether the collection's owner marked the entity as a favorite.</summary>
+    [Code("favorite")]
+    Favorite,
+
+    /// <summary>Day a photo was taken, in the local time of the place it was taken.</summary>
+    [Code("takenAt")]
+    TakenAt,
+
+    /// <summary>Make and model of the camera a photo was taken with.</summary>
+    [Code("camera")]
+    Camera
 }

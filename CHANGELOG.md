@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - A Photos page shows every image by the day it was taken, newest first, with a Days view, a Months calendar, photos taken on this day in earlier years, and a month track that jumps anywhere in the timeline. Search, libraries, and filters narrow it, whole days can be selected at once, and the viewer moves through the entire timeline. Photos without any date are listed at the end.
 
+- Dynamic collections have rules for Favorite, and for the Date Taken and Camera of photos.
+
 - Photos can be browsed by tag. The Tags view on the Photos page shows recent photos for each tag, narrows to photos that have every chosen tag, suggests tags that often go together, and lists untagged photos. Edit tags changes the tags of all selected photos at once and keeps their other tags.
 
 - Photos show when and where they were taken, with the camera, lens, and exposure, in a Photo section of their details, and Images can be sorted by Date taken. Times read as they did where the photo was taken. A photo without a capture date uses its file's date, labeled File date. Existing photos are read in the background after upgrading, and a photo is read again when its file changes. This follows the existing setting for reading technical metadata, and never changes the files.
@@ -224,6 +226,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Audio-track detail and saved-queue payloads no longer duplicate embedded artist and album fields outside the Entity's `embedded-audio-metadata` capability.
 
 ### Fixed
+
+- Collection rules work again for Rating, and for Added Date on servers whose time zone is not UTC. Both stopped a dynamic collection from previewing, saving, or refreshing.
 
 - Opening a link to a library in Files now selects it as soon as the folder list loads.
 

@@ -82,7 +82,7 @@ public sealed class CollectionRuleEngineSqlTests {
         Assert.NotNull(query);
         var sql = query.Value.Sql;
         Assert.Contains("e.is_nsfw = true", sql, StringComparison.Ordinal);
-        Assert.Contains("e.rating_value >=", sql, StringComparison.Ordinal);
+        Assert.Contains("pb.rating_value >=", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("entity_flags", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("entity_ratings", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("deleted_at", sql, StringComparison.Ordinal);

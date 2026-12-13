@@ -40,6 +40,8 @@ public static class CollectionRuleFieldPolicy {
             [CollectionRuleField.ImageCount] = Kinds(EntityKind.Gallery),
             [CollectionRuleField.Format] = Kinds(EntityKind.Image),
             [CollectionRuleField.Interactive] = PlayableVideoKinds,
+            [CollectionRuleField.TakenAt] = Kinds(EntityKind.Image),
+            [CollectionRuleField.Camera] = Kinds(EntityKind.Image),
         }.ToFrozenDictionary();
 
     /// <summary>Returns the immutable kind set applicable to a known rule field.</summary>

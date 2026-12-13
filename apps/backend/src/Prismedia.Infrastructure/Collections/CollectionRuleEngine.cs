@@ -160,7 +160,7 @@ public sealed class CollectionRuleEngine(
 
         return field switch {
             CollectionRuleField.Title => TranslateScalar("e.title", op, condition.Value, ctx),
-            CollectionRuleField.Rating => TranslateScalar("e.rating_value", op, condition.Value, ctx),
+            CollectionRuleField.Rating => TranslateUserState("pb.rating_value", op, condition.Value, ctx),
             CollectionRuleField.Date => TranslateDateField(condition, op, ctx),
             CollectionRuleField.Organized => TranslateFlag("is_organized", op),
             CollectionRuleField.IsNsfw => TranslateFlag("is_nsfw", op),
@@ -175,8 +175,8 @@ public sealed class CollectionRuleEngine(
             CollectionRuleField.BitRate or CollectionRuleField.BitRateLegacy => TranslateTechnical("bit_rate", condition, op, ctx),
             CollectionRuleField.Channels => TranslateTechnical("channels", condition, op, ctx),
             CollectionRuleField.SampleRate or CollectionRuleField.SampleRateLegacy => TranslateTechnical("sample_rate", condition, op, ctx),
-            CollectionRuleField.AccessCount => TranslatePlayback("access_count", condition, op, ctx),
-            CollectionRuleField.SkipCount => TranslatePlayback("skip_count", condition, op, ctx),
+            CollectionRuleField.AccessCount => TranslateUserState("COALESCE(pb.access_count, 0)", op, condition.Value, ctx),
+            CollectionRuleField.SkipCount => TranslateUserState("COALESCE(pb.skip_count, 0)", op, condition.Value, ctx),
             CollectionRuleField.Resolution => TranslateResolution(condition, op, ctx),
             CollectionRuleField.VideoSeriesId => TranslateVideoSeries(condition, op, ctx),
             CollectionRuleField.LibraryRootId => TranslateLibraryRoot(condition, op, kindCode, ctx),
@@ -184,7 +184,11 @@ public sealed class CollectionRuleEngine(
             CollectionRuleField.ImageCount => TranslateChildCount(condition, op, kindCode, ctx),
             CollectionRuleField.Format => TranslateTechnical("format", condition, op, ctx),
             CollectionRuleField.CreatedAt => TranslateDateTimeScalar("e.created_at", op, condition.Value, ctx),
-            CollectionRuleField.Interactive => TranslateFlag("is_favorite", op),
+            CollectionRuleField.Interactive or CollectionRuleField.Favorite =>
+                TranslateUserState("COALESCE(pb.is_favorite, false)", op, condition.Value, ctx),
+            CollectionRuleField.TakenAt => TranslateDateScalar(PhotoDetail("imd.taken_at_local::date", ctx), op, condition.Value, ctx),
+            CollectionRuleField.Camera => TranslateScalar(
+                PhotoDetail("NULLIF(CONCAT_WS(' ', imd.camera_make, imd.camera_model), '')", ctx), op, condition.Value, ctx),
             _ => null
         };
     }
@@ -233,14 +237,20 @@ public sealed class CollectionRuleEngine(
         return TranslateScalar($"t.{column}", op, condition.Value, ctx);
     }
 
-    private string? TranslatePlayback(
-        string column,
-        CollectionRuleCondition condition,
+    /// <summary>Compares what the collection's owner recorded for the entity, such as a rating.</summary>
+    private static string? TranslateUserState(
+        string expression,
         CollectionRuleOperator op,
+        JsonElement? value,
         SqlBuildContext ctx) {
         ctx.EnsureJoin(
             $"LEFT JOIN user_entity_states pb ON pb.entity_id = e.id AND pb.user_id = {ctx.UserIdParameter}");
-        return TranslateScalar($"COALESCE(pb.{column}, 0)", op, condition.Value, ctx);
+        return TranslateScalar(expression, op, value, ctx);
+    }
+
+    private static string PhotoDetail(string expression, SqlBuildContext ctx) {
+        ctx.EnsureJoin("LEFT JOIN image_details imd ON imd.entity_id = e.id");
+        return expression;
     }
 
     private static string? TranslateFlag(string column, CollectionRuleOperator op) {
@@ -750,7 +760,8 @@ public sealed class CollectionRuleEngine(
                 return "NULL";
             }
 
-            return AddParam(parsed, NpgsqlDbType.TimestampTz);
+            // A plain date means midnight where the server runs; the database only takes UTC.
+            return AddParam(parsed.ToUniversalTime(), NpgsqlDbType.TimestampTz);
         }
     }
 }
