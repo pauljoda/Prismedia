@@ -219,6 +219,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - A file uploaded from an item's page is kept and imported even if the browser disconnects or the import cannot be queued right after the upload is accepted. Previously its files were deleted, so the import could not finish.
 
+- Audiobooks whose folder or file names contain a random ID, such as a GUID or hash, are no longer mistaken for recordings split across CDs, which kept their chapters from matching the ebook. Affected books are matched again on the next library scan.
+
 - A cover image stored beside an ebook, audiobook, or comic archive no longer makes the comic scan treat the folder as a broken comic, which failed the scan and repeated it on every library check.
 
 - iPhone HEIC photos show the photo itself, the right way up, in galleries and grids. Some previously showed a magnified corner or a gray depth map. Photos already in a library update when their thumbnails are regenerated.

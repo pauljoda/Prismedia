@@ -274,6 +274,34 @@ public sealed class WorkAlignmentTests {
         Assert.Equal(expected is AudiobookStructure.Parts or AudiobookStructure.Unstructured, !rendition.Structure!.HasExactChapterBoundaries);
     }
 
+    [Theory]
+    [InlineData("7f3a9cd41b6e4d02a5588e0f6b21c7d9")]
+    [InlineData("cd41b6e47f3a4d02a5588e0f6b21c7d9")]
+    [InlineData("7f3a9b1e-cd41-4d02-a558-8e0f6b21c7d9")]
+    [InlineData("7F3A9B1E-6E47-4D02-A558-8E0F6B2CD419")]
+    [InlineData("Book {7f3a9b1e-cd41-4d02-a558-8e0f6b21c7d9}")]
+    [InlineData("Book_da39a3ee5e6b4b0d3255bfef956018905cd10709")]
+    public void RandomIdentifiersAreNotPartNames(string identifier) {
+        Assert.Equal(AudiobookStructure.FilePerChapter, StructureOf($"/b/{identifier}/Prologue.mp3", $"/b/{identifier}/Epilogue.mp3"));
+        Assert.Equal(AudiobookStructure.FilePerChapter, StructureOf($"/b/Prologue {identifier}.mp3", $"/b/Epilogue {identifier}.mp3"));
+    }
+
+    [Theory]
+    [InlineData("CD1", "CD2")]
+    [InlineData("Book1CD01", "Book1CD02")]
+    [InlineData("2024CD01", "2024CD02")]
+    [InlineData("Book (Disc 1)", "Book (Disc 2)")]
+    [InlineData("Disk_1", "Disk_2")]
+    [InlineData("Track01Title", "Track02Title")]
+    [InlineData("Book pt.1", "Book pt.2")]
+    [InlineData("01 - Part #1 of 2", "02 - Part #2 of 2")]
+    [InlineData("7f3a9cd41b6e4d02a5588e0f6b21c7d9 CD1", "7f3a9cd41b6e4d02a5588e0f6b21c7d9 CD2")]
+    [InlineData("7f3a9b1e-cd41-4d02-a558-8e0f6b21c7d9-Part1", "7f3a9b1e-cd41-4d02-a558-8e0f6b21c7d9-Part2")]
+    public void PartDiscAndTrackNamesAreParts(string first, string second) {
+        Assert.Equal(AudiobookStructure.Parts, StructureOf($"/b/{first}/a.mp3", $"/b/{second}/b.mp3"));
+        Assert.Equal(AudiobookStructure.Parts, StructureOf($"/b/{first}.mp3", $"/b/{second}.mp3"));
+    }
+
     [Fact]
     public void AnyTrackWithEmbeddedChaptersEverywhereIsChaptered() {
         var marker = new SourceChapterMarker(Guid.NewGuid(), "Opening", 0, 60);
@@ -309,6 +337,9 @@ public sealed class WorkAlignmentTests {
 
     private static AudioTrackSpan Track(string path, int? trackNumber) =>
         new(Guid.NewGuid(), Path.GetFileNameWithoutExtension(path), 60, SourcePath: path, TrackNumberTag: trackNumber);
+
+    private static AudiobookStructure? StructureOf(params string[] paths) =>
+        new AudiobookRendition(paths.Select(path => Track(path, null))).Structure?.Structure;
 
     private static WorkAlignment LinkedAlignment() {
         var marked = new AudioTrackSpan(

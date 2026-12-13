@@ -116,11 +116,25 @@ public sealed partial class AudiobookStructureDefinition {
     [GeneratedRegex(@"(?:^|[^\p{L}])(?:part|pt|disc|disk|cd|track)[\s._#-]*\d+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PartName();
 
+    /// <summary>
+    /// A GUID, or a standalone run of at least 16 hexadecimal characters such as a hash. Its random "cd"
+    /// followed by a digit is not a disc number.
+    /// </summary>
+    [GeneratedRegex(@"(?<![\p{L}\p{Nd}])(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{16,})(?![\p{L}\p{Nd}])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex RandomIdentifier();
+
     /// <summary>Whether the file name, or the folder holding it, reads like a part, disc, or track split.</summary>
     private static bool IsNamedLikePart(AudioTrackSpan track) =>
-        PartName().IsMatch(track.FileStem) ||
+        ReadsLikePart(track.FileStem) ||
         track.SourcePath is { } path && Path.GetFileName(Path.GetDirectoryName(path)) is { Length: > 0 } folder &&
-        PartName().IsMatch(folder);
+        ReadsLikePart(folder);
+
+    /// <summary>
+    /// Whether a name contains a numbered part, disc, or track outside any random identifier. Identifiers
+    /// become a character no part name spans, so the text around them cannot join into one.
+    /// </summary>
+    private static bool ReadsLikePart(string name) =>
+        PartName().IsMatch(RandomIdentifier().Replace(name, "|"));
 
     /// <summary>
     /// Whether several files (the last, usually shorter, excluded) are all long and about the same

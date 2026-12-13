@@ -97,6 +97,30 @@ public sealed class EfBookChapterMapServiceTests {
     }
 
     [Fact]
+    public async Task AStructureChangeAloneInvalidatesTheMap() {
+        await using var db = CreateContext();
+        var bookId = AddEntity(db, EntityKind.Book, "Book");
+        AddEntity(db, EntityKind.BookChapter, "Prologue", bookId, 0);
+        AddEntity(db, EntityKind.BookChapter, "Epilogue", bookId, 1);
+        AddTrack(db, bookId, "01", 0, titleTag: "Prologue", path: "/media/CD1/01.mp3");
+        AddTrack(db, bookId, "02", 1, titleTag: "Epilogue", path: "/media/CD2/02.mp3");
+        await db.SaveChangesAsync();
+        var service = new EfBookChapterMapService(db, new EpubBookContentsCache());
+        await service.RefreshAsync(bookId, CancellationToken.None);
+        Assert.Empty(db.BookChapterAudioMappings);
+
+        // The same tracks in the same order, no longer recognised as discs.
+        foreach (var file in db.EntityFiles) {
+            file.Path = $"/media/7f3a9cd41b6e4d02a5588e0f6b21c7d9/{Path.GetFileName(file.Path)}";
+        }
+        await db.SaveChangesAsync();
+
+        Assert.True(await service.IsRefreshNeededAsync(bookId, CancellationToken.None));
+        await service.RefreshAsync(bookId, CancellationToken.None);
+        Assert.Equal(2, db.BookChapterAudioMappings.Count());
+    }
+
+    [Fact]
     public async Task TrackChangesInvalidateAndRecomputeTheAutoLayer() {
         await using var db = CreateContext();
         var bookId = AddEntity(db, EntityKind.Book, "Book");
