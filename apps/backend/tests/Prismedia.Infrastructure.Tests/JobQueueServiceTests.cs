@@ -469,6 +469,46 @@ public sealed class JobQueueServiceTests {
         Assert.Equal(second.Id, secondClaim?.Id);
     }
 
+    /// <summary>Every discovered library scanner, so a new scan kind is covered without editing this test.</summary>
+    public static TheoryData<JobType> LibraryScanTypes() {
+        var types = new TheoryData<JobType>();
+        foreach (var definition in JobDefinitionRegistry.All.Where(definition =>
+            definition.HandlerType.IsSubclassOf(typeof(ScanJobHandler)))) {
+            types.Add(definition.Type);
+        }
+
+        return types;
+    }
+
+    [Theory]
+    [MemberData(nameof(LibraryScanTypes))]
+    public async Task AllRootsScanWaitsForARootScanOfTheSameLibrary(JobType scanType) {
+        await using var db = CreateContext();
+        var service = new JobQueueService(db);
+        var rootId = Guid.NewGuid();
+        var rootScan = await service.EnqueueAsync(new EnqueueJobRequest(
+            scanType,
+            new ScanRootPayload(rootId).ToJson(),
+            LibraryScanJobs.TargetKind,
+            rootId.ToString(),
+            ResourceKey: JobResourceKeys.LibraryScan), CancellationToken.None);
+        var allRootsScan = await service.EnqueueAsync(scanType, CancellationToken.None);
+
+        var firstClaim = await service.ClaimNextGraphNodeAsync(
+            "worker-1", JobGraphOrigin.Background, CancellationToken.None);
+        var overlappingClaim = await service.ClaimNextGraphNodeAsync(
+            "worker-2", JobGraphOrigin.Background, CancellationToken.None);
+
+        Assert.NotEqual(rootScan.Id, allRootsScan.Id);
+        Assert.Equal(rootScan.Id, firstClaim?.Id);
+        Assert.Null(overlappingClaim);
+
+        await service.CompleteAsync(rootScan.Id, "done", CancellationToken.None);
+        var waitingClaim = await service.ClaimNextGraphNodeAsync(
+            "worker-2", JobGraphOrigin.Background, CancellationToken.None);
+        Assert.Equal(allRootsScan.Id, waitingClaim?.Id);
+    }
+
     [Fact]
     public async Task FailedClaimRetriesUntilMaxAttempts() {
         await using var db = CreateContext();

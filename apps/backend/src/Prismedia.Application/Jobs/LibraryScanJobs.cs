@@ -14,6 +14,9 @@ public static class LibraryScanJobs {
     /// <summary>Target entity kind recorded on root-scoped scan jobs for dashboard display and deduplication.</summary>
     public const string TargetKind = JobTargetKinds.LibraryRoot;
 
+    private static readonly IReadOnlySet<JobType> AllScanJobTypes = ScanJobTypesFor(
+        new LibraryScanSelection(Videos: true, Images: true, Audio: true, Books: true, Comics: true)).ToHashSet();
+
     /// <summary>
     /// Yields the scan job type that covers each media kind enabled on a library root.
     /// </summary>
@@ -26,6 +29,10 @@ public static class LibraryScanJobs {
         if (selection.Books) yield return JobType.ScanBook;
         if (selection.Comics) yield return JobType.ScanComic;
     }
+
+    /// <summary>Returns whether a job type reconciles library files into the catalog.</summary>
+    /// <param name="type">The job type to classify.</param>
+    public static bool IsScan(JobType type) => AllScanJobTypes.Contains(type);
 
     /// <summary>
     /// Enqueues the selected scan kinds for one exact root. Root-targeted scans deduplicate per kind

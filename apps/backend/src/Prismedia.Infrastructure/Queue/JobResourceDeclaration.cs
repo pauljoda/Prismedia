@@ -17,8 +17,13 @@ internal static class JobResourceDeclaration {
         ?? request.ResourceKey
         ?? EntityKey(request.Job);
 
+    /// <summary>
+    /// Resolves the gate a job needs when its caller names none. Every library scan shares one gate
+    /// whether it covers one root or all of them: two scans reconciling the same root at once would
+    /// each create their own entities for a file neither has recorded yet.
+    /// </summary>
     public static string? EntityKey(EnqueueJobRequest request) =>
-        request.Type is JobType.ScanLibrary or JobType.ManagedLibraryReconcile
+        LibraryScanJobs.IsScan(request.Type) || request.Type == JobType.ManagedLibraryReconcile
             ? JobResourceKeys.LibraryScan
             : request.TargetEntityId is null || request.TargetEntityKind is null
             ? null

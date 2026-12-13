@@ -109,6 +109,36 @@ public sealed class JobResourcePostgresTests {
 
     [Fact]
     [Trait("Category", "PostgreSQL")]
+    public async Task ConcurrentWorkersCannotRunAnAllRootsScanBesideARootScan() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var books = new LibraryScanSelection(
+            Videos: false, Images: false, Audio: false, Books: true, Comics: false);
+        await using (var setup = database.CreateContext()) {
+            var queue = new JobQueueService(setup);
+            await LibraryScanJobs.QueueScansForRootAsync(
+                queue, Guid.NewGuid(), "Books", books, CancellationToken.None);
+            await queue.EnqueueAsync(JobType.ScanBook, CancellationToken.None);
+        }
+
+        await using var firstDb = database.CreateContext();
+        await using var secondDb = database.CreateContext();
+        var first = new JobQueueService(firstDb);
+        var claims = await Task.WhenAll(
+            first.ClaimNextGraphNodeAsync(
+                "postgres-worker-a", JobGraphOrigin.Background, CancellationToken.None),
+            new JobQueueService(secondDb).ClaimNextGraphNodeAsync(
+                "postgres-worker-b", JobGraphOrigin.Background, CancellationToken.None));
+
+        var running = Assert.Single(claims, claim => claim is not null)!;
+        await first.CompleteAsync(running.Id, "done", CancellationToken.None);
+        var waiting = await first.ClaimNextGraphNodeAsync(
+            "postgres-worker-a", JobGraphOrigin.Background, CancellationToken.None);
+        Assert.NotNull(waiting);
+        Assert.NotEqual(running.Id, waiting.Id);
+    }
+
+    [Fact]
+    [Trait("Category", "PostgreSQL")]
     public async Task ConcurrentNodeProgressDoesNotFailOnTheSharedGraphConcurrencyToken() {
         await using var database = await PostgresTestDatabase.CreateAsync();
         Guid graphId;
