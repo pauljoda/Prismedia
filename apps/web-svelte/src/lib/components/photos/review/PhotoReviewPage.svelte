@@ -22,7 +22,7 @@
   const accent = entityAccentForKind(ENTITY_KIND.image);
 
   /** Decisions come quickly; the lists are counted again once they pause. */
-  const RECOUNT_DELAY_MS = 800;
+  const RECOUNT_DELAY_MS = 1500;
 
   let counts = $state.raw<PhotoReviewCounts | null>(null);
   let recountTimer: ReturnType<typeof setTimeout> | undefined;
