@@ -4,11 +4,13 @@ import {
   fetchPhotoGroups,
   fetchPhotosToReview,
   setPhotoDate,
+  setPhotoPlace,
   setPhotosCompared,
   setPhotosKept,
   type PhotoGroupMember,
   type PhotoReviewScope,
 } from "$lib/api/photo-review";
+import type { Place } from "$lib/api/photo-map";
 import type { PhotoReviewListCode } from "$lib/api/generated/codes";
 import type { PhotoTrash } from "./photo-trash.svelte";
 
@@ -133,6 +135,15 @@ export class PhotoReviewSession extends ReviewQueue {
       REVIEW_DECISION.kept,
       (photo) => setPhotoDate([photo.id], takenAt),
       (photo) => setPhotoDate([photo.id], null),
+    );
+  }
+
+  /** Gives the photo a place, which is all that photos without one need. */
+  keepWithPlace(place: Place): Promise<void> {
+    return this.#decide(
+      REVIEW_DECISION.kept,
+      (photo) => setPhotoPlace([photo.id], place),
+      (photo) => setPhotoPlace([photo.id], null),
     );
   }
 

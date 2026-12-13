@@ -18,6 +18,7 @@ export function resolvePhotoRows(capabilities: EntityCapability[]): EntityDetail
     { label: "Lens", value: photo.lensModel },
     { label: "Exposure", value: formatExposure(photo) },
     { label: "Focal length", value: formatFocalLength(photo) },
+    { label: "Place", value: photo.placeName },
     { label: "Location", value: formatLocation(photo) },
   ].filter((row): row is EntityDetailTechnicalRow => Boolean(row.value));
 }
@@ -34,7 +35,7 @@ export function describePhoto(capabilities: EntityCapability[]): {
     taken: photo ? formatTaken(photo) : null,
     isFileDate: photo?.dateSource === PHOTO_DATE_SOURCE.fileModified,
     camera: photo ? formatCamera(photo) : null,
-    location: photo ? formatLocation(photo) : null,
+    location: photo ? photo.placeName ?? formatLocation(photo) : null,
   };
 }
 

@@ -34,10 +34,12 @@
   import { PhotoSelection } from "$lib/photos/photo-selection.svelte";
   import { PhotoTimelineStore } from "$lib/photos/photo-timeline.svelte";
   import { usePageSnapshots } from "$lib/stores/page-snapshots.svelte";
+  import { useSession } from "$lib/stores/session.svelte";
   import PhotoAnniversaries from "./PhotoAnniversaries.svelte";
   import PhotoDays from "./PhotoDays.svelte";
   import PhotoMonths from "./PhotoMonths.svelte";
   import PhotoPageHeader from "./PhotoPageHeader.svelte";
+  import PhotoPlaceDialog from "./PhotoPlaceDialog.svelte";
   import PhotoScrubber from "./PhotoScrubber.svelte";
   import PhotoTagsDialog from "./PhotoTagsDialog.svelte";
   import PhotoToolbar from "./PhotoToolbar.svelte";
@@ -103,6 +105,7 @@
   const RANGE_STEP = 200;
 
   const snapshots = usePageSnapshots();
+  const session = useSession();
   const accent = entityAccentForKind(ENTITY_KIND.image);
   const weekStart = firstWeekday();
   // Matches the width at which the app's sidebar gives way to the bottom navigation.
@@ -112,6 +115,7 @@
   let actionError = $state<string | null>(null);
   let deleteOpen = $state(false);
   let tagsOpen = $state(false);
+  let placeOpen = $state(false);
   let headerHeight = $state(0);
   let toolbarHeight = $state(0);
   let leadHeight = $state(0);
@@ -260,6 +264,7 @@
   const allFavorite = $derived(selection.photos.length > 0 && selection.photos.every((photo) => photo.isFavorite));
   const bulkActions = $derived<EntityGridBulkAction[]>([
     { id: "tags", label: "Edit tags", onRun: () => (tagsOpen = true) },
+    ...(session.isAdmin ? [{ id: "place", label: "Set place", onRun: () => (placeOpen = true) }] : []),
     {
       id: "favorite",
       label: allFavorite ? "Remove favorite" : "Favorite",
@@ -456,6 +461,8 @@
   onSaved={reloadChanged}
   onClose={() => (tagsOpen = false)}
 />
+
+<PhotoPlaceDialog open={placeOpen} photoIds={selection.ids} onSaved={reloadChanged} onClose={() => (placeOpen = false)} />
 
 <style>
   /* Measures the app header, whose height is only known to CSS. */

@@ -4,7 +4,8 @@
   import { Alert, Button, Progress, buttonVariants, cn } from "@prismedia/ui-svelte";
   import { fetchEntity, type EntityCard, type EntityCardFull } from "$lib/api/entities";
   import { updateEntityFlags, updateEntityRating } from "$lib/api/entity-mutations";
-  import { organizeNewPhotos } from "$lib/api/photo-review";
+  import type { Place } from "$lib/api/photo-map";
+  import { organizeNewPhotos, suggestPhotoPlace, type PhotoPlaceSuggestion } from "$lib/api/photo-review";
   import { fetchPhotoTags, updatePhotoTags } from "$lib/api/photos";
   import { PHOTO_REVIEW_LIST, type PhotoReviewListCode } from "$lib/api/generated/codes";
   import { getCapability } from "$lib/api/capabilities";
@@ -22,6 +23,7 @@
   import { TRASH_VIEW } from "$lib/photos/review-lists";
   import PhotoCover from "../PhotoCover.svelte";
   import PhotoTagsDialog from "../PhotoTagsDialog.svelte";
+  import PlaceField from "../PlaceField.svelte";
   import PhotoQuickTags from "./PhotoQuickTags.svelte";
   import PhotoStage from "./PhotoStage.svelte";
 
@@ -54,17 +56,28 @@
   /** The day entered for the current photo; null until someone touches the field. */
   let enteredDay = $state<string | null>(null);
   let lastDay = $state("");
+  /** Guesses for photos without a place, which are null where there is nothing to go by. */
+  let suggestions = $state.raw<Record<string, PhotoPlaceSuggestion | null>>({});
+  /** The place chosen for the current photo, null once cleared; undefined until someone touches the field. */
+  let enteredPlace = $state.raw<Place | null>();
+  let lastPlace = $state.raw<Place | null>(null);
   let actionError = $state<string | null>(null);
   let viewing = $state(false);
   let tagging = $state(false);
   let keepingAll = $state(false);
 
   const needsDate = $derived(list === PHOTO_REVIEW_LIST.noDate);
+  const needsPlace = $derived(list === PHOTO_REVIEW_LIST.noPlace);
   const photo = $derived(session.current);
   const tags = $derived(photo ? tagsOf(photo.id) : []);
   const repeatable = $derived(lastTags.some((name) => !tags.includes(name)));
   const rating = $derived(Number(photo?.rating ?? 0) || null);
   const day = $derived(enteredDay ?? (photo ? fileDay(photo.id) || lastDay : ""));
+  const suggestion = $derived(photo ? suggestions[photo.id] : undefined);
+  // The last place is only offered once it is known that no other photo gives a better hint.
+  const place = $derived(enteredPlace !== undefined ? enteredPlace : suggestion === null ? lastPlace : suggestion?.place ?? null);
+  const placeNote = $derived(suggestion && place === suggestion.place ? `from a photo ${suggestion.minutesApart.toLocaleString()} min apart` : undefined);
+  const missing = $derived((needsDate && !day) || (needsPlace && !place));
   const strip = $derived.by(() => {
     const start = Math.max(0, Math.min(session.index - STRIP_BEFORE, session.entries.length - STRIP_LENGTH));
     return session.entries.slice(start, start + STRIP_LENGTH).map((entry, offset) => ({ ...entry, index: start + offset }));
@@ -74,7 +87,10 @@
   const trashed = $derived(session.count(REVIEW_DECISION.trashed));
 
   $effect(() => {
-    for (const { photo } of session.entries.slice(session.index, session.index + LOOK_AHEAD + 1)) void loadDetails(photo);
+    for (const { photo } of session.entries.slice(session.index, session.index + LOOK_AHEAD + 1)) {
+      void loadDetails(photo);
+      if (needsPlace) void loadSuggestion(photo.id);
+    }
   });
 
   onMount(() => {
@@ -114,6 +130,16 @@
     }
   }
 
+  const guessing = new Set<string>();
+
+  async function loadSuggestion(id: string) {
+    if (guessing.has(id)) return;
+    guessing.add(id);
+    // A guess that failed to load counts as none, since a place can be chosen without it.
+    const found = await suggestPhotoPlace(id, hideNsfw).catch(() => null);
+    suggestions = { ...suggestions, [id]: found };
+  }
+
   function tagsOf(id: string): string[] {
     return editedTags[id]
       ?? details[id]?.relationships.find((group) => group.code === RELATIONSHIP_CODE.tags)?.entities.map((tag) => tag.title)
@@ -129,7 +155,7 @@
     if (!photo) return;
     if (tags.length > 0) lastTags = tags;
     actionError = null;
-    enteredDay = null;
+    clearEntered();
     await decision();
     onChanged();
   }
@@ -138,8 +164,13 @@
   const skip = () => decide(() => session.skip());
 
   async function keep() {
+    if (missing) return;
+    if (needsPlace && place) {
+      const chosen = place;
+      lastPlace = chosen;
+      return decide(() => session.keepWithPlace(chosen));
+    }
     if (!needsDate) return decide(() => session.keep());
-    if (!day) return;
     lastDay = day;
     // A date that only lost its meaning as "file date" keeps its time.
     const recorded = photo && getCapability(details[photo.id]?.capabilities ?? [], CAPABILITY_KIND.photoMetadata)?.takenAt;
@@ -147,9 +178,15 @@
     return decide(() => session.keepWithDate(takenAt));
   }
 
+  /** Whatever was entered belongs to the photo it was entered for. */
+  function clearEntered() {
+    enteredDay = null;
+    enteredPlace = undefined;
+  }
+
   async function undo() {
     actionError = null;
-    enteredDay = null;
+    clearEntered();
     await session.undo();
     onChanged();
   }
@@ -227,7 +264,7 @@
 
   function goTo(index: number) {
     if (index < 0 || index >= session.entries.length) return;
-    enteredDay = null;
+    clearEntered();
     session.goTo(index);
   }
 
@@ -266,7 +303,7 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="deck" class:has-date={needsDate} bind:this={root} onclick={releaseFocus}>
+<div class="deck" class:has-field={needsDate || needsPlace} bind:this={root} onclick={releaseFocus}>
   <div class="deck-status">
     <span class="deck-left">{session.loaded ? `${session.left.toLocaleString()} left` : ""}</span>
     <Progress class="h-1 flex-1" value={session.total - session.left} max={Math.max(1, session.total)} aria-label="Reviewed" />
@@ -300,9 +337,11 @@
           {/each}
         </div>
         {#if needsDate}
-          <form class="date" onsubmit={(event) => { event.preventDefault(); void keep(); }}>
+          <form class="field" onsubmit={(event) => { event.preventDefault(); void keep(); }}>
             <DateField label="Taken on" value={day} onChange={(next) => (enteredDay = next)} />
           </form>
+        {:else if needsPlace}
+          <div class="field"><PlaceField note={placeNote} onChange={(next) => (enteredPlace = next)} value={place} /></div>
         {/if}
         <div class="actions">
           <Button variant="secondary" class="action" onclick={moveToTrash}><Trash2 class="size-4" />Trash<kbd>X</kbd></Button>
@@ -310,7 +349,7 @@
           <Button variant="secondary" class="action is-small" aria-label="Favorite" aria-pressed={photo.isFavorite} onclick={toggleFavorite}>
             <Heart class={photo.isFavorite ? "size-4 fill-current" : "size-4"} /><span>Favorite</span><kbd>F</kbd>
           </Button>
-          <Button class="action is-main" disabled={needsDate && !day} onclick={keep}><Check class="size-4" />{needsDate ? "Save date" : "Keep"}<kbd>↵</kbd></Button>
+          <Button class="action is-main" disabled={missing} onclick={keep}><Check class="size-4" />{needsDate ? "Save date" : needsPlace ? "Save place" : "Keep"}<kbd>↵</kbd></Button>
         </div>
       </div>
       <aside class="deck-side">
@@ -378,7 +417,7 @@
     gap: 0.75rem;
   }
 
-  .deck.has-date {
+  .deck.has-field {
     --review-chrome: 29.5rem;
   }
 
@@ -469,8 +508,8 @@
     color: #ff9ba0;
   }
 
-  .date {
-    max-width: 16rem;
+  .field {
+    max-width: 24rem;
   }
 
   .actions {
@@ -521,7 +560,7 @@
       --review-chrome: 28rem;
     }
 
-    .deck.has-date {
+    .deck.has-field {
       --review-chrome: 33rem;
     }
 
@@ -553,7 +592,7 @@
       --review-chrome: 31rem;
     }
 
-    .deck.has-date {
+    .deck.has-field {
       --review-chrome: 36rem;
     }
 
@@ -569,7 +608,7 @@
       display: none;
     }
 
-    .date {
+    .field {
       max-width: none;
     }
 

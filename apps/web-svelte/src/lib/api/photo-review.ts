@@ -4,18 +4,22 @@ import {
   listPhotosToReview,
   organizeNewPhotos as organizeNewPhotosRequest,
   setPhotoDate as setPhotoDateRequest,
+  setPhotoPlace as setPhotoPlaceRequest,
   setPhotosCompared as setPhotosComparedRequest,
   setPhotosKept as setPhotosKeptRequest,
+  suggestPhotoPlace as suggestPhotoPlaceRequest,
 } from "$lib/api/generated/prismedia";
 import type {
   PhotoGroupMember as PhotoGroupMemberResponse,
   PhotoGroupsResponse,
   PhotoPageResponse,
+  PhotoPlaceSuggestion as PhotoPlaceSuggestionResponse,
   PhotoReviewListsResponse,
   PhotosUpdatedResponse,
 } from "$lib/api/generated/model";
 import type { PhotoReviewListCode } from "$lib/api/generated/codes";
 import type { EntityCard } from "$lib/api/entities";
+import { toPlace, type Place } from "$lib/api/photo-map";
 import { requestInit, unwrapGenerated, type RequestOptions } from "$lib/api/generated-response";
 import { numberValue } from "$lib/utils/format";
 
@@ -112,6 +116,31 @@ export function setPhotosCompared(photoIds: string[], compared: boolean): Promis
 /** Sets the local time at which photos were taken, or goes back to what their files say. The files are not changed. */
 export function setPhotoDate(photoIds: string[], takenAt: string | null): Promise<void> {
   return inBatches(photoIds, (batch) => setPhotoDateRequest({ photoIds: batch, takenAt }));
+}
+
+/** Sets where photos were taken, or goes back to what their files say. The files are not changed. */
+export function setPhotoPlace(photoIds: string[], place: Place | null): Promise<void> {
+  const [latitude, longitude] = [place?.latitude ?? null, place?.longitude ?? null];
+  return inBatches(photoIds, (batch) => setPhotoPlaceRequest({ photoIds: batch, latitude, longitude }));
+}
+
+/** Where another photo was taken at nearly the same time. */
+export interface PhotoPlaceSuggestion {
+  place: Place;
+  minutesApart: number;
+}
+
+/** Guesses where a photo was taken. Returns null without any photo close enough in time. */
+export async function suggestPhotoPlace(
+  id: string,
+  hideNsfw: boolean,
+  options?: RequestOptions,
+): Promise<PhotoPlaceSuggestion | null> {
+  const { place, minutesApart } = unwrapGenerated<PhotoPlaceSuggestionResponse>(
+    await suggestPhotoPlaceRequest(id, { hideNsfw }, requestInit(options)),
+    "Failed to suggest a place",
+  );
+  return place && { place: toPlace(place), minutesApart: Number(minutesApart) };
 }
 
 /** Marks every new photo as organized. Suggestions about photos nobody looked at stay. */

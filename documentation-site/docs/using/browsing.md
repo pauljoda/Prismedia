@@ -47,6 +47,16 @@ Browse images and galleries as **Grid**, **List**, or **Feed** (a full-width col
 
 Clicking a photo opens the universal lightbox, where next and previous continue through the whole timeline.
 
+### Map
+
+**Map** groups photos by the place they were taken. Zoom in to split a group into smaller places, and select one to see its photos beside the map. **Timeline** shows only those photos in the Timeline, and **Select all** also selects them.
+
+- **Trips** are at least two days and eight photos away from where you usually take photos. Their lines follow the stops in the order you visited them. **Make album** puts a trip's photos in an album, and new trips are also offered at the top of **Albums** until you make an album or dismiss them there.
+- Drag across the bars at the bottom, or select the dates above them, to see only some days. On phones, both are behind the date button.
+- **No place** counts photos without a location and leads to their list in **Review**. Administrators can also select photos and choose **Set place** under **Actions**. The place is the town you choose. Prismedia stores it and leaves the files as they are.
+
+The map and its place names come with Prismedia, so photo locations are not sent to a map service. The map shows coastlines, borders, rivers, and towns, but no streets. Very small places are missing from the town names, and photos there carry the name of the nearest town or region. Names come from [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and outlines from [Natural Earth](https://www.naturalearthdata.com/).
+
 ### Tags
 
 The **Tags** view shows a row of recent photos for each tag. Choose a tag, or several, to see the photos that have all of them by day or month. **Often with** suggests further tags that those photos share, and **Untagged** lists photos without any tag.
@@ -67,8 +77,9 @@ Deleting an album keeps its photos.
 
 **Review** helps administrators sort photos and free up space. The number beside it counts the photos nobody has sorted yet.
 
-- **New photos**, **Untagged**, **No date**, **Screenshots**, and **Blurry** show one photo at a time. Press `Enter` to keep it, `X` to move it to the trash, `↓` to skip it, `F` to mark it as a favorite, and `Z` to undo. `1` to `9` turn your most used tags on and off, and `0` adds the tags of the last photo you tagged.
+- **New photos**, **Untagged**, **No date**, **No place**, **Screenshots**, and **Blurry** show one photo at a time. Press `Enter` to keep it, `X` to move it to the trash, `↓` to skip it, `F` to mark it as a favorite, and `Z` to undo. `1` to `9` turn your most used tags on and off, and `0` adds the tags of the last photo you tagged.
 - **No date** asks for the day a photo was taken. Prismedia stores the date and leaves the file as it is.
+- **No place** asks for the town a photo was taken in, and suggests the place of the photo taken closest in time, up to three hours apart.
 - **Similar** groups shots of one scene taken moments apart, and **Duplicates** groups copies of the same photo, including smaller ones from messaging apps. The suggested photo comes first in each group. Choose which photos to keep, or use **Keep best**.
 - **Trash** holds the photos you marked. They stay in the library and on disk until you choose **Delete files**, which deletes them permanently. The trash is kept in the browser you reviewed with.
 
