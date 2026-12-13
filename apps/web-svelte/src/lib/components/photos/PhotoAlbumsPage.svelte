@@ -5,6 +5,7 @@
   import { Alert, Button } from "@prismedia/ui-svelte";
   import { refreshCollection } from "$lib/api/collections";
   import { PHOTO_ALBUM_KIND, type PhotoAlbumKindCode } from "$lib/api/generated/codes";
+  import { fetchPhotoTrips, makeTripAlbum, setTripDismissed, type PhotoTrip } from "$lib/api/photo-map";
   import { fetchPhotoAlbums, type PhotoAlbum } from "$lib/api/photos";
   import { fetchAccessibleLibraryRoots } from "$lib/api/settings";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
@@ -17,15 +18,24 @@
   import NewAlbumDialog from "./NewAlbumDialog.svelte";
   import PhotoAlbumCard from "./PhotoAlbumCard.svelte";
   import PhotoPageHeader from "./PhotoPageHeader.svelte";
+  import PhotoTripCard from "./PhotoTripCard.svelte";
+
+  const MAX_TRIPS = 3;
 
   const nsfw = useNsfw();
   const accent = entityAccentForKind(ENTITY_KIND.image);
 
   let albums = $state.raw<PhotoAlbum[] | null>(null);
+  /** Trips that have no album yet, newest first. */
+  let trips = $state.raw<PhotoTrip[]>([]);
   let libraries = $state.raw<{ id: string; label: string }[]>([]);
   let error = $state<string | null>(null);
   let attempt = $state(0);
   let creating = $state(false);
+  let showsAllTrips = $state(false);
+  let dismissing = $state(false);
+  /** The trip whose album is being named. */
+  let named = $state.raw<PhotoTrip | null>(null);
 
   const manual = $derived(ofKind(PHOTO_ALBUM_KIND.album));
   const smart = $derived(ofKind(PHOTO_ALBUM_KIND.smart));
@@ -41,8 +51,9 @@
   });
 
   async function load(hideNsfw: boolean, signal: AbortSignal) {
-    const loaded = await fetchPhotoAlbums(hideNsfw, { signal });
+    const [loaded, found] = await Promise.all([fetchPhotoAlbums(hideNsfw, { signal }), fetchPhotoTrips(hideNsfw, { signal })]);
     albums = loaded;
+    trips = found.filter(({ albumId, isDismissed }) => !albumId && !isDismissed);
     error = null;
     // Ratings, tags, and new photos change what rules match. One at a time, to leave the server room for photos.
     let changed = false;
@@ -52,6 +63,19 @@
       }
     }
     if (changed) albums = await fetchPhotoAlbums(hideNsfw, { signal });
+  }
+
+  async function dismiss(trip: PhotoTrip) {
+    dismissing = true;
+    try {
+      await setTripDismissed(trip.days, true);
+      trips = trips.filter((other) => other !== trip);
+      error = null;
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      dismissing = false;
+    }
   }
 
   onMount(() => {
@@ -64,9 +88,9 @@
 
   // Going back shows the same albums at once, so that the page is tall enough to return to its position.
   const snapshots = usePageSnapshots();
-  onMount(() => snapshots.registerSurface<PhotoAlbum[] | null>("photo-albums", {
-    capture: () => albums,
-    restore: (saved) => (albums = saved),
+  onMount(() => snapshots.registerSurface<{ albums: PhotoAlbum[] | null; trips: PhotoTrip[]; showsAllTrips: boolean }>("photo-albums", {
+    capture: () => ({ albums, trips, showsAllTrips }),
+    restore: (saved) => ({ albums, trips, showsAllTrips } = saved),
   }));
 
   function ofKind(kind: PhotoAlbumKindCode): PhotoAlbum[] {
@@ -93,6 +117,24 @@
   {/if}
 
   {#if albums}
+    {#if trips.length > 0}
+      <section>
+        <header>
+          <h2>New trips</h2>
+          {#if trips.length > MAX_TRIPS}
+            <Button variant="ghost" size="sm" onclick={() => (showsAllTrips = !showsAllTrips)}>
+              {#if showsAllTrips}Show fewer{:else}Show all<span class="trip-count">{trips.length}</span>{/if}
+            </Button>
+          {/if}
+        </header>
+        <div class="trips" class:is-row={!showsAllTrips}>
+          {#each showsAllTrips ? trips : trips.slice(0, MAX_TRIPS) as trip (trip.days.from)}
+            <PhotoTripCard disabled={dismissing} onDismiss={() => void dismiss(trip)} onMakeAlbum={() => (named = trip)} {trip} />
+          {/each}
+        </div>
+      </section>
+    {/if}
+
     <section>
       <header>
         <h2>Albums</h2>
@@ -147,6 +189,16 @@
 
 <NewAlbumDialog open={creating} onClose={() => (creating = false)} />
 
+<NewAlbumDialog
+  create={async (title) => {
+    if (!named) throw new Error("Choose a trip first.");
+    return makeTripAlbum(named.days, title, nsfw.mode === "off");
+  }}
+  onClose={() => (named = null)}
+  open={named !== null}
+  suggestedTitle={named?.name}
+/>
+
 <style>
   header {
     display: flex;
@@ -168,6 +220,18 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
     gap: 1.1rem 0.9rem;
+  }
+
+  .trips {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+    gap: 0.9rem;
+  }
+
+  .trip-count {
+    color: var(--color-text-muted);
+    font-family: var(--font-mono, "JetBrains Mono", monospace);
+    font-size: 0.75rem;
   }
 
   .none {
@@ -233,6 +297,19 @@
     font-family: var(--font-mono, "JetBrains Mono", monospace);
     font-size: 0.75rem;
     font-weight: 400;
+  }
+
+  /* On phones the newest trips take no more room than one, so that the albums stay in reach. */
+  @media (max-width: 767px) {
+    .trips.is-row {
+      grid-auto-columns: min(21rem, 88%);
+      grid-auto-flow: column;
+      grid-template-columns: none;
+      margin-inline: -1.25rem;
+      padding-inline: 1.25rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
   }
 
   @media (min-width: 768px) {
