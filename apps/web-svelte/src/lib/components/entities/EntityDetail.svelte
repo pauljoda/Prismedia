@@ -21,6 +21,7 @@
     BarChart3,
     Building2,
     Calendar,
+    Camera,
     Database,
     Fingerprint,
     Star,
@@ -180,6 +181,7 @@
     { id: "links", label: "Links", icon: Link },
     { id: "studio", label: "Studio", icon: Building2 },
     { id: "credits", label: "Credits", icon: Users },
+    { id: "photo", label: "Photo", icon: Camera },
     { id: "stats", label: "Stats", icon: BarChart3 },
     { id: "dates", label: "Dates", icon: Calendar },
     { id: "technical", label: "Technical", icon: MonitorCog },
@@ -343,6 +345,8 @@
         return (cardFull.stats?.length ?? 0) > 0;
       case "dates":
         return (cardFull.dates?.length ?? 0) > 0;
+      case "photo":
+        return (cardFull.photo?.length ?? 0) > 0;
       case "technical":
         return (cardFull.technical?.length ?? 0) > 0;
       case "progress":

@@ -547,6 +547,7 @@ describe("EntityDetail", () => {
       dates: [
         { code: "release", label: "Released", value: "2008-05-30", display: "May 30, 2008", sortable: "2008-05-30" },
       ],
+      photo: [],
       technical: [{ label: "Resolution", value: "1920×1080 (1080p)" }],
       fingerprints: [
         { algorithm: FINGERPRINT_ALGORITHM.oshash, value: "a1b2c3d4" },
@@ -620,6 +621,7 @@ describe("EntityDetail", () => {
       ],
       stats: [],
       dates: [],
+      photo: [],
       technical: [],
       fingerprints: [],
       markers: [],
@@ -736,6 +738,7 @@ describe("EntityDetail", () => {
       description: "Old description",
       stats: [{ code: "runtimeMinutes", label: "Runtime", value: "92" }],
       dates: [],
+      photo: [],
       technical: [],
       fingerprints: [],
       markers: [],

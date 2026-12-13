@@ -10,7 +10,7 @@
 
   // References have their own reading/editing flow; keep them beside the main fields,
   // not interleaved across full-width rows. Unknown/custom sections stay in the main flow.
-  const referenceIds = new Set(["links", "source", "sources", "fingerprints", "technical"]);
+  const referenceIds = new Set(["links", "source", "sources", "fingerprints", "technical", "photo"]);
   const fields = $derived(sections.filter(section => !referenceIds.has(section.id)));
   const references = $derived(sections.filter(section => referenceIds.has(section.id)));
 </script>

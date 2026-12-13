@@ -39,7 +39,7 @@ import {
   type EntityThumbnailMetaIcon,
 } from "./entity-thumbnail";
 import { bookFilterDefinitionFromId } from "./entity-grid-book-filters";
-import type { EntityGridSort, EntityGridViewMode } from "./entity-grid-display";
+import { ENTITY_GRID_SORT, type EntityGridSort, type EntityGridViewMode } from "./entity-grid-display";
 import {
   sharedSourceEpisodeDisplayTitle,
   sharedSourceEpisodeOverlay,
@@ -1100,14 +1100,14 @@ export function applyEntityGridState(
   });
 
   const preserveServerResolvedSorts = options.preserveServerResolvedSorts ?? true;
-  // Random, date-added, and reference-count ordering are produced by the server across the whole
+  // Random, date-added, date-taken, and reference-count ordering are produced by the server across the whole
   // result set for remote grids; preserve the order the cards arrived in rather than reshuffling
   // the loaded page locally. Detail-page grids without a remote request handler only have local
   // cards, so Random needs a deterministic client shuffle keyed by the current randomSeed.
   if (state.sortBy === "random") {
     return preserveServerResolvedSorts ? filtered : seededShuffle(filtered, state.randomSeed);
   }
-  if (state.sortBy === "added" || state.sortBy === "references") {
+  if (state.sortBy === "added" || state.sortBy === ENTITY_GRID_SORT.taken || state.sortBy === "references") {
     return filtered;
   }
 
@@ -1167,6 +1167,9 @@ export function entityGridRequestFromState(
     server.seed = state.randomSeed;
   } else if (state.sortBy === "added") {
     server.sort = ENTITY_LIST_SORT.dateAdded;
+    server.sortDirection = state.sortDir;
+  } else if (state.sortBy === ENTITY_GRID_SORT.taken) {
+    server.sort = ENTITY_LIST_SORT.dateTaken;
     server.sortDirection = state.sortDir;
   } else if (state.sortBy === "rating") {
     server.sort = ENTITY_LIST_SORT.rating;

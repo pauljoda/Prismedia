@@ -7,6 +7,7 @@ export const ENTITY_GRID_SORT = {
   rating: ENTITY_LIST_SORT.rating,
   position: "position",
   added: "added",
+  taken: ENTITY_LIST_SORT.dateTaken,
   random: ENTITY_LIST_SORT.random,
   references: ENTITY_LIST_SORT.references,
 } as const;

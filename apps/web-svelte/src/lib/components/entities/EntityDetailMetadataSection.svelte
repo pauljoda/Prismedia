@@ -3,6 +3,7 @@
     Badge,
     BarChart3,
     Calendar,
+    Camera,
     CheckCircle,
     Database,
     ExternalLink,
@@ -203,6 +204,8 @@
       castLabel={section.label ?? peopleLabel}
     />
   </div>
+{:else if section.id === "photo" && (cardFull.photo?.length ?? 0) > 0}
+  <MetadataCard title="Photo" icon={Camera} rows={cardFull.photo} />
 {:else if section.id === "stats" && (cardFull.stats?.length ?? 0) > 0}
   <MetadataCard
     title="Stats"

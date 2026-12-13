@@ -22,7 +22,7 @@ import type {
   EntityGridSortDir,
   EntityGridViewMode,
 } from "./entity-grid";
-import { ENTITY_GRID_ALL_KINDS, normalizeEntityGridFilterIds } from "./entity-grid";
+import { ENTITY_GRID_ALL_KINDS, ENTITY_GRID_SORT, normalizeEntityGridFilterIds } from "./entity-grid";
 
 /** The full set of EntityGrid controls that persist across reloads, per grid key. */
 export interface EntityGridPrefs {
@@ -77,7 +77,7 @@ export interface EntityGridPrefsStore {
 
 const STORAGE_PREFIX = "prismedia:entity-grid-state:";
 const PAGE_SIZE_PREFS_VERSION = 2;
-const VALID_SORTS: readonly EntityGridSort[] = ["title", "kind", "rating", "position", "added", "random", "references"];
+const VALID_SORTS: readonly EntityGridSort[] = Object.values(ENTITY_GRID_SORT);
 const VALID_SORT_DIRS: readonly EntityGridSortDir[] = ["asc", "desc"];
 const VALID_VIEW_MODES: readonly EntityGridViewMode[] = ["grid", "list", "feed"];
 

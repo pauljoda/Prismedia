@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ArrowDownWideNarrow, ArrowUpNarrowWide, Shuffle } from "@lucide/svelte";
   import { Button, SearchInput, Select } from "@prismedia/ui-svelte";
-  import { ENTITY_SORT_DIRECTION } from "$lib/api/generated/codes";
+  import { ENTITY_KIND, ENTITY_SORT_DIRECTION } from "$lib/api/generated/codes";
   import { isTaxonomyEntityKind } from "$lib/entities/entity-codes";
   import { ENTITY_GRID_SORT, type EntityGridSort, type EntityGridSortDir } from "$lib/entities/entity-grid";
 
@@ -20,6 +20,7 @@
   const options = $derived<{ value: EntityGridSort; label: string }[]>([
     { value: ENTITY_GRID_SORT.title, label: "Title" },
     { value: ENTITY_GRID_SORT.added, label: "Date added" },
+    ...(entityKind === ENTITY_KIND.image ? [{ value: ENTITY_GRID_SORT.taken, label: "Date taken" }] : []),
     ...(entityKind != null && isTaxonomyEntityKind(entityKind)
       ? [{ value: ENTITY_GRID_SORT.references, label: "References" }] : []),
     { value: ENTITY_GRID_SORT.rating, label: "Rating" },

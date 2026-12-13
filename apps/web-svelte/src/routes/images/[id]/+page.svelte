@@ -116,7 +116,7 @@
       id: "details",
       label: "Details",
       icon: Info,
-      sections: ["description", "tags", "studio", "credits"],
+      sections: ["description", "tags", "photo", "studio", "credits"],
     },
     {
       id: "metadata",

@@ -49,4 +49,15 @@ describe("library search and sorting", () => {
     await fireEvent.keyDown(trigger, { key: "ArrowDown" });
     expect(await screen.findByRole("option", { name: "References" })).toBeInTheDocument();
   });
+
+  it("offers the date taken only where every result is an image", async () => {
+    const { rerender } = render(EntityGridToolbarSearch, { ...props(), entityKind: ENTITY_KIND.video });
+    const trigger = screen.getByRole("button", { name: "Sort by" });
+    trigger.focus();
+    await fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    await screen.findByRole("option", { name: "Date added" });
+    expect(screen.queryByRole("option", { name: "Date taken" })).not.toBeInTheDocument();
+    await rerender({ entityKind: ENTITY_KIND.image });
+    expect(await screen.findByRole("option", { name: "Date taken" })).toBeInTheDocument();
+  });
 });

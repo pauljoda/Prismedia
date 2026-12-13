@@ -29,6 +29,7 @@ import {
   entityReferenceToThumbnailCard,
   type EntityThumbnailCard,
 } from "./entity-thumbnail";
+import { resolvePhotoRows } from "./photo-metadata";
 
 /**
  * Lower metadata sections rendered (and edited) by detail routes without tabs whose entity
@@ -38,6 +39,7 @@ import {
 export const DEFAULT_STANDALONE_METADATA_SECTION_IDS = [
   "studio",
   "credits",
+  "photo",
   "stats",
   "dates",
   "technical",
@@ -226,6 +228,8 @@ export interface EntityDetailCardFull extends EntityDetailCard {
   credits: EntityDetailCredit[];
   stats: EntityDetailStat[];
   dates: EntityDetailDate[];
+  /** When, where, and how an image was taken. */
+  photo: EntityDetailTechnicalRow[];
   technical: EntityDetailTechnicalRow[];
   fingerprints: EntityFingerprint[];
   markers: EntityDetailMarker[];
@@ -536,6 +540,7 @@ export function entityCardToDetailCard(entity: EntityCard): EntityDetailCardFull
       display: formatDetailDateValue(item.value),
       sortable: item.sortableValue ?? null,
     })),
+    photo: resolvePhotoRows(capabilities),
     technical: resolveTechnical(capabilities),
     links: resolveLinks(capabilities),
     providerIdentity: resolveProviderIdentity(capabilities),
@@ -602,6 +607,7 @@ export function presentSections(card: EntityDetailCard | EntityDetailCardFull): 
   if (full.credits?.length > 0) sections.push("credits");
   if ((full.stats?.length ?? 0) > 0) sections.push("stats");
   if (full.dates?.length > 0) sections.push("dates");
+  if ((full.photo?.length ?? 0) > 0) sections.push("photo");
   if (full.technical?.length > 0) sections.push("technical");
   if (full.fingerprints?.length > 0) sections.push("fingerprints");
   if (full.markers?.length > 0) sections.push("markers");
