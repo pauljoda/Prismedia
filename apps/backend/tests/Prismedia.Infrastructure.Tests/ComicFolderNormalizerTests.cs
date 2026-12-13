@@ -80,6 +80,36 @@ public sealed class ComicFolderNormalizerTests {
         }
     }
 
+    [Theory]
+    [InlineData("Book.epub", false)]
+    [InlineData("Book.mobi", false)]
+    [InlineData("Book.m4b", false)]
+    [InlineData("Issue 1.cbz", false)]
+    [InlineData("payload.bin", true)]
+    public async Task ImagesBesideACompletePublicationAreArtworkAndNotAFailedComic(
+        string neighbor,
+        bool expectFailure) {
+        var sourceRoot = Directory.CreateTempSubdirectory("prismedia-loose-comic-");
+        var dataRoot = Directory.CreateTempSubdirectory("prismedia-loose-comic-data-");
+        try {
+            var folder = Directory.CreateDirectory(Path.Combine(sourceRoot.FullName, "Author", "Book"));
+            WritePng(Path.Combine(folder.FullName, "cover.png"), SKColors.Teal);
+            await File.WriteAllBytesAsync(Path.Combine(folder.FullName, neighbor), [1, 2, 3]);
+            await File.WriteAllTextAsync(Path.Combine(folder.FullName, "Book.opf"), "<package />");
+
+            var result = await Create(dataRoot.FullName).NormalizeAsync(
+                Root(sourceRoot.FullName, scanImages: false),
+                new HashSet<string>(),
+                CancellationToken.None);
+
+            Assert.Empty(result.Archives);
+            Assert.Equal(expectFailure, result.HasFailures);
+        } finally {
+            sourceRoot.Delete(recursive: true);
+            dataRoot.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ExplicitBoundaryRejectsMixedContentWithoutCreatingArchive() {
         var sourceRoot = Directory.CreateTempSubdirectory("prismedia-loose-comic-");

@@ -217,6 +217,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- A cover image stored beside an ebook, audiobook, or comic archive no longer makes the comic scan treat the folder as a broken comic, which failed the scan and repeated it on every library check.
+
 - iPhone HEIC photos show the photo itself, the right way up, in galleries and grids. Some previously showed a magnified corner or a gray depth map. Photos already in a library update when their thumbnails are regenerated.
 
 - Resuming deep into a large movie after a long pause no longer gets stuck loading. The transcode cache limit could delete the video being prepared while the player was still waiting for it, restarting the wait each time.

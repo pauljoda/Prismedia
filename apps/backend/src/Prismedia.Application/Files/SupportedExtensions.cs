@@ -83,6 +83,24 @@ public static class SupportedExtensions {
         ".m4b", ".m4a", ".mp3"
     };
 
+    /// <summary>Ebook and comic containers that are recognized as books but cannot be opened.</summary>
+    private static readonly IReadOnlySet<string> UnreadablePublication = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mobi", ".azw", ".azw3", ".cbr"
+    };
+
+    /// <summary>
+    /// Returns whether a file is a complete ebook, audiobook, or comic by itself. Images beside one
+    /// are its artwork, not the pages of a loose-page comic.
+    /// </summary>
+    public static bool IsCompletePublication(string path) {
+        var extension = Path.GetExtension(path);
+        return Book.Contains(extension)
+            || Audio.Contains(extension)
+            || ComicArchive.Contains(extension)
+            || UnreadablePublication.Contains(extension);
+    }
+
     /// <summary>
     /// Filename suffixes that indicate a generated/derived file (preview, thumb, sample).
     /// Files whose name (without extension) ends with one of these are skipped during scanning.

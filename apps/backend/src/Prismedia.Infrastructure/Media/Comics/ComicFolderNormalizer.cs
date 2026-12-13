@@ -190,7 +190,11 @@ public sealed class ComicFolderNormalizer(
         var isRoot = FileSystemPathComparison.Equals(
             Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)),
             Path.TrimEndingDirectorySeparator(Path.GetFullPath(root.Path)));
-        var implicitComicLeaf = !root.ScanImages && !isRoot && childDirectories.Length == 0 && pages.Length > 0;
+        var implicitComicLeaf = !root.ScanImages
+            && !isRoot
+            && childDirectories.Length == 0
+            && pages.Length > 0
+            && !files.Any(SupportedExtensions.IsCompletePublication);
         if (!hasExplicitBoundary && !implicitComicLeaf) {
             return null;
         }
