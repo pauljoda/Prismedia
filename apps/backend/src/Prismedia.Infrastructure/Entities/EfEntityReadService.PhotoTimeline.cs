@@ -134,12 +134,22 @@ public sealed partial class EfEntityReadService : IPhotoTimelineReader {
                 Nsfw = query.Nsfw
             },
             cancellationToken);
-        return query.LibraryRootId is { } rootId
-            ? filtered with {
-                Query = filtered.Query.Where(photo => _db.EntityRollups.Any(rollup =>
-                    rollup.EntityId == photo.Id && rollup.EffectiveLibraryRootId == rootId))
-            }
-            : filtered;
+        var photos = filtered.Query;
+        if (query.LibraryRootId is { } rootId) {
+            photos = photos.Where(photo => _db.EntityRollups.Any(rollup =>
+                rollup.EntityId == photo.Id && rollup.EffectiveLibraryRootId == rootId));
+        }
+        if (query.PhotoIds is { } photoIds) {
+            photos = photos.Where(photo => photoIds.Contains(photo.Id));
+        }
+        foreach (var tagId in query.TagIds.Distinct()) {
+            photos = photos.Where(photo => PhotoTagLinks.Any(link =>
+                link.EntityId == photo.Id && link.TargetEntityId == tagId));
+        }
+        if (query.Untagged) {
+            photos = photos.Where(photo => !PhotoTagLinks.Any(link => link.EntityId == photo.Id));
+        }
+        return filtered with { Query = photos };
     }
 
     /// <summary>Width as a percentage of height, kept within what a row of photos can show.</summary>

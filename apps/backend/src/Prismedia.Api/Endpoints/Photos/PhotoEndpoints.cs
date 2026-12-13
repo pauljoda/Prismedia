@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
+using Prismedia.Api.Security;
 using Prismedia.Application.Photos;
 using Prismedia.Contracts.Photos;
 using Prismedia.Contracts.System;
@@ -59,6 +60,48 @@ public static class PhotoEndpoints {
             .Produces<PhotoDayCoversResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 
+        group.MapGet("/tags", async (
+            [AsParameters] PhotoParameters filters,
+            HttpContext httpContext,
+            IPhotoTagReader tags,
+            CancellationToken cancellationToken) =>
+            Results.Ok(await tags.GetTagsAsync(filters.ToQuery(httpContext), cancellationToken)))
+            .WithName("ListPhotoTags")
+            .WithSummary("Lists the tags of the matching photos, with the number of photos for each.")
+            .Produces<PhotoTagsResponse>();
+
+        group.MapPost("/tags/selection", async (
+            PhotoTagsSelectionRequest request,
+            [FromQuery] bool? hideNsfw,
+            HttpContext httpContext,
+            IPhotoTagReader tags,
+            CancellationToken cancellationToken) =>
+            Results.Ok(await tags.GetTagsAsync(
+                new PhotoQuery {
+                    HideNsfw = NsfwVisibility.ShouldHide(hideNsfw, httpContext),
+                    PhotoIds = request.PhotoIds ?? []
+                },
+                cancellationToken)))
+            .WithName("ListSelectedPhotoTags")
+            .WithSummary("Lists the tags of individual photos, with the number of those photos for each.")
+            .Produces<PhotoTagsResponse>();
+
+        group.MapPost("/tags", async (
+            PhotoTagsUpdateRequest request,
+            PhotoTagEditor tags,
+            CancellationToken cancellationToken) =>
+            request.PhotoIds is { Count: > 0 and <= PhotoTagEditor.MaximumPhotos } &&
+            request.Add is not null && request.Remove is not null
+                ? Results.Ok(new PhotoTagsUpdateResponse(await tags.ApplyAsync(request, cancellationToken)))
+                : Results.BadRequest(new ApiProblem(
+                    ApiProblemCodes.RequestInvalid,
+                    $"List between 1 and {PhotoTagEditor.MaximumPhotos} photos, and the tags to add and remove.")))
+            .RequireAdmin()
+            .WithName("UpdatePhotoTags")
+            .WithSummary("Adds tags to, and removes them from, several photos at once.")
+            .Produces<PhotoTagsUpdateResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
         return group;
     }
 
@@ -104,6 +147,13 @@ internal sealed record PhotoParameters {
     [FromQuery(Name = "libraryRootId")]
     public Guid? LibraryRootId { get; init; }
 
+    /// <summary>Tag identifiers separated by commas.</summary>
+    [FromQuery(Name = "tagIds")]
+    public string? TagIds { get; init; }
+
+    [FromQuery(Name = "untagged")]
+    public bool? Untagged { get; init; }
+
     public PhotoQuery ToQuery(HttpContext httpContext) => new() {
         Query = Query,
         HideNsfw = NsfwVisibility.ShouldHide(HideNsfw, httpContext),
@@ -113,6 +163,12 @@ internal sealed record PhotoParameters {
         RatingMax = RatingMax,
         Unrated = Unrated,
         Nsfw = Nsfw,
-        LibraryRootId = LibraryRootId
+        LibraryRootId = LibraryRootId,
+        // An identifier that cannot be read matches no photo, rather than widening the result.
+        TagIds = (TagIds ?? string.Empty)
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(id => Guid.TryParse(id, out var tagId) ? tagId : Guid.Empty)
+            .ToArray(),
+        Untagged = Untagged == true
     };
 }

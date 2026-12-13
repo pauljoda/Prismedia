@@ -30,6 +30,15 @@ public sealed record PhotoQuery {
 
     /// <summary>When set, only photos stored in this library.</summary>
     public Guid? LibraryRootId { get; init; }
+
+    /// <summary>Only photos that have every one of these tags.</summary>
+    public IReadOnlyList<Guid> TagIds { get; init; } = [];
+
+    /// <summary>When true, only photos without any tag.</summary>
+    public bool Untagged { get; init; }
+
+    /// <summary>When set, only these photos.</summary>
+    public IReadOnlyList<Guid>? PhotoIds { get; init; }
 }
 
 /// <summary>

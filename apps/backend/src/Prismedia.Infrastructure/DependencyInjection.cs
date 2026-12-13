@@ -381,6 +381,7 @@ public static class DependencyInjection {
         services.AddScoped<EfEntityReadService>();
         services.AddScoped<IEntityReadService>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IPhotoTimelineReader>(provider => provider.GetRequiredService<EfEntityReadService>());
+        services.AddScoped<IPhotoTagReader>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IUnidentifiedEntityCounter>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IEntityAvailabilityReconciler, EfEntityAvailabilityReconciler>();
         services.AddScoped<IEntityRollupReconciler, EfEntityRollupReconciler>();
