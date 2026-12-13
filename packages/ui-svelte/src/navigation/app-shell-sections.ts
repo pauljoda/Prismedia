@@ -26,6 +26,7 @@ export const appShellSections = [
     kicker: "Images",
     accent: colors.materialSpectrum.yellow,
     items: [
+      { label: "Photos", href: "/photos", icon: "camera" },
       { label: "Galleries", href: "/galleries", icon: "images" },
       { label: "Images", href: "/images", icon: "image" },
     ],

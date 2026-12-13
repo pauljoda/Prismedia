@@ -16,7 +16,7 @@ The sidebar groups destinations into sections. Out of the box:
 | --- | --- |
 | **Overview** | Dashboard, Search |
 | **Video** | Movies, Series, Videos |
-| **Images** | Galleries, Images |
+| **Images** | Photos, Galleries, Images |
 | **Audio** | Artists, Audio |
 | **Books** | Books, Comics, eBooks |
 | **Browse** | People, Studios, Tags, Collections |

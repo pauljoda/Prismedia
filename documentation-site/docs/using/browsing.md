@@ -8,7 +8,7 @@ description: Dashboard, browse pages, files, collections, search, and views.
 
 Prismedia has two complementary views of your library:
 
-- **Browse pages** show catalog entities: movies, series, videos, images, galleries, comics, eBooks, audio, artists, people, studios, tags, and collections.
+- **Browse pages** show catalog entities: movies, series, videos, photos, images, galleries, comics, eBooks, audio, artists, people, studios, tags, and collections.
 - **Files** shows watched roots and folders exactly as they sit on disk.
 
 ## Dashboard
@@ -34,6 +34,18 @@ All three support grid, list, and media-wall browsing, library-wide search, sort
 <DocScreenshot src="/img/screenshots/galleries.webp" alt="An empty Galleries library before scanning an image root." width={2430} height={1000} caption="Add a watched root with Images enabled, then scan it to populate this library." />
 
 Browse images and galleries as **Grid**, **List**, or **Feed** (a full-width column at each item's real shape, with animated items playing inline). Clicking an item opens the universal lightbox.
+
+## Photos
+
+**Photos** shows every image in your image libraries, including those inside galleries, by the day it was taken, newest first. Days follow the local time where each photo was taken, and a photo without a capture date uses its file's date. Photos without either are at the end, under **No date**.
+
+- **Days** lists each day's photos at their real shape. **Months** shows calendars with a photo on each day that has any; choose a day to open it.
+- **On this day** shows photos taken on today's date in earlier years.
+- The **month track** on the right jumps to any month: click or drag it, or focus it and use the arrow, Page Up, Page Down, Home, and End keys. On phones, drag the handle at the right edge.
+- **Search**, the **library** menu, and **Filters** narrow the timeline.
+- **Select** picks photos or whole days to favorite, add to a collection, mark NSFW, or delete. On a phone, hold a photo to start selecting.
+
+Clicking a photo opens the universal lightbox, where next and previous continue through the whole timeline.
 
 ## Comics, eBooks, and audiobooks
 

@@ -64,7 +64,7 @@ Prismedia reads the capture date, camera, lens, exposure, and location stored in
 - **Taken** is the local time where the photo was taken, with its UTC offset when the file records one.
 - **File date** replaces it when the file has no capture date, as with screenshots and edited copies.
 
-Sort Images by **Date taken** to see them in that order. Reading follows the **Technical metadata** setting. Photos already in the library are read in the background after upgrading, and a photo is read again when its file changes.
+Browse photos by the day they were taken on the [Photos page](../using/browsing.md#photos), or sort Images by **Date taken**. Reading follows the **Technical metadata** setting. Photos already in the library are read in the background after upgrading, and a photo is read again when its file changes.
 
 ## Metadata
 
