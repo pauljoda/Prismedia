@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Prismedia.Application.Jobs;
 using Prismedia.Application.Settings;
 using Prismedia.Contracts.Settings;
 using Prismedia.Contracts.System;
@@ -275,6 +276,7 @@ public sealed class SettingsEndpointServiceTests {
             .WithWebHostBuilder(builder => {
                 builder.ConfigureServices(services => {
                     services.AddSingleton<ISettingsPersistence, FakeSettingsPersistence>();
+                    services.AddSingleton<IJobQueueService, FakeJobQueue>();
                 });
             })
             .WithTestAuth();

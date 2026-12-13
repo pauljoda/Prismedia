@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,7 @@ internal static class TestAuth {
         bool allowNsfw = false) =>
         factory.WithWebHostBuilder(builder => {
             builder.ConfigureServices(services => {
+                services.AddSingleton<IDeveloperPageExceptionFilter, DatabaseGuard>();
                 services.RemoveAll<ISecurityPersistence>();
                 services.AddSingleton<ISecurityPersistence>(new FakeSecurityPersistence(allowNsfw));
                 // Endpoint tests swap repositories/read services for fakes; the DB-backed

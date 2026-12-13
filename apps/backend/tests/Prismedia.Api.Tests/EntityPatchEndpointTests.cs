@@ -322,6 +322,7 @@ public sealed class EntityPatchEndpointTests {
                         provider.GetRequiredService<FakeEntityReadService>());
                     services.AddScoped<IConsumptionEventStore>(provider =>
                         provider.GetRequiredService<RecordingPlaybackEventStore>());
+                    services.AddSingleton<IConsumptionActivityStore, NoConsumptionActivityStore>();
                     services.RemoveAll<IEntityProgressTopologyResolver>();
                     services.AddSingleton<IEntityProgressTopologyResolver>(new FakeProgressTopologyResolver());
                     services.RemoveAll<IEntitySourceOwnershipReader>();
@@ -464,6 +465,11 @@ public sealed class EntityPatchEndpointTests {
             SavedEntity = entity;
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class NoConsumptionActivityStore : IConsumptionActivityStore {
+        public Task StageAsync(ConsumptionActivityAppend entry, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 
     private sealed class RecordingPlaybackEventStore : IConsumptionEventStore {
