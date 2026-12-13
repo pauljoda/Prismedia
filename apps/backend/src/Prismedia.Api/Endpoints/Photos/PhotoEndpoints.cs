@@ -60,6 +60,32 @@ public static class PhotoEndpoints {
             .Produces<PhotoDayCoversResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 
+        group.MapGet("/albums", async (
+            [FromQuery] bool? hideNsfw,
+            HttpContext httpContext,
+            IPhotoAlbumReader albums,
+            CancellationToken cancellationToken) =>
+            Results.Ok(await albums.ListAlbumsAsync(
+                NsfwVisibility.ShouldHide(hideNsfw, httpContext), cancellationToken)))
+            .WithName("ListPhotoAlbums")
+            .WithSummary("Lists collections that hold photos and the folders devices back up to.")
+            .Produces<PhotoAlbumsResponse>();
+
+        group.MapGet("/albums/{id:guid}", async (
+            Guid id,
+            [FromQuery] bool? hideNsfw,
+            HttpContext httpContext,
+            IPhotoAlbumReader albums,
+            CancellationToken cancellationToken) =>
+            await albums.GetAlbumAsync(id, NsfwVisibility.ShouldHide(hideNsfw, httpContext), cancellationToken)
+                is { } album
+                ? Results.Ok(album)
+                : Results.NotFound(new ApiProblem(ApiProblemCodes.CollectionNotFound, "The album was not found.")))
+            .WithName("GetPhotoAlbum")
+            .WithSummary("Gets one photo album.")
+            .Produces<PhotoAlbum>()
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
         group.MapGet("/tags", async (
             [AsParameters] PhotoParameters filters,
             HttpContext httpContext,
@@ -147,6 +173,9 @@ internal sealed record PhotoParameters {
     [FromQuery(Name = "libraryRootId")]
     public Guid? LibraryRootId { get; init; }
 
+    [FromQuery(Name = "albumId")]
+    public Guid? AlbumId { get; init; }
+
     /// <summary>Tag identifiers separated by commas.</summary>
     [FromQuery(Name = "tagIds")]
     public string? TagIds { get; init; }
@@ -164,6 +193,7 @@ internal sealed record PhotoParameters {
         Unrated = Unrated,
         Nsfw = Nsfw,
         LibraryRootId = LibraryRootId,
+        AlbumId = AlbumId,
         // An identifier that cannot be read matches no photo, rather than widening the result.
         TagIds = (TagIds ?? string.Empty)
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)

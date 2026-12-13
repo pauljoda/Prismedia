@@ -61,12 +61,12 @@ public sealed class RefreshCollectionJobHandlerTests {
         public Task<IReadOnlyList<CollectionRefreshData>> ListDynamicCollectionsAsync(CancellationToken cancellationToken) =>
             Task.FromResult(collections);
 
-        public Task RefreshCollectionItemsAsync(
+        public Task<bool> RefreshCollectionItemsAsync(
             Guid collectionEntityId,
             IReadOnlyList<CollectionRuleMatch> resolvedItems,
             CancellationToken cancellationToken) {
             Refreshes.Add(new RefreshCall(collectionEntityId, resolvedItems));
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public sealed record RefreshCall(

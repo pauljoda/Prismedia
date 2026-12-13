@@ -4852,6 +4852,33 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.ToTable("person_details", (string)null);
                 });
 
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoBackupFolderRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("LastBackupAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_backup_at");
+
+                    b.Property<Guid>("LibraryRootId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("library_root_id");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("path");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LibraryRootId", "Path")
+                        .IsUnique();
+
+                    b.ToTable("photo_backup_folders", (string)null);
+                });
+
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PluginInvocationLeaseRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6484,6 +6511,15 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.HasOne("Prismedia.Infrastructure.Persistence.Entities.EntityRow", null)
                         .WithOne()
                         .HasForeignKey("Prismedia.Infrastructure.Persistence.Entities.PersonDetailRow", "EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoBackupFolderRow", b =>
+                {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.LibraryRootRow", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryRootId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

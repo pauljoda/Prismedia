@@ -38,11 +38,12 @@ public interface ICollectionCommandPersistence {
         IReadOnlyList<Guid> entityIds,
         CancellationToken cancellationToken);
 
-    /// <summary>Removes collection item rows by collection item id.</summary>
+    /// <summary>Removes collection item rows by collection item id or by contained entity id.</summary>
     Task<int> RemoveItemsAsync(
         Guid collectionId,
         Guid ownerUserId,
         IReadOnlyList<Guid> itemIds,
+        IReadOnlyList<Guid> entityIds,
         CancellationToken cancellationToken);
 
     /// <summary>Reorders existing collection item rows by preferred item id order.</summary>

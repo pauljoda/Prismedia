@@ -381,6 +381,7 @@ public static class DependencyInjection {
         services.AddScoped<EfEntityReadService>();
         services.AddScoped<IEntityReadService>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IPhotoTimelineReader>(provider => provider.GetRequiredService<EfEntityReadService>());
+        services.AddScoped<IPhotoAlbumReader>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IPhotoTagReader>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IUnidentifiedEntityCounter>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IEntityAvailabilityReconciler, EfEntityAvailabilityReconciler>();
@@ -421,6 +422,7 @@ public static class DependencyInjection {
         services.AddScoped<IEntitySourcePathOwnerReader, EfEntitySourcePathOwnerReader>();
         services.AddSingleton<IManagedFileStorage, LocalManagedFileStorage>();
         services.AddSingleton<IPhotoBackupStorage, LocalPhotoBackupStorage>();
+        services.AddScoped<IPhotoBackupLog, EfPhotoBackupLog>();
         services.AddSingleton<PostgresLibraryFileMutationGuard>();
         services.AddSingleton<ILibraryFileMutationGuard>(provider => provider.GetRequiredService<PostgresLibraryFileMutationGuard>());
         services.AddSingleton<IFileArchivePreparationService, FileArchivePreparationService>();

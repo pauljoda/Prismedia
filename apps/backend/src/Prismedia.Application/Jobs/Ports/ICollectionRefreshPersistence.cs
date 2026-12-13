@@ -19,10 +19,11 @@ public interface ICollectionRefreshPersistence {
     Task<IReadOnlyList<CollectionRefreshData>> ListDynamicCollectionsAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Atomically replaces all dynamic items in a collection with the given resolved items,
-    /// preserving any manual items, and updates the collection's item count and refresh timestamp.
+    /// Makes a collection's dynamic items match the given resolved items, leaving manual items and items that
+    /// still match in place, and updates the collection's refresh timestamp.
     /// </summary>
-    Task RefreshCollectionItemsAsync(
+    /// <returns>Whether any item was added or removed.</returns>
+    Task<bool> RefreshCollectionItemsAsync(
         Guid collectionEntityId,
         IReadOnlyList<CollectionRuleMatch> resolvedItems,
         CancellationToken cancellationToken);

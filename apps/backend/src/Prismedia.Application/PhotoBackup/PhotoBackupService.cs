@@ -15,7 +15,9 @@ public sealed class PhotoBackupService(
     IFilesPersistence persistence,
     IPhotoBackupStorage storage,
     FilesService files,
-    ICurrentUserContext user) {
+    ICurrentUserContext user,
+    IPhotoBackupLog log,
+    TimeProvider time) {
     /// <summary>Lists the libraries this user can back photos up to.</summary>
     public async Task<PhotoBackupLibrariesResponse> ListLibrariesAsync(bool hideNsfw, CancellationToken cancellationToken) {
         var allowed = await user.GetAllowedLibraryRootIdsAsync(cancellationToken);
@@ -54,6 +56,7 @@ public sealed class PhotoBackupService(
             new FileCreateFolderRequest(request.RootId, request.ParentPath, name), hideNsfw, cancellationToken);
         var folder = await files.ResolveAsync(
             request.RootId, $"{request.ParentPath}/{name}", hideNsfw, cancellationToken);
+        await log.RecordAsync(request.RootId, folder.RelativePath, backedUpAt: null, cancellationToken);
         return new PhotoBackupFolder(folder.RelativePath, name);
     }
 
@@ -63,7 +66,12 @@ public sealed class PhotoBackupService(
         var folder = await RequireFolderAsync(request.RootId, request.Folder, hideNsfw, cancellationToken);
         var found = await storage.FindAsync(
             folder, RequirePhotoName(request.Name), request.SizeBytes, request.Sha256, cancellationToken);
-        return new PhotoBackupMatchResponse(found is null ? null : $"{folder.RelativePath}/{found}");
+        if (found is null) {
+            return new PhotoBackupMatchResponse(null);
+        }
+
+        await log.RecordAsync(request.RootId, folder.RelativePath, time.GetUtcNow(), cancellationToken);
+        return new PhotoBackupMatchResponse($"{folder.RelativePath}/{found}");
     }
 
     /// <summary>Stores one photo and queues it for the gallery.</summary>
@@ -82,6 +90,7 @@ public sealed class PhotoBackupService(
                 folder.Root, [Path.Combine(folder.AbsolutePath, stored.FileName)], cancellationToken);
         }
 
+        await log.RecordAsync(rootId, folder.RelativePath, time.GetUtcNow(), cancellationToken);
         return new PhotoBackupFile($"{folder.RelativePath}/{stored.FileName}", stored.AlreadyStored);
     }
 

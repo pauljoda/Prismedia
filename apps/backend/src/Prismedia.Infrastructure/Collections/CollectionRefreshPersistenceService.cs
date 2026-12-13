@@ -54,59 +54,48 @@ public sealed class CollectionRefreshPersistenceService(PrismediaDbContext db) :
         return rows;
     }
 
-    public async Task RefreshCollectionItemsAsync(
+    public async Task<bool> RefreshCollectionItemsAsync(
         Guid collectionEntityId,
         IReadOnlyList<CollectionRuleMatch> resolvedItems,
         CancellationToken cancellationToken) {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
-        var dynamicItems = await db.CollectionItemDetails
-            .Where(ci => ci.CollectionEntityId == collectionEntityId &&
-                         ci.Source == CollectionItemSource.Dynamic)
+        var existing = await db.CollectionItemDetails
+            .Where(item => item.CollectionEntityId == collectionEntityId)
             .ToListAsync(cancellationToken);
-        db.CollectionItemDetails.RemoveRange(dynamicItems);
-        await db.SaveChangesAsync(cancellationToken);
-
-        var maxSortOrder = await db.CollectionItemDetails
-            .Where(ci => ci.CollectionEntityId == collectionEntityId)
-            .Select(ci => (int?)ci.SortOrder)
-            .MaxAsync(cancellationToken) ?? -1;
-
-        var sortOrder = maxSortOrder + 1;
-        var existingItemIds = await db.CollectionItemDetails
-            .Where(ci => ci.CollectionEntityId == collectionEntityId)
-            .Select(ci => ci.ItemEntityId)
-            .ToHashSetAsync(cancellationToken);
+        var matches = resolvedItems.Select(match => match.EntityId).ToHashSet();
+        var departed = existing
+            .Where(item => item.Source == CollectionItemSource.Dynamic && !matches.Contains(item.ItemEntityId))
+            .ToArray();
+        matches.ExceptWith(existing.Select(item => item.ItemEntityId));
+        var changed = departed.Length > 0 || matches.Count > 0;
 
         var now = DateTimeOffset.UtcNow;
-        foreach (var item in resolvedItems) {
-            if (existingItemIds.Contains(item.EntityId)) continue;
+        var sortOrder = existing.Except(departed).Select(item => item.SortOrder).DefaultIfEmpty(-1).Max() + 1;
+        db.CollectionItemDetails.RemoveRange(departed);
+        foreach (var match in resolvedItems) {
+            // Removing as it goes also keeps a match that is listed twice from being added twice.
+            if (!matches.Remove(match.EntityId)) continue;
 
             db.CollectionItemDetails.Add(new CollectionItemDetailRow {
                 Id = Guid.NewGuid(),
                 CollectionEntityId = collectionEntityId,
-                ItemEntityId = item.EntityId,
+                ItemEntityId = match.EntityId,
                 Source = CollectionItemSource.Dynamic,
                 SortOrder = sortOrder++,
                 AddedAt = now
             });
-            existingItemIds.Add(item.EntityId);
+        }
+
+        (await db.CollectionDetails.FirstAsync(
+            detail => detail.EntityId == collectionEntityId, cancellationToken)).LastRefreshedAt = now;
+        if (changed) {
+            (await db.Entities.FirstAsync(
+                entity => entity.Id == collectionEntityId, cancellationToken)).UpdatedAt = now;
         }
 
         await db.SaveChangesAsync(cancellationToken);
-
-        var totalCount = await db.CollectionItemDetails
-            .CountAsync(ci => ci.CollectionEntityId == collectionEntityId, cancellationToken);
-
-        var detail = await db.CollectionDetails
-            .FirstAsync(c => c.EntityId == collectionEntityId, cancellationToken);
-        detail.LastRefreshedAt = now;
-
-        var entity = await db.Entities
-            .FirstAsync(e => e.Id == collectionEntityId, cancellationToken);
-        entity.UpdatedAt = now;
-
-        await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        return changed;
     }
 }

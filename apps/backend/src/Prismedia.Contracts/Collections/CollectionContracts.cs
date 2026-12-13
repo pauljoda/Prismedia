@@ -31,9 +31,12 @@ public sealed record CollectionItemReference(EntityKind EntityType, Guid EntityI
 /// <param name="Items">Entities to add in the order supplied by the user.</param>
 public sealed record CollectionAddItemsRequest(IReadOnlyList<CollectionItemReference> Items);
 
-/// <summary>Request body for removing collection item rows.</summary>
+/// <summary>Request body for removing items from a collection, named by their rows or by what they contain.</summary>
 /// <param name="ItemIds">Collection item row identifiers to remove.</param>
-public sealed record CollectionRemoveItemsRequest(IReadOnlyList<Guid> ItemIds);
+/// <param name="EntityIds">Contained entity identifiers to remove.</param>
+public sealed record CollectionRemoveItemsRequest(
+    IReadOnlyList<Guid>? ItemIds = null,
+    IReadOnlyList<Guid>? EntityIds = null);
 
 /// <summary>Request body for reordering existing collection item rows.</summary>
 /// <param name="ItemIds">Ordered collection item row identifiers. Omitted rows keep their relative order after these rows.</param>
@@ -69,7 +72,8 @@ public sealed record CollectionRulePreviewResponse(
 /// <summary>Response body for a persisted dynamic collection refresh.</summary>
 /// <param name="Refreshed">Whether refresh work ran.</param>
 /// <param name="ItemCount">Total item count after refresh.</param>
-public sealed record CollectionRefreshResponse(bool Refreshed, int ItemCount);
+/// <param name="Changed">Whether any item was added or removed.</param>
+public sealed record CollectionRefreshResponse(bool Refreshed, int ItemCount, bool Changed);
 
 /// <summary>Ordered item contained by a user collection.</summary>
 /// <param name="Id">Collection item row identifier.</param>

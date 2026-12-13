@@ -37,6 +37,9 @@ public sealed record PhotoQuery {
     /// <summary>When true, only photos without any tag.</summary>
     public bool Untagged { get; init; }
 
+    /// <summary>When set, only photos in this album, if the viewer may open it.</summary>
+    public Guid? AlbumId { get; init; }
+
     /// <summary>When set, only these photos.</summary>
     public IReadOnlyList<Guid>? PhotoIds { get; init; }
 }

@@ -136,11 +136,11 @@ public sealed class CollectionCommandService(
             return membership;
         }
 
-        var itemIds = (request.ItemIds ?? []).Distinct().ToArray();
         var removed = await persistence.RemoveItemsAsync(
             collectionId,
             currentUser.UserId,
-            itemIds,
+            request.ItemIds ?? [],
+            request.EntityIds ?? [],
             cancellationToken);
         return new CollectionCountResult(CollectionCommandStatus.Succeeded, removed);
     }
@@ -213,17 +213,18 @@ public sealed class CollectionCommandService(
                 collectionId,
                 currentUser.UserId,
                 cancellationToken);
-            return new CollectionRefreshResponse(false, currentCount);
+            return new CollectionRefreshResponse(false, currentCount, Changed: false);
         }
 
         var matches = await ruleEngine.EvaluateAsync(
             collection.RuleTreeJson,
             collection.OwnerUserId,
             cancellationToken);
-        await refreshPersistence.RefreshCollectionItemsAsync(collectionId, matches, cancellationToken);
+        var changed = await refreshPersistence.RefreshCollectionItemsAsync(collectionId, matches, cancellationToken);
         return new CollectionRefreshResponse(
             true,
-            await persistence.CountItemsAsync(collectionId, currentUser.UserId, cancellationToken));
+            await persistence.CountItemsAsync(collectionId, currentUser.UserId, cancellationToken),
+            changed);
     }
 
     private async Task<CollectionCountResult?> ManualMembershipAsync(

@@ -139,6 +139,9 @@ public sealed partial class EfEntityReadService : IPhotoTimelineReader {
             photos = photos.Where(photo => _db.EntityRollups.Any(rollup =>
                 rollup.EntityId == photo.Id && rollup.EffectiveLibraryRootId == rootId));
         }
+        if (query.AlbumId is { } albumId) {
+            photos = await InAlbumAsync(photos, albumId, query.HideNsfw, cancellationToken);
+        }
         if (query.PhotoIds is { } photoIds) {
             photos = photos.Where(photo => photoIds.Contains(photo.Id));
         }

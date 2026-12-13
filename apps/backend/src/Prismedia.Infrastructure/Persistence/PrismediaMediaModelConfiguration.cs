@@ -220,5 +220,16 @@ internal static partial class PrismediaModelConfiguration {
             entity.HasIndex(row => row.TakenAtLocal);
             entity.HasOne<EntityRow>().WithOne().HasForeignKey<ImageDetailRow>(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<PhotoBackupFolderRow>(entity => {
+            entity.ToTable("photo_backup_folders");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.LibraryRootId).HasColumnName("library_root_id");
+            entity.Property(row => row.Path).HasColumnName("path");
+            entity.Property(row => row.LastBackupAt).HasColumnName("last_backup_at");
+            entity.HasIndex(row => new { row.LibraryRootId, row.Path }).IsUnique();
+            entity.HasOne<LibraryRootRow>().WithMany().HasForeignKey(row => row.LibraryRootId).OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }

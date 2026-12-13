@@ -14,6 +14,7 @@ namespace Prismedia.Infrastructure.Tests;
 public sealed partial class FilesServiceTests {
     private const string PhoneFolder = "Phone";
     private static readonly DateTimeOffset CapturedAt = new(2019, 6, 1, 12, 30, 0, TimeSpan.Zero);
+    private readonly RecordingBackupLog _backupLog = new();
 
     [Fact]
     public async Task BackedUpPhotoIsStoredWithItsCaptureDateAndQueuedForTheGallery() {
@@ -40,7 +41,9 @@ public sealed partial class FilesServiceTests {
         Assert.Equal(new PhotoBackupFile("Phone/IMG_0001 (2).JPG", AlreadyStored: true), repeated);
         Assert.Equal("Phone/IMG_0001.JPG", await MatchAsync(backup, "IMG_0001.JPG", "first"));
         Assert.Equal("Phone/IMG_0001 (2).JPG", await MatchAsync(backup, "IMG_0001.JPG", "other"));
+        Assert.Equal(5, _backupLog.Folders.Count(folder => folder == (_rootId, PhoneFolder, true)));
         Assert.Null(await MatchAsync(backup, "IMG_0001.JPG", "third"));
+        Assert.Equal(5, _backupLog.Folders.Count(folder => folder == (_rootId, PhoneFolder, true)));
         Assert.Equal(2, Directory.GetFiles(Path.Combine(_tempRoot.FullName, PhoneFolder)).Length);
     }
 
@@ -100,12 +103,22 @@ public sealed partial class FilesServiceTests {
     private async Task<PhotoBackupService> CreateBackupAsync(ICurrentUserContext? user = null) {
         var files = CreateService();
         var backup = new PhotoBackupService(
-            Persistence, new LocalPhotoBackupStorage(new TestFileMutationGuard()), files, user ?? TestUserContext.Admin());
+            Persistence,
+            new LocalPhotoBackupStorage(new TestFileMutationGuard()),
+            files,
+            user ?? TestUserContext.Admin(),
+            _backupLog,
+            TimeProvider.System);
         if (!Directory.Exists(Path.Combine(_tempRoot.FullName, PhoneFolder))) {
             Assert.Equal(
                 new PhotoBackupFolder(PhoneFolder, PhoneFolder),
                 await new PhotoBackupService(
-                    Persistence, new LocalPhotoBackupStorage(new TestFileMutationGuard()), files, TestUserContext.Admin())
+                    Persistence,
+                    new LocalPhotoBackupStorage(new TestFileMutationGuard()),
+                    files,
+                    TestUserContext.Admin(),
+                    _backupLog,
+                    TimeProvider.System)
                     .CreateFolderAsync(new(_rootId, null, PhoneFolder), hideNsfw: false, default));
             Queue.Enqueued.Clear();
         }
@@ -125,4 +138,13 @@ public sealed partial class FilesServiceTests {
 
     private static string Hash(string content) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(content))).ToLowerInvariant();
+
+    private sealed class RecordingBackupLog : IPhotoBackupLog {
+        public List<(Guid RootId, string Path, bool BackedUp)> Folders { get; } = [];
+
+        public Task RecordAsync(Guid rootId, string path, DateTimeOffset? backedUpAt, CancellationToken cancellationToken) {
+            Folders.Add((rootId, path, backedUpAt is not null));
+            return Task.CompletedTask;
+        }
+    }
 }

@@ -264,6 +264,14 @@ public sealed class CollectionCommandServiceTests {
         Assert.Equal(CollectionCommandStatus.Succeeded, removed.Status);
         Assert.Equal(1, removed.Count);
         Assert.Equal(firstId, Assert.Single(db.CollectionItemDetails).ItemEntityId);
+
+        var removedByEntity = await service.RemoveItemsAsync(
+            collectionId,
+            new CollectionRemoveItemsRequest(EntityIds: [firstId, secondId]),
+            CancellationToken.None);
+
+        Assert.Equal(1, removedByEntity.Count);
+        Assert.Empty(db.CollectionItemDetails);
     }
 
     [Fact]
@@ -723,12 +731,12 @@ public sealed class CollectionCommandServiceTests {
         public Task<IReadOnlyList<CollectionRefreshData>> ListDynamicCollectionsAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<CollectionRefreshData>>([]);
 
-        public Task RefreshCollectionItemsAsync(
+        public Task<bool> RefreshCollectionItemsAsync(
             Guid collectionEntityId,
             IReadOnlyList<CollectionRuleMatch> resolvedItems,
             CancellationToken cancellationToken) {
             Refreshes.Add(new RefreshCall(collectionEntityId, resolvedItems));
-            return Task.CompletedTask;
+            return Task.FromResult(true);
         }
 
         public sealed record RefreshCall(

@@ -206,13 +206,15 @@ public sealed class CollectionCommandPersistence(
         Guid collectionId,
         Guid ownerUserId,
         IReadOnlyList<Guid> itemIds,
+        IReadOnlyList<Guid> entityIds,
         CancellationToken cancellationToken) {
         if (!await IsOwnedAsync(collectionId, ownerUserId, cancellationToken)) {
             return 0;
         }
 
         var rows = await db.CollectionItemDetails
-            .Where(row => row.CollectionEntityId == collectionId && itemIds.Contains(row.Id))
+            .Where(row => row.CollectionEntityId == collectionId &&
+                (itemIds.Contains(row.Id) || entityIds.Contains(row.ItemEntityId)))
             .ToArrayAsync(cancellationToken);
         db.CollectionItemDetails.RemoveRange(rows);
         await TouchCollectionAsync(collectionId, DateTimeOffset.UtcNow, cancellationToken);
