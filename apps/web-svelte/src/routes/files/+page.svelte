@@ -478,13 +478,14 @@
     const path = page.url.searchParams.get("path") ?? "";
     const queryKey = `${rootId}:${path}`;
     if (!rootId || queryKey === syncedQueryKey) return;
-    syncedQueryKey = queryKey;
     const root = roots.find((candidate) => candidate.id === rootId);
     if (!root) return;
     const rootTreePath = `${fileTreeRootPath(root, roots)}/`;
+    // The roots arrive before the directory listings populate the tree.
+    const rootMeta = registry.get(rootTreePath);
+    if (!rootMeta) return;
+    syncedQueryKey = queryKey;
     void (async () => {
-      const rootMeta = registry.get(rootTreePath);
-      if (!rootMeta) return;
       if (path && !registry.has(`${rootTreePath}${path}`)) await loadChildren(rootMeta);
       await selectTreePath(path ? `${rootTreePath}${path}` : rootTreePath, { replaceUrl: true, showDetail: false });
     })();

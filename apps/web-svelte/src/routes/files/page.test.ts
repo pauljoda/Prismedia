@@ -1,5 +1,6 @@
 import { cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "$app/state";
 import { fetchFileChildren, fetchFileDetail, fetchFileRoots, rescanFileRoot, uploadFiles, type FileUploadItem } from "$lib/api/files";
 import { FILE_ENTRY_KIND, PROBLEM_CODE } from "$lib/api/generated/codes";
 import { ApiError } from "$lib/api/orval-fetch";
@@ -103,6 +104,18 @@ describe("files page", () => {
   afterEach(() => {
     cleanup();
     vi.resetAllMocks();
+  });
+
+  it("opens a direct root link after the file tree finishes loading", async () => {
+    const originalUrl = page.url;
+    try {
+      page.url = new URL(`http://localhost/files?rootId=${ROOT_ID}`) as typeof page.url;
+      render(Page);
+      await screen.findByRole("heading", { name: "Photos" });
+      expect(fetchFileDetail).toHaveBeenCalledExactlyOnceWith(ROOT_ID, "");
+    } finally {
+      page.url = originalUrl;
+    }
   });
 
   it("requires confirmation before a full rescan can remove missing items", async () => {

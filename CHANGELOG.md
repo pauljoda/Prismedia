@@ -219,6 +219,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Opening a link to a library in Files now selects it as soon as the folder list loads.
+
 - Routine scans preserve catalog entries when a previously populated library folder appears completely empty. Reconnect the drive or share and the next scan will pick up where it left off. Full library rescans in Settings and Files now ask for confirmation because they can remove every missing item. Files deleted or moved in Prismedia are still cleaned up automatically.
 
 - Dropping a folder onto Files uploads everything in it. Folders with more than about 100 entries were cut short without warning, and the Upload files menu action could send nothing. Drops of more than about 500 files, which the server rejected, are now sent in batches; if one fails, the upload stops there and files from earlier batches are kept. If part of a drop cannot be read, nothing is uploaded and the item is named. File errors now appear at the top of the page, including on phones.
