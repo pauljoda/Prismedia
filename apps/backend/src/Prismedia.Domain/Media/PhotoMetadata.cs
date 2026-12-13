@@ -48,6 +48,9 @@ public sealed record PhotoMetadata {
     /// <summary>Focal length giving the same view on a 35 mm camera, in millimeters.</summary>
     public double? FocalLength35Mm { get; init => field = Positive(value); }
 
+    /// <summary>True when the file is a capture of a screen rather than a photo.</summary>
+    public bool IsScreenshot { get; init; }
+
     #endregion
 
     #region Actions - Normalization

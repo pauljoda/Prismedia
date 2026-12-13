@@ -29,5 +29,5 @@ public sealed record PhotoFileReading(
     /// Raise this when the reader learns to recover more from a file, so photos already in the library are
     /// read again after the upgrade.
     /// </summary>
-    public const int ReaderVersion = 1;
+    public const int ReaderVersion = 2;
 }

@@ -149,6 +149,12 @@ public sealed partial class EfEntityReadService : IPhotoTimelineReader {
             photos = photos.Where(photo => PhotoTagLinks.Any(link =>
                 link.EntityId == photo.Id && link.TargetEntityId == tagId));
         }
+        if (query.ExcludedPhotoIds is { Count: > 0 } excluded) {
+            photos = photos.Where(photo => !excluded.Contains(photo.Id));
+        }
+        if (query.ReviewList is { } list) {
+            photos = InReviewList(photos, list);
+        }
         if (query.Untagged) {
             photos = photos.Where(photo => !PhotoTagLinks.Any(link => link.EntityId == photo.Id));
         }

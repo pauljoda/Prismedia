@@ -55,6 +55,10 @@ public enum JobType {
     [Code("photo-metadata-sweep")]
     PhotoMetadataSweep,
 
+    /// <summary>Measures what photos look like for every one not yet measured by the current version.</summary>
+    [Code("photo-analysis-sweep")]
+    PhotoAnalysisSweep,
+
     // ── Fingerprinting ──────────────────────────────────────────
     /// <summary>Computes MD5 and oshash for a video.</summary>
     [Code("fingerprint-video")]

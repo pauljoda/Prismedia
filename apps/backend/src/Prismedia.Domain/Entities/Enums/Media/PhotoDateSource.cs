@@ -8,5 +8,9 @@ public enum PhotoDateSource {
 
     /// <summary>The file holds no date, so its last-modified time stands in.</summary>
     [Code("file-modified")]
-    FileModified
+    FileModified,
+
+    /// <summary>A person entered the date, so reading the file again never replaces it.</summary>
+    [Code("manual")]
+    Manual
 }

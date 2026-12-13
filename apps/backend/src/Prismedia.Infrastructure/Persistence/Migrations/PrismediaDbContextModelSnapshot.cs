@@ -3239,6 +3239,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("focal_length_mm");
 
+                    b.Property<bool>("IsScreenshot")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_screenshot");
+
                     b.Property<int?>("Iso")
                         .HasColumnType("integer")
                         .HasColumnName("iso");
@@ -4852,6 +4856,34 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.ToTable("person_details", (string)null);
                 });
 
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoAnalysisRow", b =>
+                {
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<DateTimeOffset>("AnalyzedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("analyzed_at");
+
+                    b.Property<int>("AnalyzerVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("analyzer_version");
+
+                    b.Property<int?>("Sharpness")
+                        .HasColumnType("integer")
+                        .HasColumnName("sharpness");
+
+                    b.Property<byte[]>("Signature")
+                        .HasMaxLength(43)
+                        .HasColumnType("bytea")
+                        .HasColumnName("signature");
+
+                    b.HasKey("EntityId");
+
+                    b.ToTable("photo_analyses", (string)null);
+                });
+
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoBackupFolderRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4877,6 +4909,25 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("photo_backup_folders", (string)null);
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoReviewRow", b =>
+                {
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<DateTimeOffset?>("ComparedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("compared_at");
+
+                    b.Property<DateTimeOffset?>("KeptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kept_at");
+
+                    b.HasKey("EntityId");
+
+                    b.ToTable("photo_reviews", (string)null);
                 });
 
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PluginInvocationLeaseRow", b =>
@@ -6515,11 +6566,29 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoAnalysisRow", b =>
+                {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.EntityRow", null)
+                        .WithOne()
+                        .HasForeignKey("Prismedia.Infrastructure.Persistence.Entities.PhotoAnalysisRow", "EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoBackupFolderRow", b =>
                 {
                     b.HasOne("Prismedia.Infrastructure.Persistence.Entities.LibraryRootRow", null)
                         .WithMany()
                         .HasForeignKey("LibraryRootId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoReviewRow", b =>
+                {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.EntityRow", null)
+                        .WithOne()
+                        .HasForeignKey("Prismedia.Infrastructure.Persistence.Entities.PhotoReviewRow", "EntityId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

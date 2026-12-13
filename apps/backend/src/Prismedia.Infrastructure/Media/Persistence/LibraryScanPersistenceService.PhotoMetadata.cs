@@ -16,9 +16,11 @@ public sealed partial class LibraryScanPersistenceService {
         }
 
         var photo = reading.Photo;
-        detail.TakenAtLocal = photo.Taken?.Local;
-        detail.UtcOffsetMinutes = photo.Taken?.UtcOffsetMinutes;
-        detail.DateSource = photo.Taken?.Source;
+        if (detail.DateSource != PhotoDateSource.Manual) {
+            detail.TakenAtLocal = photo.Taken?.Local;
+            detail.UtcOffsetMinutes = photo.Taken?.UtcOffsetMinutes;
+            detail.DateSource = photo.Taken?.Source;
+        }
         detail.CameraMake = photo.CameraMake;
         detail.CameraModel = photo.CameraModel;
         detail.LensModel = photo.LensModel;
@@ -30,6 +32,7 @@ public sealed partial class LibraryScanPersistenceService {
         detail.Latitude = photo.Location?.Latitude;
         detail.Longitude = photo.Location?.Longitude;
         detail.AltitudeMeters = photo.Location?.AltitudeMeters;
+        detail.IsScreenshot = photo.IsScreenshot;
         detail.ReaderVersion = PhotoFileReading.ReaderVersion;
         detail.ReadAt = now;
 

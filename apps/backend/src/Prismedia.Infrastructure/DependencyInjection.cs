@@ -329,7 +329,10 @@ public static class DependencyInjection {
             provider.GetRequiredService<LibraryScanPersistenceService>());
         services.AddScoped<IPhotoMetadataPersistence>(provider =>
             provider.GetRequiredService<LibraryScanPersistenceService>());
+        services.AddScoped<IPhotoAnalysisPersistence>(provider =>
+            provider.GetRequiredService<LibraryScanPersistenceService>());
         services.AddSingleton<IPhotoMetadataReader, Media.Photos.PhotoMetadataReader>();
+        services.AddSingleton<IPhotoAnalyzer, Media.Photos.PhotoAnalyzer>();
         services.AddScoped<IEntityRefreshTreePersistence>(provider =>
             provider.GetRequiredService<LibraryScanPersistenceService>());
         services.AddScoped<IScanMetadataPersistence>(provider =>
@@ -382,6 +385,8 @@ public static class DependencyInjection {
         services.AddScoped<IEntityReadService>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IPhotoTimelineReader>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IPhotoAlbumReader>(provider => provider.GetRequiredService<EfEntityReadService>());
+        services.AddScoped<IPhotoReviewReader>(provider => provider.GetRequiredService<EfEntityReadService>());
+        services.AddScoped<IPhotoReviewStore, EfPhotoReviewStore>();
         services.AddScoped<IPhotoTagReader>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IUnidentifiedEntityCounter>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IEntityAvailabilityReconciler, EfEntityAvailabilityReconciler>();

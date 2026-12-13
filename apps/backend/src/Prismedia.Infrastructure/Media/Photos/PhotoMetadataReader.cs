@@ -82,9 +82,27 @@ public sealed partial class PhotoMetadataReader(TimeProvider? timeProvider = nul
             ExposureSeconds = Number(exposure, ExifDirectoryBase.TagExposureTime),
             Iso = Integer(exposure, ExifDirectoryBase.TagIsoEquivalent),
             FocalLengthMm = Number(exposure, ExifDirectoryBase.TagFocalLength),
-            FocalLength35Mm = Number(exposure, ExifDirectoryBase.Tag35MMFilmEquivFocalLength)
+            FocalLength35Mm = Number(exposure, ExifDirectoryBase.Tag35MMFilmEquivFocalLength),
+            IsScreenshot = IsScreenshot(main, exposure, filePath)
         };
     }
+
+    #endregion
+
+    #region Actions - Screenshots
+
+    /// <summary>
+    /// Phones and computers from Apple mark screenshots inside the file. Others only say so in the name of
+    /// the file or its folder, which is trusted when no camera claims the picture.
+    /// </summary>
+    private static bool IsScreenshot(ExifIfd0Directory? main, ExifSubIfdDirectory? exposure, string filePath) =>
+        ScreenshotPattern().IsMatch(exposure?.GetDescription(ExifDirectoryBase.TagUserComment) ?? string.Empty)
+        || main?.ContainsTag(ExifDirectoryBase.TagMake) != true
+            && (ScreenshotPattern().IsMatch(Path.GetFileName(filePath))
+                || ScreenshotPattern().IsMatch(Path.GetFileName(Path.GetDirectoryName(filePath)) ?? string.Empty));
+
+    [GeneratedRegex(@"^\s*screen[ _-]?shots?(?![a-z])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ScreenshotPattern();
 
     #endregion
 

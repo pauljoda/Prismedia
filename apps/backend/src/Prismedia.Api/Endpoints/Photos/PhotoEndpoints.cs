@@ -128,7 +128,7 @@ public static class PhotoEndpoints {
             .Produces<PhotoTagsUpdateResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 
-        return group;
+        return group.MapPhotoReviewEndpoints();
     }
 
     private static bool TryGetDays(string value, out IReadOnlyList<DateOnly> days) {

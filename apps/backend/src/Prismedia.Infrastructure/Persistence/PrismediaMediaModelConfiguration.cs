@@ -215,10 +215,31 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.Latitude).HasColumnName("latitude");
             entity.Property(row => row.Longitude).HasColumnName("longitude");
             entity.Property(row => row.AltitudeMeters).HasColumnName("altitude_meters");
+            entity.Property(row => row.IsScreenshot).HasColumnName("is_screenshot");
             entity.Property(row => row.ReaderVersion).HasColumnName("reader_version");
             entity.Property(row => row.ReadAt).HasColumnName("read_at");
             entity.HasIndex(row => row.TakenAtLocal);
             entity.HasOne<EntityRow>().WithOne().HasForeignKey<ImageDetailRow>(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PhotoAnalysisRow>(entity => {
+            entity.ToTable("photo_analyses");
+            entity.HasKey(row => row.EntityId);
+            entity.Property(row => row.EntityId).HasColumnName("entity_id");
+            entity.Property(row => row.Signature).HasColumnName("signature").HasMaxLength(PhotoSignature.Length);
+            entity.Property(row => row.Sharpness).HasColumnName("sharpness");
+            entity.Property(row => row.AnalyzerVersion).HasColumnName("analyzer_version");
+            entity.Property(row => row.AnalyzedAt).HasColumnName("analyzed_at");
+            entity.HasOne<EntityRow>().WithOne().HasForeignKey<PhotoAnalysisRow>(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PhotoReviewRow>(entity => {
+            entity.ToTable("photo_reviews");
+            entity.HasKey(row => row.EntityId);
+            entity.Property(row => row.EntityId).HasColumnName("entity_id");
+            entity.Property(row => row.KeptAt).HasColumnName("kept_at");
+            entity.Property(row => row.ComparedAt).HasColumnName("compared_at");
+            entity.HasOne<EntityRow>().WithOne().HasForeignKey<PhotoReviewRow>(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PhotoBackupFolderRow>(entity => {

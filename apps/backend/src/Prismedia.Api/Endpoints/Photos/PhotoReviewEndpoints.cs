@@ -1,0 +1,124 @@
+using Microsoft.AspNetCore.Mvc;
+using Prismedia.Api.Security;
+using Prismedia.Application.Photos;
+using Prismedia.Contracts.Photos;
+using Prismedia.Contracts.System;
+using Prismedia.Domain.Entities;
+
+namespace Prismedia.Api.Endpoints;
+
+/// <summary>
+/// Going through photos and deciding what to keep. Reviewing changes the library for everyone, so it is
+/// limited to administrators. Reads take a body because the photos to leave out can be many.
+/// </summary>
+internal static class PhotoReviewEndpoints {
+    /// <summary>Most photos one request may change.</summary>
+    private const int MaximumPhotos = 1000;
+
+    internal static RouteGroupBuilder MapPhotoReviewEndpoints(this RouteGroupBuilder photos) {
+        var group = photos.MapGroup("/review").RequireAdmin();
+
+        group.MapPost("/lists", async (
+            PhotoReviewRequest request,
+            [FromQuery] bool? hideNsfw,
+            HttpContext httpContext,
+            IPhotoReviewReader review,
+            CancellationToken cancellationToken) =>
+            Results.Ok(await review.CountReviewListsAsync(Query(request.ExcludedPhotoIds, hideNsfw, httpContext), cancellationToken)))
+            .WithName("ListPhotoReviewLists")
+            .WithSummary("Counts the photos, or groups of photos, that each review list holds.")
+            .Produces<PhotoReviewListsResponse>();
+
+        group.MapPost("/photos", async (
+            PhotoReviewListRequest request,
+            [FromQuery] bool? hideNsfw,
+            HttpContext httpContext,
+            IPhotoTimelineReader timeline,
+            CancellationToken cancellationToken) =>
+            IsGrouped(request.List)
+                ? Invalid("This list holds groups of photos.")
+                : Results.Ok(await timeline.ListPhotosAsync(
+                    Query(request.ExcludedPhotoIds, hideNsfw, httpContext) with { ReviewList = request.List },
+                    0,
+                    request.Limit,
+                    cancellationToken)))
+            .WithName("ListPhotosToReview")
+            .WithSummary("Lists the next photos of a review list, newest first.")
+            .Produces<PhotoPageResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        group.MapPost("/groups", async (
+            PhotoReviewListRequest request,
+            [FromQuery] bool? hideNsfw,
+            HttpContext httpContext,
+            IPhotoReviewReader review,
+            CancellationToken cancellationToken) =>
+            IsGrouped(request.List)
+                ? Results.Ok(await review.ListPhotoGroupsAsync(
+                    Query(request.ExcludedPhotoIds, hideNsfw, httpContext), request.List, request.Limit, cancellationToken))
+                : Invalid("This list holds single photos."))
+            .WithName("ListPhotoGroupsToReview")
+            .WithSummary("Lists groups of copies or repeated shots, with the photo most worth keeping first in each.")
+            .Produces<PhotoGroupsResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        group.MapPost("/kept", async (
+            PhotosKeptRequest request,
+            IPhotoReviewStore review,
+            CancellationToken cancellationToken) =>
+            request.PhotoIds is { Count: > 0 and <= MaximumPhotos }
+                ? Results.Ok(new PhotosUpdatedResponse(
+                    await review.SetKeptAsync(request.PhotoIds, request.Kept, cancellationToken)))
+                : Invalid($"List between 1 and {MaximumPhotos} photos."))
+            .WithName("SetPhotosKept")
+            .WithSummary("Records that photos were looked at and kept, or takes that back.")
+            .Produces<PhotosUpdatedResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        group.MapPost("/compared", async (
+            PhotosComparedRequest request,
+            IPhotoReviewStore review,
+            CancellationToken cancellationToken) =>
+            request.PhotoIds is { Count: > 0 and <= MaximumPhotos }
+                ? Results.Ok(new PhotosUpdatedResponse(
+                    await review.SetComparedAsync(request.PhotoIds, request.Compared, cancellationToken)))
+                : Invalid($"List between 1 and {MaximumPhotos} photos."))
+            .WithName("SetPhotosCompared")
+            .WithSummary("Records that photos were compared with each other, or takes that back.")
+            .Produces<PhotosUpdatedResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        group.MapPost("/organize-all", async (
+            IPhotoReviewStore review,
+            CancellationToken cancellationToken) =>
+            Results.Ok(new PhotosUpdatedResponse(await review.OrganizeAllAsync(cancellationToken))))
+            .WithName("OrganizeAllPhotos")
+            .WithSummary("Marks every photo as organized. Suggestions about photos nobody looked at stay.")
+            .Produces<PhotosUpdatedResponse>();
+
+        group.MapPost("/date", async (
+            PhotoDateUpdateRequest request,
+            IPhotoReviewStore review,
+            CancellationToken cancellationToken) =>
+            request.PhotoIds is { Count: > 0 and <= MaximumPhotos }
+                ? Results.Ok(new PhotosUpdatedResponse(
+                    await review.SetTakenAtAsync(request.PhotoIds, request.TakenAt, cancellationToken)))
+                : Invalid($"List between 1 and {MaximumPhotos} photos."))
+            .WithName("SetPhotoDate")
+            .WithSummary("Sets when photos were taken, without changing their files.")
+            .Produces<PhotosUpdatedResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        return photos;
+    }
+
+    private static bool IsGrouped(PhotoReviewList list) => list is PhotoReviewList.Similar or PhotoReviewList.Duplicates;
+
+    private static PhotoQuery Query(IReadOnlyList<Guid>? excluded, bool? hideNsfw, HttpContext httpContext) => new() {
+        HideNsfw = NsfwVisibility.ShouldHide(hideNsfw, httpContext),
+        ExcludedPhotoIds = excluded ?? []
+    };
+
+    private static IResult Invalid(string message) =>
+        Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, message));
+}

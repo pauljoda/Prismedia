@@ -4,7 +4,7 @@ namespace Prismedia.Application.Jobs.Ports;
 public interface IPhotoMetadataPersistence {
     /// <summary>
     /// Replaces everything stored from an image's file with a new reading, so values the file no longer
-    /// holds disappear.
+    /// holds disappear. A capture date that a person entered stays.
     /// </summary>
     /// <param name="imageId">Image that owns the file.</param>
     /// <param name="reading">Result of reading the file.</param>

@@ -62,6 +62,7 @@ public sealed class JobScheduler(
             ScheduleGridThumbnailSweepAsync,
             ScheduleBookAlignmentBackfillAsync,
             SchedulePhotoMetadataSweepAsync,
+            SchedulePhotoAnalysisSweepAsync,
         ];
         foreach (var step in steps) {
             cancellationToken.ThrowIfCancellationRequested();
@@ -500,6 +501,32 @@ public sealed class JobScheduler(
         }
 
         _photoMetadataSweepCheckedOnStartup = true;
+    }
+
+    /// <summary>True once this worker run has checked for photos that were never measured.</summary>
+    private bool _photoAnalysisSweepCheckedOnStartup;
+
+    /// <summary>
+    /// Once per worker run, queues a library-wide pass when any photo has not been measured by the current
+    /// analyzer. New photos are measured when their thumbnail is made.
+    /// </summary>
+    internal async Task SchedulePhotoAnalysisSweepAsync(CancellationToken cancellationToken) {
+        if (_photoAnalysisSweepCheckedOnStartup) {
+            return;
+        }
+
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var unmeasured = await scope.ServiceProvider.GetRequiredService<IPhotoAnalysisPersistence>()
+            .CountUnmeasuredPhotosAsync(cancellationToken);
+        var queue = scope.ServiceProvider.GetRequiredService<IJobQueueService>();
+        if (unmeasured > 0 && !await queue.HasPendingAsync(JobType.PhotoAnalysisSweep, null, cancellationToken)) {
+            await queue.EnqueueAsync(
+                new EnqueueJobRequest(JobType.PhotoAnalysisSweep, TargetLabel: "Photo comparison"),
+                cancellationToken);
+            logger.LogInformation("Scheduled photo comparison for {Count} image(s).", unmeasured);
+        }
+
+        _photoAnalysisSweepCheckedOnStartup = true;
     }
 
     internal async Task ScheduleRecycleBinCleanupAsync(CancellationToken cancellationToken) {

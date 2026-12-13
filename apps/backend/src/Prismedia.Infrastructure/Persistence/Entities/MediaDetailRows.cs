@@ -123,6 +123,9 @@ public sealed class ImageDetailRow {
 
     public double? AltitudeMeters { get; set; }
 
+    /// <summary>True when the file is a capture of a screen.</summary>
+    public bool IsScreenshot { get; set; }
+
     /// <summary>
     /// Version of the reader that filled this row. Zero marks a file that changed on disk. Anything below the
     /// current version is read again.
@@ -130,4 +133,33 @@ public sealed class ImageDetailRow {
     public int ReaderVersion { get; set; }
 
     public DateTimeOffset ReadAt { get; set; }
+}
+
+/// <summary>What a person decided about a photo while reviewing. Kept apart from what jobs write.</summary>
+public sealed class PhotoReviewRow {
+    /// <summary>Owning image Entity identifier.</summary>
+    public Guid EntityId { get; set; }
+
+    /// <summary>When someone looked at the photo and kept it, which settles suggestions about it.</summary>
+    public DateTimeOffset? KeptAt { get; set; }
+
+    /// <summary>When someone compared the photo with others like it.</summary>
+    public DateTimeOffset? ComparedAt { get; set; }
+}
+
+/// <summary>What was measured from a photo's thumbnail.</summary>
+public sealed class PhotoAnalysisRow {
+    /// <summary>Owning image Entity identifier.</summary>
+    public Guid EntityId { get; set; }
+
+    /// <summary>Stored <see cref="Domain.Media.PhotoSignature"/>; null when the picture could not be read.</summary>
+    public byte[]? Signature { get; set; }
+
+    /// <summary>Crispness from 0 to 100; null when there is too little detail to judge.</summary>
+    public int? Sharpness { get; set; }
+
+    /// <summary>Version of the analyzer that filled this row. Anything below the current one is measured again.</summary>
+    public int AnalyzerVersion { get; set; }
+
+    public DateTimeOffset AnalyzedAt { get; set; }
 }

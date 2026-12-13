@@ -5,7 +5,7 @@ namespace Prismedia.Contracts.Entities;
 /// <summary>What the camera recorded about an image, with nulls for anything the file does not hold.</summary>
 /// <param name="TakenAt">Wall-clock time where the photo was taken, without a time zone.</param>
 /// <param name="UtcOffsetMinutes">Offset of <paramref name="TakenAt"/> from UTC in minutes, when known.</param>
-/// <param name="DateSource">Whether the date was recorded by the camera or stands in from the file.</param>
+/// <param name="DateSource">Whether the camera recorded the date, a person entered it, or the file's own date stands in.</param>
 /// <param name="CameraMake">Camera manufacturer.</param>
 /// <param name="CameraModel">Camera model.</param>
 /// <param name="LensModel">Lens model.</param>

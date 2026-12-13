@@ -41,6 +41,26 @@ public sealed class PhotoMetadataReaderTests : IDisposable {
     }
 
     [Theory]
+    [InlineData("IMG_0042.PNG", "Screenshot", null, true)]
+    [InlineData("Screenshot_20260704-1200.jpg", null, null, true)]
+    [InlineData("Screen Shot 2021-06-01 at 10.00.00.png", null, null, true)]
+    [InlineData("screenshotter.jpg", null, null, false)]
+    [InlineData("Screenshot of our trip.jpg", null, "Canon", false)]
+    public async Task TellsScreenshotsFromPhotos(string name, string? comment, string? make, bool expected) {
+        var folder = Directory.CreateTempSubdirectory("prismedia-photo-");
+        try {
+            var path = Path.Combine(folder.FullName, name);
+            await File.WriteAllBytesAsync(path, Jpeg(40, 30,
+                main: make is null ? [] : [Text(0x010F, make)],
+                exposure: comment is null ? [] : [Text(0x9286, $"ASCII\0\0\0{comment}") with { Type = 7 }]));
+
+            Assert.Equal(expected, (await _reader.ReadAsync(path, CancellationToken.None)).Photo.IsScreenshot);
+        } finally {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
     [InlineData(19, 14, 18, -420)]
     [InlineData(6, 44, 19, 330)]
     [InlineData(19, 31, 0, null)]

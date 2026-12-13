@@ -4,6 +4,7 @@ using Prismedia.Application.Jobs.Handlers.Generate;
 using Prismedia.Application.Jobs.Ports;
 using Prismedia.Contracts.Media;
 using Prismedia.Domain.Entities;
+using Prismedia.Domain.Media;
 
 namespace Prismedia.Api.Tests;
 
@@ -81,7 +82,9 @@ public sealed class GenerateImageThumbnailJobHandlerTests : IDisposable {
             new RecordingImageThumbnailGenerator(),
             persistence,
             persistence,
-            new NoopGridThumbnailService());
+            new NoopGridThumbnailService(),
+            new NoPhotoAnalyzer(),
+            new NoPhotoAnalyses());
 
     private static JobRunSnapshot Job(Guid entityId, string label) =>
         new(
@@ -97,6 +100,17 @@ public sealed class GenerateImageThumbnailJobHandlerTests : IDisposable {
             CreatedAt: DateTimeOffset.UtcNow,
             StartedAt: DateTimeOffset.UtcNow,
             FinishedAt: null);
+
+    private sealed class NoPhotoAnalyzer : IPhotoAnalyzer {
+        public PhotoAnalysis? Analyze(string thumbnailPath) => null;
+    }
+
+    private sealed class NoPhotoAnalyses : IPhotoAnalysisPersistence {
+        public Task SavePhotoAnalysisAsync(Guid imageId, PhotoAnalysis? analysis, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<int> CountUnmeasuredPhotosAsync(CancellationToken cancellationToken) => Task.FromResult(0);
+        public Task<IReadOnlyList<Guid>> ListUnmeasuredPhotosAsync(Guid? afterId, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Guid>>([]);
+    }
 
     private sealed class RecordingImageThumbnailGenerator : IImageThumbnailGenerator {
         public async Task<bool> GenerateAsync(

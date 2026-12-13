@@ -1,4 +1,5 @@
 using Prismedia.Contracts.Entities;
+using Prismedia.Domain.Entities;
 
 namespace Prismedia.Contracts.Photos;
 
@@ -42,6 +43,12 @@ public sealed record PhotoQuery {
 
     /// <summary>When set, only these photos.</summary>
     public IReadOnlyList<Guid>? PhotoIds { get; init; }
+
+    /// <summary>Photos to leave out.</summary>
+    public IReadOnlyList<Guid> ExcludedPhotoIds { get; init; } = [];
+
+    /// <summary>When set, only photos in this review list.</summary>
+    public PhotoReviewList? ReviewList { get; init; }
 }
 
 /// <summary>
