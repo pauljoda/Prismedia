@@ -63,4 +63,6 @@ export interface EntityCapabilityPhotoMetadataCapability {
      * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
      */
   altitudeMeters: number | string | null;
+  /** @nullable */
+  placeName?: string | null;
 }

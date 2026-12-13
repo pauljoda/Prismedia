@@ -32,4 +32,7 @@ public sealed record PhotoMetadataCapability(
     double? FocalLength35Mm,
     double? Latitude,
     double? Longitude,
-    double? AltitudeMeters) : EntityCapability;
+    double? AltitudeMeters) : EntityCapability {
+    /// <summary>What the place is called, from the nearest town up to the country, when it has coordinates.</summary>
+    public string? PlaceName { get; init; }
+}

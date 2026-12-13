@@ -1,5 +1,6 @@
 using Prismedia.Contracts.Entities;
 using Prismedia.Domain.Entities;
+using Prismedia.Domain.Media;
 
 namespace Prismedia.Contracts.Photos;
 
@@ -46,6 +47,18 @@ public sealed record PhotoQuery {
 
     /// <summary>Photos to leave out.</summary>
     public IReadOnlyList<Guid> ExcludedPhotoIds { get; init; } = [];
+
+    /// <summary>When set, only photos taken on or after this day.</summary>
+    public DateOnly? TakenFrom { get; init; }
+
+    /// <summary>When set, only photos taken on or before this day.</summary>
+    public DateOnly? TakenTo { get; init; }
+
+    /// <summary>When set, only photos taken inside this area.</summary>
+    public GeoArea? Area { get; init; }
+
+    /// <summary>When set, only photos with (true) or without (false) a place.</summary>
+    public bool? IsPlaced { get; init; }
 
     /// <summary>When set, only photos in this review list.</summary>
     public PhotoReviewList? ReviewList { get; init; }

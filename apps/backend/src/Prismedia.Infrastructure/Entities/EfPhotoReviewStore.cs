@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Photos;
 using Prismedia.Domain.Entities;
+using Prismedia.Domain.Media;
 using Prismedia.Infrastructure.Persistence;
 using Prismedia.Infrastructure.Persistence.Entities;
 
@@ -51,7 +52,34 @@ public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStor
     }
 
     /// <inheritdoc />
-    public async Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime? takenAt, CancellationToken cancellationToken) {
+    public Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime? takenAt, CancellationToken cancellationToken) =>
+        ChangeDetailsAsync(
+            photoIds,
+            detail => {
+                detail.TakenAtLocal = takenAt is { } time ? DateTime.SpecifyKind(time, DateTimeKind.Unspecified) : null;
+                detail.UtcOffsetMinutes = null;
+                detail.DateSource = takenAt is null ? null : PhotoDateSource.Manual;
+                if (takenAt is null) detail.ReaderVersion = 0;
+            },
+            cancellationToken);
+
+    /// <inheritdoc />
+    public Task<int> SetLocationAsync(IReadOnlyCollection<Guid> photoIds, PhotoLocation? location, CancellationToken cancellationToken) =>
+        ChangeDetailsAsync(
+            photoIds,
+            detail => {
+                detail.Latitude = location?.Latitude;
+                detail.Longitude = location?.Longitude;
+                detail.AltitudeMeters = location?.AltitudeMeters;
+                detail.IsPlaceManual = location is not null;
+                if (location is null) detail.ReaderVersion = 0;
+            },
+            cancellationToken);
+
+    private async Task<int> ChangeDetailsAsync(
+        IReadOnlyCollection<Guid> photoIds,
+        Action<ImageDetailRow> change,
+        CancellationToken cancellationToken) {
         var ids = await Photos(photoIds).Select(photo => photo.Id).ToArrayAsync(cancellationToken);
         var details = await db.ImageDetails
             .Where(detail => ids.Contains(detail.EntityId))
@@ -61,10 +89,7 @@ public sealed class EfPhotoReviewStore(PrismediaDbContext db) : IPhotoReviewStor
                 detail = new ImageDetailRow { EntityId = id };
                 db.ImageDetails.Add(detail);
             }
-            detail.TakenAtLocal = takenAt is { } time ? DateTime.SpecifyKind(time, DateTimeKind.Unspecified) : null;
-            detail.UtcOffsetMinutes = null;
-            detail.DateSource = takenAt is null ? null : PhotoDateSource.Manual;
-            if (takenAt is null) detail.ReaderVersion = 0;
+            change(detail);
         }
         await db.SaveChangesAsync(cancellationToken);
         return ids.Length;

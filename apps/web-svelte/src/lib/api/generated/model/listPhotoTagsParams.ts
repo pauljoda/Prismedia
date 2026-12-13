@@ -24,4 +24,7 @@ libraryRootId?: string;
 albumId?: string;
 tagIds?: string;
 untagged?: boolean;
+takenFrom?: string;
+takenTo?: string;
+area?: string;
 };

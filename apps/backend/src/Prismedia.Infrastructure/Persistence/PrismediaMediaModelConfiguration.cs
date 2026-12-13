@@ -215,6 +215,7 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.Latitude).HasColumnName("latitude");
             entity.Property(row => row.Longitude).HasColumnName("longitude");
             entity.Property(row => row.AltitudeMeters).HasColumnName("altitude_meters");
+            entity.Property(row => row.IsPlaceManual).HasColumnName("is_place_manual");
             entity.Property(row => row.IsScreenshot).HasColumnName("is_screenshot");
             entity.Property(row => row.ReaderVersion).HasColumnName("reader_version");
             entity.Property(row => row.ReadAt).HasColumnName("read_at");
@@ -240,6 +241,15 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.KeptAt).HasColumnName("kept_at");
             entity.Property(row => row.ComparedAt).HasColumnName("compared_at");
             entity.HasOne<EntityRow>().WithOne().HasForeignKey<PhotoReviewRow>(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PhotoTripDismissalRow>(entity => {
+            entity.ToTable("photo_trip_dismissals");
+            entity.HasKey(row => new { row.UserId, row.FirstDay, row.LastDay });
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.FirstDay).HasColumnName("first_day");
+            entity.Property(row => row.LastDay).HasColumnName("last_day");
+            entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PhotoBackupFolderRow>(entity => {

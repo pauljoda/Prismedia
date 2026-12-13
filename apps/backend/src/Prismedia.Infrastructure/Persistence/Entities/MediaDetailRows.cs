@@ -123,6 +123,9 @@ public sealed class ImageDetailRow {
 
     public double? AltitudeMeters { get; set; }
 
+    /// <summary>True when a person entered the place, which then stays when the file is read again.</summary>
+    public bool IsPlaceManual { get; set; }
+
     /// <summary>True when the file is a capture of a screen.</summary>
     public bool IsScreenshot { get; set; }
 
@@ -145,6 +148,18 @@ public sealed class PhotoReviewRow {
 
     /// <summary>When someone compared the photo with others like it.</summary>
     public DateTimeOffset? ComparedAt { get; set; }
+}
+
+/// <summary>Days of a trip that a person does not want suggested as an album.</summary>
+public sealed class PhotoTripDismissalRow {
+    /// <summary>Who dismissed the trip.</summary>
+    public Guid UserId { get; set; }
+
+    /// <summary>First day of the trip.</summary>
+    public DateOnly FirstDay { get; set; }
+
+    /// <summary>Last day of the trip.</summary>
+    public DateOnly LastDay { get; set; }
 }
 
 /// <summary>What was measured from a photo's thumbnail.</summary>

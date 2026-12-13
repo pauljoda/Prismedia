@@ -63,6 +63,7 @@ public sealed class PhotoReviewPostgresTests : IAsyncLifetime {
                 [PhotoReviewList.New] = 5,
                 [PhotoReviewList.Untagged] = 5,
                 [PhotoReviewList.NoDate] = 1,
+                [PhotoReviewList.NoPlace] = 4,
                 [PhotoReviewList.Similar] = 1,
                 [PhotoReviewList.Duplicates] = 1,
                 [PhotoReviewList.Screenshots] = 1,

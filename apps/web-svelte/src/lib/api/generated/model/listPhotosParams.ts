@@ -24,6 +24,9 @@ libraryRootId?: string;
 albumId?: string;
 tagIds?: string;
 untagged?: boolean;
+takenFrom?: string;
+takenTo?: string;
+area?: string;
 /**
  * @pattern ^-?(?:0|[1-9]\d*)$
  */

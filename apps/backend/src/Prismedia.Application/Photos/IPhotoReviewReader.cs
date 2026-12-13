@@ -1,5 +1,6 @@
 using Prismedia.Contracts.Photos;
 using Prismedia.Domain.Entities;
+using Prismedia.Domain.Media;
 
 namespace Prismedia.Application.Photos;
 
@@ -56,4 +57,11 @@ public interface IPhotoReviewStore {
     /// <param name="cancellationToken">Cancels the change.</param>
     /// <returns>Number of photos that changed.</returns>
     Task<int> SetTakenAtAsync(IReadOnlyCollection<Guid> photoIds, DateTime? takenAt, CancellationToken cancellationToken);
+
+    /// <summary>Sets where photos were taken. The place stays when their files are read again.</summary>
+    /// <param name="photoIds">Photos to change.</param>
+    /// <param name="location">Where the photos were taken; null has the files read again for their own place.</param>
+    /// <param name="cancellationToken">Cancels the change.</param>
+    /// <returns>Number of photos that changed.</returns>
+    Task<int> SetLocationAsync(IReadOnlyCollection<Guid> photoIds, PhotoLocation? location, CancellationToken cancellationToken);
 }

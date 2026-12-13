@@ -152,6 +152,28 @@ public sealed partial class EfEntityReadService : IPhotoTimelineReader {
         if (query.ExcludedPhotoIds is { Count: > 0 } excluded) {
             photos = photos.Where(photo => !excluded.Contains(photo.Id));
         }
+        if (query.TakenFrom is { } firstDay) {
+            var start = firstDay.ToDateTime(TimeOnly.MinValue);
+            photos = photos.Where(photo => _db.ImageDetails.Any(detail =>
+                detail.EntityId == photo.Id && detail.TakenAtLocal >= start));
+        }
+        if (query.TakenTo is { } lastDay) {
+            var end = lastDay.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            photos = photos.Where(photo => _db.ImageDetails.Any(detail =>
+                detail.EntityId == photo.Id && detail.TakenAtLocal < end));
+        }
+        if (query.Area is { } area) {
+            photos = photos.Where(photo => _db.ImageDetails.Any(detail =>
+                detail.EntityId == photo.Id &&
+                detail.Latitude >= area.South && detail.Latitude <= area.North &&
+                (area.West <= area.East
+                    ? detail.Longitude >= area.West && detail.Longitude <= area.East
+                    : detail.Longitude >= area.West || detail.Longitude <= area.East)));
+        }
+        if (query.IsPlaced is { } isPlaced) {
+            photos = photos.Where(photo => isPlaced == _db.ImageDetails.Any(detail =>
+                detail.EntityId == photo.Id && detail.Latitude != null && detail.Longitude != null));
+        }
         if (query.ReviewList is { } list) {
             photos = InReviewList(photos, list);
         }

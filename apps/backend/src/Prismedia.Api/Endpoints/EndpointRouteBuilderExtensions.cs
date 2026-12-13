@@ -13,6 +13,7 @@ public static class EndpointRouteBuilderExtensions {
         routes.MapSeriesEndpoints();
         routes.MapImageEndpoints();
         routes.MapPhotoEndpoints();
+        routes.MapPlaceEndpoints();
         routes.MapGalleryEndpoints();
         routes.MapBookEndpoints();
         routes.MapBookAuthorEndpoints();

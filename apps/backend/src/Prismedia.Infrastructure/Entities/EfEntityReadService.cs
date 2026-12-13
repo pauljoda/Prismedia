@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Entities;
+using Prismedia.Application.Places;
 using Prismedia.Contracts.Entities;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Media.Processing;
@@ -43,6 +44,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
     private readonly AssetPathService? _assets;
     private readonly IEntityAcquisitionAttributionReader? _acquisitionAttribution;
     private readonly IEntityExternalLibraryProvenanceReader? _externalLibraryProvenance;
+    private readonly IPlaceDirectory? _places;
 
     public EfEntityReadService(
         PrismediaDbContext db,
@@ -55,7 +57,8 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         IEntityFileDeletionRecoveryReader? deletionRecovery = null,
         EfEntityLibraryVisibilityFilter? libraryVisibility = null,
         IEntityAcquisitionAttributionReader? acquisitionAttribution = null,
-        IEntityExternalLibraryProvenanceReader? externalLibraryProvenance = null) {
+        IEntityExternalLibraryProvenanceReader? externalLibraryProvenance = null,
+        IPlaceDirectory? places = null) {
         _db = db;
         _currentUser = currentUser;
         _repository = repository;
@@ -70,6 +73,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         _assets = assets;
         _acquisitionAttribution = acquisitionAttribution;
         _externalLibraryProvenance = externalLibraryProvenance;
+        _places = places;
     }
 
     private Guid CurrentUserId => _currentUser.UserId;
@@ -733,6 +737,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             enforceLibraryVisibility,
             cancellationToken);
         var card = projected with {
+            Capabilities = NamePlaces(projected.Capabilities),
             ChildrenByKind = detailGroups.Children,
             Relationships = detailGroups.Relationships
         };

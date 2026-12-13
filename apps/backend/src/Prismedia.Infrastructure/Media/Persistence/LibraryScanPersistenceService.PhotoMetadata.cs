@@ -29,9 +29,11 @@ public sealed partial class LibraryScanPersistenceService {
         detail.Iso = photo.Iso;
         detail.FocalLengthMm = photo.FocalLengthMm;
         detail.FocalLength35Mm = photo.FocalLength35Mm;
-        detail.Latitude = photo.Location?.Latitude;
-        detail.Longitude = photo.Location?.Longitude;
-        detail.AltitudeMeters = photo.Location?.AltitudeMeters;
+        if (!detail.IsPlaceManual) {
+            detail.Latitude = photo.Location?.Latitude;
+            detail.Longitude = photo.Location?.Longitude;
+            detail.AltitudeMeters = photo.Location?.AltitudeMeters;
+        }
         detail.IsScreenshot = photo.IsScreenshot;
         detail.ReaderVersion = PhotoFileReading.ReaderVersion;
         detail.ReadAt = now;

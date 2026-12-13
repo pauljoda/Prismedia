@@ -3239,6 +3239,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("focal_length_mm");
 
+                    b.Property<bool>("IsPlaceManual")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_place_manual");
+
                     b.Property<bool>("IsScreenshot")
                         .HasColumnType("boolean")
                         .HasColumnName("is_screenshot");
@@ -4930,6 +4934,25 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.ToTable("photo_reviews", (string)null);
                 });
 
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoTripDismissalRow", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateOnly>("FirstDay")
+                        .HasColumnType("date")
+                        .HasColumnName("first_day");
+
+                    b.Property<DateOnly>("LastDay")
+                        .HasColumnType("date")
+                        .HasColumnName("last_day");
+
+                    b.HasKey("UserId", "FirstDay", "LastDay");
+
+                    b.ToTable("photo_trip_dismissals", (string)null);
+                });
+
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PluginInvocationLeaseRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6589,6 +6612,15 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.HasOne("Prismedia.Infrastructure.Persistence.Entities.EntityRow", null)
                         .WithOne()
                         .HasForeignKey("Prismedia.Infrastructure.Persistence.Entities.PhotoReviewRow", "EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoTripDismissalRow", b =>
+                {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

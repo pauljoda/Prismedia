@@ -72,6 +72,7 @@ import type {
   CreateFirstAdminRequest,
   CreateManagedControlRequest,
   CreatePhotoBackupFolderParams,
+  CreatePhotoTripAlbumParams,
   CustomFormatSaveRequest,
   CustomFormatView,
   DatabaseBackupDto,
@@ -147,6 +148,7 @@ import type {
   GetOpdsTagsParams,
   GetOrganizePlanParams,
   GetPhotoAlbumParams,
+  GetPhotoMapParams,
   GetPhotoTimelineParams,
   GetPluginIconParams,
   GetSettingValuesParams,
@@ -214,8 +216,10 @@ import type {
   ListPhotoBackupLibrariesParams,
   ListPhotoDayCoversParams,
   ListPhotoGroupsToReviewParams,
+  ListPhotoMapPlacesParams,
   ListPhotoReviewListsParams,
   ListPhotoTagsParams,
+  ListPhotoTripsParams,
   ListPhotosParams,
   ListPhotosToReviewParams,
   ListReleaseCalendarParams,
@@ -277,7 +281,11 @@ import type {
   PhotoDateUpdateRequest,
   PhotoDayCoversResponse,
   PhotoGroupsResponse,
+  PhotoMapOverview,
+  PhotoMapPlacesResponse,
   PhotoPageResponse,
+  PhotoPlaceSuggestion,
+  PhotoPlaceUpdateRequest,
   PhotoReviewListRequest,
   PhotoReviewListsResponse,
   PhotoReviewRequest,
@@ -286,9 +294,14 @@ import type {
   PhotoTagsUpdateRequest,
   PhotoTagsUpdateResponse,
   PhotoTimelineResponse,
+  PhotoTripAlbumRequest,
+  PhotoTripAlbumResponse,
+  PhotoTripDismissalRequest,
+  PhotoTripsResponse,
   PhotosComparedRequest,
   PhotosKeptRequest,
   PhotosUpdatedResponse,
+  PlaceSearchResponse,
   PluginAuthUpdateRequest,
   PluginProvider,
   PrepareFileArchiveParams,
@@ -331,6 +344,7 @@ import type {
   SaveIdentifyQueueProposalRequest,
   SearchIdentifyQueueItemParams,
   SearchOpdsBooksParams,
+  SearchPlacesParams,
   SearchRequestsByPluginParams,
   SearchVideoSubtitlesRequest,
   SearchVideoSubtitlesResponse,
@@ -344,6 +358,7 @@ import type {
   StashScraperListing,
   Stream,
   SubtitleProviderTestResponse,
+  SuggestPhotoPlaceParams,
   TrackManagedHoldingRequest,
   TranscodeCacheStatusResponse,
   UnidentifiedKindCount,
@@ -504,6 +519,103 @@ export const getGetDatabaseRestoreHealthUrl = () => {
 export const getDatabaseRestoreHealth = async ( options?: RequestInit): Promise<getDatabaseRestoreHealthResponse> => {
 
   return orvalFetch<getDatabaseRestoreHealthResponse>(getGetDatabaseRestoreHealthUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type searchPlacesResponse200 = {
+  data: PlaceSearchResponse
+  status: 200
+}
+
+export type searchPlacesResponseSuccess = (searchPlacesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type searchPlacesResponse = (searchPlacesResponseSuccess)
+
+export const getSearchPlacesUrl = (params?: SearchPlacesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/places?${stringifiedParams}` : `/api/places`
+}
+
+/**
+ * @summary Finds towns by name, optionally followed by a comma and their region or country.
+ */
+export const searchPlaces = async (params?: SearchPlacesParams, options?: RequestInit): Promise<searchPlacesResponse> => {
+
+  return orvalFetch<searchPlacesResponse>(getSearchPlacesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getMapTileResponse200 = {
+  data: void
+  status: 200
+}
+
+export type getMapTileResponse204 = {
+  data: void
+  status: 204
+}
+
+export type getMapTileResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type getMapTileResponseSuccess = (getMapTileResponse200 | getMapTileResponse204) & {
+  headers: Headers;
+};
+export type getMapTileResponseError = (getMapTileResponse404) & {
+  headers: Headers;
+};
+
+export type getMapTileResponse = (getMapTileResponseSuccess | getMapTileResponseError)
+
+export const getGetMapTileUrl = (layer: string,
+    zoom: number,
+    column: number,
+    row: number,) => {
+
+
+
+
+  return `/api/map/${layer}/${zoom}/${column}/${row}`
+}
+
+/**
+ * @summary Gets one vector tile of the map.
+ */
+export const getMapTile = async (layer: string,
+    zoom: number,
+    column: number,
+    row: number, options?: RequestInit): Promise<getMapTileResponse> => {
+
+  return orvalFetch<getMapTileResponse>(getGetMapTileUrl(layer,zoom,column,row),
   {
     ...options,
     method: 'GET'
@@ -4827,6 +4939,236 @@ export const listSelectedPhotoTags = async (photoTagsSelectionRequest: PhotoTags
 
 
 
+export type getPhotoMapResponse200 = {
+  data: PhotoMapOverview
+  status: 200
+}
+
+export type getPhotoMapResponseSuccess = (getPhotoMapResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getPhotoMapResponse = (getPhotoMapResponseSuccess)
+
+export const getGetPhotoMapUrl = (params?: GetPhotoMapParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/map?${stringifiedParams}` : `/api/photos/map`
+}
+
+/**
+ * @summary Counts the photos that have a place, by day, and gets the area around them.
+ */
+export const getPhotoMap = async (params?: GetPhotoMapParams, options?: RequestInit): Promise<getPhotoMapResponse> => {
+
+  return orvalFetch<getPhotoMapResponse>(getGetPhotoMapUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPhotoMapPlacesResponse200 = {
+  data: PhotoMapPlacesResponse
+  status: 200
+}
+
+export type listPhotoMapPlacesResponseSuccess = (listPhotoMapPlacesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listPhotoMapPlacesResponse = (listPhotoMapPlacesResponseSuccess)
+
+export const getListPhotoMapPlacesUrl = (params: ListPhotoMapPlacesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/map/places?${stringifiedParams}` : `/api/photos/map/places`
+}
+
+/**
+ * @summary Groups photos into one marker for each place that can be told apart at a zoom level.
+ */
+export const listPhotoMapPlaces = async (params: ListPhotoMapPlacesParams, options?: RequestInit): Promise<listPhotoMapPlacesResponse> => {
+
+  return orvalFetch<listPhotoMapPlacesResponse>(getListPhotoMapPlacesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listPhotoTripsResponse200 = {
+  data: PhotoTripsResponse
+  status: 200
+}
+
+export type listPhotoTripsResponseSuccess = (listPhotoTripsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listPhotoTripsResponse = (listPhotoTripsResponseSuccess)
+
+export const getListPhotoTripsUrl = (params?: ListPhotoTripsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/trips?${stringifiedParams}` : `/api/photos/trips`
+}
+
+/**
+ * @summary Lists stays away from home, newest first.
+ */
+export const listPhotoTrips = async (params?: ListPhotoTripsParams, options?: RequestInit): Promise<listPhotoTripsResponse> => {
+
+  return orvalFetch<listPhotoTripsResponse>(getListPhotoTripsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createPhotoTripAlbumResponse200 = {
+  data: PhotoTripAlbumResponse
+  status: 200
+}
+
+export type createPhotoTripAlbumResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type createPhotoTripAlbumResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type createPhotoTripAlbumResponseSuccess = (createPhotoTripAlbumResponse200) & {
+  headers: Headers;
+};
+export type createPhotoTripAlbumResponseError = (createPhotoTripAlbumResponse400 | createPhotoTripAlbumResponse404) & {
+  headers: Headers;
+};
+
+export type createPhotoTripAlbumResponse = (createPhotoTripAlbumResponseSuccess | createPhotoTripAlbumResponseError)
+
+export const getCreatePhotoTripAlbumUrl = (params?: CreatePhotoTripAlbumParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/trips/album?${stringifiedParams}` : `/api/photos/trips/album`
+}
+
+/**
+ * @summary Makes an album with the photos of a trip.
+ */
+export const createPhotoTripAlbum = async (photoTripAlbumRequest: PhotoTripAlbumRequest,
+    params?: CreatePhotoTripAlbumParams, options?: RequestInit): Promise<createPhotoTripAlbumResponse> => {
+
+  return orvalFetch<createPhotoTripAlbumResponse>(getCreatePhotoTripAlbumUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoTripAlbumRequest,)
+  }
+);}
+
+
+
+export type setPhotoTripDismissedResponse204 = {
+  data: void
+  status: 204
+}
+
+export type setPhotoTripDismissedResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type setPhotoTripDismissedResponseSuccess = (setPhotoTripDismissedResponse204) & {
+  headers: Headers;
+};
+export type setPhotoTripDismissedResponseError = (setPhotoTripDismissedResponse400) & {
+  headers: Headers;
+};
+
+export type setPhotoTripDismissedResponse = (setPhotoTripDismissedResponseSuccess | setPhotoTripDismissedResponseError)
+
+export const getSetPhotoTripDismissedUrl = () => {
+
+
+
+
+  return `/api/photos/trips/dismissal`
+}
+
+/**
+ * @summary Stops suggesting a trip as an album, or suggests it again.
+ */
+export const setPhotoTripDismissed = async (photoTripDismissalRequest: PhotoTripDismissalRequest, options?: RequestInit): Promise<setPhotoTripDismissedResponse> => {
+
+  return orvalFetch<setPhotoTripDismissedResponse>(getSetPhotoTripDismissedUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoTripDismissalRequest,)
+  }
+);}
+
+
+
 export type listPhotoReviewListsResponse200 = {
   data: PhotoReviewListsResponse
   status: 200
@@ -5148,6 +5490,95 @@ export const setPhotoDate = async (photoDateUpdateRequest: PhotoDateUpdateReques
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       photoDateUpdateRequest,)
+  }
+);}
+
+
+
+export type setPhotoPlaceResponse200 = {
+  data: PhotosUpdatedResponse
+  status: 200
+}
+
+export type setPhotoPlaceResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type setPhotoPlaceResponseSuccess = (setPhotoPlaceResponse200) & {
+  headers: Headers;
+};
+export type setPhotoPlaceResponseError = (setPhotoPlaceResponse400) & {
+  headers: Headers;
+};
+
+export type setPhotoPlaceResponse = (setPhotoPlaceResponseSuccess | setPhotoPlaceResponseError)
+
+export const getSetPhotoPlaceUrl = () => {
+
+
+
+
+  return `/api/photos/review/place`
+}
+
+/**
+ * @summary Sets where photos were taken, without changing their files.
+ */
+export const setPhotoPlace = async (photoPlaceUpdateRequest: PhotoPlaceUpdateRequest, options?: RequestInit): Promise<setPhotoPlaceResponse> => {
+
+  return orvalFetch<setPhotoPlaceResponse>(getSetPhotoPlaceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoPlaceUpdateRequest,)
+  }
+);}
+
+
+
+export type suggestPhotoPlaceResponse200 = {
+  data: PhotoPlaceSuggestion
+  status: 200
+}
+
+export type suggestPhotoPlaceResponseSuccess = (suggestPhotoPlaceResponse200) & {
+  headers: Headers;
+};
+;
+
+export type suggestPhotoPlaceResponse = (suggestPhotoPlaceResponseSuccess)
+
+export const getSuggestPhotoPlaceUrl = (id: string,
+    params?: SuggestPhotoPlaceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/review/place-suggestion/${id}?${stringifiedParams}` : `/api/photos/review/place-suggestion/${id}`
+}
+
+/**
+ * @summary Guesses where a photo was taken from the photo with a place taken closest in time.
+ */
+export const suggestPhotoPlace = async (id: string,
+    params?: SuggestPhotoPlaceParams, options?: RequestInit): Promise<suggestPhotoPlaceResponse> => {
+
+  return orvalFetch<suggestPhotoPlaceResponse>(getSuggestPhotoPlaceUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

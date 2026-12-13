@@ -14,6 +14,10 @@ public enum PhotoReviewList {
     [Code("no-date")]
     NoDate,
 
+    /// <summary>Photos, other than screenshots, that do not say where they were taken.</summary>
+    [Code("no-place")]
+    NoPlace,
+
     /// <summary>Repeated shots of one scene that nobody has compared yet.</summary>
     [Code("similar")]
     Similar,

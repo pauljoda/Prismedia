@@ -4,6 +4,7 @@ using Prismedia.Api.Security;
 using Prismedia.Application.Photos;
 using Prismedia.Contracts.Photos;
 using Prismedia.Contracts.System;
+using Prismedia.Domain.Media;
 
 namespace Prismedia.Api.Endpoints;
 
@@ -128,7 +129,7 @@ public static class PhotoEndpoints {
             .Produces<PhotoTagsUpdateResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 
-        return group.MapPhotoReviewEndpoints();
+        return group.MapPhotoMapEndpoints().MapPhotoReviewEndpoints();
     }
 
     private static bool TryGetDays(string value, out IReadOnlyList<DateOnly> days) {
@@ -183,6 +184,20 @@ internal sealed record PhotoParameters {
     [FromQuery(Name = "untagged")]
     public bool? Untagged { get; init; }
 
+    /// <summary>First day to include, as yyyy-MM-dd.</summary>
+    [FromQuery(Name = "takenFrom")]
+    public DateOnly? TakenFrom { get; init; }
+
+    /// <summary>Last day to include, as yyyy-MM-dd.</summary>
+    [FromQuery(Name = "takenTo")]
+    public DateOnly? TakenTo { get; init; }
+
+    /// <summary>Area to include: west, south, east, and north edge in degrees, separated by commas.</summary>
+    [FromQuery(Name = "area")]
+    public string? Area { get; init; }
+
+    private static readonly GeoArea Nowhere = new(0, 90, 0, -90);
+
     public PhotoQuery ToQuery(HttpContext httpContext) => new() {
         Query = Query,
         HideNsfw = NsfwVisibility.ShouldHide(HideNsfw, httpContext),
@@ -199,6 +214,10 @@ internal sealed record PhotoParameters {
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(id => Guid.TryParse(id, out var tagId) ? tagId : Guid.Empty)
             .ToArray(),
-        Untagged = Untagged == true
+        Untagged = Untagged == true,
+        TakenFrom = TakenFrom,
+        TakenTo = TakenTo,
+        // An area that cannot be read matches no photo either.
+        Area = string.IsNullOrWhiteSpace(Area) ? null : GeoArea.Parse(Area) ?? Nowhere
     };
 }

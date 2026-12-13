@@ -4,6 +4,7 @@ using Prismedia.Application.Photos;
 using Prismedia.Contracts.Photos;
 using Prismedia.Contracts.System;
 using Prismedia.Domain.Entities;
+using Prismedia.Domain.Media;
 
 namespace Prismedia.Api.Endpoints;
 
@@ -115,6 +116,37 @@ internal static class PhotoReviewEndpoints {
             .WithSummary("Sets when photos were taken, without changing their files.")
             .Produces<PhotosUpdatedResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        group.MapPost("/place", async (
+            PhotoPlaceUpdateRequest request,
+            IPhotoReviewStore review,
+            CancellationToken cancellationToken) => {
+                if (request.PhotoIds is not { Count: > 0 and <= MaximumPhotos }) {
+                    return Invalid($"List between 1 and {MaximumPhotos} photos.");
+                }
+                var location = request is { Latitude: { } latitude, Longitude: { } longitude }
+                    ? PhotoLocation.Recorded(latitude, longitude, null)
+                    : null;
+                return location is null && (request.Latitude is not null || request.Longitude is not null)
+                    ? Invalid("Give a latitude between -90 and 90 and a longitude between -180 and 180.")
+                    : Results.Ok(new PhotosUpdatedResponse(
+                        await review.SetLocationAsync(request.PhotoIds, location, cancellationToken)));
+            })
+            .WithName("SetPhotoPlace")
+            .WithSummary("Sets where photos were taken, without changing their files.")
+            .Produces<PhotosUpdatedResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        group.MapGet("/place-suggestion/{id:guid}", async (
+            Guid id,
+            [FromQuery] bool? hideNsfw,
+            HttpContext httpContext,
+            PhotoMapService map,
+            CancellationToken cancellationToken) =>
+            Results.Ok(await map.SuggestPlaceAsync(id, NsfwVisibility.ShouldHide(hideNsfw, httpContext), cancellationToken)))
+            .WithName("SuggestPhotoPlace")
+            .WithSummary("Guesses where a photo was taken from the photo with a place taken closest in time.")
+            .Produces<PhotoPlaceSuggestion>();
 
         return photos;
     }

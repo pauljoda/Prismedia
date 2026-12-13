@@ -12,6 +12,7 @@ export const PhotoReviewList = {
   new: 'new',
   untagged: 'untagged',
   'no-date': 'no-date',
+  'no-place': 'no-place',
   similar: 'similar',
   duplicates: 'duplicates',
   screenshots: 'screenshots',

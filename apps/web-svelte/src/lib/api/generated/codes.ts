@@ -1382,6 +1382,14 @@ export const MANAGED_TRACKING_STATUS = {
 
 export type ManagedTrackingStatusCode = (typeof MANAGED_TRACKING_STATUS)[keyof typeof MANAGED_TRACKING_STATUS];
 
+// source: enum MapLayer
+export const MAP_LAYER = {
+  outlines: "outlines",
+  labels: "labels",
+} as const;
+
+export type MapLayerCode = (typeof MAP_LAYER)[keyof typeof MAP_LAYER];
+
 // source: enum MediaFileIgnoreReason
 export const MEDIA_FILE_IGNORE_REASON = {
   deletedFromLibrary: "deleted-from-library",
@@ -1548,6 +1556,7 @@ export const PHOTO_REVIEW_LIST = {
   new: "new",
   untagged: "untagged",
   noDate: "no-date",
+  noPlace: "no-place",
   similar: "similar",
   duplicates: "duplicates",
   screenshots: "screenshots",

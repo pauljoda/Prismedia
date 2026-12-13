@@ -38,6 +38,8 @@ public static class DependencyInjection {
         services.AddScoped<JobService>();
         services.AddScoped<EntityCapabilityService>();
         services.AddScoped<PhotoTagEditor>();
+        services.AddScoped<PhotoMapService>();
+        services.AddScoped<PhotoTripService>();
         services.AddScoped<BookAlignmentService>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<SettingsService>();

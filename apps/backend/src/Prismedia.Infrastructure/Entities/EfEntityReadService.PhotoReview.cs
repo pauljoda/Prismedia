@@ -60,6 +60,8 @@ public sealed partial class EfEntityReadService : IPhotoReviewReader {
         PhotoReviewList.Untagged => photos.Where(photo => !PhotoTagLinks.Any(link => link.EntityId == photo.Id)),
         PhotoReviewList.NoDate => photos.Where(photo => !_db.ImageDetails.Any(detail =>
             detail.EntityId == photo.Id && detail.TakenAtLocal != null && detail.DateSource != PhotoDateSource.FileModified)),
+        PhotoReviewList.NoPlace => photos.Where(photo => !_db.ImageDetails.Any(detail =>
+            detail.EntityId == photo.Id && (detail.Latitude != null || detail.IsScreenshot))),
         PhotoReviewList.Screenshots => photos.Where(photo => !_db.PhotoReviews.Any(review => review.EntityId == photo.Id && review.KeptAt != null) &&
             _db.ImageDetails.Any(detail => detail.EntityId == photo.Id && detail.IsScreenshot)),
         PhotoReviewList.Blurry => photos.Where(photo => !_db.PhotoReviews.Any(review => review.EntityId == photo.Id && review.KeptAt != null) &&
