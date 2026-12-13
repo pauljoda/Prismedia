@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "@prismedia/ui-svelte";
   import type { PhotoMapPlace } from "$lib/api/photo-map";
   import PhotoCover from "../PhotoCover.svelte";
 
@@ -20,20 +21,13 @@
   const label = $derived(`${place.name ?? "Unknown place"}, ${place.count.toLocaleString()} ${place.count === 1 ? "photo" : "photos"}`);
 </script>
 
-<button
-  type="button"
-  class="marker"
-  class:is-selected={selected}
-  aria-label={label}
-  aria-pressed={selected}
-  onclick={onSelect}
-  style:--marker-size={`${size}px`}
->
+<div class="marker" class:is-selected={selected} style:--marker-size={`${size}px`}>
+  <Button variant="ghost" class="marker-button" aria-label={label} aria-pressed={selected} onclick={onSelect} />
   <span class="marker-photo" aria-hidden="true"><PhotoCover label="" photo={place.cover} width={size} height={size} /></span>
   <span class="marker-ring"></span>
   {#if place.count > 1}<span class="marker-count" aria-hidden="true">{count}</span>{/if}
   {#if !compact && place.name}<span class="marker-name" aria-hidden="true">{place.name}</span>{/if}
-</button>
+</div>
 
 <style>
   .marker {
@@ -43,8 +37,23 @@
     isolation: isolate;
     width: var(--marker-size);
     height: var(--marker-size);
+  }
+
+  /* Covers everything that shows the place, so that all of it can be pressed. */
+  .marker > :global(.marker-button) {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    width: 100%;
+    height: 100%;
     padding: 0;
+    border-radius: var(--radius-lg, 14px);
+    background: none;
     cursor: pointer;
+  }
+
+  .marker > :global(span) {
+    pointer-events: none;
   }
 
   .marker-photo,

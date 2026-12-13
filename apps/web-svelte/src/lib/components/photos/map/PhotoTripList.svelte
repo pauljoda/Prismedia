@@ -26,14 +26,14 @@
   <ul>
     {#each trips as trip (trip.days.from)}
       <li>
-        <button type="button" class="trip" onclick={() => onChoose(trip)}>
+        <Button variant="ghost" class="trip" onclick={() => onChoose(trip)}>
           <span class="cover" aria-hidden="true"><PhotoCover label="" photo={trip.covers[0]} width={COVER} height={COVER} /></span>
           <span class="text">
             <span class="name">{trip.name}</span>
             <span class="meta">{formatDays(trip.days)}</span>
             <span class="meta count">{trip.count.toLocaleString()}</span>
           </span>
-        </button>
+        </Button>
       </li>
     {/each}
   </ul>
@@ -74,20 +74,14 @@
     list-style: none;
   }
 
-  .trip {
-    display: flex;
-    align-items: center;
+  li > :global(.trip) {
+    justify-content: flex-start;
     gap: 0.75rem;
     width: 100%;
+    height: auto;
     padding: 0.5rem;
     border-radius: var(--radius-md, 10px);
     text-align: left;
-    cursor: pointer;
-    transition: background var(--duration-fast, 120ms);
-  }
-
-  .trip:hover {
-    background: var(--color-surface-2);
   }
 
   .cover {
