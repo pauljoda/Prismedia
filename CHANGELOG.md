@@ -217,6 +217,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- A library whose drive or network share disconnects no longer loses its items, metadata, and history when the empty folder is scanned. The scan fails with an explanation and changes nothing, and the next scan continues as before once the files return. If you emptied the folder on purpose, choose Scan for that library in Settings → Libraries to remove its items. Files deleted or moved in Prismedia are still cleaned up automatically.
+
 - Dropping a folder onto Files uploads everything in it. Folders with more than about 100 entries were cut short without warning, and the Upload files menu action could send nothing. Drops of more than about 500 files, which the server rejected, are now sent in batches; if one fails, the upload stops there and files from earlier batches are kept. If part of a drop cannot be read, nothing is uploaded and the item is named. File errors now appear at the top of the page, including on phones.
 
 - The Files page accepts uploads larger than 30 MB. An upload that is interrupted no longer leaves a partial file that looks finished and blocks a retry, and files that finished before an upload stopped are still added to the library.

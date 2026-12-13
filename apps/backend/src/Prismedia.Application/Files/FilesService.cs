@@ -1,5 +1,6 @@
 using Prismedia.Application.Jobs;
 using Prismedia.Application.Jobs.Ports;
+using Prismedia.Application.Jobs.Scanning;
 using Prismedia.Contracts.Files;
 using Prismedia.Contracts.System;
 using Prismedia.Domain.Entities;
@@ -17,7 +18,8 @@ public sealed class FilesService(
     IFileArchivePreparationService archives,
     IJobQueueService jobs,
     EntitySourcePathMutationCoordinator sourcePathMutations,
-    ILibraryFileChangeIntake? fileChanges = null) {
+    ILibraryFileChangeIntake? fileChanges = null,
+    IScanSnapshotStore? scanSnapshots = null) {
     /// <summary>Lists watched roots available to the Files page.</summary>
     public async Task<FileRootsResponse> ListRootsAsync(bool hideNsfw, CancellationToken cancellationToken) {
         var roots = await persistence.ListRootsAsync(cancellationToken);
@@ -184,6 +186,7 @@ public sealed class FilesService(
         var target = await ResolveAsync(request.TargetRootId, request.TargetPath, hideNsfw, cancellationToken);
         await EnsureVisiblePathAsync(target, hideNsfw, cancellationToken);
         await MoveResolvedAsync(source, target, cancellationToken);
+        await AcceptEmptiedRootAsync(source.Root);
         if (source.Root.Id == target.Root.Id) {
             return new FileOperationResponse(await QueueChangedScansAsync(
                 source.Root, [source.AbsolutePath, target.AbsolutePath], cancellationToken));
@@ -213,6 +216,7 @@ public sealed class FilesService(
         if (!executed) {
             throw SourceLifecycleConflict(target.RelativePath);
         }
+        await AcceptEmptiedRootAsync(target.Root);
         return new FileOperationResponse(await QueueChangedScansAsync(
             target.Root, [target.AbsolutePath], cancellationToken));
     }
@@ -263,11 +267,42 @@ public sealed class FilesService(
         CancellationToken cancellationToken) {
         var root = await GetRootAsync(request.RootId, hideNsfw, cancellationToken);
         if (string.IsNullOrWhiteSpace(request.Path)) {
+            await SupersedeScansOfEmptyRootAsync(root, cancellationToken);
             return new FileOperationResponse(await QueueScansAsync([root], cancellationToken, forceReconcile: true));
         }
         var target = await ResolveAsync(request.RootId, request.Path, hideNsfw, cancellationToken);
         return new FileOperationResponse(await QueueChangedScansAsync(
             root, [target.AbsolutePath], cancellationToken));
+    }
+
+    /// <summary>
+    /// Records that Prismedia removed a root's last file, so later scans settle the empty folder instead of
+    /// holding it back as disconnected storage. Runs to completion because the file is already gone.
+    /// </summary>
+    private async Task AcceptEmptiedRootAsync(FileLibraryRoot root) {
+        if (scanSnapshots is not null && LibraryRootContents.IsReachableAndEmpty(root.Path)) {
+            await scanSnapshots.ClearAsync(root.Id, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Cancels pending ordinary scans of an empty root before an explicit rescan. Such a scan waits to retry
+    /// after refusing the empty folder, and queue deduplication would otherwise drop the user's rescan.
+    /// </summary>
+    private async Task SupersedeScansOfEmptyRootAsync(FileLibraryRoot root, CancellationToken cancellationToken) {
+        if (!root.Enabled || !LibraryRootContents.IsReachableAndEmpty(root.Path)) {
+            return;
+        }
+
+        var selection = new LibraryScanSelection(
+            Videos: root.ScanVideos,
+            Images: root.ScanImages,
+            Audio: root.ScanAudio,
+            Books: root.ScanBooks,
+            Comics: root.ScanBooks);
+        foreach (var type in LibraryScanJobs.ScanJobTypesFor(selection)) {
+            await jobs.CancelTargetAsync(type, root.Id.ToString(), cancellationToken);
+        }
     }
 
     private async Task MoveResolvedAsync(

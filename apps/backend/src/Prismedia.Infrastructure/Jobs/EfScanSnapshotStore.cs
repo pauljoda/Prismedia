@@ -82,4 +82,16 @@ public sealed class EfScanSnapshotStore(PrismediaDbContext db) : IScanSnapshotSt
         // never disagrees with what the scan just processed.
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    /// <inheritdoc />
+    public async Task ClearAsync(Guid rootId, CancellationToken cancellationToken) {
+        var rows = db.ScannedFiles.Where(row => row.LibraryRootId == rootId);
+        if (db.Database.IsRelational()) {
+            await rows.ExecuteDeleteAsync(cancellationToken);
+            return;
+        }
+
+        db.ScannedFiles.RemoveRange(await rows.ToArrayAsync(cancellationToken));
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }

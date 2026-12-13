@@ -5,6 +5,7 @@ using Prismedia.Application.Acquisition;
 using Prismedia.Application.Entities;
 using Prismedia.Application.Files;
 using Prismedia.Application.Jobs;
+using Prismedia.Application.Jobs.Scanning;
 using Prismedia.Application.Requests;
 using Prismedia.Contracts.System;
 using Prismedia.Domain.Entities;
@@ -37,7 +38,8 @@ public sealed class MediaEntityDeletionService(
     EntityAssetCleanupService? sharedAssetCleanup = null,
     IJobGraphService? graphs = null,
     Prismedia.Application.Jobs.Ports.ILibraryFileChangeIntake? changeIntake = null,
-    ManagedGeneratedSourceRoot? generatedSourceRoot = null) : IMediaEntityDeletionService {
+    ManagedGeneratedSourceRoot? generatedSourceRoot = null,
+    Prismedia.Application.Jobs.Ports.IScanSnapshotStore? scanSnapshots = null) : IMediaEntityDeletionService {
     private readonly EntityAssetCleanupService entityAssetCleanup =
         sharedAssetCleanup ?? new EntityAssetCleanupService(assets, logger);
     private readonly EfEntityPhysicalManagedPathProjection physicalManagedPaths = new(db);
@@ -926,15 +928,16 @@ public sealed class MediaEntityDeletionService(
             return expected.SetEquals(other.Plan.Targets.Select(target => (target.Root.Id, target.Path)));
         }
 
-        public PhysicalDeletionResult ToResult() => new(0, Failures, [], []);
+        public PhysicalDeletionResult ToResult() => new(0, Failures, [], [], []);
     }
 
     private sealed record PhysicalDeletionResult(
         int PathsDeleted,
         IReadOnlyList<PhysicalDeletionFailure> Failures,
         IReadOnlyList<FileLibraryRoot> TouchedRoots,
-        IReadOnlyList<(FileLibraryRoot Root, string Path)> DeletedPaths) {
-        public static PhysicalDeletionResult Success { get; } = new(0, [], [], []);
+        IReadOnlyList<(FileLibraryRoot Root, string Path)> DeletedPaths,
+        IReadOnlyCollection<Guid> EmptiedRootIds) {
+        public static PhysicalDeletionResult Success { get; } = new(0, [], [], [], []);
         public bool Succeeded => Failures.Count == 0;
     }
 
@@ -1002,6 +1005,14 @@ public sealed class MediaEntityDeletionService(
                 group => (IReadOnlyCollection<string>)group.Select(entry => entry.Path).Distinct().ToArray());
 
         try {
+            // This deletion emptied these roots while their storage was attached, so the scans may settle
+            // them instead of holding them back as disconnected.
+            if (scanSnapshots is not null) {
+                foreach (var rootId in physicalDeletion.EmptiedRootIds) {
+                    await scanSnapshots.ClearAsync(rootId, CancellationToken.None);
+                }
+            }
+
             // Everything destructive has already committed. Caller cancellation or a transient queue
             // failure cannot truthfully turn the completed deletion into a failed HTTP operation; the
             // regular scan schedule can reconcile later, while the user receives the real success state.
@@ -1130,6 +1141,7 @@ public sealed class MediaEntityDeletionService(
         var deleted = 0;
         var touchedRoots = new List<FileLibraryRoot>();
         var deletedPaths = new List<(FileLibraryRoot Root, string Path)>();
+        var emptiedRootIds = new HashSet<Guid>();
         var failures = new List<PhysicalDeletionFailure>();
         foreach (var target in plan.Targets) {
             try {
@@ -1142,6 +1154,11 @@ public sealed class MediaEntityDeletionService(
                 deleted++;
                 touchedRoots.Add(target.Root);
                 deletedPaths.Add((target.Root, target.Path));
+                // Only a path that was really there proves the storage was attached. One already gone,
+                // handled below, may have vanished with its mount.
+                if (LibraryRootContents.IsReachableAndEmpty(target.Root.Path)) {
+                    emptiedRootIds.Add(target.Root.Id);
+                }
             } catch (OperationCanceledException) {
                 throw;
             } catch (FileNotFoundException) {
@@ -1162,7 +1179,7 @@ public sealed class MediaEntityDeletionService(
             }
         }
 
-        return new PhysicalDeletionResult(deleted, failures, touchedRoots, deletedPaths);
+        return new PhysicalDeletionResult(deleted, failures, touchedRoots, deletedPaths, emptiedRootIds);
     }
 
     /// <summary>Drops paths contained in another listed path, so a folder delete isn't repeated for its children.</summary>

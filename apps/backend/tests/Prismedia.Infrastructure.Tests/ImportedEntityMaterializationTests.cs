@@ -1766,6 +1766,8 @@ public sealed partial class ImportedEntityMaterializationTests : IDisposable {
             string scanKind,
             ScanDelta delta,
             CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task ClearAsync(Guid rootId, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class SuccessfulAudioProbe : IMediaProbe {

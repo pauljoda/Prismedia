@@ -3125,6 +3125,27 @@ public sealed class ScanJobHandlerTests {
     }
 
     [Fact]
+    public async Task EmptyExternalRootStillReconcilesSoItsSourcesBecomeUnavailable() {
+        var folder = Directory.CreateTempSubdirectory("prismedia-external-root-");
+        try {
+            var root = new LibraryRootData(
+                Guid.NewGuid(), folder.FullName, "External",
+                Enabled: true, Recursive: true,
+                ScanVideos: true, ScanImages: false, ScanAudio: false, ScanBooks: false, IsNsfw: false,
+                IsReadOnly: true);
+            var snapshots = new FakeScanSnapshotStore();
+            snapshots.Seed(root.Id, JobType.ScanLibrary.ToCode(), [Path.Combine(folder.FullName, "a.mkv")]);
+            var handler = new RecordingScanHandler(new FakeScanPersistence([root]), snapshots);
+
+            await handler.HandleAsync(new JobContext(SingleRootScanJob(root), new NoopJobQueue()), CancellationToken.None);
+
+            Assert.Equal([root.Id], handler.ScannedRootIds);
+        } finally {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task VideoSnapshotRescansWhenOnlyAnAdjacentSubtitleIsAdded() {
         var root = new LibraryRootData(
             Guid.Parse("11111111-1111-1111-1111-111111111111"),
@@ -3553,6 +3574,11 @@ public sealed class ScanJobHandlerTests {
             foreach (var added in delta.Added) map[added.Path] = added;
             foreach (var changed in delta.Changed) map[changed.Path] = changed;
             foreach (var removed in delta.Removed) map.Remove(removed.Path);
+            return Task.CompletedTask;
+        }
+
+        public Task ClearAsync(Guid rootId, CancellationToken cancellationToken) {
+            foreach (var key in _store.Keys.Where(key => key.Root == rootId).ToArray()) _store.Remove(key);
             return Task.CompletedTask;
         }
     }

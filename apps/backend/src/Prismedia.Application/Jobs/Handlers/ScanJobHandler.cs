@@ -25,6 +25,12 @@ namespace Prismedia.Application.Jobs.Handlers;
 /// <see cref="SnapshotCategories"/>. Entity-producing categories remain listed by
 /// <see cref="ScanCategories"/>.
 /// </para>
+/// <para>
+/// A root that held files at the last scan but is now missing or completely empty fails without touching
+/// the catalog or its snapshot, because a dropped mount looks exactly like that. An explicit full rescan
+/// accepts the empty folder. Read-only external roots are exempt: their cleanup only marks sources
+/// unavailable and keeps every identity.
+/// </para>
 /// </summary>
 public abstract class ScanJobHandler(
     ILogger logger,
@@ -259,6 +265,19 @@ public abstract class ScanJobHandler(
                 return;
             }
 
+            if (delta.Removed.Count > 0
+                && !forceReconcile
+                && !root.IsReadOnly
+                && LibraryRootContents.IsMissingOrEmpty(root.Path)) {
+                mode = "root-missing-or-empty";
+                // The kept snapshot lets any later scan find these changes again, so the last attempt drops
+                // the watcher hints. Otherwise they would queue another failing scan every sweep.
+                if (changesOnly && context.Job.IsFinalAttempt) {
+                    await CompletePendingChangesAsync(root.Id, scanKind, pendingChanges, cancellationToken);
+                }
+                throw MissingOrEmptyRoot(previous.Count);
+            }
+
             mode = forceReconcile
                 ? "forced-full"
                 : previous.Count == 0
@@ -374,6 +393,16 @@ public abstract class ScanJobHandler(
         throw new InvalidOperationException(
             $"{outcome.FailedPaths.Count} file(s) could not be persisted and were skipped so the rest of the scan could finish: {sample}. They will be retried on the next scan.");
     }
+
+    /// <summary>
+    /// Explains a scan stopped because a populated library now holds nothing, which is what a disconnected
+    /// drive looks like. An explicit Scan of the library is the confirmed way to accept the removal. The
+    /// message omits the library's name because an all-roots job shows it to every client.
+    /// </summary>
+    private static InvalidOperationException MissingOrEmptyRoot(int previousCount) => new(
+        $"The library folder is missing or empty, but the last scan found {previousCount} {(previousCount == 1 ? "file" : "files")} in it. "
+        + "Nothing was removed from Prismedia. If its drive or network share is disconnected, reconnect it and the next scan continues as before. "
+        + "Only if you emptied the folder on purpose, choose Scan for this library in Settings → Libraries to remove its items.");
 
     /// <summary>
     /// Enumerates the current file signatures across every media category this scan covers, combined

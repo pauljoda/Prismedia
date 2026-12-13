@@ -28,6 +28,14 @@ public interface IScanSnapshotStore {
     /// <param name="delta">The delta to apply.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task ApplyAsync(Guid rootId, string scanKind, ScanDelta delta, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Forgets every scan kind's snapshot of a root after Prismedia itself deleted or moved out its last
+    /// file. The next scans then reconcile the empty root in full instead of treating it as lost storage.
+    /// </summary>
+    /// <param name="rootId">Library root identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task ClearAsync(Guid rootId, CancellationToken cancellationToken);
 }
 
 /// <summary>One durable, quieted set of filesystem paths awaiting a media-family reconciliation.</summary>

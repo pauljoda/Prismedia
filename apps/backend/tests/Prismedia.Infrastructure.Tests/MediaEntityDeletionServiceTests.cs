@@ -4,6 +4,7 @@ using Prismedia.Application.Acquisition;
 using Prismedia.Application.Entities;
 using Prismedia.Application.Files;
 using Prismedia.Application.Jobs;
+using Prismedia.Application.Jobs.Scanning;
 using Prismedia.Application.Requests;
 using Prismedia.Contracts.Acquisition;
 using Prismedia.Contracts.Files;
@@ -12,6 +13,7 @@ using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Acquisition;
 using Prismedia.Infrastructure.Entities;
 using Prismedia.Infrastructure.Files;
+using Prismedia.Infrastructure.Jobs;
 using Prismedia.Infrastructure.Persistence;
 using Prismedia.Infrastructure.Persistence.Entities;
 using Prismedia.Infrastructure.Queue;
@@ -2005,11 +2007,42 @@ public sealed class MediaEntityDeletionServiceTests {
         UpdatedAt = DateTimeOffset.UtcNow
     };
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeletingTheLastFileSettlesTheEmptyRootOnlyWhenTheFileWasStillThere(bool alreadyGone) {
+        await using var db = CreateContext();
+        var folder = Directory.CreateTempSubdirectory("prismedia-last-file-");
+        try {
+            var root = new FileLibraryRoot(Guid.NewGuid(), folder.FullName, "Movies", true, true, true, false, false, false);
+            var movieId = Guid.NewGuid();
+            var moviePath = Path.Combine(root.Path, "film.mkv");
+            db.Entities.Add(NewEntity(movieId, EntityKind.Movie.ToCode(), "Film"));
+            db.EntityFiles.Add(NewSourceFile(movieId, moviePath));
+            await db.SaveChangesAsync();
+            var snapshots = new EfScanSnapshotStore(db);
+            var scanKind = JobType.ScanLibrary.ToCode();
+            await snapshots.ApplyAsync(root.Id, scanKind,
+                new ScanDelta([new FileSignature(moviePath, 1, 1)], [], [], 0), CancellationToken.None);
+            var storage = new RecordingStorage();
+            if (alreadyGone) storage.NotFoundPaths.Add(moviePath);
+
+            var result = await CreateDeletionService(db, root, storage, snapshots: snapshots)
+                .DeleteAsync(movieId, deleteFiles: true, CancellationToken.None);
+
+            Assert.True(result.Deleted);
+            Assert.Equal(alreadyGone ? 1 : 0, (await snapshots.LoadAsync(root.Id, scanKind, CancellationToken.None)).Count);
+        } finally {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private static MediaEntityDeletionService CreateDeletionService(
         PrismediaDbContext db,
         FileLibraryRoot root,
         RecordingStorage storage,
-        ManagedGeneratedSourceRoot? generatedSources = null) =>
+        ManagedGeneratedSourceRoot? generatedSources = null,
+        EfScanSnapshotStore? snapshots = null) =>
         new(
             db,
             new FakeRoots(root),
@@ -2020,7 +2053,8 @@ public sealed class MediaEntityDeletionServiceTests {
             new Prismedia.Infrastructure.Media.Processing.AssetPathService(System.IO.Path.GetTempPath()),
             new EfEntityHierarchyReader(db),
             NullLogger<MediaEntityDeletionService>.Instance,
-            generatedSourceRoot: generatedSources);
+            generatedSourceRoot: generatedSources,
+            scanSnapshots: snapshots);
 
     private static PrismediaDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<PrismediaDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
