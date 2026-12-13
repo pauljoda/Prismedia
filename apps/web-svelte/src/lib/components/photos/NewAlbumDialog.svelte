@@ -9,6 +9,8 @@
 
   /** Names a new album, creates it, and opens it. */
   interface Props {
+    /** Makes the album and returns its id, in place of an empty album. */
+    create?: (title: string) => Promise<string>;
     open: boolean;
     onClose: () => void;
     /** Makes a smart album that follows these rules. */
@@ -16,7 +18,7 @@
     suggestedTitle?: string;
   }
 
-  let { open, onClose, rules, suggestedTitle = "" }: Props = $props();
+  let { create: make, open, onClose, rules, suggestedTitle = "" }: Props = $props();
 
   let title = $state("");
   let saving = $state(false);
@@ -36,11 +38,13 @@
     saving = true;
     error = null;
     try {
-      const { id } = await createCollection({
-        title: title.trim(),
-        mode: rules ? COLLECTION_MODE.dynamic : COLLECTION_MODE.manual,
-        ruleTreeJson: rules ? JSON.stringify(rules) : null,
-      });
+      const id = make
+        ? await make(title.trim())
+        : (await createCollection({
+          title: title.trim(),
+          mode: rules ? COLLECTION_MODE.dynamic : COLLECTION_MODE.manual,
+          ruleTreeJson: rules ? JSON.stringify(rules) : null,
+        })).id;
       clearEntityIndexPageCache();
       onClose();
       await goto(`/photos/albums/${id}`);

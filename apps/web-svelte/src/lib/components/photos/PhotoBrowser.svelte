@@ -6,13 +6,12 @@
   import type { EntityCard } from "$lib/api/entities";
   import { updateEntityFlags } from "$lib/api/entity-mutations";
   import type { PhotoDay, PhotoFilters } from "$lib/api/photos";
-  import EntityLightbox from "$lib/components/EntityLightbox.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import DeleteMediaDialog from "$lib/components/entities/DeleteMediaDialog.svelte";
   import { clearEntityIndexPageCache } from "$lib/components/entities/entity-index-page.svelte";
   import { entityAccentForKind } from "$lib/entities/entity-accent";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
-  import { entityCardToThumbnailCard, type EntityGridBulkAction } from "$lib/entities/entity-grid";
+  import type { EntityGridBulkAction } from "$lib/entities/entity-grid";
   import { elementSize } from "$lib/hooks/element-size.svelte";
   import type { PhotoControls } from "$lib/photos/photo-controls.svelte";
   import { firstWeekday, photoAnniversaries } from "$lib/photos/photo-dates";
@@ -33,7 +32,7 @@
   import { PHOTO_VIEW, photoRowHeight, type PhotoView } from "$lib/photos/photo-prefs";
   import { PhotoScroll } from "$lib/photos/photo-scroll.svelte";
   import { PhotoSelection } from "$lib/photos/photo-selection.svelte";
-  import { PHOTO_PAGE_SIZE, PhotoTimelineStore } from "$lib/photos/photo-timeline.svelte";
+  import { PhotoTimelineStore } from "$lib/photos/photo-timeline.svelte";
   import { usePageSnapshots } from "$lib/stores/page-snapshots.svelte";
   import PhotoAnniversaries from "./PhotoAnniversaries.svelte";
   import PhotoDays from "./PhotoDays.svelte";
@@ -42,6 +41,7 @@
   import PhotoScrubber from "./PhotoScrubber.svelte";
   import PhotoTagsDialog from "./PhotoTagsDialog.svelte";
   import PhotoToolbar from "./PhotoToolbar.svelte";
+  import PhotoViewer from "./PhotoViewer.svelte";
 
   /**
    * Photos by day or month, with search, filters, selection, and the full-screen viewer. Pages add what is
@@ -68,6 +68,8 @@
     overview?: Snippet;
     /** Shown when there are no photos and no filter hides any. */
     empty?: Snippet;
+    /** Starts with every photo selected. */
+    startSelected?: boolean;
     /** Called after an action that can change which photos belong here, such as editing tags or deleting. */
     onPhotosChanged?: () => void;
   }
@@ -84,6 +86,7 @@
     lead,
     overview,
     empty,
+    startSelected = false,
     onPhotosChanged,
   }: Props = $props();
 
@@ -112,8 +115,7 @@
   let headerHeight = $state(0);
   let toolbarHeight = $state(0);
   let leadHeight = $state(0);
-  let viewerIndex = $state<number | null>(null);
-  const viewed = new Set<number>();
+  let viewer: PhotoViewer;
 
   const selection = new PhotoSelection();
   const toolbarSticky = $derived(!compact.current || selection.active || actionError !== null);
@@ -244,35 +246,6 @@
 
   // ---- Viewer ----
 
-  const viewer = $derived(viewerIndex === null ? null : store.loadedAround(viewerIndex));
-  const viewerCards = $derived(viewer?.photos.map((photo) => entityCardToThumbnailCard(photo)) ?? []);
-
-  $effect(() => {
-    if (viewerIndex === null) return;
-    const index = viewerIndex;
-    untrack(() => void store.ensurePhotos(index - PHOTO_PAGE_SIZE, index + PHOTO_PAGE_SIZE + 1));
-  });
-
-  function openPhoto(index: number) {
-    viewed.clear();
-    store.hold();
-    viewerIndex = index;
-  }
-
-  function trackViewer(offset: number) {
-    if (!viewer) return;
-    viewerIndex = viewer.start + offset;
-    viewed.add(viewerIndex);
-  }
-
-  function closeViewer() {
-    const index = viewerIndex;
-    viewerIndex = null;
-    if (index !== null) revealPhoto(index);
-    if (store.release()) void store.load();
-    else void store.refreshPhotos(viewed);
-  }
-
   function revealPhoto(index: number) {
     const section = days?.sections.find(({ day }) => day.start + day.shapes.length > index);
     const row = section?.rows.find((candidate) => candidate.end > index);
@@ -305,6 +278,21 @@
   async function selectDay(day: PhotoDay, selected: boolean) {
     try {
       selection.set(await store.readDay(day), day.date, selected);
+    } catch (error) {
+      actionError = messageOf(error);
+    }
+  }
+
+  let selectsAll = untrack(() => startSelected);
+  $effect(() => {
+    if (!selectsAll || store.loadState !== "ready") return;
+    selectsAll = false;
+    untrack(() => void selectAll());
+  });
+
+  async function selectAll() {
+    try {
+      for (const { date, photos } of await store.readDays()) selection.set(photos, date, true);
     } catch (error) {
       actionError = messageOf(error);
     }
@@ -417,7 +405,7 @@
                     compact={compact.current}
                     {gap}
                     layout={days}
-                    onOpen={openPhoto}
+                    onOpen={(index) => viewer.open(index)}
                     onSelectDay={selectDay}
                     {range}
                     {selection}
@@ -452,22 +440,7 @@
   </div>
 </section>
 
-{#if viewer && viewerIndex !== null}
-  <EntityLightbox
-    cards={viewerCards}
-    initialIndex={viewerIndex - viewer.start}
-    counterStart={viewer.start}
-    counterTotal={store.total}
-    loop={false}
-    onClose={closeViewer}
-    onIndexChange={trackViewer}
-    onRatingChange={(id, rating) => {
-      store.updatePhoto(id, { rating });
-      clearEntityIndexPageCache();
-    }}
-    sharedKey="photos"
-  />
-{/if}
+<PhotoViewer {store} onClosed={revealPhoto} bind:this={viewer} />
 
 <DeleteMediaDialog
   open={deleteOpen}

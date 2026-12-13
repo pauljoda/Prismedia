@@ -12,12 +12,13 @@
     width: number;
     height: number;
     onOpen: () => void;
-    onSelectedChange: (selected: boolean) => void;
-    selected: boolean;
-    selectMode: boolean;
+    /** Picks the photo. Left out where photos are only looked at. */
+    onSelectedChange?: (selected: boolean) => void;
+    selected?: boolean;
+    selectMode?: boolean;
   }
 
-  let { photo, width, height, onOpen, onSelectedChange, selected, selectMode }: Props = $props();
+  let { photo, width, height, onOpen, onSelectedChange, selected = false, selectMode = false }: Props = $props();
 
   const card = $derived({ ...entityCardToThumbnailCard(photo), aspectRatio: { width, height } });
   const duration = $derived(formatDuration(Number(photo.durationSeconds ?? 0)));
@@ -29,10 +30,10 @@
 
   function startHold(event: PointerEvent) {
     held = false;
-    if (event.pointerType !== "touch" || selectMode) return;
+    if (event.pointerType !== "touch" || selectMode || !onSelectedChange) return;
     holdTimer = window.setTimeout(() => {
       held = true;
-      onSelectedChange(true);
+      onSelectedChange?.(true);
     }, HOLD_MS);
   }
 
@@ -69,7 +70,7 @@
     mediaOnly
     onActivate={selectMode ? undefined : onOpen}
     {onSelectedChange}
-    selectable
+    selectable={onSelectedChange !== undefined}
     {selectMode}
     {selected}
   />

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { ArrowDown, Check, Heart, ImageOff, Trash2, Undo2 } from "@lucide/svelte";
-  import { Alert, Button, Progress, buttonVariants } from "@prismedia/ui-svelte";
+  import { Alert, Button, Progress, buttonVariants, cn } from "@prismedia/ui-svelte";
   import { fetchEntity, type EntityCard, type EntityCardFull } from "$lib/api/entities";
   import { updateEntityFlags, updateEntityRating } from "$lib/api/entity-mutations";
   import { organizeNewPhotos } from "$lib/api/photo-review";
@@ -333,7 +333,7 @@
     <StatePlaceholder icon={Check} title={[`${kept.toLocaleString()} kept`, `${trashed.toLocaleString()} in trash`].join(", ")}>
       <div class="finished">
         <Button variant="outline" size="sm" onclick={restart}>Start again</Button>
-        {#if trashed > 0}<a class={buttonVariants({ variant: "outline", size: "sm" })} href={`/photos/review?list=${TRASH_VIEW}`}>Open trash</a>{/if}
+        {#if trashed > 0}<a class={cn(buttonVariants({ variant: "outline", size: "sm" }))} href={`/photos/review?list=${TRASH_VIEW}`}>Open trash</a>{/if}
       </div>
     </StatePlaceholder>
   {:else if !error}

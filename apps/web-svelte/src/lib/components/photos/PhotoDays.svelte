@@ -13,10 +13,11 @@
     gap: number;
     layout: PhotoDaysLayout;
     onOpen: (index: number) => void;
-    onSelectDay: (day: PhotoDay, selected: boolean) => void;
+    onSelectDay?: (day: PhotoDay, selected: boolean) => void;
     /** Rendered range, as offsets into the layout. */
     range: { from: number; to: number };
-    selection: PhotoSelection;
+    /** Left out where photos are only looked at. */
+    selection?: PhotoSelection;
     store: PhotoTimelineStore;
     width: number;
   }
@@ -28,16 +29,16 @@
 
 {#each sections as section (section.day.date)}
   {@const { day } = section}
-  {@const picked = selection.countOn(day.date)}
+  {@const picked = selection?.countOn(day.date) ?? 0}
   <section class="photo-day" class:is-compact={compact} style:top={`${section.top}px`} style:height={`${section.height}px`}>
     <div class="photo-day-head">
-      {#if selection.active}
+      {#if selection?.active}
         <Checkbox
           size="md"
           checked={picked === day.shapes.length}
           indeterminate={picked > 0 && picked < day.shapes.length}
           aria-label={`Select ${formatPhotoDay(day.date)}`}
-          onchange={(checked) => onSelectDay(day, checked)}
+          onchange={(checked) => onSelectDay?.(day, checked)}
         />
       {/if}
       <h2>{formatPhotoDay(day.date, { short: compact })}</h2>
@@ -61,9 +62,9 @@
               width={box.width}
               height={row.height}
               onOpen={() => onOpen(row.start + offset)}
-              onSelectedChange={(selected) => selection.set([photo], day.date, selected)}
-              selected={selection.has(photo.id)}
-              selectMode={selection.active}
+              onSelectedChange={selection && ((selected) => selection.set([photo], day.date, selected))}
+              selected={selection?.has(photo.id)}
+              selectMode={selection?.active}
             />
           {/if}
         </div>

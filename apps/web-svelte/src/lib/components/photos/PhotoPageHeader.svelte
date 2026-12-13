@@ -18,6 +18,7 @@
   const REVIEW = "/photos/review";
   const VIEWS = [
     { href: "/photos", label: "Timeline" },
+    { href: "/photos/map", label: "Map" },
     { href: "/photos/tags", label: "Tags" },
     { href: "/photos/albums", label: "Albums" },
     { href: REVIEW, label: "Review" },

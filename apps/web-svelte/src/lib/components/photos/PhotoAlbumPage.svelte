@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { Images, Pencil, Trash2 } from "@lucide/svelte";
-  import { Alert, Badge, Button, buttonVariants } from "@prismedia/ui-svelte";
+  import { Alert, Badge, Button, buttonVariants, cn } from "@prismedia/ui-svelte";
   import { deleteCollection, refreshCollection, removeCollectionEntities } from "$lib/api/collections";
   import { PHOTO_ALBUM_KIND } from "$lib/api/generated/codes";
   import { fetchPhotoAlbum, type PhotoAlbum } from "$lib/api/photos";
@@ -119,7 +119,7 @@
 {#snippet empty()}
   <StatePlaceholder icon={Images} title={smart ? "No matching photos" : "No photos in this album"}>
     {#if album && !smart}
-      <a href="/photos" class={buttonVariants({ variant: "outline", size: "sm" })}>Choose photos in Timeline</a>
+      <a href="/photos" class={cn(buttonVariants({ variant: "outline", size: "sm" }))}>Choose photos in Timeline</a>
     {/if}
   </StatePlaceholder>
 {/snippet}

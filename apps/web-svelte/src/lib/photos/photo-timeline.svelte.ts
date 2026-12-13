@@ -108,15 +108,15 @@ export class PhotoTimelineStore {
   }
 
   /** Reads every photo of a day, without keeping the ones that are not on screen. */
-  async readDay(day: PhotoDay): Promise<EntityCard[]> {
-    const filters = this.filters();
-    const photos: EntityCard[] = [];
-    const end = day.start + day.shapes.length;
-    for (let offset = day.start; offset < end; offset += PHOTO_PAGE_SIZE) {
-      const { items } = await fetchPhotos(filters, offset, Math.min(PHOTO_PAGE_SIZE, end - offset));
-      photos.push(...items);
-    }
-    return photos;
+  readDay(day: PhotoDay): Promise<EntityCard[]> {
+    return this.readPhotos(day.start, day.start + day.shapes.length);
+  }
+
+  /** Reads every photo of the timeline by day, without keeping the ones that are not on screen. */
+  async readDays(): Promise<{ date: string | null; photos: EntityCard[] }[]> {
+    const { days } = this;
+    const photos = await this.readPhotos(0, this.total);
+    return days.map(({ date, start, shapes }) => ({ date, photos: photos.slice(start, start + shapes.length) }));
   }
 
   /** Loads the photos at positions from `start` up to `end` that are not here yet. */
@@ -162,6 +162,16 @@ export class PhotoTimelineStore {
     const apply = (photo: EntityCard) => (photo.id === id ? { ...photo, ...change } : photo);
     this.pages = new Map([...this.pages].map(([page, photos]) => [page, photos.map(apply)]));
     this.covers = new Map([...this.covers].map(([date, photo]) => [date, apply(photo)]));
+  }
+
+  private async readPhotos(start: number, end: number): Promise<EntityCard[]> {
+    const filters = this.filters();
+    const photos: EntityCard[] = [];
+    for (let offset = start; offset < end; offset += PHOTO_PAGE_SIZE) {
+      const { items } = await fetchPhotos(filters, offset, Math.min(PHOTO_PAGE_SIZE, end - offset));
+      photos.push(...items);
+    }
+    return photos;
   }
 
   private loadPage(page: number): Promise<void> {
