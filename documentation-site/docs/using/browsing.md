@@ -43,9 +43,15 @@ Browse images and galleries as **Grid**, **List**, or **Feed** (a full-width col
 - **On this day** shows photos taken on today's date in earlier years.
 - The **month track** on the right jumps to any month: click or drag it, or focus it and use the arrow, Page Up, Page Down, Home, and End keys. On phones, drag the handle at the right edge.
 - **Search**, the **library** menu, and **Filters** narrow the timeline.
-- **Select** picks photos or whole days to favorite, add to a collection, mark NSFW, or delete. On a phone, hold a photo to start selecting.
+- **Select** picks photos or whole days to tag, favorite, add to a collection, mark NSFW, or delete. On a phone, hold a photo to start selecting.
 
 Clicking a photo opens the universal lightbox, where next and previous continue through the whole timeline.
+
+### Tags
+
+The **Tags** view shows a row of recent photos for each tag. Choose a tag, or several, to see the photos that have all of them by day or month. **Often with** suggests further tags that those photos share, and **Untagged** lists photos without any tag.
+
+To tag photos together, select them and choose **Edit tags** from the actions menu. Tags that only some of the selected photos have are listed separately and stay as they are unless you add them to all or remove them.
 
 ## Comics, eBooks, and audiobooks
 

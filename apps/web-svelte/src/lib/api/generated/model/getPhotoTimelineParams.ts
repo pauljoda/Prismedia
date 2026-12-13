@@ -21,4 +21,6 @@ ratingMax?: number | string;
 unrated?: boolean;
 nsfw?: boolean;
 libraryRootId?: string;
+tagIds?: string;
+untagged?: boolean;
 };

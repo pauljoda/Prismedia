@@ -13,25 +13,24 @@
   import ThumbnailSizeControl from "$lib/components/entities/ThumbnailSizeControl.svelte";
   import ToolbarPanel from "$lib/components/entities/ToolbarPanel.svelte";
   import ToolbarShell from "$lib/components/entities/ToolbarShell.svelte";
-  import { PHOTO_DENSITY, PHOTO_VIEW, type PhotoPrefs, type PhotoView } from "$lib/photos/photo-prefs";
+  import type { PhotoControls } from "$lib/photos/photo-controls.svelte";
+  import { PHOTO_DENSITY, PHOTO_VIEW, type PhotoView } from "$lib/photos/photo-prefs";
   import type { PhotoSelection } from "$lib/photos/photo-selection.svelte";
 
   /** Search, view, filter, and selection controls of the Photos page. */
   interface Props {
     bulkActions: EntityGridBulkAction[];
     compact: boolean;
+    controls: PhotoControls;
     /** Set when something on the page failed and can be tried again. */
     errorMessage: string | null;
     height: number;
-    libraries: { id: string; label: string }[];
-    onClearFilters: () => void;
     onRetry: () => void;
     onToggleNsfw: (nsfw: boolean) => void;
     onViewChange: (view: PhotoView) => void;
-    /** Choices that are written back as they change. */
-    prefs: PhotoPrefs;
-    query: string;
     selection: PhotoSelection;
+    /** Whether photos are on screen, so that their view, size, and selection can be changed. */
+    showsPhotos: boolean;
     showSize: boolean;
     sticky: boolean;
   }
@@ -39,16 +38,14 @@
   let {
     bulkActions,
     compact,
+    controls,
     errorMessage,
     height = $bindable(),
-    libraries,
-    onClearFilters,
     onRetry,
     onToggleNsfw,
     onViewChange,
-    prefs = $bindable(),
-    query = $bindable(),
     selection,
+    showsPhotos,
     showSize,
     sticky,
   }: Props = $props();
@@ -62,6 +59,8 @@
 
   let drawerOpen = $state(false);
 
+  const prefs = $derived(controls.prefs);
+
   const activeFilters = $derived(
     prefs.filterIds
       .map((id) => entityGridFilterFromId(id, []))
@@ -69,14 +68,14 @@
   );
   const libraryOptions = $derived([
     { value: ALL_LIBRARIES, label: "All libraries" },
-    ...libraries.map(({ id, label }) => ({ value: id, label })),
+    ...controls.visibleLibraries.map(({ id, label }) => ({ value: id, label })),
   ]);
   const collectionItems = $derived(
     selection.ids.map((entityId) => ({ entityType: ENTITY_KIND.image, entityId })),
   );
 
   function setFilterIds(filterIds: string[]) {
-    prefs.filterIds = filterIds;
+    controls.prefs.filterIds = filterIds;
   }
 
   function changeView(next: string) {
@@ -89,51 +88,44 @@
   {#if !compact || !selection.active}
     <ToolbarPanel>
       <div class="toolbar-row">
-        <SearchInput bind:value={query} ariaLabel="Search photos" placeholder="Search photos…" class="min-w-0 flex-1" onClear={() => (query = "")} />
-        {#if libraries.length > 1}
+        <SearchInput bind:value={controls.query} ariaLabel="Search photos" placeholder="Search photos…" class="min-w-0 flex-1" onClear={() => (controls.query = "")} />
+        {#if controls.visibleLibraries.length > 1}
           <Select
             class="w-auto max-[519px]:max-w-32"
             ariaLabel="Library"
             options={libraryOptions}
             value={prefs.libraryRootId ?? ALL_LIBRARIES}
-            onchange={(value) => (prefs.libraryRootId = value === ALL_LIBRARIES ? null : value)}
+            onchange={(value) => (controls.prefs.libraryRootId = value === ALL_LIBRARIES ? null : value)}
           />
         {/if}
+        {#if !showsPhotos}{@render filtersButton()}{/if}
       </div>
-      <div class="toolbar-row">
-        <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="View" bind:value={() => prefs.view, changeView}>
-          <ToggleGroup.Item value={PHOTO_VIEW.days}>Days</ToggleGroup.Item>
-          <ToggleGroup.Item value={PHOTO_VIEW.months}>Months</ToggleGroup.Item>
-        </ToggleGroup.Root>
-        {#if showSize}
-          <ThumbnailSizeControl
-            label="Photo size"
-            min={PHOTO_DENSITY.min}
-            max={PHOTO_DENSITY.max}
-            value={prefs.density}
-            onChange={(density) => (prefs.density = density)}
-          />
-        {/if}
-        <div class="toolbar-trailing">
-          {#if prefs.view === PHOTO_VIEW.days && !selection.active}
-            <Button variant="ghost" size="sm" aria-label="Select" title="Select photos" onclick={() => (selection.active = true)}>
-              <ListChecks class="size-3.5" />
-              <span class="hidden min-[520px]:inline">Select</span>
-            </Button>
+      {#if showsPhotos}
+        <div class="toolbar-row">
+          <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="View" bind:value={() => prefs.view, changeView}>
+            <ToggleGroup.Item value={PHOTO_VIEW.days}>Days</ToggleGroup.Item>
+            <ToggleGroup.Item value={PHOTO_VIEW.months}>Months</ToggleGroup.Item>
+          </ToggleGroup.Root>
+          {#if showSize}
+            <ThumbnailSizeControl
+              label="Photo size"
+              min={PHOTO_DENSITY.min}
+              max={PHOTO_DENSITY.max}
+              value={prefs.density}
+              onChange={(density) => (controls.prefs.density = density)}
+            />
           {/if}
-          <Button
-            variant={drawerOpen ? "secondary" : "ghost"}
-            size="sm"
-            aria-label="Filters"
-            aria-expanded={drawerOpen}
-            onclick={() => (drawerOpen = !drawerOpen)}
-          >
-            <SlidersHorizontal class="size-3.5" />
-            <span class="hidden min-[520px]:inline">Filters</span>
-            {#if activeFilters.length > 0}<Badge class="h-4 px-1 text-[10px]">{activeFilters.length}</Badge>{/if}
-          </Button>
+          <div class="toolbar-trailing">
+            {#if prefs.view === PHOTO_VIEW.days && !selection.active}
+              <Button variant="ghost" size="sm" aria-label="Select" title="Select photos" onclick={() => (selection.active = true)}>
+                <ListChecks class="size-3.5" />
+                <span class="hidden min-[520px]:inline">Select</span>
+              </Button>
+            {/if}
+            {@render filtersButton()}
+          </div>
         </div>
-      </div>
+      {/if}
     </ToolbarPanel>
   {/if}
 
@@ -143,7 +135,7 @@
       {activeFilters}
       canClearFilters
       onActiveFilterIdsChange={setFilterIds}
-      {onClearFilters}
+      onClearFilters={() => controls.clear()}
     />
   {/if}
 
@@ -180,6 +172,20 @@
     />
   {/if}
 </ToolbarShell>
+
+{#snippet filtersButton()}
+  <Button
+    variant={drawerOpen ? "secondary" : "ghost"}
+    size="sm"
+    aria-label="Filters"
+    aria-expanded={drawerOpen}
+    onclick={() => (drawerOpen = !drawerOpen)}
+  >
+    <SlidersHorizontal class="size-3.5" />
+    <span class="hidden min-[520px]:inline">Filters</span>
+    {#if activeFilters.length > 0}<Badge class="h-4 px-1 text-[10px]">{activeFilters.length}</Badge>{/if}
+  </Button>
+{/snippet}
 
 <style>
   .toolbar-row {

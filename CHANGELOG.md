@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - A Photos page shows every image by the day it was taken, newest first, with a Days view, a Months calendar, photos taken on this day in earlier years, and a month track that jumps anywhere in the timeline. Search, libraries, and filters narrow it, whole days can be selected at once, and the viewer moves through the entire timeline. Photos without any date are listed at the end.
 
+- Photos can be browsed by tag. The Tags view on the Photos page shows recent photos for each tag, narrows to photos that have every chosen tag, suggests tags that often go together, and lists untagged photos. Edit tags changes the tags of all selected photos at once and keeps their other tags.
+
 - Photos show when and where they were taken, with the camera, lens, and exposure, in a Photo section of their details, and Images can be sorted by Date taken. Times read as they did where the photo was taken. A photo without a capture date uses its file's date, labeled File date. Existing photos are read in the background after upgrading, and a photo is read again when its file changes. This follows the existing setting for reading technical metadata, and never changes the files.
 
 - Movie and series folders, and movie file names, tagged with a provider ID in Radarr, Sonarr, Plex, Jellyfin, or Emby style, such as `{tmdb-603}`, `[tmdbid-603]`, or `{tvdb-81189}`, identify by that exact ID instead of a title search, in Auto Identify and in Identify. TMDB reads `tmdb` tags; TheTVDB and IMDb tags go to plugins that support them. IDs already saved on an item take precedence, and contradictory tags are ignored.

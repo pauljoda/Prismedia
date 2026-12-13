@@ -1,8 +1,17 @@
-import { getPhotoTimeline, listPhotoDayCovers, listPhotos } from "$lib/api/generated/prismedia";
+import {
+  getPhotoTimeline,
+  listPhotoDayCovers,
+  listPhotos,
+  listPhotoTags,
+  listSelectedPhotoTags,
+  updatePhotoTags as updatePhotoTagsRequest,
+} from "$lib/api/generated/prismedia";
 import type {
   GetPhotoTimelineParams,
   PhotoDayCoversResponse,
   PhotoPageResponse,
+  PhotoTagsResponse,
+  PhotoTagsUpdateResponse,
   PhotoTimelineResponse,
 } from "$lib/api/generated/model";
 import type { EntityCard } from "$lib/api/entities";
@@ -67,4 +76,55 @@ export async function fetchPhotoDayCovers(
     "Failed to load photos",
   );
   return new Map(response.covers.map((cover) => [cover.date, cover.photo]));
+}
+
+/** A tag and how many of the photos that were asked about have it. */
+export interface PhotoTag {
+  id: string;
+  name: string;
+  count: number;
+}
+
+/** The tags of a set of photos, the most used first. */
+export interface PhotoTags {
+  tags: PhotoTag[];
+  untagged: number;
+  total: number;
+}
+
+/** Most photos the server retags in one request. */
+const TAG_UPDATE_SIZE = 200;
+
+/** Counts the tags of every matching photo. */
+export async function fetchPhotoTags(filters: PhotoFilters, options?: RequestOptions): Promise<PhotoTags> {
+  return toPhotoTags(await listPhotoTags(filters, requestInit(options)));
+}
+
+/** Counts the tags of individual photos. */
+export async function fetchSelectedPhotoTags(
+  photoIds: string[],
+  hideNsfw?: boolean,
+  options?: RequestOptions,
+): Promise<PhotoTags> {
+  return toPhotoTags(await listSelectedPhotoTags({ photoIds }, { hideNsfw }, requestInit(options)));
+}
+
+/** Adds tags to photos and removes tags from them, by name. Other tags on the photos stay. */
+export async function updatePhotoTags(photoIds: string[], add: string[], remove: string[]): Promise<void> {
+  for (let start = 0; start < photoIds.length; start += TAG_UPDATE_SIZE) {
+    const batch = photoIds.slice(start, start + TAG_UPDATE_SIZE);
+    unwrapGenerated<PhotoTagsUpdateResponse>(
+      await updatePhotoTagsRequest({ photoIds: batch, add, remove }),
+      "Failed to update tags",
+    );
+  }
+}
+
+function toPhotoTags(response: { data: unknown; status: number }): PhotoTags {
+  const { tags, untaggedCount, totalCount } = unwrapGenerated<PhotoTagsResponse>(response, "Failed to load tags");
+  return {
+    tags: tags.map((tag) => ({ ...tag, count: Number(tag.count) })),
+    untagged: Number(untaggedCount),
+    total: Number(totalCount),
+  };
 }

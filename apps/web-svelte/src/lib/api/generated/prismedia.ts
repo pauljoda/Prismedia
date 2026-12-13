@@ -211,9 +211,11 @@ import type {
   ListPhotoBackupFoldersParams,
   ListPhotoBackupLibrariesParams,
   ListPhotoDayCoversParams,
+  ListPhotoTagsParams,
   ListPhotosParams,
   ListReleaseCalendarParams,
   ListRequestActivityParams,
+  ListSelectedPhotoTagsParams,
   ListStudiosParams,
   ListTagsParams,
   ListVideoSeriesParams,
@@ -266,6 +268,10 @@ import type {
   PhotoBackupMatchResponse,
   PhotoDayCoversResponse,
   PhotoPageResponse,
+  PhotoTagsResponse,
+  PhotoTagsSelectionRequest,
+  PhotoTagsUpdateRequest,
+  PhotoTagsUpdateResponse,
   PhotoTimelineResponse,
   PluginAuthUpdateRequest,
   PluginProvider,
@@ -4573,6 +4579,138 @@ export const listPhotoDayCovers = async (params: ListPhotoDayCoversParams, optio
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type listPhotoTagsResponse200 = {
+  data: PhotoTagsResponse
+  status: 200
+}
+
+export type listPhotoTagsResponseSuccess = (listPhotoTagsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listPhotoTagsResponse = (listPhotoTagsResponseSuccess)
+
+export const getListPhotoTagsUrl = (params?: ListPhotoTagsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/tags?${stringifiedParams}` : `/api/photos/tags`
+}
+
+/**
+ * @summary Lists the tags of the matching photos, with the number of photos for each.
+ */
+export const listPhotoTags = async (params?: ListPhotoTagsParams, options?: RequestInit): Promise<listPhotoTagsResponse> => {
+
+  return orvalFetch<listPhotoTagsResponse>(getListPhotoTagsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updatePhotoTagsResponse200 = {
+  data: PhotoTagsUpdateResponse
+  status: 200
+}
+
+export type updatePhotoTagsResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type updatePhotoTagsResponseSuccess = (updatePhotoTagsResponse200) & {
+  headers: Headers;
+};
+export type updatePhotoTagsResponseError = (updatePhotoTagsResponse400) & {
+  headers: Headers;
+};
+
+export type updatePhotoTagsResponse = (updatePhotoTagsResponseSuccess | updatePhotoTagsResponseError)
+
+export const getUpdatePhotoTagsUrl = () => {
+
+
+
+
+  return `/api/photos/tags`
+}
+
+/**
+ * @summary Adds tags to, and removes them from, several photos at once.
+ */
+export const updatePhotoTags = async (photoTagsUpdateRequest: PhotoTagsUpdateRequest, options?: RequestInit): Promise<updatePhotoTagsResponse> => {
+
+  return orvalFetch<updatePhotoTagsResponse>(getUpdatePhotoTagsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoTagsUpdateRequest,)
+  }
+);}
+
+
+
+export type listSelectedPhotoTagsResponse200 = {
+  data: PhotoTagsResponse
+  status: 200
+}
+
+export type listSelectedPhotoTagsResponseSuccess = (listSelectedPhotoTagsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listSelectedPhotoTagsResponse = (listSelectedPhotoTagsResponseSuccess)
+
+export const getListSelectedPhotoTagsUrl = (params?: ListSelectedPhotoTagsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/tags/selection?${stringifiedParams}` : `/api/photos/tags/selection`
+}
+
+/**
+ * @summary Lists the tags of individual photos, with the number of those photos for each.
+ */
+export const listSelectedPhotoTags = async (photoTagsSelectionRequest: PhotoTagsSelectionRequest,
+    params?: ListSelectedPhotoTagsParams, options?: RequestInit): Promise<listSelectedPhotoTagsResponse> => {
+
+  return orvalFetch<listSelectedPhotoTagsResponse>(getListSelectedPhotoTagsUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoTagsSelectionRequest,)
   }
 );}
 

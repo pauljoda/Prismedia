@@ -21,6 +21,8 @@ ratingMax?: number | string;
 unrated?: boolean;
 nsfw?: boolean;
 libraryRootId?: string;
+tagIds?: string;
+untagged?: boolean;
 /**
  * @pattern ^-?(?:0|[1-9]\d*)$
  */
