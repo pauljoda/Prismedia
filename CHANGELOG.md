@@ -101,6 +101,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- The home page now includes a Comics shelf. Adding a library explains which ebooks, audiobooks and comics the Books & comics option scans.
+
 - New images added to an existing gallery appear without rescanning every image in the library.
 
 - Connected-manager requests for movies, series, Books, and comic issues go through one review-and-commit flow: every request names its work once, asks for the scopes it needs (each Book format keeps its own mapped library and outcome), and the older per-kind manager request routes are gone.

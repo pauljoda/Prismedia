@@ -256,8 +256,8 @@
               onChange={(v) => (newRootScanAudio = v)}
             />
             <ToggleCard
-              label="Books"
-              description="Scan ZIP/CBZ comic archives"
+              label="Books & comics"
+              description="Scan ebooks, audiobooks, comic archives and loose comic pages"
               checked={newRootScanBooks}
               onChange={(v) => (newRootScanBooks = v)}
             />
