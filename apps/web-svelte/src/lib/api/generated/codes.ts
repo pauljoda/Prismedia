@@ -1263,6 +1263,7 @@ export const JOB_TYPE = {
   probeAudio: "probe-audio",
   probeImage: "probe-image",
   photoMetadataSweep: "photo-metadata-sweep",
+  photoAnalysisSweep: "photo-analysis-sweep",
   fingerprintVideo: "fingerprint-video",
   fingerprintImage: "fingerprint-image",
   fingerprintAudio: "fingerprint-audio",
@@ -1537,9 +1538,23 @@ export type PhotoAlbumKindCode = (typeof PHOTO_ALBUM_KIND)[keyof typeof PHOTO_AL
 export const PHOTO_DATE_SOURCE = {
   embedded: "embedded",
   fileModified: "file-modified",
+  manual: "manual",
 } as const;
 
 export type PhotoDateSourceCode = (typeof PHOTO_DATE_SOURCE)[keyof typeof PHOTO_DATE_SOURCE];
+
+// source: enum PhotoReviewList
+export const PHOTO_REVIEW_LIST = {
+  new: "new",
+  untagged: "untagged",
+  noDate: "no-date",
+  similar: "similar",
+  duplicates: "duplicates",
+  screenshots: "screenshots",
+  blurry: "blurry",
+} as const;
+
+export type PhotoReviewListCode = (typeof PHOTO_REVIEW_LIST)[keyof typeof PHOTO_REVIEW_LIST];
 
 // source: enum PlaybackMode
 export const PLAYBACK_MODE = {

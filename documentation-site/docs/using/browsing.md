@@ -63,6 +63,17 @@ Albums are [collections](./collections.md) that hold photos, so they appear in b
 
 Deleting an album keeps its photos.
 
+### Review
+
+**Review** helps administrators sort photos and free up space. The number beside it counts the photos nobody has sorted yet.
+
+- **New photos**, **Untagged**, **No date**, **Screenshots**, and **Blurry** show one photo at a time. Press `Enter` to keep it, `X` to move it to the trash, `↓` to skip it, `F` to mark it as a favorite, and `Z` to undo. `1` to `9` turn your most used tags on and off, and `0` adds the tags of the last photo you tagged.
+- **No date** asks for the day a photo was taken. Prismedia stores the date and leaves the file as it is.
+- **Similar** groups shots of one scene taken moments apart, and **Duplicates** groups copies of the same photo, including smaller ones from messaging apps. The suggested photo comes first in each group. Choose which photos to keep, or use **Keep best**.
+- **Trash** holds the photos you marked. They stay in the library and on disk until you choose **Delete files**, which deletes them permanently. The trash is kept in the browser you reviewed with.
+
+A photo you keep is marked as organized, and it no longer appears under Screenshots or Blurry. Photos that were already in the library join Similar, Duplicates, and Blurry after the next library scan.
+
 ## Comics, eBooks, and audiobooks
 
 The **Comics** section narrows the Books library to comics and manga; **eBooks** narrows it to EPUB/PDF books and novels; **Books** lists everything, including audio-only books and Books with both reading and listening renditions. See [Books, Comics, eBooks & Audiobooks](../library/books.md).

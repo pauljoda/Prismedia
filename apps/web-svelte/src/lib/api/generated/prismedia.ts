@@ -213,8 +213,11 @@ import type {
   ListPhotoBackupFoldersParams,
   ListPhotoBackupLibrariesParams,
   ListPhotoDayCoversParams,
+  ListPhotoGroupsToReviewParams,
+  ListPhotoReviewListsParams,
   ListPhotoTagsParams,
   ListPhotosParams,
+  ListPhotosToReviewParams,
   ListReleaseCalendarParams,
   ListRequestActivityParams,
   ListSelectedPhotoTagsParams,
@@ -259,6 +262,7 @@ import type {
   NavLayoutResponse,
   OpenSubtitlesConfigurationResponse,
   OrganizeApplyResponse,
+  OrganizeNewPhotosParams,
   OrganizePlanRequest,
   OrganizePlanResponse,
   PhotoAlbum,
@@ -270,13 +274,21 @@ import type {
   PhotoBackupLibrariesResponse,
   PhotoBackupMatchRequest,
   PhotoBackupMatchResponse,
+  PhotoDateUpdateRequest,
   PhotoDayCoversResponse,
+  PhotoGroupsResponse,
   PhotoPageResponse,
+  PhotoReviewListRequest,
+  PhotoReviewListsResponse,
+  PhotoReviewRequest,
   PhotoTagsResponse,
   PhotoTagsSelectionRequest,
   PhotoTagsUpdateRequest,
   PhotoTagsUpdateResponse,
   PhotoTimelineResponse,
+  PhotosComparedRequest,
+  PhotosKeptRequest,
+  PhotosUpdatedResponse,
   PluginAuthUpdateRequest,
   PluginProvider,
   PrepareFileArchiveParams,
@@ -4810,6 +4822,332 @@ export const listSelectedPhotoTags = async (photoTagsSelectionRequest: PhotoTags
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       photoTagsSelectionRequest,)
+  }
+);}
+
+
+
+export type listPhotoReviewListsResponse200 = {
+  data: PhotoReviewListsResponse
+  status: 200
+}
+
+export type listPhotoReviewListsResponseSuccess = (listPhotoReviewListsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listPhotoReviewListsResponse = (listPhotoReviewListsResponseSuccess)
+
+export const getListPhotoReviewListsUrl = (params?: ListPhotoReviewListsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/review/lists?${stringifiedParams}` : `/api/photos/review/lists`
+}
+
+/**
+ * @summary Counts the photos, or groups of photos, that each review list holds.
+ */
+export const listPhotoReviewLists = async (photoReviewRequest: PhotoReviewRequest,
+    params?: ListPhotoReviewListsParams, options?: RequestInit): Promise<listPhotoReviewListsResponse> => {
+
+  return orvalFetch<listPhotoReviewListsResponse>(getListPhotoReviewListsUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoReviewRequest,)
+  }
+);}
+
+
+
+export type listPhotosToReviewResponse200 = {
+  data: PhotoPageResponse
+  status: 200
+}
+
+export type listPhotosToReviewResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type listPhotosToReviewResponseSuccess = (listPhotosToReviewResponse200) & {
+  headers: Headers;
+};
+export type listPhotosToReviewResponseError = (listPhotosToReviewResponse400) & {
+  headers: Headers;
+};
+
+export type listPhotosToReviewResponse = (listPhotosToReviewResponseSuccess | listPhotosToReviewResponseError)
+
+export const getListPhotosToReviewUrl = (params?: ListPhotosToReviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/review/photos?${stringifiedParams}` : `/api/photos/review/photos`
+}
+
+/**
+ * @summary Lists the next photos of a review list, newest first.
+ */
+export const listPhotosToReview = async (photoReviewListRequest: PhotoReviewListRequest,
+    params?: ListPhotosToReviewParams, options?: RequestInit): Promise<listPhotosToReviewResponse> => {
+
+  return orvalFetch<listPhotosToReviewResponse>(getListPhotosToReviewUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoReviewListRequest,)
+  }
+);}
+
+
+
+export type listPhotoGroupsToReviewResponse200 = {
+  data: PhotoGroupsResponse
+  status: 200
+}
+
+export type listPhotoGroupsToReviewResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type listPhotoGroupsToReviewResponseSuccess = (listPhotoGroupsToReviewResponse200) & {
+  headers: Headers;
+};
+export type listPhotoGroupsToReviewResponseError = (listPhotoGroupsToReviewResponse400) & {
+  headers: Headers;
+};
+
+export type listPhotoGroupsToReviewResponse = (listPhotoGroupsToReviewResponseSuccess | listPhotoGroupsToReviewResponseError)
+
+export const getListPhotoGroupsToReviewUrl = (params?: ListPhotoGroupsToReviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/review/groups?${stringifiedParams}` : `/api/photos/review/groups`
+}
+
+/**
+ * @summary Lists groups of copies or repeated shots, with the photo most worth keeping first in each.
+ */
+export const listPhotoGroupsToReview = async (photoReviewListRequest: PhotoReviewListRequest,
+    params?: ListPhotoGroupsToReviewParams, options?: RequestInit): Promise<listPhotoGroupsToReviewResponse> => {
+
+  return orvalFetch<listPhotoGroupsToReviewResponse>(getListPhotoGroupsToReviewUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoReviewListRequest,)
+  }
+);}
+
+
+
+export type setPhotosKeptResponse200 = {
+  data: PhotosUpdatedResponse
+  status: 200
+}
+
+export type setPhotosKeptResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type setPhotosKeptResponseSuccess = (setPhotosKeptResponse200) & {
+  headers: Headers;
+};
+export type setPhotosKeptResponseError = (setPhotosKeptResponse400) & {
+  headers: Headers;
+};
+
+export type setPhotosKeptResponse = (setPhotosKeptResponseSuccess | setPhotosKeptResponseError)
+
+export const getSetPhotosKeptUrl = () => {
+
+
+
+
+  return `/api/photos/review/kept`
+}
+
+/**
+ * @summary Records that photos were looked at and kept, or takes that back.
+ */
+export const setPhotosKept = async (photosKeptRequest: PhotosKeptRequest, options?: RequestInit): Promise<setPhotosKeptResponse> => {
+
+  return orvalFetch<setPhotosKeptResponse>(getSetPhotosKeptUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photosKeptRequest,)
+  }
+);}
+
+
+
+export type setPhotosComparedResponse200 = {
+  data: PhotosUpdatedResponse
+  status: 200
+}
+
+export type setPhotosComparedResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type setPhotosComparedResponseSuccess = (setPhotosComparedResponse200) & {
+  headers: Headers;
+};
+export type setPhotosComparedResponseError = (setPhotosComparedResponse400) & {
+  headers: Headers;
+};
+
+export type setPhotosComparedResponse = (setPhotosComparedResponseSuccess | setPhotosComparedResponseError)
+
+export const getSetPhotosComparedUrl = () => {
+
+
+
+
+  return `/api/photos/review/compared`
+}
+
+/**
+ * @summary Records that photos were compared with each other, or takes that back.
+ */
+export const setPhotosCompared = async (photosComparedRequest: PhotosComparedRequest, options?: RequestInit): Promise<setPhotosComparedResponse> => {
+
+  return orvalFetch<setPhotosComparedResponse>(getSetPhotosComparedUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photosComparedRequest,)
+  }
+);}
+
+
+
+export type organizeNewPhotosResponse200 = {
+  data: PhotosUpdatedResponse
+  status: 200
+}
+
+export type organizeNewPhotosResponseSuccess = (organizeNewPhotosResponse200) & {
+  headers: Headers;
+};
+;
+
+export type organizeNewPhotosResponse = (organizeNewPhotosResponseSuccess)
+
+export const getOrganizeNewPhotosUrl = (params?: OrganizeNewPhotosParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/photos/review/organize-all?${stringifiedParams}` : `/api/photos/review/organize-all`
+}
+
+/**
+ * @summary Marks every new photo as organized. Suggestions about photos nobody looked at stay.
+ */
+export const organizeNewPhotos = async (photoReviewRequest: PhotoReviewRequest,
+    params?: OrganizeNewPhotosParams, options?: RequestInit): Promise<organizeNewPhotosResponse> => {
+
+  return orvalFetch<organizeNewPhotosResponse>(getOrganizeNewPhotosUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoReviewRequest,)
+  }
+);}
+
+
+
+export type setPhotoDateResponse200 = {
+  data: PhotosUpdatedResponse
+  status: 200
+}
+
+export type setPhotoDateResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type setPhotoDateResponseSuccess = (setPhotoDateResponse200) & {
+  headers: Headers;
+};
+export type setPhotoDateResponseError = (setPhotoDateResponse400) & {
+  headers: Headers;
+};
+
+export type setPhotoDateResponse = (setPhotoDateResponseSuccess | setPhotoDateResponseError)
+
+export const getSetPhotoDateUrl = () => {
+
+
+
+
+  return `/api/photos/review/date`
+}
+
+/**
+ * @summary Sets when photos were taken, without changing their files.
+ */
+export const setPhotoDate = async (photoDateUpdateRequest: PhotoDateUpdateRequest, options?: RequestInit): Promise<setPhotoDateResponse> => {
+
+  return orvalFetch<setPhotoDateResponse>(getSetPhotoDateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoDateUpdateRequest,)
   }
 );}
 

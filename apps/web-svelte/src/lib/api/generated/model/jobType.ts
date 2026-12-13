@@ -21,6 +21,7 @@ export const JobType = {
   'probe-audio': 'probe-audio',
   'probe-image': 'probe-image',
   'photo-metadata-sweep': 'photo-metadata-sweep',
+  'photo-analysis-sweep': 'photo-analysis-sweep',
   'fingerprint-video': 'fingerprint-video',
   'fingerprint-image': 'fingerprint-image',
   'fingerprint-audio': 'fingerprint-audio',

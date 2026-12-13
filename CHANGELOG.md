@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Dynamic collections have rules for Favorite, and for the Date Taken and Camera of photos.
 
+- New photos can be sorted on a Review view of the Photos page, one at a time, with a key for every decision: keep, skip, favorite, rate, and tag. It also lists photos without tags or a date, screenshots, and blurry photos, and compares repeated shots and copies of the same photo side by side with the one most worth keeping marked. Photos moved to the trash stay in the library until their files are deleted together from there. Review is for administrators.
+
 - Photos can be kept in albums. The Albums view on the Photos page lists albums of chosen photos, smart albums that follow rules such as a tag, rating, or date, and the folders that phones back up to. Photos can be added to an album or removed from it while they are selected, and tags chosen in the Tags view can be saved as a smart album. Albums are collections, so existing collections with photos appear there too.
 
 - Photos can be browsed by tag. The Tags view on the Photos page shows recent photos for each tag, narrows to photos that have every chosen tag, suggests tags that often go together, and lists untagged photos. Edit tags changes the tags of all selected photos at once and keeps their other tags.

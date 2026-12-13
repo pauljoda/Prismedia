@@ -80,9 +80,10 @@ export function formatRelativeTime(value: string | null, short = false): string 
   return short ? `${diffDays}d` : `${diffDays}d ago`;
 }
 
-/** A compact size label ("512.0 MB", "1.20 GB"); em dash when unknown or zero. */
+/** A compact size label ("48 KB", "512.0 MB", "1.20 GB"); em dash when unknown or zero. */
 export function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return "—";
+  if (bytes < 1_000_000) return `${Math.ceil(bytes / 1000)} KB`;
   const mb = bytes / 1_000_000;
   return mb >= 1000 ? `${(mb / 1000).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
 }

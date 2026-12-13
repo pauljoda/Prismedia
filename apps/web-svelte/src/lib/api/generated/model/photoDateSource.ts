@@ -11,4 +11,5 @@ export type PhotoDateSource = typeof PhotoDateSource[keyof typeof PhotoDateSourc
 export const PhotoDateSource = {
   embedded: 'embedded',
   'file-modified': 'file-modified',
+  manual: 'manual',
 } as const;

@@ -88,6 +88,12 @@ const _JOB_DEFINITIONS = [
     label: "Photo Metadata Sweep",
     description: "Reads photo metadata for images that are missing it across the library.",
   },
+  {
+    type: JOB_TYPE.photoAnalysisSweep,
+    queueName: "image-probe",
+    label: "Photo Analysis Sweep",
+    description: "Measures the look and sharpness of photos, to find copies, repeated shots, and blurry ones.",
+  },
   // Fingerprinting
   {
     type: JOB_TYPE.fingerprintVideo,

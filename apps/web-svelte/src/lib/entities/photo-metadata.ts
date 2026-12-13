@@ -22,6 +22,22 @@ export function resolvePhotoRows(capabilities: EntityCapability[]): EntityDetail
   ].filter((row): row is EntityDetailTechnicalRow => Boolean(row.value));
 }
 
+/** When, where, and with what a photo was taken, for a single line. Missing facts are null. */
+export function describePhoto(capabilities: EntityCapability[]): {
+  taken: string | null;
+  isFileDate: boolean;
+  camera: string | null;
+  location: string | null;
+} {
+  const photo = getCapability(capabilities, CAPABILITY_KIND.photoMetadata);
+  return {
+    taken: photo ? formatTaken(photo) : null,
+    isFileDate: photo?.dateSource === PHOTO_DATE_SOURCE.fileModified,
+    camera: photo ? formatCamera(photo) : null,
+    location: photo ? formatLocation(photo) : null,
+  };
+}
+
 function formatTaken({ takenAt, utcOffsetMinutes }: EntityCapabilityPhotoMetadataCapability): string | null {
   if (!takenAt) return null;
   // The time already reads as it did where the photo was taken, so the viewer's own zone must not shift it.
