@@ -112,7 +112,10 @@ public sealed class FilesService(
             target.Root, [target.AbsolutePath], cancellationToken));
     }
 
-    /// <summary>Uploads files to a watched-root directory while preserving nested relative paths.</summary>
+    /// <summary>
+    /// Uploads files to a watched-root directory while preserving nested relative paths. Files stored before
+    /// a later one fails or the request is cancelled stay in the library and are still queued for discovery.
+    /// </summary>
     public async Task<FileOperationResponse> UploadAsync(
         FileUploadRequest request,
         bool hideNsfw,
@@ -124,26 +127,32 @@ public sealed class FilesService(
         var targetPath = NormalizeRelativePath(request.TargetPath);
         FileLibraryRoot? root = null;
         var writtenPaths = new List<string>(request.Items.Count);
-        foreach (var item in request.Items) {
-            var relativeItemPath = NormalizeRelativePath(item.RelativePath);
-            if (string.IsNullOrWhiteSpace(relativeItemPath)) {
-                throw new FileOperationException(ApiProblemCodes.InvalidPath, "Uploaded files must include a relative path.");
-            }
+        var scansQueued = 0;
+        try {
+            foreach (var item in request.Items) {
+                var relativeItemPath = NormalizeRelativePath(item.RelativePath);
+                if (string.IsNullOrWhiteSpace(relativeItemPath)) {
+                    throw new FileOperationException(ApiProblemCodes.InvalidPath, "Uploaded files must include a relative path.");
+                }
 
-            var destination = await ResolveAsync(
-                request.RootId,
-                CombineRelative(targetPath, relativeItemPath),
-                hideNsfw,
-                cancellationToken);
-            await EnsureVisiblePathAsync(destination, hideNsfw, cancellationToken);
-            root = destination.Root;
-            await storage.WriteFileAsync(destination, item.Content, cancellationToken);
-            writtenPaths.Add(destination.AbsolutePath);
+                var destination = await ResolveAsync(
+                    request.RootId,
+                    CombineRelative(targetPath, relativeItemPath),
+                    hideNsfw,
+                    cancellationToken);
+                await EnsureVisiblePathAsync(destination, hideNsfw, cancellationToken);
+                root = destination.Root;
+                await storage.WriteFileAsync(destination, item.Content, cancellationToken);
+                writtenPaths.Add(destination.AbsolutePath);
+            }
+        } finally {
+            // Stored files are already in the library, so a disconnect must not stop their discovery.
+            if (root is not null && writtenPaths.Count > 0) {
+                scansQueued = await QueueChangedScansAsync(root, writtenPaths, CancellationToken.None);
+            }
         }
 
-        return new FileOperationResponse(root is null
-            ? 0
-            : await QueueChangedScansAsync(root, writtenPaths, cancellationToken));
+        return new FileOperationResponse(scansQueued);
     }
 
     /// <summary>Renames a file or folder within its current parent directory.</summary>
