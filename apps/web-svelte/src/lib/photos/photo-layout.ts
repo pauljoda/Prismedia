@@ -253,23 +253,58 @@ export function marksForMonths(blocks: readonly PhotoMonthBlock[]): PhotoMark[] 
   return blocks.map(({ month, top, height }) => ({ month: month.key, count: month.count, top, bottom: top + height }));
 }
 
-/** Where an offset falls among the marks: the mark's index plus how far through it the offset is. */
-export function markPositionAt(marks: readonly PhotoMark[], offset: number): number {
-  for (let index = 0; index < marks.length; index += 1) {
-    const { top, bottom } = marks[index];
-    if (offset < bottom || index === marks.length - 1) {
-      return index + Math.min(0.999, Math.max(0, (offset - top) / Math.max(1, bottom - top)));
+/** A page of months and the height of the screen it is seen through. */
+export interface PhotoTrackPage {
+  marks: readonly PhotoMark[];
+  height: number;
+  viewport: number;
+}
+
+/**
+ * Where the page is on a track that gives every month an equal share: the month's index plus how far through
+ * it the page is. The first visible offset counts, except over the last two screens. There the spot moves down
+ * to the end of the page, so the months that cannot reach the top of the screen have their place as well.
+ */
+export function trackPositionAt(page: PhotoTrackPage, offset: number): number {
+  const { start, pace } = trackEnding(page);
+  const spot = Math.min(page.height, offset <= start ? offset : start + (offset - start) * pace);
+  for (const [index, { top, bottom }] of page.marks.entries()) {
+    if (spot < bottom || index === page.marks.length - 1) {
+      return index + Math.min(1, Math.max(0, (spot - top) / Math.max(1, bottom - top)));
     }
   }
   return 0;
 }
 
-/** The offset at a position among the marks; the inverse of {@link markPositionAt}. */
-export function offsetAtMark(marks: readonly PhotoMark[], position: number): number {
+/** The first visible offset for a position on the track; the inverse of {@link trackPositionAt}. */
+export function offsetAtTrackPosition(page: PhotoTrackPage, position: number): number {
+  const { marks } = page;
   if (marks.length === 0) return 0;
   const index = Math.min(marks.length - 1, Math.max(0, Math.floor(position)));
   const { top, bottom } = marks[index];
-  return top + Math.min(1, Math.max(0, position - index)) * (bottom - top);
+  const spot = top + Math.min(1, Math.max(0, position - index)) * (bottom - top);
+  const { start, pace } = trackEnding(page);
+  return spot <= start ? spot : start + (spot - start) / pace;
+}
+
+/** Where the last two screens start, and how many pixels of months each of their pixels stands for. */
+function trackEnding({ height, viewport }: PhotoTrackPage): { start: number; pace: number } {
+  const last = Math.max(0, height - viewport);
+  const start = Math.max(0, last - viewport);
+  return { start, pace: last > start ? (height - start) / (last - start) : 1 };
+}
+
+/** Photos in a month that make it a busy one, even where every other month has fewer. */
+const BUSY_MONTH = 30;
+
+/**
+ * How many photos each month has, from 0 to 1. Months from the 90th percentile up are all 1, so that one busy
+ * month does not hide the differences between the others.
+ */
+export function photoDensity(marks: readonly PhotoMark[]): number[] {
+  const counts = marks.map((mark) => mark.count).sort((left, right) => left - right);
+  const full = Math.max(BUSY_MONTH, counts[Math.floor((counts.length - 1) * 0.9)] ?? 0);
+  return marks.map((mark) => Math.min(1, mark.count / full) ** 0.65);
 }
 
 /** A spot in the timeline that survives a change of size, view, or contents. */

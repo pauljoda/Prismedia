@@ -6,11 +6,11 @@ import {
   itemsInRange,
   layoutPhotoDays,
   layoutPhotoMonths,
-  markPositionAt,
   marksForDays,
-  offsetAtMark,
+  offsetAtTrackPosition,
   offsetInDays,
   placePhotos,
+  trackPositionAt,
 } from "./photo-layout";
 
 const options = { width: 1000, rowHeight: 200, gap: 4, headingHeight: 30, sectionGap: 20 };
@@ -70,17 +70,24 @@ describe("photo day layout", () => {
     expect(offsetInDays(after, { date: "2025-01-01", index: 0, delta: 0 })).toBe(after.sections[2].top);
   });
 
-  it("maps between the page and its months in both directions", () => {
+  it("gives every month its place on the track, up to the end of the page", () => {
     const layout = layoutPhotoDays(
-      days(["2026-03-20", [100]], ["2026-03-01", [100, 100]], ["2025-11-05", [100]], [null, [100]]),
+      days(["2026-03-20", [100]], ["2026-03-01", Array(40).fill(150)], ["2025-11-05", [100]], [null, [100]]),
       options,
     );
     const marks = marksForDays(layout);
-    expect(marks.map((mark) => [mark.month, mark.count])).toEqual([["2026-03", 3], ["2025-11", 1], [null, 1]]);
-    for (const offset of [0, 260, layout.sections[2].top, layout.sections[3].top + 40]) {
-      expect(offsetAtMark(marks, markPositionAt(marks, offset))).toBeCloseTo(offset);
+    expect(marks.map((mark) => [mark.month, mark.count])).toEqual([["2026-03", 41], ["2025-11", 1], [null, 1]]);
+
+    const page = { marks, height: layout.height, viewport: 700 };
+    const end = layout.height - page.viewport;
+    for (const offset of [0, 260, end - 900, end - 300, end - 1]) {
+      expect(offsetAtTrackPosition(page, trackPositionAt(page, offset))).toBeCloseTo(offset);
     }
-    expect(Math.floor(markPositionAt(marks, layout.sections[2].top))).toBe(1);
+    // Both months after March are on the last screen, so neither can reach its top.
+    expect(marks[1].top).toBeGreaterThan(end);
+    expect(trackPositionAt(page, 0)).toBe(0);
+    expect(trackPositionAt(page, end)).toBe(3);
+    expect(offsetAtTrackPosition(page, 1)).toBeLessThan(offsetAtTrackPosition(page, 2));
   });
 });
 

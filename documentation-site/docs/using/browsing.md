@@ -41,7 +41,7 @@ Browse images and galleries as **Grid**, **List**, or **Feed** (a full-width col
 
 - **Days** lists each day's photos at their real shape. **Months** shows calendars with a photo on each day that has any; choose a day to open it.
 - **On this day** shows photos taken on today's date in earlier years.
-- The **month track** on the right jumps to any month: click or drag it, or focus it and use the arrow, Page Up, Page Down, Home, and End keys. On phones, drag the handle at the right edge.
+- The **month track** on the right jumps to any month: click or drag it, or focus it and use the arrow, Page Up, Page Down, Home, and End keys. The brighter a month, the more photos it has; point at it to see how many. On phones, scroll a little and drag the handle at the right edge.
 - **Search**, the **library** menu, and **Filters** narrow the timeline.
 - **Select** picks photos or whole days to [edit together](#editing-several-photos), favorite, add to an album, mark NSFW, or delete. On a phone, hold a photo to start selecting.
 

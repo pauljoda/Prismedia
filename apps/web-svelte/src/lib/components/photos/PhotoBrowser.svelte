@@ -102,7 +102,7 @@
   const TOP_SPACING = 8;
   const LOAD_DELAY_MS = 80;
   /** Width, in pixels, from which photos can be edited beside the others, without and with other controls there. */
-  const EDIT_WIDTH = { alone: 800, withAside: 1050 };
+  const EDIT_WIDTH = { alone: 725, withAside: 975 };
   /** Rendered range moves in steps, so that small scrolls do not rebuild the page. */
   const RANGE_STEP = 200;
 
@@ -118,7 +118,6 @@
   let deleteOpen = $state(false);
   let headerHeight = $state(0);
   let toolbarHeight = $state(0);
-  let leadHeight = $state(0);
   let viewer: PhotoViewer;
 
   const selection = new PhotoSelection();
@@ -159,6 +158,10 @@
     : null);
   const layoutHeight = $derived(days?.height ?? months?.height ?? 0);
   const marks = $derived(days ? marksForDays(days) : marksForMonths(months?.blocks ?? []));
+  // Room for the track is kept while photos load, so the page is laid out once. One month needs no track.
+  const hasTrack = $derived(
+    showsPhotos && (store.loadState === "loading" || monthOf(store.days[0]) !== monthOf(store.days[store.days.length - 1])),
+  );
   const anniversaries = $derived(showAnniversaries && showsDays ? photoAnniversaries(store.days.map((day) => day.date)) : []);
 
   const rangeFrom = $derived(Math.floor((scroll.top - scroll.height) / RANGE_STEP) * RANGE_STEP);
@@ -377,6 +380,10 @@
     if (days) openDay(day);
   }
 
+  function monthOf(day: PhotoDay | undefined): string | undefined {
+    return day?.date?.slice(0, 7);
+  }
+
   function messageOf(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
   }
@@ -389,103 +396,101 @@
 <div class="header-probe" bind:offsetHeight={headerHeight} aria-hidden="true"></div>
 
 <section
-  class="space-y-5"
+  class="photo-page"
+  class:is-compact={compact.current}
   style:--entity-accent={accent.primary}
   style:--entity-accent-secondary={accent.secondary}
 >
-  <PhotoPageHeader />
+  <div class="photo-page-main space-y-5">
+    <PhotoPageHeader />
 
-  <PhotoToolbar
-    {bulkActions}
-    compact={compact.current}
-    editing={edit !== null}
-    errorMessage={actionError ?? store.photoError}
-    bind:height={toolbarHeight}
-    onRetry={retry}
-    onToggleEditing={() => (edit ? void closeEdit() : (edit = new PhotoEdit(() => selection.ids.length)))}
-    onToggleNsfw={(isNsfw) => void changeFlags({ isNsfw })}
-    onViewChange={changeView}
-    {controls}
-    {selection}
-    {showsPhotos}
-    showSize={showsDays || !compact.current}
-    sticky={toolbarSticky}
-  />
+    <PhotoToolbar
+      {bulkActions}
+      compact={compact.current}
+      editing={edit !== null}
+      errorMessage={actionError ?? store.photoError}
+      bind:height={toolbarHeight}
+      onRetry={retry}
+      onToggleEditing={() => (edit ? void closeEdit() : (edit = new PhotoEdit(() => selection.ids.length)))}
+      onToggleNsfw={(isNsfw) => void changeFlags({ isNsfw })}
+      onViewChange={changeView}
+      {controls}
+      {selection}
+      {showsPhotos}
+      showSize={showsDays || !compact.current}
+      sticky={toolbarSticky}
+    />
 
-  <div class="browser" style:--photo-page-top={`${inset}px`}>
-    <div class="browser-body" use:body.attach>
-      {#if aside}
-        <div class="browser-aside">{@render aside()}</div>
-      {/if}
-      <div class="browser-main">
-        {@render lead?.()}
-        {#if overview}
-          {@render overview()}
-        {:else if store.loadState === "error"}
-          <Alert.Root variant="destructive" class="flex flex-wrap items-center justify-between gap-4 p-4">
-            <Alert.Description>{store.errorMessage}</Alert.Description>
-            <Button variant="outline" size="sm" onclick={retry}>Retry</Button>
-          </Alert.Root>
-        {:else if store.loadState === "loading"}
-          <StatePlaceholder icon={Camera} title="Loading photos" busy />
-        {:else if store.total === 0 && controls.filtered}
-          <StatePlaceholder icon={SearchX} title="No matching photos">
-            <Button variant="outline" size="sm" onclick={() => controls.clear()}>Clear filters</Button>
-          </StatePlaceholder>
-        {:else if store.total === 0 && empty}
-          {@render empty()}
-        {:else if store.total === 0}
-          <StatePlaceholder icon={Camera} title="No photos" description={Object.keys(scope).length > 0 ? undefined : "Add a library with images and scan it to get started."} />
-        {:else}
-          <div class="timeline" class:is-compact={compact.current} class:shows-months={!showsDays}>
-            <div class="timeline-main">
-              {#if anniversaries.length > 0}
-                <div class="timeline-lead" bind:offsetHeight={leadHeight}>
-                  <PhotoAnniversaries compact={compact.current} dates={anniversaries} onOpenDay={openDay} {store} />
-                </div>
-              {/if}
-              <div class="timeline-content" style:height={`${layoutHeight}px`} use:size.attach {@attach scroll.attach}>
-                {#if days}
-                  <PhotoDays
-                    compact={compact.current}
-                    {gap}
-                    layout={days}
-                    onOpen={(index) => viewer.open(index)}
-                    onSelectDay={selectDay}
-                    {range}
-                    {selection}
-                    {store}
-                    {width}
-                  />
-                {:else if months}
-                  <PhotoMonths
-                    blocks={months.blocks}
-                    cellGap={MONTH_CELL_GAP}
-                    firstWeekday={weekStart}
-                    headingHeight={MONTH_HEADING_HEIGHT}
-                    onOpenDay={openDay}
-                    {range}
-                    {store}
-                  />
+    <div class="browser" style:--photo-page-top={`${inset}px`}>
+      <div class="browser-body" use:body.attach>
+        {#if aside}
+          <div class="browser-aside">{@render aside()}</div>
+        {/if}
+        <div class="browser-main">
+          {@render lead?.()}
+          {#if overview}
+            {@render overview()}
+          {:else if store.loadState === "error"}
+            <Alert.Root variant="destructive" class="flex flex-wrap items-center justify-between gap-4 p-4">
+              <Alert.Description>{store.errorMessage}</Alert.Description>
+              <Button variant="outline" size="sm" onclick={retry}>Retry</Button>
+            </Alert.Root>
+          {:else if store.loadState === "loading"}
+            <StatePlaceholder icon={Camera} title="Loading photos" busy />
+          {:else if store.total === 0 && controls.filtered}
+            <StatePlaceholder icon={SearchX} title="No matching photos">
+              <Button variant="outline" size="sm" onclick={() => controls.clear()}>Clear filters</Button>
+            </StatePlaceholder>
+          {:else if store.total === 0 && empty}
+            {@render empty()}
+          {:else if store.total === 0}
+            <StatePlaceholder icon={Camera} title="No photos" description={Object.keys(scope).length > 0 ? undefined : "Add a library with images and scan it to get started."} />
+          {:else}
+            <div class="timeline" class:is-compact={compact.current} class:shows-months={!showsDays}>
+              <div class="timeline-main">
+                {#if anniversaries.length > 0}
+                  <div class="timeline-lead">
+                    <PhotoAnniversaries compact={compact.current} dates={anniversaries} onOpenDay={openDay} {store} />
+                  </div>
                 {/if}
+                <div class="timeline-content" style:height={`${layoutHeight}px`} use:size.attach {@attach scroll.attach}>
+                  {#if days}
+                    <PhotoDays
+                      compact={compact.current}
+                      {gap}
+                      layout={days}
+                      onOpen={(index) => viewer.open(index)}
+                      onSelectDay={selectDay}
+                      {range}
+                      {selection}
+                      {store}
+                      {width}
+                    />
+                  {:else if months}
+                    <PhotoMonths
+                      blocks={months.blocks}
+                      cellGap={MONTH_CELL_GAP}
+                      firstWeekday={weekStart}
+                      headingHeight={MONTH_HEADING_HEIGHT}
+                      onOpenDay={openDay}
+                      {range}
+                      {store}
+                    />
+                  {/if}
+                </div>
               </div>
             </div>
-            <PhotoScrubber
-              compact={compact.current}
-              contentHeight={layoutHeight}
-              leadHeight={anniversaries.length > 0 ? leadHeight : 0}
-              {marks}
-              {scroll}
-              top={inset}
-            />
-          </div>
+          {/if}
+        </div>
+        {#if edit && editsBeside}
+          <aside class="browser-edit" aria-label="Edit photos" {@attach fitToView}>{@render editForm(edit)}</aside>
         {/if}
       </div>
-      {#if edit && editsBeside}
-        <aside class="browser-edit" aria-label="Edit photos" {@attach fitToView}>{@render editForm(edit)}</aside>
-      {/if}
     </div>
   </div>
+  {#if hasTrack}
+    <PhotoScrubber compact={compact.current} contentHeight={layoutHeight} {marks} {scroll} top={inset} />
+  {/if}
 </section>
 
 <PhotoViewer {store} onClosed={revealPhoto} bind:this={viewer} />
@@ -519,6 +524,17 @@
     visibility: hidden;
     width: 0;
     height: var(--prismedia-canvas-header-height, 3.5rem);
+  }
+
+  /* The month track runs beside the whole page, so that it stays where it is while the page scrolls. */
+  .photo-page {
+    display: flex;
+    gap: 1.1rem;
+  }
+
+  .photo-page-main {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .browser {
@@ -571,7 +587,7 @@
     min-width: 0;
   }
 
-  @container (max-width: 720px) {
+  @container (max-width: 650px) {
     .browser-body {
       flex-direction: column;
       align-items: stretch;
@@ -583,16 +599,9 @@
     }
   }
 
-  .timeline {
-    display: flex;
-    gap: 1.1rem;
-  }
-
   /* Keeps labels on photos below the toolbar they scroll behind. */
   .timeline-main {
     isolation: isolate;
-    flex: 1 1 0;
-    min-width: 0;
   }
 
   .timeline-lead {
@@ -606,8 +615,11 @@
   }
 
   /* Phones run photos and the date handle to the edges of the page. */
-  .timeline.is-compact {
+  .photo-page.is-compact {
     gap: 0;
+  }
+
+  .timeline.is-compact {
     margin-inline: -1.25rem;
   }
 
