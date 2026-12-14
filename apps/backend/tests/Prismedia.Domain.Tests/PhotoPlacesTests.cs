@@ -86,6 +86,9 @@ public sealed class PhotoPlacesTests {
         Assert.Equal("Otago and Canterbury", PlaceName.Covering([(wanaka, 5), (tekapo, 5)]));
         Assert.Equal("New Zealand", PlaceName.Covering([(wanaka, 4), (tekapo, 3), (nelson, 3)]));
         Assert.Equal("France and New Zealand", PlaceName.Covering([(wanaka, 5), (paris, 5)]));
+        // A city and the towns around it share a region, even when it has the name of the city.
+        Assert.Equal("Porto", PlaceName.Covering(
+            [(new PlaceName("Porto", "Porto", "Portugal"), 5), (new PlaceName("Gaia", "Porto", "Portugal"), 5)]));
         Assert.Null(PlaceName.Covering([]));
 
         Assert.Equal("Wanaka and Queenstown", PlaceName.Journey([(wanaka, 4), (queenstown, 6)]));

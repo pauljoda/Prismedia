@@ -31,10 +31,10 @@ public sealed record PlaceName(string? Town, string? Region, string Country) {
     /// <param name="places">Places with the number of photos taken in each.</param>
     /// <returns>The name, or null when there are no places.</returns>
     public static string? Covering(IReadOnlyCollection<(PlaceName Place, int Photos)> places) =>
-        Main(places, place => place.Town) ??
-        Main(places, place => place.Region) ??
+        Main(places, InTown) ??
+        Main(places, InRegion) ??
         // Two neighboring regions say more than a whole country.
-        (places.Select(entry => entry.Place.Country).Distinct().Count() == 1 ? Pair(places, place => place.Region) : null) ??
+        (places.Select(entry => entry.Place.Country).Distinct().Count() == 1 ? Pair(places, InRegion) : null) ??
         Countries(places);
 
     /// <summary>
@@ -43,10 +43,10 @@ public sealed record PlaceName(string? Town, string? Region, string Country) {
     /// <param name="places">Places with the number of photos taken in each, in the order they were visited.</param>
     /// <returns>The name, or null when there are no places.</returns>
     public static string? Journey(IReadOnlyCollection<(PlaceName Place, int Photos)> places) {
-        if (Main(places, place => place.Town) is { } town) return town;
+        if (Main(places, InTown) is { } town) return town;
 
-        if (Pair(places, place => place.Town) is { } towns) return towns;
-        return Main(places, place => place.Region) is { } region &&
+        if (Pair(places, InTown) is { } towns) return towns;
+        return Main(places, InRegion) is { } region &&
             places.First(entry => entry.Place.Region == region).Place.Country is var country && country != region
                 ? $"{region}, {country}"
                 : Countries(places);
@@ -54,7 +54,7 @@ public sealed record PlaceName(string? Town, string? Region, string Country) {
 
     private static string? Countries(IReadOnlyCollection<(PlaceName Place, int Photos)> places) {
         if (places.Count == 0) return null;
-        var shares = Shares(places, place => place.Country).ToArray();
+        var shares = Shares(places, InCountry).ToArray();
         if (shares[0].Share >= MainShare) return shares[0].Name;
         var countries = shares.Select(entry => entry.Name).ToArray();
         return countries.Length <= MaximumCountries
@@ -62,32 +62,42 @@ public sealed record PlaceName(string? Town, string? Region, string Country) {
             : $"{countries.Length} countries";
     }
 
-    private static string? Main(IReadOnlyCollection<(PlaceName Place, int Photos)> places, Func<PlaceName, string?> part) =>
+    private static string? Main(IReadOnlyCollection<(PlaceName Place, int Photos)> places, Func<PlaceName, PlaceName?> part) =>
         Shares(places, part).FirstOrDefault() is { Share: >= MainShare } main ? main.Name : null;
 
     /// <summary>The two most common names of one kind, when they cover most photos together.</summary>
-    private static string? Pair(IReadOnlyCollection<(PlaceName Place, int Photos)> places, Func<PlaceName, string?> part) {
+    private static string? Pair(IReadOnlyCollection<(PlaceName Place, int Photos)> places, Func<PlaceName, PlaceName?> part) {
         var pair = Shares(places, part).Take(2).ToArray();
-        return pair.Length == 2 && pair[1].Share >= NamedShare && pair.Sum(entry => entry.Share) >= MainShare
+        return pair.Length == 2 && pair[0].Name != pair[1].Name &&
+            pair[1].Share >= NamedShare && pair.Sum(entry => entry.Share) >= MainShare
             ? string.Join(" and ", pair
-                .Select(entry => entry.Name)
-                .OrderBy(name => places.TakeWhile(entry => part(entry.Place) != name).Count()))
+                .OrderBy(entry => places.TakeWhile(other => part(other.Place) != entry.Part).Count())
+                .Select(entry => entry.Name))
             : null;
     }
 
     /// <summary>The names of one kind with the share of all photos each covers, largest first.</summary>
-    private static IEnumerable<(string Name, double Share)> Shares(
+    private static IEnumerable<(PlaceName Part, string Name, double Share)> Shares(
         IReadOnlyCollection<(PlaceName Place, int Photos)> places,
-        Func<PlaceName, string?> part) {
+        Func<PlaceName, PlaceName?> part) {
         var total = places.Sum(entry => entry.Photos);
         return places
-            // Places of the same name in different regions are different places.
-            .GroupBy(entry => (Name: part(entry.Place), Wider: part(entry.Place) == entry.Place.Town ? entry.Place.Region : null, entry.Place.Country))
-            .Where(group => group.Key.Name is not null)
-            .Select(group => (Name: group.Key.Name!, Share: group.Sum(entry => entry.Photos) / (double)total))
+            // Grouping keeps what a name belongs to, as places of the same name in different regions are different places.
+            .GroupBy(entry => part(entry.Place))
+            .Where(group => group.Key is not null)
+            .Select(group => (
+                Part: group.Key!,
+                Name: group.Key!.Town ?? group.Key.Region ?? group.Key.Country,
+                Share: group.Sum(entry => entry.Photos) / (double)total))
             .OrderByDescending(entry => entry.Share)
             .ThenBy(entry => entry.Name, StringComparer.Ordinal);
     }
+
+    private static PlaceName? InTown(PlaceName place) => place.Town is null ? null : place;
+
+    private static PlaceName? InRegion(PlaceName place) => place.Region is null ? null : place with { Town = null };
+
+    private static PlaceName InCountry(PlaceName place) => place with { Town = null, Region = null };
 
     #endregion
 }
