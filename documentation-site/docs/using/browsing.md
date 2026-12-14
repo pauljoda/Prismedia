@@ -62,11 +62,12 @@ Select photos in **Timeline**, **Tags**, or an album and choose **Edit**. Nothin
 
 **Map** groups photos by the place they were taken. Zoom in to split a group into smaller places, and select one to see its photos beside the map. **Timeline** shows only those photos in the Timeline, and **Select all** also selects them.
 
-- **Trips** are at least two days and eight photos away from where you usually take photos. Their lines follow the stops in the order you visited them. **Make album** puts a trip's photos in an album, and new trips are also offered at the top of **Albums** until you make an album or dismiss them there.
+- **Trips** are at least two days and eight photos away from where you usually take photos. Their lines follow the stops in the order you visited them. **Make album** puts a trip's photos in an album. Trips without an album are also suggested at the top of **Albums** until you make the album or dismiss them there.
 - Drag across the bars at the bottom, or select the dates above them, to see only some days. On phones, both are behind the date button.
+- **Rename** gives a trip or a place another name, for example when photos from Las Vegas are listed under the suburb Paradise. The name of a trip is yours alone. Places are renamed by administrators, for everyone and everywhere the name appears. **Original name** takes a name back.
 - **No place** counts photos without a location and leads to their list in **Review**. Administrators can also select photos and set their place under **Edit**.
 
-The map and its place names come with Prismedia, so photo locations are not sent to a map service. The map shows coastlines, borders, rivers, and towns, but no streets. Very small places are missing from the town names, and photos there carry the name of the nearest town or region. Names come from [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and outlines from [Natural Earth](https://www.naturalearthdata.com/).
+The map and its place names come with Prismedia, so photo locations are not sent to a map service. The iPhone app shows the same places on Apple Maps, where Apple learns which part of the map you look at. On the web, the map shows coastlines, borders, rivers, and towns, but no streets. Very small places are missing from the town names, and photos there carry the name of the nearest town or region. Names come from [GeoNames](https://www.geonames.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) and outlines from [Natural Earth](https://www.naturalearthdata.com/).
 
 ### Tags
 
@@ -154,7 +155,7 @@ Grids sort and filter across the **entire** collection, not just the loaded page
 
 - **Sort:** Date added (newest, the default), Title (ignoring leading "The/A/An"), Rating, and Random (a stable shuffle across pages, with a reshuffle button). Images also sort by Date taken.
 - **Filter:** adaptive playback/reading state (Watched/Unwatched/In progress or Read/Unread/Reading),
-  Favorites, Organized, NSFW, ratings, and shared **Availability** states. Availability distinguishes real
+  Favorites, Organized, NSFW, ratings, the library of images and galleries, and shared **Availability** states. Availability distinguishes real
   **On disk** source ownership from **Wanted**, Pending, Searching, Downloading, Imported, Failed,
   Cancelled, and Needs attention acquisition states; it does not treat artwork as a media file.
 - **Views:** Grid, List, Feed (images/galleries), and a media-wall toggle.
