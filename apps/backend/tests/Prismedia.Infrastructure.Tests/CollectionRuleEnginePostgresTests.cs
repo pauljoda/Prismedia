@@ -12,7 +12,8 @@ namespace Prismedia.Infrastructure.Tests;
 /// <summary>Collection rules are hand-written SQL, so these run them against the real schema.</summary>
 [Trait("Category", "PostgreSQL")]
 public sealed class CollectionRuleEnginePostgresTests : IAsyncLifetime {
-    private static readonly DateTimeOffset Added = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    // Noon where the server runs, so that a rule's plain date means the same day in every time zone.
+    private static readonly DateTimeOffset Added = new DateTimeOffset(new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Local)).ToUniversalTime();
     private static readonly Guid SomeoneElse = Guid.NewGuid();
     private PostgresTestDatabase _database = null!;
 
@@ -24,6 +25,7 @@ public sealed class CollectionRuleEnginePostgresTests : IAsyncLifetime {
         AddPhoto(db, "loved", new DateTime(2026, 7, 4, 23, 30, 0), "Apple", "iPhone 17 Pro", rating: 5, favorite: true);
         AddPhoto(db, "older", new DateTime(2024, 2, 1, 8, 0, 0), "DJI", "Mini 4 Pro", rating: 2);
         AddPhoto(db, "plain", null, null, null);
+        AddPhoto(db, "scan", new DateTime(2025, 5, 1, 9, 0, 0), null, null, dateSource: PhotoDateSource.FileModified);
         await db.SaveChangesAsync();
     }
 
@@ -33,14 +35,17 @@ public sealed class CollectionRuleEnginePostgresTests : IAsyncLifetime {
 
     [Theory]
     [InlineData(CollectionRuleField.Rating, CollectionRuleOperator.GreaterEqual, 4, "loved")]
-    [InlineData(CollectionRuleField.Rating, CollectionRuleOperator.IsNull, null, "plain")]
+    [InlineData(CollectionRuleField.Rating, CollectionRuleOperator.IsNull, null, "plain,scan")]
     [InlineData(CollectionRuleField.Favorite, CollectionRuleOperator.IsTrue, null, "loved")]
-    [InlineData(CollectionRuleField.Favorite, CollectionRuleOperator.IsFalse, null, "older,plain")]
+    [InlineData(CollectionRuleField.Favorite, CollectionRuleOperator.IsFalse, null, "older,plain,scan")]
     [InlineData(CollectionRuleField.TakenAt, CollectionRuleOperator.Equals, "2026-07-04", "loved")]
-    [InlineData(CollectionRuleField.TakenAt, CollectionRuleOperator.LessThan, "2026-07-04", "older")]
-    [InlineData(CollectionRuleField.TakenAt, CollectionRuleOperator.IsNull, null, "plain")]
+    [InlineData(CollectionRuleField.TakenAt, CollectionRuleOperator.LessThan, "2026-07-04", "older,scan")]
+    [InlineData(CollectionRuleField.TakenAt, CollectionRuleOperator.IsNull, null, "plain,scan")]
+    [InlineData(CollectionRuleField.TakenAt, CollectionRuleOperator.IsNotNull, null, "loved,older")]
+    [InlineData(CollectionRuleField.CreatedAt, CollectionRuleOperator.Between, new[] { "2025-12-01", "2026-01-01" }, "loved,older,plain,scan")]
+    [InlineData(CollectionRuleField.CreatedAt, CollectionRuleOperator.GreaterThan, "2026-01-01", "")]
     [InlineData(CollectionRuleField.Camera, CollectionRuleOperator.Contains, "apple iphone", "loved")]
-    [InlineData(CollectionRuleField.Camera, CollectionRuleOperator.IsNull, null, "plain")]
+    [InlineData(CollectionRuleField.Camera, CollectionRuleOperator.IsNull, null, "plain,scan")]
     public async Task RulesMatchWhatTheOwnerSeesOnAPhoto(
         CollectionRuleField field,
         CollectionRuleOperator op,
@@ -54,7 +59,7 @@ public sealed class CollectionRuleEnginePostgresTests : IAsyncLifetime {
             .Select(entity => entity.Title)
             .Order()
             .ToArray();
-        Assert.Equal(expected.Split(','), titles);
+        Assert.Equal(expected.Split(',', StringSplitOptions.RemoveEmptyEntries), titles);
     }
 
     [Fact]
@@ -118,7 +123,8 @@ public sealed class CollectionRuleEnginePostgresTests : IAsyncLifetime {
         string? make,
         string? model,
         int? rating = null,
-        bool favorite = false) {
+        bool favorite = false,
+        PhotoDateSource? dateSource = null) {
         var id = Guid.NewGuid();
         db.Entities.Add(new EntityRow {
             Id = id,
@@ -130,6 +136,7 @@ public sealed class CollectionRuleEnginePostgresTests : IAsyncLifetime {
         db.ImageDetails.Add(new ImageDetailRow {
             EntityId = id,
             TakenAtLocal = takenAt,
+            DateSource = dateSource,
             CameraMake = make,
             CameraModel = model,
             ReadAt = Added

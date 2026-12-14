@@ -239,6 +239,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Collection rules work again for Rating, and for Added Date on servers whose time zone is not UTC. Both stopped a dynamic collection from previewing, saving, or refreshing.
 
+- Added Date rules count whole days. Between includes its last day, and After starts on the following day.
+
 - Opening a link to a library in Files now selects it as soon as the folder list loads.
 
 - Routine scans preserve catalog entries when a previously populated library folder appears completely empty. Reconnect the drive or share and the next scan will pick up where it left off. Full library rescans in Settings and Files now ask for confirmation because they can remove every missing item. Files deleted or moved in Prismedia are still cleaned up automatically.

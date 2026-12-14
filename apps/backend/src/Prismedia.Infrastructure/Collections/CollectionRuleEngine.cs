@@ -186,7 +186,7 @@ public sealed class CollectionRuleEngine(
             CollectionRuleField.CreatedAt => TranslateDateTimeScalar("e.created_at", op, condition.Value, ctx),
             CollectionRuleField.Interactive or CollectionRuleField.Favorite =>
                 TranslateUserState("COALESCE(pb.is_favorite, false)", op, condition.Value, ctx),
-            CollectionRuleField.TakenAt => TranslateDateScalar(PhotoDetail("imd.taken_at_local::date", ctx), op, condition.Value, ctx),
+            CollectionRuleField.TakenAt => TranslateTakenAt(op, condition.Value, ctx),
             CollectionRuleField.Camera => TranslateScalar(
                 PhotoDetail("NULLIF(CONCAT_WS(' ', imd.camera_make, imd.camera_model), '')", ctx), op, condition.Value, ctx),
             _ => null
@@ -246,6 +246,18 @@ public sealed class CollectionRuleEngine(
         ctx.EnsureJoin(
             $"LEFT JOIN user_entity_states pb ON pb.entity_id = e.id AND pb.user_id = {ctx.UserIdParameter}");
         return TranslateScalar(expression, op, value, ctx);
+    }
+
+    /// <summary>
+    /// A photo without a capture date stands in the timeline by its file's date, so it compares by that date,
+    /// but it still counts as missing the date, as it does in Review.
+    /// </summary>
+    private static string? TranslateTakenAt(CollectionRuleOperator op, JsonElement? value, SqlBuildContext ctx) {
+        var isRecorded = op is CollectionRuleOperator.IsNull or CollectionRuleOperator.IsNotNull;
+        var column = isRecorded
+            ? $"CASE WHEN imd.date_source IS DISTINCT FROM {ctx.AddParam(PhotoDateSource.FileModified.ToCode(), NpgsqlDbType.Text)} THEN imd.taken_at_local END"
+            : "imd.taken_at_local::date";
+        return TranslateDateScalar(PhotoDetail(column, ctx), op, value, ctx);
     }
 
     private static string PhotoDetail(string expression, SqlBuildContext ctx) {
@@ -655,25 +667,45 @@ public sealed class CollectionRuleEngine(
         };
     }
 
+    /// <summary>Compares a moment. A plain date stands for its whole day, as it does for fields that hold dates.</summary>
     private static string? TranslateDateTimeScalar(
         string column,
         CollectionRuleOperator op,
         JsonElement? value,
         SqlBuildContext ctx) {
+        if (op is CollectionRuleOperator.Between) {
+            if (value?.ValueKind != JsonValueKind.Array) return null;
+            var from = TranslateDateTimeScalar(column, CollectionRuleOperator.GreaterEqual, value.Value[0], ctx);
+            var to = TranslateDateTimeScalar(column, CollectionRuleOperator.LessEqual, value.Value[1], ctx);
+            return $"({from} AND {to})";
+        }
+
+        var day = ReadDay(value);
         return op switch {
+            CollectionRuleOperator.Equals when day is { } date =>
+                $"({column} >= {ctx.AddStartOfDayParam(date)} AND {column} < {ctx.AddStartOfDayParam(date.AddDays(1))})",
+            CollectionRuleOperator.NotEquals when day is { } date =>
+                $"({column} < {ctx.AddStartOfDayParam(date)} OR {column} >= {ctx.AddStartOfDayParam(date.AddDays(1))})",
+            CollectionRuleOperator.GreaterThan when day is { } date => $"{column} >= {ctx.AddStartOfDayParam(date.AddDays(1))}",
+            CollectionRuleOperator.LessEqual when day is { } date => $"{column} < {ctx.AddStartOfDayParam(date.AddDays(1))}",
             CollectionRuleOperator.Equals => $"{column} = {ctx.AddDateTimeParam(value)}",
             CollectionRuleOperator.NotEquals => $"{column} != {ctx.AddDateTimeParam(value)}",
             CollectionRuleOperator.GreaterThan => $"{column} > {ctx.AddDateTimeParam(value)}",
             CollectionRuleOperator.LessThan => $"{column} < {ctx.AddDateTimeParam(value)}",
             CollectionRuleOperator.GreaterEqual => $"{column} >= {ctx.AddDateTimeParam(value)}",
             CollectionRuleOperator.LessEqual => $"{column} <= {ctx.AddDateTimeParam(value)}",
-            CollectionRuleOperator.Between when value?.ValueKind == JsonValueKind.Array =>
-                $"{column} BETWEEN {ctx.AddDateTimeParam(value?.EnumerateArray().ElementAt(0))} AND {ctx.AddDateTimeParam(value?.EnumerateArray().ElementAt(1))}",
             CollectionRuleOperator.IsNull => $"{column} IS NULL",
             CollectionRuleOperator.IsNotNull => $"{column} IS NOT NULL",
             _ => null
         };
     }
+
+    /// <summary>The day a value names, or null when it names a moment.</summary>
+    private static DateOnly? ReadDay(JsonElement? value) =>
+        value?.ValueKind == JsonValueKind.String &&
+        DateOnly.TryParseExact(value.Value.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? day
+            : null;
 
     private static IReadOnlyList<string> GetStringArray(JsonElement? value) {
         if (value is null) return [];
@@ -753,6 +785,10 @@ public sealed class CollectionRuleEngine(
 
             return AddParam(parsed, NpgsqlDbType.Date);
         }
+
+        /// <summary>Midnight where the server runs.</summary>
+        public string AddStartOfDayParam(DateOnly day) =>
+            AddParam(new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local)).ToUniversalTime(), NpgsqlDbType.TimestampTz);
 
         public string AddDateTimeParam(JsonElement? value) {
             if (value?.ValueKind != JsonValueKind.String ||
