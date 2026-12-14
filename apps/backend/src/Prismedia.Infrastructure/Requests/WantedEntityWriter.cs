@@ -198,131 +198,28 @@ public sealed partial class WantedEntityWriter(
             parentEntityId,
             async leaseCancellationToken => {
                 var kindCode = kind.ToCode();
-                var identities = requests.Select(request => request.Identity).ToHashSet();
-                var namespaces = identities.Select(identity => identity.Namespace).Distinct().ToArray();
-                var values = identities.Select(identity => identity.Value).Distinct().ToArray();
-                var identityRows = await db.EntityExternalIds.AsNoTracking()
-                    .Where(row => namespaces.Contains(row.Provider.Trim().ToLower())
-                        && values.Contains(row.Value.Trim()))
-                    .ToArrayAsync(leaseCancellationToken);
-                var exactIdentityRows = identityRows
-                    .Select(row => (Row: row, Identity: TryIdentity(row.Provider, row.Value)))
-                    .Where(pair => pair.Identity is not null && identities.Contains(pair.Identity))
-                    .ToArray();
-                var candidateIds = exactIdentityRows.Select(pair => pair.Row.EntityId).Distinct().ToArray();
-                var identityEntities = await db.Entities
-                    .Where(row => candidateIds.Contains(row.Id)
-                        && row.KindCode == kindCode
-                        && row.ParentEntityId == parentEntityId)
-                    .ToDictionaryAsync(row => row.Id, leaseCancellationToken);
-                var preferredIds = requests
-                    .Where(request => request.PreferredEntityId is not null)
-                    .Select(request => request.PreferredEntityId!.Value)
-                    .Distinct()
-                    .ToArray();
-                var preferredEntities = await db.Entities
-                    .Where(row => preferredIds.Contains(row.Id)
-                        && row.KindCode == kindCode
-                        && row.ParentEntityId == parentEntityId)
-                    .ToDictionaryAsync(row => row.Id, leaseCancellationToken);
-
-                var entitiesByIdentity = exactIdentityRows
-                    .Where(pair => identityEntities.ContainsKey(pair.Row.EntityId))
-                    .GroupBy(pair => pair.Identity!)
-                    .ToDictionary(
-                        group => group.Key,
-                        group => group.Select(pair => pair.Row.EntityId).Distinct().Order().ToArray());
-                foreach (var (identity, entityIds) in entitiesByIdentity) {
-                    if (entityIds.Length <= 1) {
-                        continue;
-                    }
-
-                    var resolution = await externalIdentities.ResolveAsync(
-                        kind,
-                        [identity],
-                        parentEntityId,
-                        leaseCancellationToken);
-                    throw new ExternalIdentityAmbiguityException(kind, resolution);
-                }
-
-                var requestedTitles = requests
-                    .Select(request => request.Title.Trim().ToLower())
-                    .Distinct()
-                    .ToArray();
-                var titleCandidates = await db.Entities
-                    .Where(row => row.KindCode == kindCode
-                        && row.ParentEntityId == parentEntityId
-                        && requestedTitles.Contains(row.Title.ToLower()))
-                    .OrderBy(row => row.Id)
-                    .ToArrayAsync(leaseCancellationToken);
-                if (kind == EntityKind.VideoSeason) {
-                    // Structural binding normally supplies PreferredEntityId, but provider responses can
-                    // omit a usable season position or identity. Keep the final materialization fallback
-                    // value-aware too, so a scanned "Season 06" is reused for provider title "Season 6"
-                    // instead of creating a second season merely because the folder uses zero padding.
-                    var seasonTitleKeys = requests
-                        .Select(request => StructuralTitleKey(request.Title))
-                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    titleCandidates = await db.Entities
-                        .Where(row => row.KindCode == kindCode
-                            && row.ParentEntityId == parentEntityId)
-                        .OrderBy(row => row.Id)
-                        .ToArrayAsync(leaseCancellationToken);
-                    titleCandidates = titleCandidates
-                        .Where(row => seasonTitleKeys.Contains(StructuralTitleKey(row.Title)))
-                        .ToArray();
-                }
-                var titleCandidatesByTitle = titleCandidates
-                    .GroupBy(row => TitleMatchKey(kind, row.Title))
-                    .ToDictionary(group => group.Key, group => new Queue<EntityRow>(group));
-                var allocatedTitleMatches = new HashSet<Guid>();
+                var matches = await MatchExistingChildrenAsync(
+                    parentEntityId,
+                    parentKind,
+                    kind,
+                    requests,
+                    leaseCancellationToken);
                 var now = DateTimeOffset.UtcNow;
                 var materialized = new List<(WantedEntityEnsureRequest Request, EntityRow Entity, bool Created)>(requests.Count);
 
-                foreach (var request in requests) {
-                    EntityRow? entity = null;
-                    entitiesByIdentity.TryGetValue(request.Identity, out var identityEntityIds);
-                    if (request.PreferredEntityId is { } preferredId
-                        && preferredEntities.TryGetValue(preferredId, out var preferredEntity)) {
-                        if (identityEntityIds is { Length: > 0 }
-                            && identityEntityIds.Any(entityId => entityId != preferredId)) {
-                            var resolution = await externalIdentities.ResolveAsync(
-                                kind,
-                                [request.Identity],
-                                parentEntityId,
-                                leaseCancellationToken);
-                            throw new ExternalIdentityAmbiguityException(kind, resolution);
+                for (var index = 0; index < requests.Count; index++) {
+                    var request = requests[index];
+                    if (matches[index] is { } match) {
+                        // A child recognized by its title or number still needs the identity. AddMissing
+                        // preserves any other value already claimed by this Entity for the same namespace.
+                        if (!match.Identities.Contains(request.Identity)) {
+                            await StampExternalIdAsync(match.Row.Id, request.Identity, leaseCancellationToken);
                         }
-
-                        entity = preferredEntity;
-                        allocatedTitleMatches.Add(entity.Id);
-                    } else if (identityEntityIds is { Length: 1 }) {
-                        entity = identityEntities[identityEntityIds[0]];
-                        allocatedTitleMatches.Add(entity.Id);
-                    }
-
-                    if (entity is null
-                        && titleCandidatesByTitle.TryGetValue(TitleMatchKey(kind, request.Title), out var candidates)) {
-                        while (candidates.Count > 0 && entity is null) {
-                            var candidate = candidates.Dequeue();
-                            if (allocatedTitleMatches.Add(candidate.Id)) {
-                                entity = candidate;
-                            }
-                        }
-                    }
-
-                    if (entity is not null) {
-                        // Only a title fallback needs a new identity association. Exact identity matches
-                        // already carry the row used above; AddMissing preserves any other value already
-                        // claimed by this Entity for the same namespace.
-                        if (!entitiesByIdentity.ContainsKey(request.Identity)) {
-                            await StampExternalIdAsync(entity.Id, request.Identity, leaseCancellationToken);
-                        }
-                        materialized.Add((request, entity, Created: false));
+                        materialized.Add((request, match.Row, Created: false));
                         continue;
                     }
 
-                    entity = new EntityRow {
+                    var entity = new EntityRow {
                         Id = Guid.NewGuid(),
                         KindCode = kindCode,
                         Title = request.Title.Trim(),
@@ -409,6 +306,10 @@ public sealed partial class WantedEntityWriter(
         return results ?? throw LifecycleConflict();
     }
 
+    /// <summary>
+    /// The comparable form of a child title. Seasons compare by value, so a scanned "Season 06" is the
+    /// provider's "Season 6".
+    /// </summary>
     private static string TitleMatchKey(EntityKind kind, string title) =>
         kind == EntityKind.VideoSeason
             ? StructuralTitleKey(title)

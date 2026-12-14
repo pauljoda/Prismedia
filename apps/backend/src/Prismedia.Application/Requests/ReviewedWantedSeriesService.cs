@@ -60,7 +60,8 @@ public sealed class ReviewedWantedSeriesService(
                 EntityKind.VideoSeason,
                 season.Identity,
                 season.Title,
-                PreferredEntityId: season.Proposal.TargetEntityId)).ToArray(),
+                PreferredEntityId: season.Proposal.TargetEntityId,
+                SiblingNumber: season.SeasonNumber)).ToArray(),
             token);
         var seasonsByProposalId = selection.Seasons
             .Select((season, index) => (season.Proposal.ProposalId, Entity: seasons[index]))
@@ -79,7 +80,8 @@ public sealed class ReviewedWantedSeriesService(
                     EntityKind.VideoEpisode,
                     episode.Identity,
                     episode.Title,
-                    PreferredEntityId: episode.Proposal.TargetEntityId)).ToArray(),
+                    PreferredEntityId: episode.Proposal.TargetEntityId,
+                    SiblingNumber: episode.EpisodeNumber)).ToArray(),
                 token);
             materializedEpisodes.AddRange(episodes.Select((episode, index) =>
                 (episode, entities[index], seasonEntityId)));

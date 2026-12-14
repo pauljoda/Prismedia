@@ -89,6 +89,9 @@ public sealed class VideoEpisodeEntityKindDefinition() : PlayableVideoEntityKind
     public override IReadOnlyList<string> PositionSortOrderPrecedence => SortOrderPrecedence;
 
     /// <inheritdoc />
+    public override string? SiblingNumberPositionCode => EntityPositionCodes.Episode;
+
+    /// <inheritdoc />
     public override bool OwnsMetadataRelationships => true;
 
     /// <inheritdoc />

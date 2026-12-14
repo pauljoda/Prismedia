@@ -264,7 +264,10 @@ public sealed partial class RequestCommitService {
                 node.Identity,
                 titles[index],
                 descriptor.BookRendition,
-                node.Proposal.TargetEntityId)).ToArray(),
+                node.Proposal.TargetEntityId,
+                node.Proposal.Patch is { } patch
+                    ? RequestProposalReading.SiblingNumberOf(descriptor.WantedEntityKind, patch)
+                    : null)).ToArray(),
             cancellationToken);
         if (entities.Count != nodes.Count) {
             throw new InvalidOperationException("Wanted child materialization did not preserve the reviewed selection.");

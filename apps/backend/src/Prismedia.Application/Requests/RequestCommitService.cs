@@ -88,12 +88,22 @@ public sealed record WantedEntityResult(
 }
 
 /// <summary>One reviewed entity skeleton to resolve or create beneath a committed container.</summary>
+/// <param name="Kind">Entity kind of the child.</param>
+/// <param name="Identity">Provider identity the child is requested by.</param>
+/// <param name="Title">Provider title of the child.</param>
+/// <param name="BookRendition">Requested book rendition, when the child is a book.</param>
+/// <param name="PreferredEntityId">Existing child the review already bound to this request.</param>
+/// <param name="SiblingNumber">
+/// Number that identifies the child inside its parent, such as a season or episode number. It finds
+/// an existing child whose title and identities differ from the provider's.
+/// </param>
 public sealed record WantedEntityEnsureRequest(
     EntityKind Kind,
     ExternalIdentity Identity,
     string Title,
     BookRendition? BookRendition = null,
-    Guid? PreferredEntityId = null);
+    Guid? PreferredEntityId = null,
+    int? SiblingNumber = null);
 
 /// <summary>
 /// A library entity read for monitoring/removal: its kind, display title, the external identities a

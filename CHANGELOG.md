@@ -235,6 +235,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Requesting or monitoring a series recognizes seasons and episodes you already have by their number, so a season named "Season 2" or an episode with another title is no longer added a second time as missing. When two entries already share the same external ID, the search continues with the one that has a file instead of stopping for the whole series or album.
+
 - Stopping or updating the Docker container now shuts its database down cleanly, instead of leaving it to crash recovery at the next start. A copy of `/data` made while the container is stopped is now clean too.
 
 - Collection rules work again for Rating, and for Added Date on servers whose time zone is not UTC. Both stopped a dynamic collection from previewing, saving, or refreshing.

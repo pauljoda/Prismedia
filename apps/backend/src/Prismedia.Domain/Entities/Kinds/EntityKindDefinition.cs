@@ -191,6 +191,13 @@ public abstract class EntityKindDefinition {
     public virtual string StructuralFallbackPositionCode => EntityPositionCodes.Sort;
 
     /// <summary>
+    /// Canonical position code whose value identifies an entity of this kind among its siblings, or
+    /// null when siblings are not reliably numbered. A request uses it to find an owned season or
+    /// episode that the provider lists under another title.
+    /// </summary>
+    public virtual string? SiblingNumberPositionCode => null;
+
+    /// <summary>
     /// Whether metadata relationships applied to this kind belong directly to it. When false,
     /// metadata import scopes relationships to the nearest structural ancestor with this trait.
     /// </summary>

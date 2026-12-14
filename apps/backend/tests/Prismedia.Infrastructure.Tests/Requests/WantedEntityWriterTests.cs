@@ -442,6 +442,125 @@ public sealed class WantedEntityWriterTests {
     }
 
     [Fact]
+    public async Task EnsureChildrenReusesAnOwnedSeasonByNumberWhenItsNameAndIdentityDiffer() {
+        await using var db = CreateContext();
+        var seriesId = AddEntity(db, EntityKind.VideoSeries.ToCode(), "Harbor Tales", isWanted: false);
+        var seasonId = AddEntity(
+            db, EntityKind.VideoSeason.ToCode(), "Season 2", isWanted: false, parentEntityId: seriesId);
+        AddPosition(db, seasonId, EntityPositionCodes.Season, 2);
+        AddExternalId(db, seasonId, "tmdb", "900_s2");
+        await db.SaveChangesAsync();
+
+        var results = await Writer(db).EnsureChildrenAsync(
+            seriesId,
+            [
+                SeasonRequest("900:1", "The Old Lighthouse", 1),
+                SeasonRequest("900:2", "Storms over the Bay", 2)
+            ],
+            CancellationToken.None);
+
+        Assert.True(results[0].Created);
+        Assert.False(results[1].Created);
+        Assert.Equal(seasonId, results[1].EntityId);
+        Assert.Contains(await db.EntityExternalIds.AsNoTracking()
+            .Where(row => row.EntityId == seasonId)
+            .ToArrayAsync(), row => row.Provider == "tmdbseason" && row.Value == "900:2");
+    }
+
+    [Fact]
+    public async Task EnsureChildrenReusesAnOwnedEpisodeByNumberAfterEveryTitleIsMatched() {
+        await using var db = CreateContext();
+        var (_, seasonId) = AddSeason(db);
+        var renamedId = AddEpisode(db, seasonId, "The Fox Who Cried", 1);
+        var reorderedId = AddEpisode(db, seasonId, "Low Tide", 2);
+        await db.SaveChangesAsync();
+
+        // The provider lists "Low Tide" third. Its title claims the local file before the second
+        // request may fall back to that file's number.
+        var results = await Writer(db).EnsureChildrenAsync(
+            seasonId,
+            [
+                EpisodeRequest("900:1:1", "Who Answers the Fox? (101)", 1),
+                EpisodeRequest("900:1:2", "High Tide", 2),
+                EpisodeRequest("900:1:3", "Low Tide", 3)
+            ],
+            CancellationToken.None);
+
+        Assert.Equal(renamedId, results[0].EntityId);
+        Assert.True(results[0].HasFile);
+        Assert.True(results[1].Created);
+        Assert.Equal(reorderedId, results[2].EntityId);
+    }
+
+    [Fact]
+    public async Task EnsureChildrenDoesNotReuseANumberThatIsIdentifiedAsAnotherEpisode() {
+        await using var db = CreateContext();
+        var (_, seasonId) = AddSeason(db);
+        var otherId = AddEpisode(db, seasonId, "Low Tide", 2);
+        AddExternalId(db, otherId, "tmdbepisode", "900:1:7");
+        await db.SaveChangesAsync();
+
+        var result = Assert.Single(await Writer(db).EnsureChildrenAsync(
+            seasonId,
+            [EpisodeRequest("900:1:2", "High Tide", 2)],
+            CancellationToken.None));
+
+        Assert.True(result.Created);
+    }
+
+    [Fact]
+    public async Task EnsureChildrenPrefersTheOwnedSiblingWhenAnIdentityIsDuplicated() {
+        await using var db = CreateContext();
+        var (_, seasonId) = AddSeason(db);
+        var wantedTwinId = AddEntity(
+            db, EntityKind.VideoEpisode.ToCode(), "Low Tide", isWanted: true, parentEntityId: seasonId);
+        var ownedId = AddEpisode(db, seasonId, "Low Water", 2);
+        AddExternalId(db, wantedTwinId, "tmdbepisode", "900:1:2");
+        AddExternalId(db, ownedId, "tmdbepisode", "900:1:2");
+        await db.SaveChangesAsync();
+
+        var results = await Writer(db).EnsureChildrenAsync(
+            seasonId,
+            [
+                EpisodeRequest("900:1:2", "Low Tide", 2),
+                EpisodeRequest("900:1:3", "High Tide", 3)
+            ],
+            CancellationToken.None);
+
+        Assert.Equal(ownedId, results[0].EntityId);
+        Assert.True(results[0].HasFile);
+        Assert.True(results[1].Created);
+    }
+
+    [Fact]
+    public async Task EnsureChildrenRecognizesOwnedEpisodesOnPostgres() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var (seriesId, seasonId) = AddSeason(db);
+        var wantedTwinId = AddEntity(
+            db, EntityKind.VideoEpisode.ToCode(), "Low Tide", isWanted: true, parentEntityId: seasonId);
+        var duplicatedId = AddEpisode(db, seasonId, "Low Water", 1);
+        var renamedId = AddEpisode(db, seasonId, "The Fox Who Cried", 2);
+        AddExternalId(db, wantedTwinId, "tmdbepisode", "900:1:1");
+        AddExternalId(db, duplicatedId, "tmdbepisode", "900:1:1");
+        await db.SaveChangesAsync();
+
+        var season = Assert.Single(await Writer(db).EnsureChildrenAsync(
+            seriesId, [SeasonRequest("900:1", "The Old Lighthouse", 1)], CancellationToken.None));
+        var episodes = await Writer(db).EnsureChildrenAsync(
+            seasonId,
+            [
+                EpisodeRequest("900:1:1", "Low Tide", 1),
+                EpisodeRequest("900:1:2", "Who Answers the Fox? (102)", 2)
+            ],
+            CancellationToken.None);
+
+        Assert.Equal((seasonId, true), (season.EntityId, season.HasFile));
+        Assert.Equal([duplicatedId, renamedId], episodes.Select(episode => episode.EntityId));
+        Assert.All(episodes, episode => Assert.True(episode.HasFile));
+    }
+
+    [Fact]
     public async Task EnsureChildrenPromotesAFilelessProviderSeasonToVisibleWantedState() {
         await using var db = CreateContext();
         var seriesId = AddEntity(
@@ -841,6 +960,32 @@ public sealed class WantedEntityWriterTests {
         db.EntityExternalIds.Add(new EntityExternalIdRow {
             Id = Guid.NewGuid(), EntityId = entityId, Provider = provider, Value = value, Url = null, CreatedAt = DateTimeOffset.UtcNow
         });
+
+    private static (Guid SeriesId, Guid SeasonId) AddSeason(PrismediaDbContext db) {
+        var seriesId = AddEntity(db, EntityKind.VideoSeries.ToCode(), "Harbor Tales", isWanted: false);
+        var seasonId = AddEntity(
+            db, EntityKind.VideoSeason.ToCode(), "Season 1", isWanted: false, parentEntityId: seriesId);
+        AddPosition(db, seasonId, EntityPositionCodes.Season, 1);
+        return (seriesId, seasonId);
+    }
+
+    private static Guid AddEpisode(PrismediaDbContext db, Guid seasonId, string title, int number) {
+        var id = AddEntity(db, EntityKind.VideoEpisode.ToCode(), title, isWanted: false, parentEntityId: seasonId);
+        AddPosition(db, id, EntityPositionCodes.Episode, number);
+        AddSourceFile(db, id, $"/media/video/Harbor Tales/Season 1/S01E{number:00}.mkv");
+        return id;
+    }
+
+    private static void AddPosition(PrismediaDbContext db, Guid entityId, string code, int value) =>
+        db.EntityPositions.Add(new EntityPositionRow {
+            EntityId = entityId, Code = code, Value = value, UpdatedAt = DateTimeOffset.UtcNow
+        });
+
+    private static WantedEntityEnsureRequest SeasonRequest(string value, string title, int number) =>
+        new(EntityKind.VideoSeason, new ExternalIdentity("tmdbseason", value), title, SiblingNumber: number);
+
+    private static WantedEntityEnsureRequest EpisodeRequest(string value, string title, int number) =>
+        new(EntityKind.VideoEpisode, new ExternalIdentity("tmdbepisode", value), title, SiblingNumber: number);
 
     private static void AddSourceFile(PrismediaDbContext db, Guid entityId, string path) {
         var now = DateTimeOffset.UtcNow;

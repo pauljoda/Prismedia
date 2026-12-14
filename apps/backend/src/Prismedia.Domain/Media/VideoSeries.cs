@@ -172,6 +172,9 @@ public sealed class VideoSeasonEntityKindDefinition() : RootEntityKindDefinition
     public override string StructuralFallbackPositionCode => EntityPositionCodes.Season;
 
     /// <inheritdoc />
+    public override string? SiblingNumberPositionCode => EntityPositionCodes.Season;
+
+    /// <inheritdoc />
     public override IReadOnlyList<EntityStructuralCountDefinition> StructuralThumbnailCounts =>
         [new(EntityKind.VideoEpisode, 1, ThumbnailMetaIcons.Episode)];
 

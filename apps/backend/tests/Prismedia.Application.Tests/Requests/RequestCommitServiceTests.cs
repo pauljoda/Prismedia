@@ -2199,15 +2199,17 @@ public sealed partial class RequestCommitServiceTests {
         Assert.Equal(
             FakeWantedEntityWriter.EntityIdFor("Episode:One"),
             Assert.Single(scheduledSeason.Children).TargetEntityId);
-        Assert.Equal(
-            matchedLocalSeasonId,
-            Assert.Single(writer.EnsuredChildren, request => request.Kind == EntityKind.VideoSeason)
-                .PreferredEntityId);
+        var seasonRequest = Assert.Single(
+            writer.EnsuredChildren,
+            request => request.Kind == EntityKind.VideoSeason);
+        Assert.Equal(matchedLocalSeasonId, seasonRequest.PreferredEntityId);
+        Assert.Equal(1, seasonRequest.SiblingNumber);
         var episodeBatchRequest = Assert.Single(
             writer.EnsuredChildren,
             request => request.Kind == EntityKind.VideoEpisode);
         Assert.Equal("episode-db", episodeBatchRequest.Identity.Namespace);
         Assert.Equal("Episode:One", episodeBatchRequest.Identity.Value);
+        Assert.Equal(1, episodeBatchRequest.SiblingNumber);
         var episodeCall = Assert.Single(writer.Ensured, call => call.Kind == EntityKind.VideoEpisode);
         Assert.Equal("episode-db", episodeCall.IdentityNamespace);
         Assert.Equal("Episode:One", episodeCall.ItemId);

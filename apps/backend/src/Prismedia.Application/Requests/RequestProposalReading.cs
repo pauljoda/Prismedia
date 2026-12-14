@@ -98,6 +98,17 @@ public static class RequestProposalReading {
     public static int? EpisodeNumberOf(EntityMetadataPatch patch) =>
         PositionOf(patch, EntityPositionCodes.Episode, "episodeNumber");
 
+    /// <summary>
+    /// The number that identifies a proposed child among its siblings, or null for a kind whose
+    /// siblings are not reliably numbered.
+    /// </summary>
+    public static int? SiblingNumberOf(EntityKind kind, EntityMetadataPatch patch) =>
+        EntityKindRegistry.Describe(kind).SiblingNumberPositionCode switch {
+            EntityPositionCodes.Season => SeasonNumberOf(patch),
+            EntityPositionCodes.Episode => EpisodeNumberOf(patch),
+            _ => null
+        };
+
     /// <summary>The chapter/issue position a serialized comic installment declares, or null.</summary>
     public static int? ChapterNumberOf(EntityMetadataPatch patch) =>
         PositionOf(patch, EntityPositionCodes.Chapter, "chapterNumber");
