@@ -3,6 +3,8 @@ import {
   getPhotoMap,
   listPhotoMapPlaces,
   listPhotoTrips,
+  renamePhotoTrip,
+  renameTown as renameTownRequest,
   searchPlaces as searchPlacesRequest,
   setPhotoTripDismissed,
 } from "$lib/api/generated/prismedia";
@@ -14,6 +16,7 @@ import type {
   PhotoTripsResponse,
   Place as PlaceResponse,
   PlaceSearchResponse,
+  Town,
 } from "$lib/api/generated/model";
 import type { EntityCard } from "$lib/api/entities";
 import { requestInit, unwrapGenerated, type RequestOptions } from "$lib/api/generated-response";
@@ -57,6 +60,8 @@ export interface PhotoMapPlace {
   count: number;
   days: DayRange | null;
   cover: EntityCard;
+  /** The town behind the name, which can be renamed; null when the name is that of a wider area. */
+  town: Town | null;
 }
 
 /** Several days of photos far from home. */
@@ -69,6 +74,8 @@ export interface PhotoTrip {
   covers: EntityCard[];
   albumId: string | null;
   isDismissed: boolean;
+  /** Whether the viewer chose the name. */
+  isRenamed: boolean;
 }
 
 /** A location with its name. */
@@ -150,6 +157,20 @@ export async function setTripDismissed(days: DayRange, dismissed: boolean): Prom
     "Failed to save the choice",
     [204],
   );
+}
+
+/** Names a trip, or goes back to the name made from its places. */
+export async function renameTrip(days: DayRange, name: string | null): Promise<void> {
+  unwrapGenerated<unknown>(
+    await renamePhotoTrip({ firstDay: days.from, lastDay: days.to, name }),
+    "Failed to rename the trip",
+    [204],
+  );
+}
+
+/** Calls a town something else for everyone, or goes back to its original name. */
+export async function renameTown({ name: town, region, country }: Town, name: string | null): Promise<void> {
+  unwrapGenerated<unknown>(await renameTownRequest({ town, region, country, name }), "Failed to rename the place", [204]);
 }
 
 /** Finds towns by name, the best match first. */

@@ -44,7 +44,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
     private readonly AssetPathService? _assets;
     private readonly IEntityAcquisitionAttributionReader? _acquisitionAttribution;
     private readonly IEntityExternalLibraryProvenanceReader? _externalLibraryProvenance;
-    private readonly IPlaceDirectory? _places;
+    private readonly PlaceNameService? _placeNames;
 
     public EfEntityReadService(
         PrismediaDbContext db,
@@ -58,7 +58,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         EfEntityLibraryVisibilityFilter? libraryVisibility = null,
         IEntityAcquisitionAttributionReader? acquisitionAttribution = null,
         IEntityExternalLibraryProvenanceReader? externalLibraryProvenance = null,
-        IPlaceDirectory? places = null) {
+        PlaceNameService? placeNames = null) {
         _db = db;
         _currentUser = currentUser;
         _repository = repository;
@@ -73,7 +73,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         _assets = assets;
         _acquisitionAttribution = acquisitionAttribution;
         _externalLibraryProvenance = externalLibraryProvenance;
-        _places = places;
+        _placeNames = placeNames;
     }
 
     private Guid CurrentUserId => _currentUser.UserId;
@@ -746,7 +746,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             enforceLibraryVisibility,
             cancellationToken);
         var card = projected with {
-            Capabilities = NamePlaces(projected.Capabilities),
+            Capabilities = await NamePlacesAsync(projected.Capabilities, cancellationToken),
             ChildrenByKind = detailGroups.Children,
             Relationships = detailGroups.Relationships
         };

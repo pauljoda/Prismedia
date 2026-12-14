@@ -1,7 +1,10 @@
 using Prismedia.Application.Collections;
 using Prismedia.Application.Jobs.Ports;
 using Prismedia.Application.Photos;
+using Prismedia.Application.Places;
+using Prismedia.Contracts.Entities;
 using Prismedia.Contracts.Photos;
+using Prismedia.Contracts.Places;
 using Prismedia.Domain.Entities;
 using Prismedia.Domain.Media;
 using Prismedia.Infrastructure.Collections;
@@ -88,10 +91,10 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
         Assert.Equal((11, 4, null, false), (trip.Count, trip.Covers.Count, trip.AlbumId, trip.IsDismissed));
 
         await using (var db = _database.CreateContext()) {
-            var dismissals = new EfPhotoTripDismissals(db, TestUserContext.Admin());
-            await dismissals.SetAsync(trip.FirstDay, trip.LastDay, true, CancellationToken.None);
+            var dismissals = new EfPhotoTripStore(db, TestUserContext.Admin());
+            await dismissals.SetDismissedAsync(trip.FirstDay, trip.LastDay, true, CancellationToken.None);
             Assert.True((await TripsAsync())[0].IsDismissed);
-            await dismissals.SetAsync(trip.LastDay, trip.LastDay, false, CancellationToken.None);
+            await dismissals.SetDismissedAsync(trip.LastDay, trip.LastDay, false, CancellationToken.None);
             Assert.False((await TripsAsync())[0].IsDismissed);
         }
 
@@ -105,6 +108,53 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
         await using var read = _database.CreateContext();
         Assert.Equal(11, (await Reads(read).GetAlbumAsync(album!.Value, false, CancellationToken.None))!.PhotoCount);
         Assert.Equal(album, (await TripsAsync())[0].AlbumId);
+    }
+
+    [Fact]
+    public async Task ATownIsCalledWhatPeopleCallItEverywhere() {
+        var wanaka = new PlaceName("Wanaka", "Otago", "New Zealand");
+        Assert.Equal(new Town("Wanaka", "Otago", "New Zealand", false), (await TownAsync(0)));
+
+        // The name of another town, which joins the two as if they had always been one.
+        await RenameAsync(wanaka, "Oamaru");
+        Assert.Equal(new Town("Oamaru", "Otago", "New Zealand", true), await TownAsync(0));
+        Assert.Equal("Oamaru", Assert.Single(await TripsAsync()).Name);
+        var joined = new PlaceName("Oamaru", "Otago", "New Zealand");
+
+        await RenameAsync(joined, "The lakes");
+        var trip = Assert.Single(await TripsAsync());
+        Assert.Equal(("The lakes", false), (trip.Name, trip.IsRenamed));
+        Assert.Equal(["The lakes", "The lakes"], trip.Stops.Select(stop => stop.Name));
+        await using (var db = _database.CreateContext()) {
+            var map = Map(db);
+            Assert.Equal("The lakes", Assert.Single((await map.SearchPlacesAsync("the lak, ota", 5, CancellationToken.None)).Places).Name);
+            Assert.Equal("The lakes", (await map.SuggestPlaceAsync(_ids["camera"], false, CancellationToken.None)).Place!.Name);
+            var details = await Reads(db).GetAsync(_ids["wanaka 0"], false, CancellationToken.None);
+            Assert.Equal("The lakes, Otago, New Zealand", details!.Capabilities.OfType<PhotoMetadataCapability>().Single().PlaceName);
+            Assert.False(await Names(db).RenameAsync(wanaka, "Gone", CancellationToken.None));
+        }
+
+        await RenameAsync(new PlaceName("The lakes", "Otago", "New Zealand"), null);
+        Assert.Equal(("Wanaka", "Oamaru"), ((await TownAsync(0))!.Name, (await TownAsync(1))!.Name));
+        Assert.Equal("Wanaka and Oamaru", Assert.Single(await TripsAsync()).Name);
+    }
+
+    [Fact]
+    public async Task ATripKeepsItsNameAsItGrows() {
+        var trip = Assert.Single(await TripsAsync());
+        await using (var db = _database.CreateContext()) {
+            var store = new EfPhotoTripStore(db, TestUserContext.Admin());
+            await store.SetNameAsync(trip.FirstDay, trip.LastDay, "Summer", CancellationToken.None);
+            await store.SetNameAsync(trip.FirstDay, trip.LastDay, "Two lakes", CancellationToken.None);
+            AddPhoto(db, "wanaka later", TripStart.AddDays(3), -44.70, 169.14);
+            await db.SaveChangesAsync();
+        }
+        var grown = Assert.Single(await TripsAsync());
+        Assert.Equal((new DateOnly(2025, 5, 15), "Two lakes", true), (grown.LastDay, grown.Name, grown.IsRenamed));
+
+        await using var undo = _database.CreateContext();
+        await new EfPhotoTripStore(undo, TestUserContext.Admin()).SetNameAsync(grown.FirstDay, grown.LastDay, null, CancellationToken.None);
+        Assert.Equal(("Wanaka and Oamaru", false), ((await TripsAsync())[0].Name, (await TripsAsync())[0].IsRenamed));
     }
 
     [Fact]
@@ -182,6 +232,18 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
         return (await Trips(db).ListAsync(false, CancellationToken.None)).Trips;
     }
 
+    private async Task RenameAsync(PlaceName place, string? name) {
+        await using var db = _database.CreateContext();
+        Assert.True(await Names(db).RenameAsync(place, name, CancellationToken.None));
+    }
+
+    /// <summary>The town of a marker on the trip's map, which starts in Wanaka and goes on to Oamaru.</summary>
+    private async Task<Town?> TownAsync(int marker) {
+        await using var db = _database.CreateContext();
+        var trip = new PhotoQuery { TakenFrom = new DateOnly(2025, 5, 12), TakenTo = new DateOnly(2025, 5, 14) };
+        return (await Map(db).GetPlacesAsync(trip, 8, GeoArea.World, CancellationToken.None)).Places[marker].Town;
+    }
+
     private async Task<string[]> WithoutPlaceAsync() {
         await using var db = _database.CreateContext();
         var page = await Reads(db).ListPhotosAsync(
@@ -189,11 +251,13 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
         return page.Items.Select(photo => photo.Title).ToArray();
     }
 
-    private static PhotoMapService Map(PrismediaDbContext db) => new(Reads(db), Places);
+    private static PhotoMapService Map(PrismediaDbContext db) => new(Reads(db), Names(db));
+
+    private static PlaceNameService Names(PrismediaDbContext db) => new(Places, new EfTownNameStore(db));
 
     private static PhotoTripService Trips(PrismediaDbContext db) {
         var user = TestUserContext.Admin();
-        return new PhotoTripService(Reads(db), Places, Map(db), new EfPhotoTripDismissals(db, user),
+        return new PhotoTripService(Reads(db), Names(db), new EfPhotoTripStore(db, user),
             new CollectionCommandService(
                 new CollectionCommandPersistence(
                     db, new EfEntityCatalogQuery(db, new EfEntityLibraryVisibilityFilter(db, user))),
@@ -205,7 +269,8 @@ public sealed class PhotoMapPostgresTests : IAsyncLifetime {
     private static EfEntityReadService Reads(PrismediaDbContext db) {
         var user = TestUserContext.Admin();
         var repository = new EfEntityRepository(db, user, EntityMappers.Kinds(db), EntityMappers.Capabilities(db, user));
-        return new EfEntityReadService(db, user, repository, ThumbnailContributors.For(db), new EfEntityProgressTopologyResolver(db));
+        return new EfEntityReadService(db, user, repository, ThumbnailContributors.For(db), new EfEntityProgressTopologyResolver(db),
+            placeNames: Names(db));
     }
 
     private void AddPhoto(

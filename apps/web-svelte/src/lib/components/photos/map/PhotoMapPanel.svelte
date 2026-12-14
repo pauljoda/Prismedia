@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { Camera, ImageOff, ListChecks, X } from "@lucide/svelte";
+  import { Camera, ImageOff, ListChecks, Pencil, X } from "@lucide/svelte";
   import { Button, buttonVariants, cn } from "@prismedia/ui-svelte";
   import type { DayRange } from "$lib/api/photo-map";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
@@ -21,12 +21,14 @@
     name: string;
     onClose: () => void;
     onOpen: (index: number) => void;
+    /** Changes the name. Without it the name is fixed. */
+    onRename?: () => void;
     selectHref: string;
     store: PhotoTimelineStore;
     timelineHref: string;
   }
 
-  let { actions, compact, days, name, onClose, onOpen, selectHref, store, timelineHref }: Props = $props();
+  let { actions, compact, days, name, onClose, onOpen, onRename, selectHref, store, timelineHref }: Props = $props();
 
   const GAP = 4;
   const ROW_HEIGHT = 120;
@@ -78,6 +80,9 @@
         {#if days}{formatDays(days)} ·{" "}{/if}<span class="count">{store.loadState === "ready" ? store.total.toLocaleString() : "…"}</span>
       </p>
     </div>
+    {#if onRename}
+      <Button variant="ghost" size="icon-sm" aria-label={`Rename ${name}`} title="Rename" onclick={onRename}><Pencil class="size-4" /></Button>
+    {/if}
     <Button variant="ghost" size="icon-sm" aria-label="Close" title="Close" onclick={onClose}><X class="size-4" /></Button>
   </header>
   <div class="actions">
@@ -125,7 +130,7 @@
   header {
     display: flex;
     align-items: flex-start;
-    gap: 0.6rem;
+    gap: 0.3rem;
     padding: 0 0.7rem 0 1rem;
   }
 

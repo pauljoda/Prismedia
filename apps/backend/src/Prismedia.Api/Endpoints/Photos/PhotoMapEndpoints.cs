@@ -71,17 +71,38 @@ internal static class PhotoMapEndpoints {
 
         photos.MapPost("/trips/dismissal", async (
             PhotoTripDismissalRequest request,
-            IPhotoTripDismissals dismissals,
+            IPhotoTripStore trips,
             CancellationToken cancellationToken) => {
                 if (request.FirstDay > request.LastDay) {
                     return Results.BadRequest(new ApiProblem(
                         ApiProblemCodes.RequestInvalid, "The first day must not come after the last."));
                 }
-                await dismissals.SetAsync(request.FirstDay, request.LastDay, request.Dismissed, cancellationToken);
+                await trips.SetDismissedAsync(request.FirstDay, request.LastDay, request.Dismissed, cancellationToken);
                 return Results.NoContent();
             })
             .WithName("SetPhotoTripDismissed")
             .WithSummary("Stops suggesting a trip as an album, or suggests it again.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        photos.MapPost("/trips/name", async (
+            PhotoTripNameRequest request,
+            IPhotoTripStore trips,
+            CancellationToken cancellationToken) => {
+                if (request.FirstDay > request.LastDay) {
+                    return Results.BadRequest(new ApiProblem(
+                        ApiProblemCodes.RequestInvalid, "The first day must not come after the last."));
+                }
+                var name = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name.Trim();
+                if (name?.Length > PlaceName.MaximumLength) {
+                    return Results.BadRequest(new ApiProblem(
+                        ApiProblemCodes.RequestInvalid, $"Give a name of up to {PlaceName.MaximumLength} characters."));
+                }
+                await trips.SetNameAsync(request.FirstDay, request.LastDay, name, cancellationToken);
+                return Results.NoContent();
+            })
+            .WithName("RenamePhotoTrip")
+            .WithSummary("Names a trip for the current user, or goes back to the name made from its places.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 

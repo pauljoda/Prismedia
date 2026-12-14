@@ -302,6 +302,7 @@ import type {
   PhotoTripAlbumRequest,
   PhotoTripAlbumResponse,
   PhotoTripDismissalRequest,
+  PhotoTripNameRequest,
   PhotoTripsResponse,
   PhotosComparedRequest,
   PhotosKeptRequest,
@@ -364,6 +365,7 @@ import type {
   Stream,
   SubtitleProviderTestResponse,
   SuggestPhotoPlaceParams,
+  TownRenameRequest,
   TrackManagedHoldingRequest,
   TranscodeCacheStatusResponse,
   UnidentifiedKindCount,
@@ -572,6 +574,55 @@ export const searchPlaces = async (params?: SearchPlacesParams, options?: Reques
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type renameTownResponse204 = {
+  data: void
+  status: 204
+}
+
+export type renameTownResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type renameTownResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type renameTownResponseSuccess = (renameTownResponse204) & {
+  headers: Headers;
+};
+export type renameTownResponseError = (renameTownResponse400 | renameTownResponse404) & {
+  headers: Headers;
+};
+
+export type renameTownResponse = (renameTownResponseSuccess | renameTownResponseError)
+
+export const getRenameTownUrl = () => {
+
+
+
+
+  return `/api/places/name`
+}
+
+/**
+ * @summary Calls a town something else for everyone, or goes back to its original name.
+ */
+export const renameTown = async (townRenameRequest: TownRenameRequest, options?: RequestInit): Promise<renameTownResponse> => {
+
+  return orvalFetch<renameTownResponse>(getRenameTownUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      townRenameRequest,)
   }
 );}
 
@@ -5213,6 +5264,50 @@ export const setPhotoTripDismissed = async (photoTripDismissalRequest: PhotoTrip
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       photoTripDismissalRequest,)
+  }
+);}
+
+
+
+export type renamePhotoTripResponse204 = {
+  data: void
+  status: 204
+}
+
+export type renamePhotoTripResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type renamePhotoTripResponseSuccess = (renamePhotoTripResponse204) & {
+  headers: Headers;
+};
+export type renamePhotoTripResponseError = (renamePhotoTripResponse400) & {
+  headers: Headers;
+};
+
+export type renamePhotoTripResponse = (renamePhotoTripResponseSuccess | renamePhotoTripResponseError)
+
+export const getRenamePhotoTripUrl = () => {
+
+
+
+
+  return `/api/photos/trips/name`
+}
+
+/**
+ * @summary Names a trip for the current user, or goes back to the name made from its places.
+ */
+export const renamePhotoTrip = async (photoTripNameRequest: PhotoTripNameRequest, options?: RequestInit): Promise<renamePhotoTripResponse> => {
+
+  return orvalFetch<renamePhotoTripResponse>(getRenamePhotoTripUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      photoTripNameRequest,)
   }
 );}
 

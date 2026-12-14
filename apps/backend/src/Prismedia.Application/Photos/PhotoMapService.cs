@@ -6,7 +6,7 @@ using Prismedia.Domain.Media;
 namespace Prismedia.Application.Photos;
 
 /// <summary>Arranges photos on the map.</summary>
-public sealed class PhotoMapService(IPhotoSpotReader photos, IPlaceDirectory places) {
+public sealed class PhotoMapService(IPhotoSpotReader photos, PlaceNameService names) {
     /// <summary>Longest time between two photos that still suggests they were taken in the same place.</summary>
     private static readonly TimeSpan SuggestionReach = TimeSpan.FromHours(3);
 
@@ -52,6 +52,7 @@ public sealed class PhotoMapService(IPhotoSpotReader photos, IPlaceDirectory pla
             }
         }
 
+        var places = await names.OpenAsync(cancellationToken);
         var covers = groups.Select(entry => BestOf(entry.Members).Id).ToArray();
         var thumbnails = await photos.ReadThumbnailsAsync(covers, query.HideNsfw, cancellationToken);
         return new PhotoMapPlacesResponse(groups
@@ -59,22 +60,28 @@ public sealed class PhotoMapService(IPhotoSpotReader photos, IPlaceDirectory pla
             .Where(entry => thumbnails.ContainsKey(entry.Cover))
             .Select(entry => {
                 var days = entry.Members.Where(photo => photo.TakenAt is not null).Select(photo => photo.TakenAt!.Value).ToArray();
+                var named = Names(places, entry.Members);
                 return new PhotoMapPlace(
-                    PlaceName.Covering(Names(entry.Members)),
+                    PlaceName.Covering(named),
                     entry.Group.Latitude,
                     entry.Group.Longitude,
                     ToArea(entry.Group.Area),
                     entry.Members.Count,
                     days.Length == 0 ? null : DateOnly.FromDateTime(days.Min()),
                     days.Length == 0 ? null : DateOnly.FromDateTime(days.Max()),
-                    thumbnails[entry.Cover]);
+                    thumbnails[entry.Cover],
+                    PlaceName.MainTown(named) is { Town: { } town } place
+                        ? new Town(town, place.Region, place.Country, places.IsGiven(place))
+                        : null);
             })
             .ToArray());
     }
 
     /// <summary>Finds towns by name.</summary>
-    public PlaceSearchResponse SearchPlaces(string text, int limit) =>
-        new(places.Search(text, limit).Select(town => ToPlace(town.Name, town.Latitude, town.Longitude)).ToArray());
+    public async Task<PlaceSearchResponse> SearchPlacesAsync(string text, int limit, CancellationToken cancellationToken) =>
+        new((await names.OpenAsync(cancellationToken)).Search(text, limit)
+            .Select(town => ToPlace(town.Name, town.Latitude, town.Longitude))
+            .ToArray());
 
     /// <summary>Describes the dates and places of photos picked to be changed together.</summary>
     /// <param name="photoIds">Photos to look at.</param>
@@ -145,15 +152,16 @@ public sealed class PhotoMapService(IPhotoSpotReader photos, IPlaceDirectory pla
                 Apart: times.Min(time => (photo.TakenAt!.Value - time).Duration())))
             .OrderBy(candidate => candidate.Apart)
             .FirstOrDefault();
-        return closest.Location is not { } location
-            ? nothing
-            : new PhotoPlaceSuggestion(
-                ToPlace(places.Find(location.Latitude, location.Longitude), location.Latitude, location.Longitude),
-                (int)Math.Round(closest.Apart.TotalMinutes));
+        if (closest.Location is not { } location) return nothing;
+
+        var places = await names.OpenAsync(cancellationToken);
+        return new PhotoPlaceSuggestion(
+            ToPlace(places.Find(location.Latitude, location.Longitude), location.Latitude, location.Longitude),
+            (int)Math.Round(closest.Apart.TotalMinutes));
     }
 
     /// <summary>Counts photos by the name of their place.</summary>
-    internal IReadOnlyList<(PlaceName Place, int Photos)> Names(IEnumerable<PhotoSpot> located) => located
+    internal static IReadOnlyList<(PlaceName Place, int Photos)> Names(IPlaceDirectory places, IEnumerable<PhotoSpot> located) => located
         .Where(photo => photo.Location is not null)
         .CountBy(photo => (
             Latitude: Math.Round(photo.Location!.Latitude, NamingPrecision),

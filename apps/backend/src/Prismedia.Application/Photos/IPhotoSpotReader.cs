@@ -46,12 +46,3 @@ public interface IPhotoSpotReader {
         bool hideNsfw,
         CancellationToken cancellationToken);
 }
-
-/// <summary>Remembers which trips a person does not want suggested as albums.</summary>
-public interface IPhotoTripDismissals {
-    /// <summary>Reads the days of every dismissed trip.</summary>
-    Task<IReadOnlyList<(DateOnly FirstDay, DateOnly LastDay)>> ListAsync(CancellationToken cancellationToken);
-
-    /// <summary>Dismisses the trip on the given days, or takes back every dismissal that overlaps them.</summary>
-    Task SetAsync(DateOnly firstDay, DateOnly lastDay, bool dismissed, CancellationToken cancellationToken);
-}

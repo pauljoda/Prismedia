@@ -10,6 +10,10 @@ public interface IPlaceDirectory {
     /// <returns>The name, or null on the open sea.</returns>
     PlaceName? Find(double latitude, double longitude);
 
+    /// <summary>Looks up a town by its full name.</summary>
+    /// <returns>The town, the largest when several share the name, or null when there is none.</returns>
+    KnownTown? Find(PlaceName name);
+
     /// <summary>Finds towns whose name starts with, or contains, the given text. Accents and case do not matter.</summary>
     /// <param name="text">Part of a name, optionally followed by a comma and part of the region or country.</param>
     /// <param name="limit">Most towns to return.</param>

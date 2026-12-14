@@ -7,6 +7,9 @@ namespace Prismedia.Domain.Media;
 public sealed record PlaceName(string? Town, string? Region, string Country) {
     #region Static Variables
 
+    /// <summary>Longest name a person can give to a town or trip.</summary>
+    public const int MaximumLength = 200;
+
     /// <summary>Share of photos a name has to cover to stand for all of them.</summary>
     private const double MainShare = 0.75;
 
@@ -31,11 +34,15 @@ public sealed record PlaceName(string? Town, string? Region, string Country) {
     /// <param name="places">Places with the number of photos taken in each.</param>
     /// <returns>The name, or null when there are no places.</returns>
     public static string? Covering(IReadOnlyCollection<(PlaceName Place, int Photos)> places) =>
-        Main(places, InTown) ??
+        MainTown(places)?.Town ??
         Main(places, InRegion) ??
         // Two neighboring regions say more than a whole country.
         (places.Select(entry => entry.Place.Country).Distinct().Count() == 1 ? Pair(places, InRegion) : null) ??
         Countries(places);
+
+    /// <summary>Finds the town that covers most of the given photos, when one does.</summary>
+    /// <param name="places">Places with the number of photos taken in each.</param>
+    public static PlaceName? MainTown(IReadOnlyCollection<(PlaceName Place, int Photos)> places) => MainPart(places, InTown);
 
     /// <summary>
     /// Names a journey. Unlike <see cref="Covering"/> it can name two towns, and it adds the country to a region.
@@ -43,7 +50,7 @@ public sealed record PlaceName(string? Town, string? Region, string Country) {
     /// <param name="places">Places with the number of photos taken in each, in the order they were visited.</param>
     /// <returns>The name, or null when there are no places.</returns>
     public static string? Journey(IReadOnlyCollection<(PlaceName Place, int Photos)> places) {
-        if (Main(places, InTown) is { } town) return town;
+        if (MainTown(places) is { Town: { } town }) return town;
 
         if (Pair(places, InTown) is { } towns) return towns;
         return Main(places, InRegion) is { } region &&
@@ -63,7 +70,10 @@ public sealed record PlaceName(string? Town, string? Region, string Country) {
     }
 
     private static string? Main(IReadOnlyCollection<(PlaceName Place, int Photos)> places, Func<PlaceName, PlaceName?> part) =>
-        Shares(places, part).FirstOrDefault() is { Share: >= MainShare } main ? main.Name : null;
+        MainPart(places, part) is { } main ? main.Town ?? main.Region ?? main.Country : null;
+
+    private static PlaceName? MainPart(IReadOnlyCollection<(PlaceName Place, int Photos)> places, Func<PlaceName, PlaceName?> part) =>
+        Shares(places, part).FirstOrDefault() is { Share: >= MainShare } main ? main.Part : null;
 
     /// <summary>The two most common names of one kind, when they cover most photos together.</summary>
     private static string? Pair(IReadOnlyCollection<(PlaceName Place, int Photos)> places, Func<PlaceName, PlaceName?> part) {

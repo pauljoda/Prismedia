@@ -162,6 +162,36 @@ public sealed class PhotoTripDismissalRow {
     public DateOnly LastDay { get; set; }
 }
 
+/// <summary>What a person calls the trip on these days.</summary>
+public sealed class PhotoTripNameRow {
+    /// <summary>Who named the trip.</summary>
+    public Guid UserId { get; set; }
+
+    /// <summary>First day of the trip.</summary>
+    public DateOnly FirstDay { get; set; }
+
+    /// <summary>Last day of the trip.</summary>
+    public DateOnly LastDay { get; set; }
+
+    /// <summary>Name that stands in for the one made from the places visited.</summary>
+    public string Name { get; set; } = string.Empty;
+}
+
+/// <summary>What a town is called here instead of the name that ships with the server.</summary>
+public sealed class TownNameRow {
+    /// <summary>Country of the town.</summary>
+    public string Country { get; set; } = string.Empty;
+
+    /// <summary>First division of the country, or empty when unknown.</summary>
+    public string Region { get; set; } = string.Empty;
+
+    /// <summary>Name that ships with the server.</summary>
+    public string Town { get; set; } = string.Empty;
+
+    /// <summary>Name a person gave.</summary>
+    public string Name { get; set; } = string.Empty;
+}
+
 /// <summary>What was measured from a photo's thumbnail.</summary>
 public sealed class PhotoAnalysisRow {
     /// <summary>Owning image Entity identifier.</summary>

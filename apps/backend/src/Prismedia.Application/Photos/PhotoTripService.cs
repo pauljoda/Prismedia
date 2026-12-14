@@ -10,9 +10,8 @@ namespace Prismedia.Application.Photos;
 /// <summary>Finds trips in photos and turns them into albums.</summary>
 public sealed class PhotoTripService(
     IPhotoSpotReader photos,
-    IPlaceDirectory places,
-    PhotoMapService map,
-    IPhotoTripDismissals dismissals,
+    PlaceNameService names,
+    IPhotoTripStore store,
     ICollectionCommandService collections) {
     private const int CoverCount = 4;
 
@@ -24,7 +23,9 @@ public sealed class PhotoTripService(
     /// <param name="cancellationToken">Cancels the read.</param>
     public async Task<PhotoTripsResponse> ListAsync(bool hideNsfw, CancellationToken cancellationToken) {
         var trips = await FindAsync(hideNsfw, cancellationToken);
-        var dismissed = await dismissals.ListAsync(cancellationToken);
+        var places = await names.OpenAsync(cancellationToken);
+        var dismissed = await store.ListDismissedAsync(cancellationToken);
+        var given = await store.ListNamesAsync(cancellationToken);
         var albums = await photos.ReadAlbumsOfAsync(
             trips.SelectMany(trip => trip.Photos).Select(photo => photo.Id).ToArray(), hideNsfw, cancellationToken);
         var covers = trips.Select(trip => CoversOf(trip.Photos)).ToArray();
@@ -38,10 +39,11 @@ public sealed class PhotoTripService(
                 .CountBy(album => album)
                 .OrderByDescending(album => album.Value)
                 .FirstOrDefault();
+            var name = NameOf(trip, given);
             return new PhotoTripSummary(
                 trip.FirstDay,
                 trip.LastDay,
-                PlaceName.Journey(map.Names(members)) ?? Dates(trip),
+                name ?? PlaceName.Journey(PhotoMapService.Names(places, members)) ?? Dates(trip),
                 members.Count,
                 PhotoMapService.ToArea(GeoArea.Around(trip.Stops.Select(stop => (stop.Latitude, stop.Longitude)))),
                 trip.Stops
@@ -53,7 +55,8 @@ public sealed class PhotoTripService(
                     .ToArray(),
                 covers[index].Where(photo => thumbnails.ContainsKey(photo.Id)).Select(photo => thumbnails[photo.Id]).ToArray(),
                 largestAlbum.Value >= members.Count * AlbumShare ? largestAlbum.Key : null,
-                dismissed.Any(days => days.FirstDay <= trip.LastDay && days.LastDay >= trip.FirstDay));
+                dismissed.Any(days => days.FirstDay <= trip.LastDay && days.LastDay >= trip.FirstDay),
+                name is not null);
         }).ToArray());
     }
 
@@ -98,6 +101,14 @@ public sealed class PhotoTripService(
                 .ToArray()))
             .ToArray();
     }
+
+    /// <summary>The name given to a trip. Trips grow with new photos, so the one that shares the most days counts.</summary>
+    private static string? NameOf(PhotoTrip trip, IReadOnlyList<(DateOnly FirstDay, DateOnly LastDay, string Name)> given) => given
+        .Where(entry => entry.FirstDay <= trip.LastDay && entry.LastDay >= trip.FirstDay)
+        .OrderByDescending(entry => Math.Min(entry.LastDay.DayNumber, trip.LastDay.DayNumber) -
+            Math.Max(entry.FirstDay.DayNumber, trip.FirstDay.DayNumber))
+        .Select(entry => entry.Name)
+        .FirstOrDefault();
 
     /// <summary>Picks the best photo from each part of a trip, in the order they were taken.</summary>
     private static PhotoSpot[] CoversOf(IReadOnlyList<PhotoSpot> members) => members

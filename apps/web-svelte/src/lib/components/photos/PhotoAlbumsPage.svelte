@@ -5,9 +5,10 @@
   import { Alert, Button } from "@prismedia/ui-svelte";
   import { refreshCollection } from "$lib/api/collections";
   import { PHOTO_ALBUM_KIND, type PhotoAlbumKindCode } from "$lib/api/generated/codes";
-  import { fetchPhotoTrips, makeTripAlbum, setTripDismissed, type PhotoTrip } from "$lib/api/photo-map";
+  import { fetchPhotoTrips, makeTripAlbum, renameTrip, setTripDismissed, type PhotoTrip } from "$lib/api/photo-map";
   import { fetchPhotoAlbums, type PhotoAlbum } from "$lib/api/photos";
   import { fetchAccessibleLibraryRoots } from "$lib/api/settings";
+  import NameInputDialog from "$lib/components/entities/NameInputDialog.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import { entityAccentForKind } from "$lib/entities/entity-accent";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
@@ -36,6 +37,7 @@
   let dismissing = $state(false);
   /** The trip whose album is being named. */
   let named = $state.raw<PhotoTrip | null>(null);
+  let renamed = $state.raw<PhotoTrip | null>(null);
 
   const manual = $derived(ofKind(PHOTO_ALBUM_KIND.album));
   const smart = $derived(ofKind(PHOTO_ALBUM_KIND.smart));
@@ -63,6 +65,12 @@
       }
     }
     if (changed) albums = await fetchPhotoAlbums(hideNsfw, { signal });
+  }
+
+  async function rename(name: string | null) {
+    if (!renamed) return;
+    await renameTrip(renamed.days, name);
+    attempt += 1;
   }
 
   async function dismiss(trip: PhotoTrip) {
@@ -120,7 +128,7 @@
     {#if trips.length > 0}
       <section>
         <header>
-          <h2>New trips</h2>
+          <h2>Suggested albums</h2>
           {#if trips.length > MAX_TRIPS}
             <Button variant="ghost" size="sm" onclick={() => (showsAllTrips = !showsAllTrips)}>
               {#if showsAllTrips}Show fewer{:else}Show all<span class="trip-count">{trips.length}</span>{/if}
@@ -129,7 +137,13 @@
         </header>
         <div class="trips" class:is-row={!showsAllTrips}>
           {#each showsAllTrips ? trips : trips.slice(0, MAX_TRIPS) as trip (trip.days.from)}
-            <PhotoTripCard disabled={dismissing} onDismiss={() => void dismiss(trip)} onMakeAlbum={() => (named = trip)} {trip} />
+            <PhotoTripCard
+              disabled={dismissing}
+              onDismiss={() => void dismiss(trip)}
+              onMakeAlbum={() => (named = trip)}
+              onRename={() => (renamed = trip)}
+              {trip}
+            />
           {/each}
         </div>
       </section>
@@ -197,6 +211,16 @@
   onClose={() => (named = null)}
   open={named !== null}
   suggestedTitle={named?.name}
+/>
+
+<NameInputDialog
+  confirmLabel="Rename"
+  initialValue={renamed?.name}
+  onClose={() => (renamed = null)}
+  onConfirm={rename}
+  onReset={renamed?.isRenamed ? () => rename(null) : undefined}
+  open={renamed !== null}
+  title="Rename trip"
 />
 
 <style>

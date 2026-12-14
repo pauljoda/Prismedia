@@ -1,20 +1,21 @@
 <script lang="ts">
-  import { Images, X } from "@lucide/svelte";
-  import { Button } from "@prismedia/ui-svelte";
+  import { Images, Pencil, X } from "@lucide/svelte";
+  import { Badge, Button } from "@prismedia/ui-svelte";
   import type { PhotoTrip } from "$lib/api/photo-map";
   import { elementSize } from "$lib/hooks/element-size.svelte";
   import { formatDays, mapHref, routeLine } from "$lib/photos/photo-places";
   import PhotoCover from "./PhotoCover.svelte";
 
-  /** A trip that has no album yet, with its route and some of its photos. */
+  /** A suggested album: a trip that has none yet, with its route and some of its photos. */
   interface Props {
     disabled: boolean;
     onDismiss: () => void;
     onMakeAlbum: () => void;
+    onRename: () => void;
     trip: PhotoTrip;
   }
 
-  let { disabled, onDismiss, onMakeAlbum, trip }: Props = $props();
+  let { disabled, onDismiss, onMakeAlbum, onRename, trip }: Props = $props();
 
   const GAP = 3;
   const HEIGHT = 168;
@@ -68,6 +69,7 @@
           </span>
         {/each}
       </span>
+      <Badge variant="secondary" class="suggestion">Suggestion</Badge>
     {/if}
   </a>
   <div class="about">
@@ -75,10 +77,13 @@
       <h3><span>{trip.name}</span><span class="count">{trip.count.toLocaleString()}</span></h3>
       <p>{formatDays(trip.days)}</p>
     </div>
-    <Button variant="secondary" size="sm" {disabled} onclick={onMakeAlbum}><Images class="size-3.5" />Make album</Button>
-    <Button variant="ghost" size="icon-sm" {disabled} aria-label={`Dismiss ${trip.name}`} title="Dismiss" onclick={onDismiss}>
-      <X class="size-4" />
+    <Button variant="ghost" size="icon-sm" {disabled} aria-label={`Rename ${trip.name}`} title="Rename" onclick={onRename}>
+      <Pencil class="size-4" />
     </Button>
+  </div>
+  <div class="actions">
+    <Button variant="secondary" size="sm" {disabled} onclick={onMakeAlbum}><Images class="size-3.5" />Make album</Button>
+    <Button variant="ghost" size="sm" {disabled} aria-label={`Dismiss ${trip.name}`} onclick={onDismiss}><X class="size-3.5" />Dismiss</Button>
   </div>
 </article>
 
@@ -86,12 +91,13 @@
   .trip {
     min-width: 0;
     overflow: hidden;
-    border: 1px solid var(--color-border-subtle);
+    border: 1px dashed var(--color-border-default);
     border-radius: var(--radius-lg, 14px);
-    background: var(--color-surface-1);
   }
 
   .pictures {
+    position: relative;
+    isolation: isolate;
     display: flex;
     overflow: hidden;
     transition: filter var(--duration-fast, 120ms);
@@ -120,6 +126,13 @@
     stroke-width: 2;
   }
 
+  .pictures :global(.suggestion) {
+    position: absolute;
+    z-index: 2;
+    top: 0.6rem;
+    right: 0.6rem;
+  }
+
   .covers {
     display: flex;
     flex: 1 1 0;
@@ -142,7 +155,13 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.75rem 0.6rem 0.75rem 0.9rem;
+    padding: 0.75rem 0.6rem 0 0.9rem;
+  }
+
+  .actions {
+    display: flex;
+    gap: 0.4rem;
+    padding: 0.7rem 0.9rem 0.85rem;
   }
 
   .text {

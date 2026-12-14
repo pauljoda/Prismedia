@@ -76,7 +76,10 @@
   const suggestion = $derived(photo ? suggestions[photo.id] : undefined);
   // The last place is only offered once it is known that no other photo gives a better hint.
   const place = $derived(enteredPlace !== undefined ? enteredPlace : suggestion === null ? lastPlace : suggestion?.place ?? null);
-  const placeNote = $derived(suggestion && place === suggestion.place ? `from a photo ${suggestion.minutesApart.toLocaleString()} min apart` : undefined);
+  const placeNote = $derived.by(() => {
+    if (!place || enteredPlace !== undefined) return undefined;
+    return suggestion ? `suggested, ${suggestion.minutesApart.toLocaleString()} min apart` : "suggested, same as the last one";
+  });
   const missing = $derived((needsDate && !day) || (needsPlace && !place));
   const strip = $derived.by(() => {
     const start = Math.max(0, Math.min(session.index - STRIP_BEFORE, session.entries.length - STRIP_LENGTH));

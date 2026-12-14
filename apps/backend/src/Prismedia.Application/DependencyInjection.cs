@@ -18,6 +18,7 @@ using Prismedia.Application.Jobs.Ports;
 using Prismedia.Application.Jobs.Scanning;
 using Prismedia.Application.PhotoBackup;
 using Prismedia.Application.Photos;
+using Prismedia.Application.Places;
 using Prismedia.Domain.Entities;
 using Prismedia.Application.Plugins;
 using Prismedia.Application.Playback;
@@ -39,6 +40,7 @@ public static class DependencyInjection {
         services.AddScoped<EntityCapabilityService>();
         services.AddScoped<PhotoTagEditor>();
         services.AddScoped<PhotoDetailEditor>();
+        services.AddScoped<PlaceNameService>();
         services.AddScoped<PhotoMapService>();
         services.AddScoped<PhotoTripService>();
         services.AddScoped<BookAlignmentService>();

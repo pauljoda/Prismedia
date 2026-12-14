@@ -62,6 +62,16 @@ public sealed class PlaceDirectory : IPlaceDirectory {
     }
 
     /// <inheritdoc />
+    public KnownTown? Find(PlaceName name) {
+        var index = _index.Value;
+        // Towns are listed by size.
+        for (var town = 0; town < index.Towns.Length; town++) {
+            if (index.IsCalled(town, name)) return index.Describe(town);
+        }
+        return null;
+    }
+
+    /// <inheritdoc />
     public IReadOnlyList<KnownTown> Search(string text, int limit) {
         var parts = text.Split(',', 2, StringSplitOptions.TrimEntries);
         var name = Fold(parts[0]);
@@ -90,10 +100,7 @@ public sealed class PlaceDirectory : IPlaceDirectory {
         return matches
             .SelectMany(kind => kind)
             .Take(limit)
-            .Select(town => new KnownTown(
-                index.NameOf(town),
-                Math.Round(index.Towns[town].Latitude, CoordinatePrecision),
-                Math.Round(index.Towns[town].Longitude, CoordinatePrecision)))
+            .Select(index.Describe)
             .ToArray();
     }
 
@@ -189,6 +196,13 @@ public sealed class PlaceDirectory : IPlaceDirectory {
             var (region, country) = _areas[Towns[town].Area];
             return new PlaceName(_names[town], region, country);
         }
+
+        public bool IsCalled(int town, PlaceName name) => _names[town] == name.Town && NameOf(town) == name;
+
+        public KnownTown Describe(int town) => new(
+            NameOf(town),
+            Math.Round(Towns[town].Latitude, CoordinatePrecision),
+            Math.Round(Towns[town].Longitude, CoordinatePrecision));
 
         public IReadOnlyList<int> TownsAround(double latitude, double longitude) =>
             _towns.GetValueOrDefault(SquareOf(latitude, longitude, TownSquareDegrees)) ?? (IReadOnlyList<int>)[];

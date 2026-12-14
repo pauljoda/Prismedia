@@ -20,4 +20,5 @@ export interface PhotoTripSummary {
   /** @nullable */
   albumId: string | null;
   isDismissed: boolean;
+  isRenamed: boolean;
 }

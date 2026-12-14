@@ -11,6 +11,8 @@
     fetchPhotoMapPlaces,
     fetchPhotoTrips,
     makeTripAlbum,
+    renameTown,
+    renameTrip,
     type DayRange,
     type MapArea,
     type PhotoMapOverview,
@@ -18,6 +20,7 @@
     type PhotoTrip,
   } from "$lib/api/photo-map";
   import type { PhotoFilters } from "$lib/api/photos";
+  import NameInputDialog from "$lib/components/entities/NameInputDialog.svelte";
   import { computeContainedScrollHeight, entityGridScrollContainerBottom } from "$lib/components/entities/entity-grid-viewport.svelte";
   import { elementSize } from "$lib/hooks/element-size.svelte";
   import { useNsfw } from "$lib/nsfw/store.svelte";
@@ -74,6 +77,7 @@
   /** Raised to load everything again. */
   let version = $state(0);
   let namingAlbum = $state(false);
+  let renaming = $state(false);
 
   const compact = $derived(size.width < COMPACT_WIDTH);
   const showsTrips = $derived(showsTripsChoice ?? !compact);
@@ -103,6 +107,10 @@
     const scope = JSON.parse(panelKey) as PhotoFilters;
     return new PhotoTimelineStore(() => scope);
   });
+  /** What the name in the panel belongs to, when the viewer may change it. */
+  const renamable = $derived(selected
+    ? selected.town && session.isAdmin && { title: "Rename place", name: selected.town.name, isRenamed: selected.town.isRenamed }
+    : trip && { title: "Rename trip", name: trip.name, isRenamed: trip.isRenamed });
   const hasPanel = $derived(panel !== null || listsTrips);
   const covered = $derived(compact
     ? { top: EDGE + CONTROL_SIZE, bottom: hasPanel ? sheetHeight : 0, left: 0, right: 0 }
@@ -128,7 +136,10 @@
     void version;
     if (!view) return;
     const { zoom, area } = view;
-    return read((signal) => fetchPhotoMapPlaces(filters, zoom, area, { signal }), (loaded) => (places = loaded));
+    return read((signal) => fetchPhotoMapPlaces(filters, zoom, area, { signal }), (loaded) => {
+      places = loaded;
+      if (selected) selected = loaded.find((place) => isSame(place, selected)) ?? selected;
+    });
   });
 
   $effect(() => {
@@ -217,8 +228,23 @@
     if (area) map?.fit(area, animate);
   }
 
+  function isSame(place: PhotoMapPlace, other: PhotoMapPlace | null): boolean {
+    return other !== null && areaParam(place.area) === areaParam(other.area);
+  }
+
+  async function rename(name: string | null) {
+    if (selected?.town) {
+      await renameTown(selected.town, name);
+      // The marker may be out of sight, and then it is not loaded again.
+      if (name) selected = { ...selected, name, town: { ...selected.town, name, isRenamed: true } };
+    } else if (trip) {
+      await renameTrip(trip.days, name);
+    }
+    version += 1;
+  }
+
   function choose(place: PhotoMapPlace) {
-    if (selected && areaParam(selected.area) === areaParam(place.area)) {
+    if (isSame(place, selected)) {
       map?.fit(place.area);
       return;
     }
@@ -251,6 +277,18 @@
   onClose={() => (namingAlbum = false)}
   suggestedTitle={trip?.name}
 />
+
+{#if renamable}
+  <NameInputDialog
+    confirmLabel="Rename"
+    initialValue={renamable.name}
+    onClose={() => (renaming = false)}
+    onConfirm={rename}
+    onReset={renamable.isRenamed ? () => rename(null) : undefined}
+    open={renaming}
+    title={renamable.title}
+  />
+{/if}
 
 {#snippet stage()}
   {#if error}
@@ -320,6 +358,7 @@
               name={panel.name}
               onClose={() => (selected ? (selected = null) : chooseDays(null))}
               onOpen={(index) => viewer?.open(index)}
+              onRename={renamable ? () => (renaming = true) : undefined}
               selectHref={timelineHref({ ...panel.link, select: true })}
               {store}
               timelineHref={timelineHref(panel.link)}

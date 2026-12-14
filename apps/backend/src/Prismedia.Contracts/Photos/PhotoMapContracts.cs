@@ -41,6 +41,7 @@ public sealed record PhotoMapPlacesResponse(IReadOnlyList<PhotoMapPlace> Places)
 /// <param name="FirstDay">Day of the earliest photo, when any has a date.</param>
 /// <param name="LastDay">Day of the latest photo, when any has a date.</param>
 /// <param name="Cover">The photo that represents the place: a favorite first, then the highest rated, then the latest.</param>
+/// <param name="Town">The town that <paramref name="Name"/> is taken from, which can be renamed. Null when it names a wider area.</param>
 public sealed record PhotoMapPlace(
     string? Name,
     double Latitude,
@@ -49,7 +50,8 @@ public sealed record PhotoMapPlace(
     int Count,
     DateOnly? FirstDay,
     DateOnly? LastDay,
-    EntityThumbnail Cover);
+    EntityThumbnail Cover,
+    Town? Town);
 
 /// <summary>Trips found in the photos.</summary>
 /// <param name="Trips">Trips, newest first.</param>
@@ -65,6 +67,7 @@ public sealed record PhotoTripsResponse(IReadOnlyList<PhotoTripSummary> Trips);
 /// <param name="Covers">Photos from different parts of the trip.</param>
 /// <param name="AlbumId">An album that already holds most of the photos.</param>
 /// <param name="IsDismissed">Whether the viewer does not want the trip suggested as an album.</param>
+/// <param name="IsRenamed">Whether the viewer chose <paramref name="Name"/>, which otherwise comes from the places visited.</param>
 public sealed record PhotoTripSummary(
     DateOnly FirstDay,
     DateOnly LastDay,
@@ -74,7 +77,8 @@ public sealed record PhotoTripSummary(
     IReadOnlyList<PhotoTripPlace> Stops,
     IReadOnlyList<EntityThumbnail> Covers,
     Guid? AlbumId,
-    bool IsDismissed);
+    bool IsDismissed,
+    bool IsRenamed);
 
 /// <summary>One place visited on a trip.</summary>
 /// <param name="Name">What the place is called, or null at sea.</param>
@@ -98,6 +102,12 @@ public sealed record PhotoTripAlbumResponse(Guid AlbumId);
 /// <param name="LastDay">Last day of the trip.</param>
 /// <param name="Dismissed">Whether to stop suggesting it.</param>
 public sealed record PhotoTripDismissalRequest(DateOnly FirstDay, DateOnly LastDay, bool Dismissed);
+
+/// <summary>Names a trip for the viewer.</summary>
+/// <param name="FirstDay">First day of the trip.</param>
+/// <param name="LastDay">Last day of the trip.</param>
+/// <param name="Name">What to call it, or null to go back to the name made from the places visited.</param>
+public sealed record PhotoTripNameRequest(DateOnly FirstDay, DateOnly LastDay, string? Name);
 
 /// <summary>Where a photo without a place was probably taken.</summary>
 /// <param name="Place">Place of the photo taken closest in time, or null when none was taken around then.</param>

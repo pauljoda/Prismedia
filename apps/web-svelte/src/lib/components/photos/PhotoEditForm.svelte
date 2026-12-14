@@ -176,8 +176,10 @@
           />
           {#if suggestion}
             <div class="suggestion">
-              <span class="suggestion-name">{formatPlace(suggestion.place)}</span>
-              <span class="number">{suggestion.minutesApart.toLocaleString()} min apart</span>
+              <span class="suggestion-text">
+                <span class="suggestion-source">Suggested <span class="number">{suggestion.minutesApart.toLocaleString()} min apart</span></span>
+                <span class="suggestion-name">{formatPlace(suggestion.place)}</span>
+              </span>
               <Button variant="secondary" size="sm" disabled={edit.saving} onclick={() => (edit.place = suggestion.place)}>Use</Button>
             </div>
           {/if}
@@ -314,6 +316,18 @@
     white-space: nowrap;
   }
 
+  .suggestion-text {
+    display: grid;
+    flex: 1;
+    gap: 0.2rem;
+    min-width: 0;
+  }
+
+  .suggestion-source {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+  }
+
   .shift,
   .stepper,
   .stars,
@@ -346,7 +360,7 @@
   .suggestion {
     gap: 0.6rem;
     padding: 0.4rem 0.4rem 0.4rem 0.7rem;
-    border: 1px solid var(--color-border-subtle);
+    border: 1px dashed var(--color-border-default);
     border-radius: var(--radius-sm, 6px);
     font-size: 0.85rem;
   }

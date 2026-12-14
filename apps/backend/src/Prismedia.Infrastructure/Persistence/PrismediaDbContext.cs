@@ -105,6 +105,8 @@ public sealed class PrismediaDbContext : DbContext {
     public DbSet<PhotoAnalysisRow> PhotoAnalyses => Set<PhotoAnalysisRow>();
     public DbSet<PhotoReviewRow> PhotoReviews => Set<PhotoReviewRow>();
     public DbSet<PhotoTripDismissalRow> PhotoTripDismissals => Set<PhotoTripDismissalRow>();
+    public DbSet<PhotoTripNameRow> PhotoTripNames => Set<PhotoTripNameRow>();
+    public DbSet<TownNameRow> TownNames => Set<TownNameRow>();
     public DbSet<PhotoBackupFolderRow> PhotoBackupFolders => Set<PhotoBackupFolderRow>();
 
     public DbSet<PersonDetailRow> PersonDetails => Set<PersonDetailRow>();

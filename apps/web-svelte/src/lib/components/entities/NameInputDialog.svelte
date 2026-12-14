@@ -12,6 +12,8 @@
     /** Submit handler. May be async; the dialog shows a spinner and surfaces thrown errors. */
     onConfirm: (value: string) => void | Promise<void>;
     onClose: () => void;
+    /** Goes back to the name it had before anyone changed it. Without it there is no button for that. */
+    onReset?: () => void | Promise<void>;
   }
 
   let {
@@ -23,6 +25,7 @@
     maxlength = 120,
     onConfirm,
     onClose,
+    onReset,
   }: Props = $props();
 
   let inputRef = $state<HTMLInputElement | null>(null);
@@ -40,11 +43,15 @@
 
   async function confirm() {
     const trimmed = draft.trim();
-    if (!trimmed || busy) return;
+    if (trimmed) await run(() => onConfirm(trimmed));
+  }
+
+  async function run(action: () => void | Promise<void>) {
+    if (busy) return;
     busy = true;
     error = null;
     try {
-      await onConfirm(trimmed);
+      await action();
       onClose();
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
@@ -91,6 +98,9 @@
     {/if}
 
     <div class="flex justify-end gap-2">
+      {#if onReset}
+        <Button type="button" variant="ghost" size="md" class="mr-auto" onclick={() => void run(onReset)} disabled={busy}>Original name</Button>
+      {/if}
       <Button type="button" variant="ghost" size="md" onclick={onClose} disabled={busy}>Cancel</Button>
       <Button type="submit" variant="primary" size="md" disabled={!draft.trim() || busy}>
         {#if busy}

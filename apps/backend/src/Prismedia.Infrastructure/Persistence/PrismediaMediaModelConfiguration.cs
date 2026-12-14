@@ -252,6 +252,25 @@ internal static partial class PrismediaModelConfiguration {
             entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<PhotoTripNameRow>(entity => {
+            entity.ToTable("photo_trip_names");
+            entity.HasKey(row => new { row.UserId, row.FirstDay, row.LastDay });
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.FirstDay).HasColumnName("first_day");
+            entity.Property(row => row.LastDay).HasColumnName("last_day");
+            entity.Property(row => row.Name).HasColumnName("name").HasMaxLength(PlaceName.MaximumLength);
+            entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TownNameRow>(entity => {
+            entity.ToTable("town_names");
+            entity.HasKey(row => new { row.Country, row.Region, row.Town });
+            entity.Property(row => row.Country).HasColumnName("country");
+            entity.Property(row => row.Region).HasColumnName("region");
+            entity.Property(row => row.Town).HasColumnName("town");
+            entity.Property(row => row.Name).HasColumnName("name").HasMaxLength(PlaceName.MaximumLength);
+        });
+
         modelBuilder.Entity<PhotoBackupFolderRow>(entity => {
             entity.ToTable("photo_backup_folders");
             entity.HasKey(row => row.Id);

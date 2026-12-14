@@ -80,9 +80,17 @@ public sealed partial class EfEntityReadService : IPhotoSpotReader {
     }
 
     /// <summary>Adds the name of the place to photos that have coordinates.</summary>
-    private IReadOnlyList<EntityCapability> NamePlaces(IReadOnlyList<EntityCapability> capabilities) => capabilities
-        .Select(capability => capability is PhotoMetadataCapability { Latitude: { } latitude, Longitude: { } longitude } photo
-            ? photo with { PlaceName = _places?.Find(latitude, longitude)?.ToString() }
-            : capability)
-        .ToArray();
+    private async Task<IReadOnlyList<EntityCapability>> NamePlacesAsync(
+        IReadOnlyList<EntityCapability> capabilities,
+        CancellationToken cancellationToken) {
+        if (_placeNames is null || !capabilities.Any(capability => capability is PhotoMetadataCapability { Latitude: not null })) {
+            return capabilities;
+        }
+        var places = await _placeNames.OpenAsync(cancellationToken);
+        return capabilities
+            .Select(capability => capability is PhotoMetadataCapability { Latitude: { } latitude, Longitude: { } longitude } photo
+                ? photo with { PlaceName = places.Find(latitude, longitude)?.ToString() }
+                : capability)
+            .ToArray();
+    }
 }

@@ -4953,6 +4953,31 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.ToTable("photo_trip_dismissals", (string)null);
                 });
 
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoTripNameRow", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateOnly>("FirstDay")
+                        .HasColumnType("date")
+                        .HasColumnName("first_day");
+
+                    b.Property<DateOnly>("LastDay")
+                        .HasColumnType("date")
+                        .HasColumnName("last_day");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.HasKey("UserId", "FirstDay", "LastDay");
+
+                    b.ToTable("photo_trip_names", (string)null);
+                });
+
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PluginInvocationLeaseRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5270,6 +5295,31 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.HasKey("EntityId");
 
                     b.ToTable("tag_details", (string)null);
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.TownNameRow", b =>
+                {
+                    b.Property<string>("Country")
+                        .HasColumnType("text")
+                        .HasColumnName("country");
+
+                    b.Property<string>("Region")
+                        .HasColumnType("text")
+                        .HasColumnName("region");
+
+                    b.Property<string>("Town")
+                        .HasColumnType("text")
+                        .HasColumnName("town");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Country", "Region", "Town");
+
+                    b.ToTable("town_names", (string)null);
                 });
 
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.TrickplayInfoRow", b =>
@@ -6617,6 +6667,15 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoTripDismissalRow", b =>
+                {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.PhotoTripNameRow", b =>
                 {
                     b.HasOne("Prismedia.Infrastructure.Persistence.Entities.UserRow", null)
                         .WithMany()

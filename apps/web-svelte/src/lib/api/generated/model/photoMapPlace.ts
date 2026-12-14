@@ -6,6 +6,7 @@
  */
 import type { EntityThumbnail } from './entityThumbnail';
 import type { PhotoMapArea } from './photoMapArea';
+import type { Town } from './town';
 
 export interface PhotoMapPlace {
   /** @nullable */
@@ -22,4 +23,5 @@ export interface PhotoMapPlace {
   /** @nullable */
   lastDay: string | null;
   cover: EntityThumbnail;
+  town: null | Town;
 }
