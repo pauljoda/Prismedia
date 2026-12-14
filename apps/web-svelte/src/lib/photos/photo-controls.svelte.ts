@@ -1,7 +1,6 @@
-import { onMount } from "svelte";
 import type { PhotoFilters } from "$lib/api/photos";
-import { fetchAccessibleLibraryRoots } from "$lib/api/settings";
 import { buildServerQueryFromFilters } from "$lib/entities/entity-grid";
+import { ImageLibraries } from "$lib/hooks/image-libraries.svelte";
 import { useNsfw } from "$lib/nsfw/store.svelte";
 import { loadPhotoPrefs, savePhotoPrefs } from "./photo-prefs";
 
@@ -16,10 +15,10 @@ export class PhotoControls {
   query = $state("");
 
   private appliedQuery = $state("");
-  private libraries = $state.raw<{ id: string; label: string; isNsfw: boolean }[]>([]);
+  private readonly libraries = new ImageLibraries();
   private readonly nsfw = useNsfw();
 
-  readonly visibleLibraries = $derived(this.libraries.filter((library) => this.nsfw.mode !== "off" || !library.isNsfw));
+  readonly visibleLibraries = $derived(this.libraries.visible);
   /** Whether anything the viewer chose leaves photos out. */
   readonly filtered = $derived(Boolean(this.appliedQuery || this.prefs.filterIds.length > 0 || this.prefs.libraryRootId));
   readonly filters = $derived.by((): PhotoFilters => {
@@ -38,15 +37,9 @@ export class PhotoControls {
   });
 
   constructor() {
-    onMount(() => {
-      void fetchAccessibleLibraryRoots()
-        .then((roots) => {
-          this.libraries = roots.filter((root) => root.scanImages);
-          if (!this.libraries.some((library) => library.id === this.prefs.libraryRootId)) this.prefs.libraryRootId = null;
-        })
-        .catch(() => {
-          // Without the list the page still works; only the library choice is missing.
-        });
+    $effect(() => {
+      const { all } = this.libraries;
+      if (all && !all.some((library) => library.id === this.prefs.libraryRootId)) this.prefs.libraryRootId = null;
     });
 
     $effect(() => savePhotoPrefs($state.snapshot(this.prefs)));

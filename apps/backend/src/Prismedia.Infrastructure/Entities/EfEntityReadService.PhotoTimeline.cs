@@ -131,14 +131,11 @@ public sealed partial class EfEntityReadService : IPhotoTimelineReader {
                 RatingMin = query.RatingMin,
                 RatingMax = query.RatingMax,
                 Unrated = query.Unrated,
-                Nsfw = query.Nsfw
+                Nsfw = query.Nsfw,
+                LibraryRootId = query.LibraryRootId
             },
             cancellationToken);
         var photos = filtered.Query;
-        if (query.LibraryRootId is { } rootId) {
-            photos = photos.Where(photo => _db.EntityRollups.Any(rollup =>
-                rollup.EntityId == photo.Id && rollup.EffectiveLibraryRootId == rootId));
-        }
         if (query.AlbumId is { } albumId) {
             photos = await InAlbumAsync(photos, albumId, query.HideNsfw, cancellationToken);
         }

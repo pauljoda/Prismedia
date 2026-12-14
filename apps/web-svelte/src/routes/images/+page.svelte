@@ -14,6 +14,7 @@
   errorMessage="Failed to load images."
   initialMediaWall
   enableFeedView
+  enableLibraryFilter
   enableLightbox
   lightboxTitle="Images"
 />

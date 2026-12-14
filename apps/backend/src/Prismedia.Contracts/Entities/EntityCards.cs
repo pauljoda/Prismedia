@@ -94,6 +94,9 @@ public sealed record EntityListQuery {
 
     /// <summary>Filters to wanted placeholders (true), or excludes them (false). Null includes both.</summary>
     public bool? Wanted { get; init; }
+
+    /// <summary>Keeps entities that live in this library, including containers that hold something from it.</summary>
+    public Guid? LibraryRootId { get; init; }
 }
 
 /// <summary>

@@ -29,9 +29,9 @@
 <div class="filter-row toolbar-bar" transition:slide={{ duration: 200, easing: cubicOut }}>
   <div class="filter-scroll" aria-live="polite">
     {#if activeFilters.length > 0}
-      <span class="filter-chip-label" aria-hidden="true">
+      <span class="text-kicker flex shrink-0 items-center gap-1.5" aria-hidden="true">
         <SlidersHorizontal class="h-3 w-3 shrink-0" />
-        ACTIVE
+        Active
       </span>
       {#each activeFilters as option (option.id)}
         <Button variant="outline" size="xs" onclick={() => removeFilter(option.id)}>

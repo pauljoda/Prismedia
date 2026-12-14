@@ -4,6 +4,7 @@
   import { onMount, untrack } from "svelte";
   import { Plus } from "@lucide/svelte";
   import { goto } from "$app/navigation";
+  import { ImageLibraries } from "$lib/hooks/image-libraries.svelte";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import EntityLightbox from "$lib/components/EntityLightbox.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
@@ -38,6 +39,8 @@
     emptyMessage: string;
     emptyTitle: string;
     enableFeedView?: boolean;
+    /** Offers the libraries with images as a filter. */
+    enableLibraryFilter?: boolean;
     enableLightbox?: boolean;
     errorMessage?: string;
     icon: Component;
@@ -69,6 +72,7 @@
     emptyMessage,
     emptyTitle,
     enableFeedView = false,
+    enableLibraryFilter = false,
     enableLightbox = false,
     errorMessage,
     icon: Icon,
@@ -84,6 +88,7 @@
   }: Props = $props();
 
   const nsfw = useNsfw();
+  const libraries = new ImageLibraries(untrack(() => enableLibraryFilter));
   // Create/delete management is offered only for the user-managed taxonomy kinds and when the
   // page provides a singular noun for the labels.
   const canManage = $derived(isManageableTaxonomyKind(kind) && Boolean(itemNoun));
@@ -229,6 +234,7 @@
       loading={page.loadState === "loading"}
       entityKind={kind}
       {prefsKey}
+      libraries={libraries.visible}
       {lockBookFilters}
       {enableFeedView}
       {emptyTitle}

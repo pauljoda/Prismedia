@@ -175,7 +175,8 @@ public sealed class EntityListEndpointTests {
             bool? engaged = null,
             bool? orphaned = null,
             bool? wanted = null,
-            AcquisitionStatus? acquisitionStatus = null) {
+            AcquisitionStatus? acquisitionStatus = null,
+            Guid? libraryRootId = null) {
             Kind = kind;
             ListCallCount++;
             Wanted = wanted;

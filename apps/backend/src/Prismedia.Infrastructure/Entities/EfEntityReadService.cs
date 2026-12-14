@@ -103,7 +103,8 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         bool? engaged = null,
         bool? orphaned = null,
         bool? wanted = null,
-        AcquisitionStatus? acquisitionStatus = null) {
+        AcquisitionStatus? acquisitionStatus = null,
+        Guid? libraryRootId = null) {
         var page = await ListPageAsync(
             new EntityListQuery {
                 Kind = kind,
@@ -130,6 +131,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                 Orphaned = orphaned,
                 Wanted = wanted,
                 AcquisitionStatus = acquisitionStatus,
+                LibraryRootId = libraryRootId,
             },
             includeTotalCount: true,
             ThumbnailProjectionMode.Full,
@@ -293,6 +295,13 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             entityQuery = ApplyEnabledLibraryVisibility(entityQuery, knownKindCode);
         }
         entityQuery = ApplyNsfwVisibility(entityQuery, request.HideNsfw == true);
+        if (request.LibraryRootId is { } rootId) {
+            entityQuery = entityQuery.Where(entity =>
+                _db.EntityRollups.Any(rollup =>
+                    rollup.EntityId == entity.Id && rollup.EffectiveLibraryRootId == rootId) ||
+                _db.EntityDescendantCounts.Any(count =>
+                    count.EntityId == entity.Id && count.LibraryRootId == rootId));
+        }
         entityQuery = ApplyListFilters(
             entityQuery,
             request.Favorite,

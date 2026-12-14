@@ -17,11 +17,14 @@
     BOOK_TYPE_FILTER_DEFS,
     type EntityGridFilterOption,
   } from "$lib/entities/entity-grid";
+  import { libraryFilterId, type EntityGridLibrary } from "$lib/entities/entity-grid-library-filters";
 
   interface Props {
     activeFilterIds: string[];
     filterOptions: EntityGridFilterOption[];
     entityKind?: string;
+    /** Libraries to choose from; there is nothing to choose with fewer than two. */
+    libraries?: EntityGridLibrary[];
     /** Hide the book type/format chips (constrained views that already lock those filters). */
     lockBookFilters?: boolean;
     /** Whether chips show how many loaded cards match. Off where options are not built from cards. */
@@ -33,6 +36,7 @@
     activeFilterIds,
     filterOptions,
     entityKind,
+    libraries = [],
     lockBookFilters = false,
     showCounts = true,
     onActiveFilterIdsChange,
@@ -96,6 +100,8 @@
   const REFERENCE_FILTER_IDS = ["taxonomy:referenced", "taxonomy:orphaned"];
   const AVAILABILITY_FILTER_IDS = AVAILABILITY_FILTER_DEFS.map((definition) => definition.id);
 
+  const libraryFilterIds = $derived(libraries.map(({ id }) => libraryFilterId(id)));
+
   const resolutions = MEDIA_RESOLUTION_TIERS.map(tier => tier.code);
   const durationChoices = [
     { id: "lt300", label: "< 5 min" },
@@ -152,6 +158,20 @@
 
 <div class="surface-well mt-px p-3">
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    {#if libraries.length > 1}
+      <section>
+        <div class="mb-2 text-kicker">Library</div>
+        <div class="flex flex-wrap gap-1">
+          {#each libraries as library (library.id)}
+            {@const id = libraryFilterId(library.id)}
+            <ToggleButton variant="outline" size="sm" bind:pressed={() => isActive(id), () => toggleExclusive(id, libraryFilterIds)} >
+              {library.label}
+            </ToggleButton>
+          {/each}
+        </div>
+      </section>
+    {/if}
+
     {#if hasTechnicalFilters}
       <section>
         <div class="mb-2 text-kicker">Resolution</div>

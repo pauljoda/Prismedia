@@ -15,12 +15,14 @@
     buildCapabilityFilterOptions,
     buildEntityKindTabs,
     entityGridRequestFromState,
+    libraryFilterOption,
     type EntityGridRequest,
     type EntityGridSort,
     type EntityGridSortDir,
     type EntityGridViewMode,
     type EntityGridBulkAction,
   } from "$lib/entities/entity-grid";
+  import type { EntityGridLibrary } from "$lib/entities/entity-grid-library-filters";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
   import { isCollectionEntityType, type CollectionEntityType } from "$lib/collections/models";
   import EntityGridFilterDrawer from "./EntityGridFilterDrawer.svelte";
@@ -75,6 +77,8 @@
      * would be redundant and confusing.
      */
     lockBookFilters?: boolean;
+    /** Libraries the grid can be narrowed to. Needs a host that loads what the filters ask for. */
+    libraries?: EntityGridLibrary[];
     hasMore?: boolean;
     initialPageSize?: number;
     initialMediaWall?: boolean;
@@ -120,6 +124,7 @@
     emptyMessage = "Try adjusting your search or filters.",
     emptyTitle = "Nothing present",
     entityKind,
+    libraries = [],
     lockBookFilters = false,
     hasMore = false,
     initialPageSize = DEFAULT_PAGE_SIZE,
@@ -245,7 +250,10 @@
     });
   });
   const tabs = $derived(buildEntityKindTabs(effectiveCards, { includeNsfw: gridState.includeNsfw }));
-  const filterOptions = $derived(buildCapabilityFilterOptions(effectiveCards, entityKind));
+  const filterOptions = $derived([
+    ...libraries.map(libraryFilterOption),
+    ...buildCapabilityFilterOptions(effectiveCards, entityKind),
+  ]);
   const visibleCards = $derived(
     applyEntityGridState(effectiveCards, gridState, filterOptions, {
       preserveServerResolvedSorts: Boolean(onRequestChange),
@@ -691,6 +699,7 @@
       activeFilterIds={filterIds}
       {filterOptions}
       {entityKind}
+      {libraries}
       {lockBookFilters}
       onActiveFilterIdsChange={setFilterIds}
     />

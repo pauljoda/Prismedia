@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Dynamic collections have rules for Favorite, and for the Date Taken and Camera of photos.
 
+- Images and Galleries can be filtered by library.
+
 - New photos can be sorted on a Review view of the Photos page, one at a time, with a key for every decision: keep, skip, favorite, rate, and tag. It also lists photos without tags, a date, or a place, screenshots, and blurry photos, and compares repeated shots and copies of the same photo side by side with the one most worth keeping marked. Photos moved to the trash stay in the library until their files are deleted together from there. Review is for administrators.
 
 - Photos can be found on a map. The Map view on the Photos page groups photos by the place they were taken, follows trips from stop to stop, and narrows to a range of days. A place or trip opens its photos beside the map, in the Timeline, or with all of them selected, and new trips are offered as albums. Photos without a location can be given a town, one at a time in Review or together while selected. The map and its place names come with Prismedia, so photo locations are never sent anywhere. It shows coastlines, borders, and towns, but no streets.

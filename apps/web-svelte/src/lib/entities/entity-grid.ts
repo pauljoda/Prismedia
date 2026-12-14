@@ -39,6 +39,7 @@ import {
   type EntityThumbnailMetaIcon,
 } from "./entity-thumbnail";
 import { bookFilterDefinitionFromId } from "./entity-grid-book-filters";
+import { libraryFilterId, libraryRootIdFromFilterId, type EntityGridLibrary } from "./entity-grid-library-filters";
 import { ENTITY_GRID_SORT, type EntityGridSort, type EntityGridViewMode } from "./entity-grid-display";
 import {
   sharedSourceEpisodeDisplayTitle,
@@ -75,6 +76,7 @@ export type EntityGridServerQuery = Pick<
   | "acquisitionStatus"
   | "engaged"
   | "orphaned"
+  | "libraryRootId"
 >;
 
 export interface EntityGridKindTab {
@@ -594,6 +596,7 @@ export function isServerResolvedFilterId(id: string): boolean {
     id.startsWith("rating:min:") ||
     id.startsWith("rating:max:") ||
     id.startsWith("status:") ||
+    libraryRootIdFromFilterId(id) !== undefined ||
     bookFilterDefinitionFromId(id) !== undefined
   );
 }
@@ -646,6 +649,8 @@ export function buildServerQueryFromFilters(filterIds: string[]): EntityGridServ
       if (Number.isFinite(value)) server.ratingMax = Math.min(numberValue(server.ratingMax) ?? value, value);
     } else if (STATUS_VALUE_BY_ID.has(id)) {
       server.status = STATUS_VALUE_BY_ID.get(id);
+    } else if (libraryRootIdFromFilterId(id) !== undefined) {
+      server.libraryRootId = libraryRootIdFromFilterId(id);
     } else {
       const bookFilter = bookFilterDefinitionFromId(id);
       if (bookFilter?.family === "type") bookTypes.push(bookFilter.code);
@@ -670,6 +675,11 @@ function addOption(options: Map<string, EntityGridFilterOption>, option: Omit<En
 
 function addUniqueOption(options: Map<string, EntityGridFilterOption>, option: Omit<EntityGridFilterOption, "count">) {
   if (!options.has(option.id)) options.set(option.id, { ...option, count: 0 });
+}
+
+/** The filter chip for a library. */
+export function libraryFilterOption({ id, label }: EntityGridLibrary): EntityGridFilterOption {
+  return { id: libraryFilterId(id), count: 0, label, capabilityKind: CAPABILITY_KIND.files, value: id };
 }
 
 /**
@@ -946,6 +956,10 @@ export function entityGridFilterFromId(
   if (statusDef) {
     return { id, count: 0, label: statusDef.defaultLabel, capabilityKind: CAPABILITY_KIND.progress, value: statusDef.value };
   }
+  const libraryRootId = libraryRootIdFromFilterId(id);
+  // Its name is only known once the libraries have loaded.
+  if (libraryRootId !== undefined) return libraryFilterOption({ id: libraryRootId, label: "Library" });
+
   const bookFilter = bookFilterDefinitionFromId(id);
   if (bookFilter) {
     return { id, count: 0, label: bookFilter.label, capabilityKind: CAPABILITY_KIND.classification, value: bookFilter.code };

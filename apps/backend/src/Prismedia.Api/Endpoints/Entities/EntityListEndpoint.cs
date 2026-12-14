@@ -244,6 +244,9 @@ internal sealed record EntityListParameters {
     [FromQuery(Name = "acquisitionStatus")]
     public string? AcquisitionStatus { get; init; }
 
+    [FromQuery(Name = "libraryRootId")]
+    public Guid? LibraryRootId { get; init; }
+
     public EntityListQuery ToQuery(
         string? kind,
         bool? hideNsfw,
@@ -274,5 +277,6 @@ internal sealed record EntityListParameters {
         Orphaned = Orphaned,
         Wanted = Wanted,
         AcquisitionStatus = acquisitionStatus,
+        LibraryRootId = LibraryRootId,
     };
 }

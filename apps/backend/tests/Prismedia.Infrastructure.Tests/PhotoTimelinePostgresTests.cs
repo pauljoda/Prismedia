@@ -1,4 +1,6 @@
+using Prismedia.Application.Entities;
 using Prismedia.Application.Security;
+using Prismedia.Contracts.Entities;
 using Prismedia.Contracts.Photos;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Entities;
@@ -87,6 +89,25 @@ public sealed class PhotoTimelinePostgresTests : IAsyncLifetime {
     }
 
     [Fact]
+    public async Task ListsNarrowToALibraryAndWhatHoldsSomethingFromIt() {
+        await using var db = _database.CreateContext();
+        AddEntity(db, EntityKind.Gallery, "camera roll", library: Phone);
+        AddEntity(db, EntityKind.Gallery, "saved", library: Downloads);
+        var series = AddEntity(db, EntityKind.VideoSeries, "series");
+        AddEntity(db, EntityKind.VideoEpisode, "episode", AddEntity(db, EntityKind.VideoSeason, "season", series), Downloads);
+        await db.SaveChangesAsync();
+
+        Assert.Equal(["camera roll"], await TitlesAsync(EntityKind.Gallery, Phone));
+        Assert.Equal(["same-moment-added-later", "undated", "year-before"], await TitlesAsync(EntityKind.Image, Downloads));
+        Assert.Equal(["series"], await TitlesAsync(EntityKind.VideoSeries, Downloads));
+        Assert.Empty(await TitlesAsync(EntityKind.VideoSeries, Phone));
+
+        async Task<string[]> TitlesAsync(EntityKind kind, Guid library) => (await ((IEntityReadService)Reads(db)).ListAsync(
+                new EntityListQuery { Kind = kind.ToCode(), LibraryRootId = library }, CancellationToken.None))
+            .Items.Select(item => item.Title).ToArray();
+    }
+
+    [Fact]
     public async Task ADayIsRepresentedByAFavoriteThenTheHighestRatedThenTheLatest() {
         await using var db = _database.CreateContext();
         DateOnly[] days = [Day(2024, 8, 1)!.Value, Day(2024, 8, 2)!.Value, Day(2023, 8, 1)!.Value, Day(2020, 1, 1)!.Value];
@@ -117,6 +138,15 @@ public sealed class PhotoTimelinePostgresTests : IAsyncLifetime {
             CreatedAt = Added,
             UpdatedAt = Added
         });
+
+    private static Guid AddEntity(PrismediaDbContext db, EntityKind kind, string title, Guid? parent = null, Guid? library = null) {
+        var id = Guid.NewGuid();
+        db.Entities.Add(new EntityRow {
+            Id = id, KindCode = kind.ToCode(), Title = title, ParentEntityId = parent, CreatedAt = Added, UpdatedAt = Added
+        });
+        if (library is { } root) db.EntityLibraryRoots.Add(new EntityLibraryRootRow { EntityId = id, LibraryRootId = root });
+        return id;
+    }
 
     private static void AddPhoto(
         PrismediaDbContext db,

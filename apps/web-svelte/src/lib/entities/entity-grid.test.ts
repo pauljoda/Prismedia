@@ -12,8 +12,10 @@ import {
   buildEntityKindTabs,
   buildServerQueryFromFilters,
   entityCardToThumbnailCard,
+  entityGridFilterFromId,
   entityGridRequestFromState,
   isServerResolvedFilterId,
+  libraryFilterOption,
   normalizeEntityGridFilterIds,
   type EntityGridState,
 } from "./entity-grid";
@@ -580,6 +582,14 @@ describe("server-resolved filters and sorting", () => {
     ]);
     expect(server.bookType).toBe([BOOK_TYPE.book, BOOK_TYPE.novel].join(","));
     expect(server.bookFormat).toBe(BOOK_FORMAT.pdf);
+  });
+
+  it("leaves a library filter to the server and names it once libraries are known", () => {
+    const libraries = [libraryFilterOption({ id: "a", label: "Phone" })];
+    expect(buildServerQueryFromFilters(["library:a"])).toEqual({ libraryRootId: "a" });
+    expect(isServerResolvedFilterId("library:a")).toBe(true);
+    expect(entityGridFilterFromId("library:a", [])?.label).toBe("Library");
+    expect(entityGridFilterFromId("library:a", libraries)?.label).toBe("Phone");
   });
 
   it("treats book type and format filters as server-resolved", () => {
