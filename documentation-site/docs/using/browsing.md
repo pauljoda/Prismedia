@@ -13,9 +13,19 @@ Prismedia has two complementary views of your library:
 
 ## Dashboard
 
-The dashboard opens with your activity: a **Continue Watching** row of everything you're partway through (videos, shows, and books), a **Recently Watched** row, and per-type rows that lead with your most recently added items. It also surfaces library totals, worker state, and update notices.
+The dashboard opens with **Continue** so you can pick up where you left off. Your pinned searches appear next, followed by **Recent** and shelves of new additions by media type.
 
 <DocScreenshot src="/img/screenshots/dashboard.webp" alt="The web dashboard with a resume action, Continue shelf, and recent media." width={2430} height={1920} />
+
+### Pin a search to Home
+
+1. Open **Search** and choose **Movie night**, enter a title, or set your own filters.
+2. Choose **Pin to Home** beside Filters. On a phone, use the pin icon. Give the shelf a name and confirm.
+3. Select the filled pin to jump to your shelf. Use **View all** to reopen the full search with its filters.
+
+Your shelves follow your account across devices. When you return to Home, Prismedia checks the library again. For example, a film leaves **Movie night** once you finish it, and newly added films can join it. You can also pin a search before anything matches.
+
+Use the shelf’s **…** menu to rename it or choose **Remove from Home**. Removing a shelf leaves your media and progress intact. Changing filters in Search leaves the original shelf alone, so you can pin another version.
 
 ## Movies, series, and videos
 

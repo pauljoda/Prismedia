@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Docs
 
+- The browsing guide explains how to pin a search, revisit its filters and manage Home shelves.
+
 - The browsing guide explains finding titles, exploring by filter and carrying a missing title into Request.
 
 - Documented connecting Suwayomi OPDS catalogs to browse and import already downloaded CBZ chapters, including authentication and reading-progress settings.
@@ -15,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Documented the executor protocol for durable jobs, sealed output manifests, retained artifacts, and independently retryable import acknowledgements.
 
 ### Added
+
+- Choose **Pin to Home** in Search to put a live shelf below Continue. Open all matches, rename the shelf or remove it without changing your library.
 
 - Saved searches follow your account across devices. Each search stays private and uses your current library access, ratings and progress.
 

@@ -3,6 +3,13 @@ import { createRawSnippet } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { personCard } from "../thumbnails/entity-thumbnail-test-fixtures";
 import EntityShelf from "./EntityShelf.svelte";
+import { usePageSnapshots } from "$lib/stores/page-snapshots.svelte";
+
+vi.mock("$lib/stores/page-snapshots.svelte", async importOriginal => {
+  const { PageSnapshotsStore } = await importOriginal<typeof import("$lib/stores/page-snapshots.svelte")>();
+  const store = new PageSnapshotsStore({ captureScroll: () => ({ top: 0, left: 0 }), restoreScroll: () => {} });
+  return { usePageSnapshots: () => store };
+});
 
 const item = createRawSnippet(() => ({ render: () => "<span>Entity</span>" }));
 const cards = ["Actor", "Director"].map((subtitle) => ({
@@ -24,6 +31,22 @@ describe("EntityShelf navigation", () => {
     vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it("restores a pinned shelf’s offset and focused link after the fresh cards mount", async () => {
+    const store = usePageSnapshots();
+    const props = { label: "Weekend", restoreKey: "weekend", cards: [{ ...personCard(), href: "/people/1" }] };
+    const first = render(EntityShelf, props);
+    const row = first.container.querySelector(".shelf-items") as HTMLDivElement;
+    row.scrollLeft = 390;
+    screen.getByRole("link").focus();
+    const saved = store.capture();
+    expect(JSON.stringify(saved)).not.toContain("Tim Robinson");
+    first.unmount();
+    store.restore(saved);
+    const next = render(EntityShelf, props);
+    await waitFor(() => expect(screen.getByRole("link")).toHaveFocus());
+    expect(next.container.querySelector(".shelf-items")?.scrollLeft).toBe(390);
+  });
 
   it("shows controls only for overflow and disables them at each boundary", async () => {
     const { container } = render(EntityShelf, { label: "Cast", cards, item, compact: true });

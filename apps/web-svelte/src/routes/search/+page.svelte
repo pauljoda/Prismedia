@@ -8,6 +8,7 @@
   import { Badge, Button, buttonVariants, SearchInput } from "@prismedia/ui-svelte";
   import SearchResultGroup from "$lib/components/SearchResultGroup.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
+  import PinSearch from "$lib/components/PinSearch.svelte";
   import SearchFilters from "$lib/components/SearchFilters.svelte";
   import SearchDiscovery from "$lib/components/SearchDiscovery.svelte";
   import { hasSearchCriteria, parseSearchParams, searchHref } from "$lib/search/search-url";
@@ -214,7 +215,7 @@
 <div bind:this={surface} class="flex min-w-0 flex-col gap-6">
   <div class="flex min-w-0 flex-col gap-3">
     <div class="flex items-start gap-2">
-      <SearchInput bind:element={inputRef} bind:value={query} ariaLabel="Search everything" class="min-w-0 flex-1" placeholder="Search your library…" {loading}
+      <SearchInput bind:element={inputRef} bind:value={query} ariaLabel="Search everything" class="min-w-0 flex-1" placeholder={ready ? "Search…" : "Search your library…"} {loading}
         onkeydown={event => {
           if (event.key === "Enter" && !event.isComposing && topResult && !loading) {
             event.preventDefault();
@@ -225,6 +226,7 @@
         <SlidersHorizontal data-icon="inline-start" /> Filters
         {#if hasFilters}<Badge variant="secondary">{filterCount}</Badge>{/if}
       </Button>
+      {#if ready}<PinSearch {criteria} />{/if}
     </div>
     <SearchFilters id={filterId} open={filtersOpen} kinds={activeKinds} {filters} {minRating}
       onKinds={chooseKinds} onChange={next => { filters = next; }} onRating={value => { minRating = value; }}

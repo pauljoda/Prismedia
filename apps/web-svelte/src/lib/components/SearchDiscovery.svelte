@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { BookOpen, Clapperboard, Heart, ListFilter } from "@lucide/svelte";
+  import { ListFilter } from "@lucide/svelte";
   import { Button, buttonVariants, Skeleton } from "@prismedia/ui-svelte";
-  import { ENTITY_KIND, ENTITY_LIST_SORT, ENTITY_LIST_STATUS } from "$lib/api/generated/codes";
+  import { ENTITY_LIST_SORT } from "$lib/api/generated/codes";
   import { fetchEntityShelf } from "$lib/api/entities";
   import { buildHrefWithFrom } from "$lib/back-navigation";
   import { entityCardToThumbnailCard } from "$lib/entities/entity-grid";
@@ -9,17 +9,11 @@
   import { resolveEntityHref } from "$lib/entities/entity-routes";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { searchHref, type SearchCriteria } from "$lib/search/search-url";
+  import { suggestions } from "$lib/search/discovery";
   import { ALL_SEARCH_KINDS } from "$lib/search/models";
   import EntityShelf from "./entities/EntityShelf.svelte";
 
   const nsfw = useNsfw();
-  const suggestions = [
-    { label: "Movie night", icon: Clapperboard, description: "Unwatched · On disk · Up to 2 hr", criteria: { query: "", kinds: [ENTITY_KIND.movie],
-      filters: { status: ENTITY_LIST_STATUS.unwatched, hasFile: true, durationMaxSeconds: 7200 } } },
-    { label: "Unread books", icon: BookOpen, criteria: { query: "", kinds: [ENTITY_KIND.book],
-      filters: { status: ENTITY_LIST_STATUS.unwatched, hasFile: true } } },
-    { label: "Favorites", icon: Heart, criteria: { query: "", kinds: ALL_SEARCH_KINDS, filters: { favorite: true } } },
-  ] as const;
   let rows = $state.raw<Map<string, EntityThumbnailCard[] | null>>(new Map());
   let retry = $state(0);
 
@@ -60,7 +54,7 @@
   {#each suggestions as suggestion (suggestion.label)}
     {@const cards = rows.get(suggestion.label)}
     {#if cards?.length}
-      <EntityShelf label={suggestion.label} {cards} sizing="height" itemHeight="clamp(216px, 16vw, 228px)" href={searchHref(suggestion.criteria)}>
+      <EntityShelf label={suggestion.label} {cards} sizing="height" href={searchHref(suggestion.criteria)}>
         {#snippet headerAccessory()}
           {#if "description" in suggestion}
             <span class="hidden text-sm text-muted-foreground md:inline">{suggestion.description}</span>

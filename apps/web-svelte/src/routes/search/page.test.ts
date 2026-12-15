@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "$app/state";
 import { ENTITY_LIST_STATUS } from "$lib/api/generated/codes";
@@ -6,7 +6,13 @@ import { ENTITY_KIND } from "$lib/entities/entity-codes";
 import type { SearchResponse } from "$lib/search/models";
 import SearchPage from "./+page.svelte";
 
-const mocks = vi.hoisted(() => ({ canRequest: true, search: vi.fn(), more: vi.fn(), goto: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  canRequest: true, search: vi.fn(), more: vi.fn(), goto: vi.fn(), listPins: vi.fn(), createPin: vi.fn(),
+}));
+vi.mock("$lib/search/pins", async importOriginal => ({
+  ...await importOriginal<typeof import("$lib/search/pins")>(),
+  listSearchPins: mocks.listPins, createSearchPin: mocks.createPin,
+}));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto, replaceState: vi.fn(), afterNavigate: vi.fn() }));
 vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({ canRequestContent: mocks.canRequest }) }));
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
@@ -26,6 +32,8 @@ describe("search results page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.canRequest = true;
+    mocks.listPins.mockResolvedValue([]);
+    mocks.createPin.mockImplementation(async (name, criteria) => ({ name, criteria, id: "new" }));
     page.url = new URL("http://localhost/search?q=story") as typeof page.url;
     mocks.search.mockResolvedValue(response());
   });
@@ -163,6 +171,79 @@ describe("search results page", () => {
     expect(screen.queryByRole("link", { name: "Open in Request" })).not.toBeInTheDocument();
     await fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByRole("heading", { name: "Search your library" })).toBeVisible();
+  });
+
+  it("pins a filter-only search with no matches under a trimmed, editable name", async () => {
+    page.url = new URL(`http://localhost/search?kinds=${ENTITY_KIND.movie}&ratingMin=4&hasFile=true`) as typeof page.url;
+    mocks.search.mockResolvedValueOnce({ ...response(), groups: [] });
+    render(SearchPage);
+    await screen.findByText("No items match these filters");
+    await fireEvent.click(screen.getByRole("button", { name: "Pin to Home" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Pin search to Home" }));
+    const name = dialog.getByRole("textbox", { name: "Shelf name" });
+    expect(name).not.toHaveValue("");
+    expect(name).toHaveAttribute("maxlength", "60");
+    const confirm = dialog.getByRole("button", { name: "Pin to Home" });
+    await fireEvent.input(name, { target: { value: "  " } });
+    expect(confirm).toBeDisabled();
+    await fireEvent.input(name, { target: { value: "  Top films  " } });
+    await fireEvent.click(confirm);
+    expect(mocks.createPin).toHaveBeenCalledWith("Top films", {
+      query: "", kinds: [ENTITY_KIND.movie], minRating: 4, filters: { hasFile: true },
+    });
+    expect(await screen.findByRole("link", { name: /Pinned/ })).toHaveAttribute("href", "/#pin-new");
+    expect(mocks.goto).not.toHaveBeenCalled();
+    expect(mocks.search).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.getByRole("link", { name: /Pinned/ })).toHaveFocus());
+  });
+
+  it("checks for a saved pin after losing the response before offering another submission", async () => {
+    mocks.listPins.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      { id: "saved", name: "Story", criteria: { query: "story" } },
+    ]);
+    mocks.createPin.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    render(SearchPage);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Pin to Home" })).toBeEnabled());
+    await fireEvent.click(screen.getByRole("button", { name: "Pin to Home" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByRole("textbox")).toHaveValue("story");
+    await fireEvent.click(dialog.getByRole("button", { name: "Pin to Home" }));
+    expect(await screen.findByRole("link", { name: /Pinned/ })).toHaveAttribute("href", "/#pin-saved");
+    expect(mocks.createPin).toHaveBeenCalledOnce();
+    expect(mocks.listPins).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows an existing pin for the current query only and never offers an unfiltered pin", async () => {
+    mocks.listPins.mockResolvedValue([{ id: "old", name: "Stories", criteria: { query: "story" } }]);
+    render(SearchPage);
+    expect(await screen.findByRole("link", { name: /Pinned/ })).toHaveAttribute("href", "/#pin-old");
+    const input = screen.getByRole("searchbox");
+    await fireEvent.input(input, { target: { value: "another" } });
+    expect(screen.queryByRole("link", { name: /Pinned/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pin to Home" })).toBeEnabled();
+    expect(mocks.listPins).toHaveBeenCalledOnce();
+    await fireEvent.input(input, { target: { value: "" } });
+    expect(screen.queryByRole("button", { name: "Pin to Home" })).not.toBeInTheDocument();
+    expect(mocks.createPin).not.toHaveBeenCalled();
+  });
+
+  it("allows retrying pin failures without losing the shelf name or the search", async () => {
+    mocks.listPins.mockRejectedValueOnce(new Error("offline"));
+    mocks.createPin.mockRejectedValueOnce(new Error("Couldn’t pin this search. Try again."));
+    render(SearchPage);
+    await fireEvent.click(await screen.findByRole("button", { name: "Retry loading pins" }));
+    await fireEvent.click(await screen.findByRole("button", { name: "Pin to Home" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const name = dialog.getByRole("textbox");
+    await fireEvent.input(name, { target: { value: "My stories" } });
+    const confirm = dialog.getByRole("button", { name: "Pin to Home" });
+    await fireEvent.click(confirm);
+    await dialog.findByText(/Try again/);
+    expect(name).toHaveValue("My stories");
+    await fireEvent.click(confirm);
+    expect(await screen.findByRole("link", { name: /Pinned/ })).toHaveAttribute("href", "/#pin-new");
+    expect(mocks.createPin).toHaveBeenLastCalledWith("My stories", expect.objectContaining({ query: "story" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("story");
   });
 
   it("offers a local Request draft only to members who can request", async () => {

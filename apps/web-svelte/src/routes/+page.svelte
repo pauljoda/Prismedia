@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
-  import { ENTITY_LIST_SORT, ENTITY_SORT_DIRECTION } from "$lib/api/generated/codes";
+  import { ENTITY_LIST_SORT, ENTITY_LIST_STATUS, ENTITY_SORT_DIRECTION } from "$lib/api/generated/codes";
   import { onDestroy, onMount } from "svelte";
   import {
     Film,
@@ -29,6 +29,7 @@
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import EntityShelf from "$lib/components/entities/EntityShelf.svelte";
+  import HomeSearchPins from "$lib/components/HomeSearchPins.svelte";
   import LogoMark from "$lib/components/LogoMark.svelte";
   import PrismediaLoadingMark from "$lib/components/PrismediaLoadingMark.svelte";
 
@@ -145,14 +146,14 @@
   async function loadActivity() {
     const hideNsfw = nsfw.mode === "off";
     const continueRead = fetchEntityShelfCached({
-      status: "in-progress",
+      status: ENTITY_LIST_STATUS.inProgress,
       sort: ENTITY_LIST_SORT.lastActive,
       sortDirection: ENTITY_SORT_DIRECTION.descending,
       hideNsfw,
       limit: ACTIVITY_LIMIT,
     });
     const recentRead = fetchEntityShelfCached({
-      status: "watched",
+      status: ENTITY_LIST_STATUS.watched,
       sort: ENTITY_LIST_SORT.lastActive,
       sortDirection: ENTITY_SORT_DIRECTION.descending,
       hideNsfw,
@@ -268,11 +269,7 @@
   <title>Dashboard — Prismedia</title>
 </svelte:head>
 
-{#if !activityReady}
-  <div class="min-h-[80vh] grid place-items-center">
-    <PrismediaLoadingMark label="Loading your library" showLabel />
-  </div>
-{:else if showEmptySplash}
+{#snippet emptySplash()}
   <div class="min-h-[80vh] flex flex-col items-center justify-center text-center p-8">
     <div class="mb-8 opacity-80">
       <LogoMark size={96} alt="Prismedia — empty library" />
@@ -292,8 +289,14 @@
       Configure library
     </a>
   </div>
+{/snippet}
+
+{#if !activityReady}
+  <div class="min-h-[80vh] grid place-items-center">
+    <PrismediaLoadingMark label="Loading your library" showLabel />
+  </div>
 {:else}
-  <div class="space-y-10 pb-16 -mx-3">
+  <div class="space-y-10 -mx-3" class:pb-16={!showEmptySplash}>
     {#if heroCard}
       <section class="px-3">
         <a
@@ -378,6 +381,9 @@
     {#if continueRowCards.length > 0}
       <EntityShelf label="Continue" icon={PlayCircle} cards={continueRowCards} sizing="height" />
     {/if}
+    {#key nsfw.mode}
+      <HomeSearchPins hideNsfw={nsfw.mode === "off"} />
+    {/key}
     {#if recentCards.length > 0}
       <EntityShelf label="Recent" icon={History} cards={recentCards} sizing="height" />
     {/if}
@@ -400,4 +406,5 @@
       {/if}
     {/each}
   </div>
+  {#if showEmptySplash}{@render emptySplash()}{/if}
 {/if}

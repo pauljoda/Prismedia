@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Component, Snippet } from "svelte";
+  import { usePageSnapshots } from "$lib/stores/page-snapshots.svelte";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { Badge, Button, cn } from "@prismedia/ui-svelte";
   import EntityThumbnail from "$lib/components/thumbnails/EntityThumbnail.svelte";
@@ -29,23 +30,53 @@
     sizing?: "width" | "height";
     /** Fixed card width for width-sized shelves whose artwork reads large at the default width. */
     itemWidth?: string;
-    /** Optional artwork height for mixed shelves with detailed captions. */
-    itemHeight?: string;
+    /** Stable per-page identity for restoring this shelf on browser Back. */
+    restoreKey?: string;
     /** Smaller related-entity shelf for detail pages. */
     compact?: boolean;
     headerAccessory?: Snippet;
     item?: Snippet<[EntityThumbnailCard]>;
   }
 
-  const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, itemHeight, compact = false, headerAccessory, item }: Props = $props();
+  const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, restoreKey, compact = false, headerAccessory, item }: Props = $props();
+  const snapshots = usePageSnapshots();
   const shelfAccent = $derived(entityAccentForKind(cards[0]?.entity.kind));
   const shelfId = $props.id();
   let scroller: HTMLDivElement | undefined;
   let canScrollBack = $state(false);
   let canScrollForward = $state(false);
 
+  // Shelves can finish loading after layout scroll restoration. Keep only the
+  // offset and destination path, and restore focus only to a freshly loaded card.
+  function rememberPosition(node: HTMLDivElement, key: string) {
+    let activated: HTMLAnchorElement | null = null;
+    function track(event: MouseEvent) {
+      activated = event.target instanceof Element ? event.target.closest("a") : null;
+    }
+    node.addEventListener("click", track);
+    const unregister = snapshots.registerSurface<{ left: number; path?: string }>(`shelf:${key}`, {
+      capture: () => {
+        const focused = document.activeElement;
+        const card = focused instanceof HTMLAnchorElement ? focused : activated;
+        return { left: node.scrollLeft, path: card && node.contains(card) ? card.pathname : undefined };
+      },
+      restore: ({ left, path }) => {
+        node.scrollLeft = left;
+        if (!path) return;
+        const card = [...node.querySelectorAll("a")].find(link => link.pathname === path);
+        card?.focus({ preventScroll: true });
+        card?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      },
+    });
+    return () => {
+      unregister();
+      node.removeEventListener("click", track);
+    };
+  }
+
   function observeScroll(node: HTMLDivElement) {
     scroller = node;
+    const forget = restoreKey ? rememberPosition(node, restoreKey) : undefined;
     function update() {
       canScrollBack = node.scrollLeft > 1;
       canScrollForward = node.scrollLeft + node.clientWidth < node.scrollWidth - 1;
@@ -63,6 +94,7 @@
     node.addEventListener("scroll", update, { passive: true });
     update();
     return () => {
+      forget?.();
       observer.disconnect();
       itemsObserver.disconnect();
       node.removeEventListener("scroll", update);
@@ -96,7 +128,7 @@
       {#if Icon}
         <span class="shelf-icon"><Icon class="w-4.5 h-4.5" /></span>
       {/if}
-      {label}
+      <span class="truncate" title={label}>{label}</span>
       {#if compact}<Badge variant="secondary">{cards.length}</Badge>{/if}
     </h2>
     <div class="flex shrink-0 items-center gap-2">
@@ -123,7 +155,7 @@
     id={shelfId}
     {@attach observeScroll}
     class="shelf-items flex gap-3 overflow-x-auto pt-1 pb-3 snap-x snap-proximity"
-    style:--shelf-h={sizing === "height" ? itemHeight ?? "clamp(150px, 16vw, 200px)" : undefined}
+    style:--shelf-h={sizing === "height" ? "clamp(216px, 16vw, 228px)" : undefined}
   >
     {#each cards as card (`${card.entity.kind}:${card.entity.id}:${card.subtitle ?? ""}`)}
       <div class="flex-none snap-start" style:width={itemWidthStyle(card)}>
@@ -139,7 +171,7 @@
 
 <style>
   .shelf-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2rem; margin-bottom: 0.75rem; padding-inline: 0.75rem; }
-  .shelf-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin: 0; font-family: var(--font-heading); font-size: 1.125rem; font-weight: 600; }
+  .shelf-title { display: flex; min-width: 0; align-items: center; gap: 0.5rem; margin: 0; font-family: var(--font-heading); font-size: 1.125rem; font-weight: 600; }
   .shelf-items { padding-inline: 0.75rem; scrollbar-width: thin; scroll-padding-inline: 0.75rem; }
   .compact-shelf .shelf-header, .compact-shelf .shelf-items { padding-inline: 0; }
   .compact-shelf .shelf-title { font-size: 0.875rem; }
@@ -151,6 +183,7 @@
   }
 
   .shelf-icon {
+    flex-shrink: 0;
     color: var(--color-text-muted);
   }
 
