@@ -2,6 +2,7 @@ import {
   ACQUISITION_STATUS,
   MEDIA_RESOLUTION_TIERS,
   ENTITY_LIST_SORT,
+  ENTITY_LIST_STATUS,
   THUMBNAIL_HOVER_KIND,
   THUMBNAIL_META_ICON,
   type EntitySortDirectionCode,
@@ -564,9 +565,9 @@ export function buildEntityKindTabs(
  * comics. The drawer swaps in kind-specific labels.
  */
 export const STATUS_FILTER_DEFS = [
-  { id: "status:watched", value: "watched", defaultLabel: "Watched" },
-  { id: "status:unwatched", value: "unwatched", defaultLabel: "Unwatched" },
-  { id: "status:in-progress", value: "in-progress", defaultLabel: "In progress" },
+  { id: `status:${ENTITY_LIST_STATUS.watched}`, value: ENTITY_LIST_STATUS.watched, defaultLabel: "Watched" },
+  { id: `status:${ENTITY_LIST_STATUS.unwatched}`, value: ENTITY_LIST_STATUS.unwatched, defaultLabel: "Unwatched" },
+  { id: `status:${ENTITY_LIST_STATUS.inProgress}`, value: ENTITY_LIST_STATUS.inProgress, defaultLabel: "In progress" },
 ] as const;
 
 const STATUS_VALUE_BY_ID = new Map<string, string>(STATUS_FILTER_DEFS.map((def) => [def.id, def.value]));

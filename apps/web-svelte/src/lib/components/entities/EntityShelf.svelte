@@ -29,13 +29,15 @@
     sizing?: "width" | "height";
     /** Fixed card width for width-sized shelves whose artwork reads large at the default width. */
     itemWidth?: string;
+    /** Optional artwork height for mixed shelves with detailed captions. */
+    itemHeight?: string;
     /** Smaller related-entity shelf for detail pages. */
     compact?: boolean;
     headerAccessory?: Snippet;
     item?: Snippet<[EntityThumbnailCard]>;
   }
 
-  const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, compact = false, headerAccessory, item }: Props = $props();
+  const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, itemHeight, compact = false, headerAccessory, item }: Props = $props();
   const shelfAccent = $derived(entityAccentForKind(cards[0]?.entity.kind));
   const shelfId = $props.id();
   let scroller: HTMLDivElement | undefined;
@@ -121,7 +123,7 @@
     id={shelfId}
     {@attach observeScroll}
     class="shelf-items flex gap-3 overflow-x-auto pt-1 pb-3 snap-x snap-proximity"
-    style:--shelf-h={sizing === "height" ? "clamp(150px, 16vw, 200px)" : undefined}
+    style:--shelf-h={sizing === "height" ? itemHeight ?? "clamp(150px, 16vw, 200px)" : undefined}
   >
     {#each cards as card (`${card.entity.kind}:${card.entity.id}:${card.subtitle ?? ""}`)}
       <div class="flex-none snap-start" style:width={itemWidthStyle(card)}>

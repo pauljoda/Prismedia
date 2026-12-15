@@ -164,11 +164,17 @@ Each grid remembers its search, sort, view, card size, and toolbar state per pag
 
 ## Search and command palette
 
-The dedicated **Search** page spans every entity type and highlights direct matches first, followed by related media for matched people, studios, and tags.
+Open **Search** to explore without typing. **Movie night** finds unwatched movies on disk that run up to two hours. **Unread books** and **Favorites** open other starting points. Choose **View all** to adjust a shelf’s filters.
+
+For a name search, enter at least two characters. Search ranks exact titles and current alternative titles ahead of partial matches. It handles common differences in accents and punctuation and shows release years when available. Direct results appear first. A matching person, studio or tag can bring in related items as they load. Press Enter in the search box to open the first match.
 
 <DocScreenshot src="/img/screenshots/search.webp" alt="Library search results grouped by media type." width={2430} height={1920} />
 
-Press `Cmd+K` (macOS) or `Ctrl+K` (elsewhere) to open the command palette from any page. Results are grouped per category with a "See all" link.
+Choose a media type above the results to narrow the list in one step, or open **Filters** to combine several types with a library, progress, minimum rating, favorites, file availability or organization status. **Duration** excludes items whose running time is unknown. **People and tags** requires every selection to be linked to the result. Remove individual filters or use **Reset filters**. The search link keeps the choices.
+
+Press `Cmd+K` (macOS) or `Ctrl+K` (elsewhere) to open the command palette from any page. Recent searches stay in this browser and are separate for each signed-in account. Choose **See all results** for the full search page.
+
+If there are no matches and your account can request content, **Open in Request** carries the title into [Request](./requests.md). Review the title and choose a source before submitting the provider search.
 
 ## Mobile
 

@@ -1,17 +1,17 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Search, SearchX, AlertTriangle, SlidersHorizontal, Loader2, CornerDownLeft, X } from "@lucide/svelte";
-  import { Badge, Button, buttonVariants, SearchInput, ToggleGroup } from "@prismedia/ui-svelte";
+  import { Search, SearchX, AlertTriangle, SlidersHorizontal, Loader2, CornerDownLeft } from "@lucide/svelte";
+  import { Badge, Button, buttonVariants, SearchInput } from "@prismedia/ui-svelte";
   import SearchResultGroup from "$lib/components/SearchResultGroup.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
-  import StarRatingPicker from "$lib/components/StarRatingPicker.svelte";
+  import SearchFilters from "$lib/components/SearchFilters.svelte";
+  import SearchDiscovery from "$lib/components/SearchDiscovery.svelte";
+  import { hasSearchCriteria, parseSearchParams, searchHref } from "$lib/search/search-url";
   import { buildHrefWithFrom } from "$lib/back-navigation";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { ALL_SEARCH_KINDS, type SearchEntityKind, type SearchResponse } from "$lib/search/models";
   import { firstSearchResult, loadMoreSearchResults, searchEntities } from "$lib/search/entity-search";
-  import { SEARCH_KIND_CONFIG } from "$lib/components/search-kind-config";
-
   import { DISCOVERABLE_REQUEST_KINDS } from "$lib/requests/request-helpers";
   import { useSession } from "$lib/stores/session.svelte";
 
@@ -19,10 +19,12 @@
   const session = useSession();
 
   const filterId = $props.id();
-  let query = $state(page.url.searchParams.get("q") ?? "");
-  let activeKinds = $state<SearchEntityKind[]>(initialKinds(page.url));
+  const initial = parseSearchParams(page.url.searchParams);
+  let query = $state(initial.query);
+  let activeKinds = $state<SearchEntityKind[]>(initial.kinds);
   let filtersOpen = $state(false);
-  let minRating = $state<number | null>(initialRating(page.url));
+  let minRating = $state(initial.minRating);
+  let filters = $state.raw(initial.filters);
   let findingRelated = $state(false);
   let results = $state<SearchResponse | null>(null);
   let loading = $state(false);
@@ -33,21 +35,13 @@
   let inputRef = $state<HTMLInputElement | null>(null);
   let searchGeneration = 0;
 
-  function initialRating(url: URL): number | null {
-    const rating = Number(url.searchParams.get("ratingMin"));
-    return Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : null;
-  }
-
-  function initialKinds(url: URL): SearchEntityKind[] {
-    const raw = url.searchParams.get("kinds")?.split(",") ?? [];
-    const parsed = ALL_SEARCH_KINDS.filter(kind => raw.includes(kind));
-    return parsed.length ? parsed : [...ALL_SEARCH_KINDS];
-  }
-
+  const criteria = $derived({ query, kinds: activeKinds, minRating, filters });
+  const ready = $derived(hasSearchCriteria(criteria));
   const hasQuery = $derived(query.trim().length >= 2);
   const topResult = $derived(firstSearchResult(results));
   const allKinds = $derived(activeKinds.length === ALL_SEARCH_KINDS.length);
-  const hasFilters = $derived(minRating != null || !allKinds);
+  const filterCount = $derived(Number(!allKinds) + Number(minRating != null) + Object.keys(filters).length);
+  const hasFilters = $derived(filterCount > 0);
   const loadedCount = $derived(results?.groups.reduce((total, group) => total + group.items.length, 0) ?? 0);
   const incomplete = $derived(findingRelated || Boolean(results?.continuation));
   const requestHref = $derived.by(() => {
@@ -59,20 +53,16 @@
     }
     return `/request?${params}`;
   });
-  const currentPath = $derived.by(() => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (!allKinds) params.set("kinds", activeKinds.join(","));
-    if (minRating != null) params.set("ratingMin", String(minRating));
-    return params.size ? `/search?${params}` : "/search";
-  });
+  const currentPath = $derived(searchHref(criteria));
 
   // The command palette can navigate to another search while this page stays mounted.
   afterNavigate(({ to }) => {
     if (!to?.url || to.url.pathname !== "/search" || to.url.pathname + to.url.search === currentPath) return;
-    query = to.url.searchParams.get("q") ?? "";
-    activeKinds = initialKinds(to.url);
-    minRating = initialRating(to.url);
+    const incoming = parseSearchParams(to.url.searchParams);
+    query = incoming.query;
+    activeKinds = incoming.kinds;
+    minRating = incoming.minRating;
+    filters = incoming.filters;
     filtersOpen = false;
   });
 
@@ -94,10 +84,8 @@
   }
 
   $effect(() => {
-    const q = query.trim();
+    const search = criteria;
     const hideNsfw = nsfw.mode === "off";
-    const kinds = [...activeKinds];
-    const minimum = minRating;
     void retry;
     searchGeneration += 1;
     const controller = new AbortController();
@@ -106,12 +94,12 @@
     failed = false;
     loadingMore = false;
     moreFailed = false;
-    loading = q.length >= 2;
-    if (q.length < 2) return;
+    loading = ready;
+    if (!ready) return;
     const timer = window.setTimeout(async () => {
       try {
         const data = await searchEntities({
-          query: q, hideNsfw, kinds, minRating: minimum, signal: controller.signal,
+          ...search, hideNsfw, signal: controller.signal,
           directLimit: 160, relatedSourceLimit: 6, relatedLimitPerSource: 60,
           onDirectResults: (direct) => {
             if (controller.signal.aborted) return;
@@ -135,6 +123,7 @@
 
   function clearFilters() {
     minRating = null;
+    filters = {};
     activeKinds = [...ALL_SEARCH_KINDS];
   }
 
@@ -170,50 +159,21 @@
         }} />
       <Button variant={filtersOpen ? "secondary" : "outline"} class="shrink-0" aria-expanded={filtersOpen} aria-controls={filterId} onclick={() => { filtersOpen = !filtersOpen; }}>
         <SlidersHorizontal data-icon="inline-start" /> Filters
-        {#if hasFilters}<Badge variant="secondary">{Number(!allKinds) + Number(minRating != null)}</Badge>{/if}
+        {#if hasFilters}<Badge variant="secondary">{filterCount}</Badge>{/if}
       </Button>
     </div>
-    {#if filtersOpen}
-      <section id={filterId} aria-label="Search filters" class="flex flex-col gap-3 rounded-md border border-border bg-card p-4">
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="font-heading text-sm font-medium">Media types</h2>
-          <Button size="sm" variant="ghost" disabled={!hasFilters} onclick={clearFilters}>Reset filters</Button>
-        </div>
-        <ToggleGroup.Root type="multiple" variant="outline" spacing={2} class="flex-wrap justify-start"
-          aria-label="Search entity kinds" bind:value={() => allKinds ? [] : activeKinds, chooseKinds}>
-          {#each ALL_SEARCH_KINDS as kind (kind)}
-            {@const config = SEARCH_KIND_CONFIG[kind]}
-            <ToggleGroup.Item value={kind}><config.icon aria-hidden="true" />{config.label}</ToggleGroup.Item>
-          {/each}
-        </ToggleGroup.Root>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3">
-          <h2 class="font-heading text-sm font-medium">Minimum rating</h2>
-          <StarRatingPicker value={minRating} onChange={value => { minRating = value; }} ariaLabelPrefix="Minimum" />
-          {#if minRating != null}<Button variant="ghost" size="sm" onclick={() => { minRating = null; }}>Clear rating</Button>{/if}
-        </div>
-      </section>
-    {/if}
-    {#if !filtersOpen && hasFilters}
-      <div class="flex flex-wrap gap-2">
-        {#if !allKinds}
-          {#each activeKinds as kind (kind)}
-            <Button variant="outline" size="sm" onclick={() => chooseKinds(activeKinds.filter(value => value !== kind))}>
-              {SEARCH_KIND_CONFIG[kind].label} <X aria-hidden="true" />
-            </Button>
-          {/each}
-        {/if}
-        {#if minRating != null}
-          <Button variant="outline" size="sm" onclick={() => { minRating = null; }}>
-            {minRating}+ stars <X aria-hidden="true" />
-          </Button>
-        {/if}
-      </div>
-    {/if}
+    <SearchFilters id={filterId} open={filtersOpen} kinds={activeKinds} {filters} {minRating}
+      onKinds={chooseKinds} onChange={next => { filters = next; }} onRating={value => { minRating = value; }}
+      onReset={clearFilters} onDone={() => { filtersOpen = false; }} />
     {#if topResult && results}
       <div class="flex min-w-0 items-center gap-3">
         <div class="flex min-w-0 flex-wrap items-center gap-2">
           <span class="shrink-0 text-sm text-muted-foreground" role="status">
-            {loadedCount} {loadedCount === 1 ? "match" : "matches"}{incomplete ? " so far" : ""}
+            {#if results.totalCount != null && results.totalCount > loadedCount}
+              {loadedCount} of {results.totalCount.toLocaleString()} matches
+            {:else}
+              {loadedCount} {loadedCount === 1 ? "match" : "matches"}{incomplete ? " so far" : ""}
+            {/if}
           </span>
           {#if allKinds && results.groups.length > 1 && !filtersOpen}
             <span class="mx-1 hidden h-4 border-l border-border sm:block" aria-hidden="true"></span>
@@ -245,8 +205,12 @@
     </div>
   {/if}
 
-  {#if !hasQuery}
-    <StatePlaceholder icon={Search} title="Search your library" description="Find titles, people, and their related media. Enter at least two characters." />
+  {#if !ready}
+    {#if query.trim()}
+      <StatePlaceholder icon={Search} title="Keep typing" description="Enter at least two characters to search by name." />
+    {:else if !filtersOpen}
+      <SearchDiscovery />
+    {/if}
   {:else if loading}
     <StatePlaceholder icon={Search} title="Searching your library" busy />
   {:else if failed}
@@ -254,7 +218,7 @@
       <Button variant="outline" onclick={() => { retry += 1; }}>Try again</Button>
     </StatePlaceholder>
   {:else if !results?.groups.length}
-    <StatePlaceholder icon={SearchX} title={results?.continuation ? "No matches in the loaded results" : `No matches for “${query.trim()}”`} description={results?.continuation ? "Load more matches or adjust your filters." : hasFilters ? "Try another title or clear your filters." : "Try another title, person, or tag."}>
+    <StatePlaceholder icon={SearchX} title={results?.continuation ? "No matches in the loaded results" : hasQuery ? `No matches for “${query.trim()}”` : "No items match these filters"} description={results?.continuation ? "Load more matches or adjust your filters." : hasFilters ? "Try another title or clear your filters." : "Try another title, person, or tag."}>
       <div class="flex flex-wrap justify-center gap-2">
         {#if hasFilters}<Button variant="outline" onclick={clearFilters}>Clear filters</Button>{/if}
         {#if requestHref}<a class={buttonVariants({ variant: "secondary" })} href={requestHref}>Open in Request</a>{/if}

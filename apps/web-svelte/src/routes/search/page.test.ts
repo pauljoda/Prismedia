@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "$app/state";
+import { ENTITY_LIST_STATUS } from "$lib/api/generated/codes";
 import { ENTITY_KIND } from "$lib/entities/entity-codes";
 import type { SearchResponse } from "$lib/search/models";
 import SearchPage from "./+page.svelte";
@@ -117,6 +118,34 @@ describe("search results page", () => {
     expect(result).not.toHaveTextContent("Books");
     expect(result).toHaveClass("entity-thumbnail");
     expect(screen.getByRole("link", { name: "Browse all books" })).toHaveAttribute("href", "/books");
+  });
+
+  it("opens Movie night as editable filters and removes just the duration", async () => {
+    page.url = new URL("http://localhost/search") as typeof page.url;
+    const home = render(SearchPage);
+    const link = screen.getByRole("link", { name: "Movie night" }) as HTMLAnchorElement;
+    expect(mocks.search).not.toHaveBeenCalled();
+    page.url = new URL(link.href) as typeof page.url;
+    home.unmount();
+    render(SearchPage);
+    await waitFor(() => expect(mocks.search).toHaveBeenCalledWith(expect.objectContaining({
+      query: "", kinds: [ENTITY_KIND.movie], filters: { status: ENTITY_LIST_STATUS.unwatched, hasFile: true, durationMaxSeconds: 7200 },
+    })));
+    await fireEvent.click(screen.getByRole("button", { name: "Up to 2 hr" }));
+    await waitFor(() => expect(mocks.search).toHaveBeenLastCalledWith(expect.objectContaining({
+      query: "", kinds: [ENTITY_KIND.movie], filters: { status: ENTITY_LIST_STATUS.unwatched, hasFile: true },
+    })));
+  });
+
+  it("can explore favorites without typing and never hands a blank query to Request", async () => {
+    page.url = new URL("http://localhost/search?favorite=true") as typeof page.url;
+    mocks.search.mockResolvedValueOnce({ ...response(), groups: [] });
+    render(SearchPage);
+    await screen.findByText("No items match these filters");
+    expect(mocks.search).toHaveBeenCalledWith(expect.objectContaining({ query: "", filters: { favorite: true } }));
+    expect(screen.queryByRole("link", { name: "Open in Request" })).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByRole("heading", { name: "Search your library" })).toBeVisible();
   });
 
   it("offers a local Request draft only to members who can request", async () => {

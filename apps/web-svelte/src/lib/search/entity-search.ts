@@ -2,10 +2,13 @@ import { fetchEntities, type EntityCard, type EntityListResponse } from "$lib/ap
 import { ENTITY_LIST_SORT } from "$lib/api/generated/codes";
 import type { ListEntitiesParams } from "$lib/api/generated/model";
 import {
+  ENTITY_ENGAGEMENT_MODE,
+  ENTITY_KIND_DEFINITIONS,
   ENTITY_KINDS_EXPANDING_RELATED_SEARCH_RESULTS,
   labelForEntityKind,
 } from "$lib/entities/entity-codes";
 import { resolveEntityHref } from "$lib/entities/entity-routes";
+import { activeSearchFilters, hasSearchCriteria, type SearchCriteria } from "./search-url";
 import {
   ALL_SEARCH_KINDS,
   type SearchEntityKind,
@@ -27,11 +30,8 @@ const RELATIONSHIP_SOURCE_KINDS = new Set<SearchEntityKind>(
 
 export type EntitySearchFetcher = (params?: ListEntitiesParams) => Promise<EntityListResponse>;
 
-export interface EntitySearchOptions {
-  query: string;
+export interface EntitySearchOptions extends SearchCriteria {
   hideNsfw?: boolean;
-  kinds?: Iterable<SearchEntityKind>;
-  minRating?: number | null;
   /** Publish usable title matches while related results load. Only the final result is pageable. */
   onDirectResults?: (partial: SearchResponse) => void;
   directLimit?: number;
@@ -45,6 +45,7 @@ export interface EntitySearchOptions {
 /** Apply the same discovery scope to title and relationship results, including later pages. */
 function resultFilters(continuation: SearchContinuation, hideNsfw?: boolean): ListEntitiesParams {
   return {
+    ...continuation.filters,
     kind: continuation.kinds.join(","),
     sort: ENTITY_LIST_SORT.relevance,
     hideNsfw,
@@ -57,20 +58,26 @@ export async function searchEntities(options: EntitySearchOptions): Promise<Sear
   const trimmed = options.query.trim();
   const startedAt = performance.now();
   const fetcher: EntitySearchFetcher = options.fetcher ?? (params => fetchEntities(params, { signal: options.signal }));
-  const kinds = [...new Set(options.kinds ?? ALL_SEARCH_KINDS)];
-  if (trimmed.length < 2 || kinds.length === 0) {
+  const filters = activeSearchFilters(options.filters);
+  // A person can explain an unstarted film, but cannot be unstarted themselves.
+  // An empty intersection must stop here since an empty API kind filter means all kinds.
+  const kinds = [...new Set(options.kinds ?? ALL_SEARCH_KINDS)].filter(
+    kind => !filters.status || ENTITY_KIND_DEFINITIONS[kind].engagementMode !== ENTITY_ENGAGEMENT_MODE.none,
+  );
+  if (!hasSearchCriteria({ query: trimmed, kinds, minRating: options.minRating, filters })) {
     return toSearchResponse(trimmed, startedAt, [], kinds);
   }
 
   const continuation: SearchContinuation = {
-    requests: [], expandedSourceIds: [], kinds, minRating: options.minRating ?? undefined,
-    includeRelated: options.includeRelated !== false && options.relatedSourceLimit !== 0,
+    requests: [], expandedSourceIds: [], kinds, minRating: options.minRating ?? undefined, filters,
+    includeRelated: !!trimmed && options.includeRelated !== false && options.relatedSourceLimit !== 0,
     relatedLimit: options.relatedLimitPerSource ?? DEFAULT_RELATED_LIMIT_PER_SOURCE,
     batchSize: Math.max(1, options.relatedSourceLimit ?? DEFAULT_RELATED_SOURCE_LIMIT),
   };
   const params = {
     ...resultFilters(continuation, options.hideNsfw),
-    query: trimmed,
+    // Relevance with no term uses newest-first discovery and includes nested galleries.
+    query: trimmed || undefined,
     limit: options.directLimit ?? DEFAULT_DIRECT_LIMIT,
   };
   const directResponse = await fetcher(params);
@@ -86,8 +93,9 @@ export async function searchEntities(options: EntitySearchOptions): Promise<Sear
   // Searching for a person in highly rated films must not require the person to be
   // highly rated, or to be a film. Search missing source kinds separately and never
   // expose those source rows as results. Library visibility still applies to both.
+  const constrained = continuation.minRating != null || Object.keys(filters).length > 0;
   const missingSources = ENTITY_KINDS_EXPANDING_RELATED_SEARCH_RESULTS.filter(
-    kind => continuation.minRating != null || !kinds.includes(kind),
+    kind => constrained || !kinds.includes(kind),
   );
   const sourceLookup: SearchPageRequest | undefined = continuation.includeRelated && missingSources.length
     ? {
@@ -100,6 +108,7 @@ export async function searchEntities(options: EntitySearchOptions): Promise<Sear
     : undefined;
 
   const direct = toSearchResponse(trimmed, startedAt, directItems, kinds);
+  if (!continuation.includeRelated) direct.totalCount = Number(directResponse.totalCount);
   if (direct.groups.length && (sourceLookup || continuation.requests.some(request => request.relatedTo))) {
     options.onDirectResults?.(direct);
   }
@@ -156,12 +165,14 @@ async function executeSearchRequests(previous: SearchResponse, selected: SearchP
     return response;
   }));
   const merged = new Map(flattenSearchResults(previous).map(item => [item.id, item]));
+  let totalCount = previous.totalCount;
   for (const [index, batch] of batches.entries()) {
     const request = selected[index];
     if (batch.status === "rejected") {
       continuation.requests.push({ ...request, failed: true });
       continue;
     }
+    if (!continuation.includeRelated) totalCount = Number(batch.value.totalCount);
     const items = batch.value.items.map(entity => entityToSearchItem(entity, request.relatedTo ? "related" : "direct", request.relatedTo))
       .filter((item): item is SearchResultItem => Boolean(item));
     if (!request.sourcesOnly) {
@@ -186,6 +197,7 @@ async function executeSearchRequests(previous: SearchResponse, selected: SearchP
   const response = toSearchResponse(previous.query, startedAt, items, current.kinds);
   return {
     ...response,
+    totalCount,
     durationMs: previous.durationMs + response.durationMs,
     continuation: continuation.requests.length ? continuation : undefined,
     partialFailure: continuation.requests.some(request => request.failed),

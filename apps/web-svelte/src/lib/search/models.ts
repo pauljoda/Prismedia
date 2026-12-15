@@ -12,6 +12,11 @@ export const ALL_SEARCH_KINDS = ENTITY_KINDS_IN_GLOBAL_SEARCH;
 
 export type SearchEntityKind = GlobalSearchEntityKindCode;
 
+/** Shared server filters for direct matches, linked media and discovery without search text. */
+export type SearchFilters = Pick<ListEntitiesParams,
+  "favorite" | "organized" | "hasFile" | "status" | "libraryRootId" | "durationMaxSeconds" | "relationIds"
+>;
+
 export interface SearchRelatedEntity {
   id: string;
   kind: SearchEntityKind;
@@ -46,6 +51,8 @@ export interface SearchResponse {
   query: string;
   groups: SearchResultGroup[];
   durationMs: number;
+  /** Full count is available when the search uses a single filtered server query. */
+  totalCount?: number;
   /** Remaining Entity list pages, fetched only after an explicit continuation. */
   continuation?: SearchContinuation;
   partialFailure?: boolean;
@@ -66,6 +73,7 @@ export interface SearchContinuation {
   expandedSourceIds: string[];
   kinds: SearchEntityKind[];
   minRating?: number;
+  filters?: SearchFilters;
   includeRelated: boolean;
   relatedLimit: number;
   batchSize: number;

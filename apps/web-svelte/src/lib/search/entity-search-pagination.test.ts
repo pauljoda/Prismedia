@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ENTITY_KIND, ENTITY_KINDS_EXPANDING_RELATED_SEARCH_RESULTS, ENTITY_LIST_SORT, THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
+import { ENTITY_KIND, ENTITY_KINDS_EXPANDING_RELATED_SEARCH_RESULTS, ENTITY_LIST_SORT, ENTITY_LIST_STATUS, THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
 import type { EntityCard, EntityListResponse } from "$lib/api/entities";
 import type { ListEntitiesParams } from "$lib/api/generated/model";
 import { ALL_SEARCH_KINDS, type SearchResponse } from "./models";
@@ -25,6 +25,81 @@ describe("search continuation", () => {
     });
     expect(flattenSearchResults(next).map(item => item.id)).toEqual(["first", "second"]);
     expect(next.continuation).toBeUndefined();
+  });
+
+  it("browses a constrained blank query newest first in discovery without expanding returned people", async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce({ ...page([entity("director", ENTITY_KIND.person)], "next"), totalCount: "2" })
+      .mockResolvedValueOnce({ ...page([entity("actor", ENTITY_KIND.person)]), totalCount: 2 });
+    const filters = { hasFile: false, organized: false };
+    // With no text or referencedBy the relevance order is newest first on the discovery surface.
+    const initial = await searchEntities({ query: "  ", filters, hideNsfw: true, fetcher });
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledWith(expect.objectContaining({
+      ...filters, sort: ENTITY_LIST_SORT.relevance, hideNsfw: true, kind: ALL_SEARCH_KINDS.join(","),
+    }));
+    expect(fetcher.mock.calls[0][0].query).toBeUndefined();
+    expect(initial.totalCount).toBe(2);
+    const next = await loadMoreSearchResults(initial, fetcher);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenLastCalledWith(expect.objectContaining({ ...filters, cursor: "next" }));
+    expect(next.totalCount).toBe(2);
+    expect(flattenSearchResults(next).map(item => item.id)).toEqual(["director", "actor"]);
+  });
+
+  it("never requests a blank, unfiltered library or sends a one-character query", async () => {
+    const fetcher = vi.fn();
+    await searchEntities({ query: "", filters: {}, fetcher });
+    await searchEntities({ query: "  ", kinds: ALL_SEARCH_KINDS, minRating: null, fetcher });
+    await searchEntities({ query: "a", filters: { favorite: true }, fetcher });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("skips a progress lookup with no eligible kinds instead of sending an unrestricted request", async () => {
+    const fetcher = vi.fn(async () => page([entity("unwanted")]));
+    for (const query of ["", "director"]) {
+      const result = await searchEntities({
+        query, kinds: [ENTITY_KIND.person, ENTITY_KIND.tag], filters: { status: ENTITY_LIST_STATUS.unwatched }, fetcher,
+      });
+      expect(result.groups).toEqual([]);
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("uses people as sources but never as unstarted results when progress is selected", async () => {
+    const fetcher = vi.fn().mockResolvedValueOnce(page([]))
+      .mockResolvedValueOnce(page([entity("director", ENTITY_KIND.person)]))
+      .mockResolvedValueOnce(page([entity("film")]));
+    const status = ENTITY_LIST_STATUS.unwatched;
+    const result = await searchEntities({
+      query: "director", kinds: [ENTITY_KIND.movie, ENTITY_KIND.person, ENTITY_KIND.tag, ENTITY_KIND.image],
+      filters: { status }, fetcher,
+    });
+    expect(fetcher).toHaveBeenNthCalledWith(1, expect.objectContaining({ kind: ENTITY_KIND.movie, status }));
+    expect(fetcher).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      kind: ENTITY_KINDS_EXPANDING_RELATED_SEARCH_RESULTS.join(","), query: "director",
+    }));
+    expect(fetcher.mock.calls[1][0].status).toBeUndefined();
+    expect(fetcher).toHaveBeenNthCalledWith(3, expect.objectContaining({ kind: ENTITY_KIND.movie, status, referencedBy: "director" }));
+    expect(flattenSearchResults(result).map(item => item.id)).toEqual(["film"]);
+  });
+
+  it("keeps result constraints on related pages while source lookups retain visibility only", async () => {
+    const filters = {
+      favorite: true, durationMaxSeconds: 7200, libraryRootId: "33333333-cccc-4000-8000-333333333333",
+      relationIds: "11111111-aaaa-4000-8000-111111111111,22222222-bbbb-4000-8000-222222222222",
+    };
+    const fetcher = vi.fn().mockResolvedValueOnce(page([]))
+      .mockResolvedValueOnce(page([entity("studio", ENTITY_KIND.studio)]))
+      .mockResolvedValueOnce(page([entity("match")], "more"));
+    const result = await searchEntities({ query: "match", filters, hideNsfw: true, fetcher });
+    expect(fetcher).toHaveBeenNthCalledWith(1, expect.objectContaining({ query: "match", ...filters }));
+    expect(fetcher).toHaveBeenNthCalledWith(2, {
+      query: "match", kind: ENTITY_KINDS_EXPANDING_RELATED_SEARCH_RESULTS.join(","), sort: ENTITY_LIST_SORT.relevance,
+      hideNsfw: true, limit: expect.any(Number),
+    });
+    expect(fetcher).toHaveBeenNthCalledWith(3, expect.objectContaining({ ...filters, referencedBy: "studio", hideNsfw: true }));
+    expect(result.continuation?.requests[0].params).toMatchObject({ ...filters, cursor: "more", hideNsfw: true });
+    expect(result.totalCount).toBeUndefined();
   });
 
   it("publishes direct hits before related work and keeps those hits when a relationship lookup fails", async () => {
