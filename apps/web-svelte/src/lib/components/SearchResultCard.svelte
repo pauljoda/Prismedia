@@ -30,7 +30,7 @@
     ),
   );
   const resultCard = $derived(item.relatedTo
-    ? { ...thumbnailCard, subtitle: `Related to ${item.relatedTo.title}` }
+    ? { ...thumbnailCard, subtitle: [thumbnailCard.subtitle, `Related to ${item.relatedTo.title}`].filter(Boolean).join(" · ") }
     : thumbnailCard);
 </script>
 

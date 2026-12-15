@@ -121,6 +121,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Search and the command palette show direct matches while related items load, with release years when available. Select a matching media type in one step or combine types and a minimum rating in Filters. Both filters apply across the library and stay in the search link.
+- Recent command palette searches are now separate for each account in the browser. The old shared history is cleared.
+
 - The home page now includes a Comics shelf. Adding a library explains which ebooks, audiobooks and comics the Books & comics option scans.
 
 - New images added to an existing gallery appear without rescanning every image in the library.

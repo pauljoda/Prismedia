@@ -1,4 +1,5 @@
 import { fetchEntities, type EntityCard, type EntityListResponse } from "$lib/api/entities";
+import { ENTITY_LIST_SORT } from "$lib/api/generated/codes";
 import type { ListEntitiesParams } from "$lib/api/generated/model";
 import {
   ENTITY_KINDS_EXPANDING_RELATED_SEARCH_RESULTS,
@@ -30,51 +31,100 @@ export interface EntitySearchOptions {
   query: string;
   hideNsfw?: boolean;
   kinds?: Iterable<SearchEntityKind>;
+  minRating?: number | null;
+  /** Publish usable title matches while related results load. Only the final result is pageable. */
+  onDirectResults?: (partial: SearchResponse) => void;
   directLimit?: number;
   relatedSourceLimit?: number;
   relatedLimitPerSource?: number;
   includeRelated?: boolean;
+  signal?: AbortSignal;
   fetcher?: EntitySearchFetcher;
 }
 
+/** Apply the same discovery scope to title and relationship results, including later pages. */
+function resultFilters(continuation: SearchContinuation, hideNsfw?: boolean): ListEntitiesParams {
+  return {
+    kind: continuation.kinds.join(","),
+    sort: ENTITY_LIST_SORT.relevance,
+    hideNsfw,
+    ratingMin: continuation.minRating,
+  };
+}
+
+/** Search titles first, then expand the matching people, studios and tags within a bounded budget. */
 export async function searchEntities(options: EntitySearchOptions): Promise<SearchResponse> {
   const trimmed = options.query.trim();
   const startedAt = performance.now();
-  const fetcher = options.fetcher ?? fetchEntities;
-
-  if (trimmed.length < 2) {
-    return toSearchResponse(trimmed, startedAt, [], options.kinds);
+  const fetcher: EntitySearchFetcher = options.fetcher ?? (params => fetchEntities(params, { signal: options.signal }));
+  const kinds = [...new Set(options.kinds ?? ALL_SEARCH_KINDS)];
+  if (trimmed.length < 2 || kinds.length === 0) {
+    return toSearchResponse(trimmed, startedAt, [], kinds);
   }
 
-  const directResponse = await fetcher({
-    query: trimmed,
-    hideNsfw: options.hideNsfw,
-    limit: options.directLimit ?? DEFAULT_DIRECT_LIMIT,
-  });
-  const directItems = directResponse.items
-    .map((entity) => entityToSearchItem(entity, "direct"))
-    .filter((item): item is SearchResultItem => Boolean(item));
-
   const continuation: SearchContinuation = {
-    requests: [], expandedSourceIds: [], kinds: [...(options.kinds ?? ALL_SEARCH_KINDS)],
+    requests: [], expandedSourceIds: [], kinds, minRating: options.minRating ?? undefined,
     includeRelated: options.includeRelated !== false && options.relatedSourceLimit !== 0,
     relatedLimit: options.relatedLimitPerSource ?? DEFAULT_RELATED_LIMIT_PER_SOURCE,
     batchSize: Math.max(1, options.relatedSourceLimit ?? DEFAULT_RELATED_SOURCE_LIMIT),
   };
-  if (directResponse.nextCursor) continuation.requests.push({ params: {
-    query: trimmed, hideNsfw: options.hideNsfw, limit: options.directLimit ?? DEFAULT_DIRECT_LIMIT,
-    cursor: directResponse.nextCursor,
-  } });
+  const params = {
+    ...resultFilters(continuation, options.hideNsfw),
+    query: trimmed,
+    limit: options.directLimit ?? DEFAULT_DIRECT_LIMIT,
+  };
+  const directResponse = await fetcher(params);
+  options.signal?.throwIfAborted();
+  const directItems = directResponse.items
+    .map((entity) => entityToSearchItem(entity, "direct"))
+    .filter((item): item is SearchResultItem => Boolean(item));
+  if (directResponse.nextCursor) {
+    continuation.requests.push({ params: { ...params, cursor: directResponse.nextCursor } });
+  }
   queueRelatedSources(directItems, options.hideNsfw, continuation);
-  const initial = { ...toSearchResponse(trimmed, startedAt, directItems, options.kinds), continuation };
-  const relatedRequests = continuation.requests.filter(request => request.relatedTo).slice(0, continuation.batchSize);
-  return executeSearchRequests(initial, relatedRequests, fetcher);
+
+  // Searching for a person in highly rated films must not require the person to be
+  // highly rated, or to be a film. Search missing source kinds separately and never
+  // expose those source rows as results. Library visibility still applies to both.
+  const missingSources = ENTITY_KINDS_EXPANDING_RELATED_SEARCH_RESULTS.filter(
+    kind => continuation.minRating != null || !kinds.includes(kind),
+  );
+  const sourceLookup: SearchPageRequest | undefined = continuation.includeRelated && missingSources.length
+    ? {
+      sourcesOnly: true,
+      params: {
+        query: trimmed, hideNsfw: options.hideNsfw, sort: ENTITY_LIST_SORT.relevance,
+        kind: missingSources.join(","), limit: params.limit,
+      },
+    }
+    : undefined;
+
+  const direct = toSearchResponse(trimmed, startedAt, directItems, kinds);
+  if (direct.groups.length && (sourceLookup || continuation.requests.some(request => request.relatedTo))) {
+    options.onDirectResults?.(direct);
+  }
+  let response: SearchResponse = { ...direct, continuation };
+  if (sourceLookup) response = await executeSearchRequests(response, [sourceLookup], fetcher);
+  options.signal?.throwIfAborted();
+  return expandSources(response.continuation?.requests.length ? response : direct, continuation.batchSize, fetcher);
 }
 
 /** Fetches one bounded batch of pending direct and related pages, retaining retryable failures. */
 export async function loadMoreSearchResults(previous: SearchResponse, fetcher: EntitySearchFetcher = fetchEntities): Promise<SearchResponse> {
   if (!previous.continuation) return previous;
-  return executeSearchRequests(previous, previous.continuation.requests.slice(0, previous.continuation.batchSize), fetcher);
+  const { requests, batchSize } = previous.continuation;
+  const selected = requests.slice(0, batchSize);
+  const response = await executeSearchRequests(previous, selected, fetcher);
+  // Avoid a second click just to see results from a successful source retry.
+  return selected.some(request => request.sourcesOnly)
+    ? expandSources(response, batchSize - selected.length, fetcher)
+    : response;
+}
+
+/** Use the remaining budget for newly discovered relationships. Defer failures to the next retry. */
+function expandSources(response: SearchResponse, budget: number, fetcher: EntitySearchFetcher) {
+  const pending = response.continuation?.requests.filter(request => request.relatedTo && !request.failed).slice(0, budget);
+  return pending?.length ? executeSearchRequests(response, pending, fetcher) : response;
 }
 
 /** Adds each relationship source once, including sources beyond the initial request budget. */
@@ -86,7 +136,7 @@ function queueRelatedSources(items: SearchResultItem[], hideNsfw: boolean | unde
     seen.add(source.id);
     continuation.expandedSourceIds.push(source.id);
     continuation.requests.push({
-      params: { referencedBy: source.id, hideNsfw, limit: continuation.relatedLimit },
+      params: { ...resultFilters(continuation, hideNsfw), referencedBy: source.id, limit: continuation.relatedLimit },
       relatedTo: { id: source.id, kind: source.kind, title: source.title },
     });
   }
@@ -114,13 +164,20 @@ async function executeSearchRequests(previous: SearchResponse, selected: SearchP
     }
     const items = batch.value.items.map(entity => entityToSearchItem(entity, request.relatedTo ? "related" : "direct", request.relatedTo))
       .filter((item): item is SearchResultItem => Boolean(item));
-    for (const item of items) {
-      const existing = merged.get(item.id);
-      if (!existing || existing.matchType === "related" && item.matchType === "direct") merged.set(item.id, item);
+    if (!request.sourcesOnly) {
+      for (const item of items) {
+        const existing = merged.get(item.id);
+        if (existing?.matchType === "related" && item.matchType === "direct") merged.delete(item.id);
+        if (!merged.has(item.id)) merged.set(item.id, item);
+      }
     }
     if (batch.value.nextCursor) {
-      const next = { params: { ...request.params, cursor: batch.value.nextCursor }, relatedTo: request.relatedTo };
-      if (request.relatedTo) continuation.requests.push(next);
+      const next = {
+        params: { ...request.params, cursor: batch.value.nextCursor },
+        relatedTo: request.relatedTo,
+        sourcesOnly: request.sourcesOnly,
+      };
+      if (request.relatedTo || request.sourcesOnly) continuation.requests.push(next);
       else continuation.requests.unshift(next);
     }
     if (!request.relatedTo) queueRelatedSources(items, request.params.hideNsfw, continuation);
@@ -181,7 +238,9 @@ function toSearchResponse(
 
   for (const item of items) {
     if (!allowedKinds.has(item.kind)) continue;
-    groups.set(item.kind, [...(groups.get(item.kind) ?? []), item]);
+    const group = groups.get(item.kind);
+    if (group) group.push(item);
+    else groups.set(item.kind, [item]);
   }
 
   return {

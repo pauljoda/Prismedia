@@ -7,7 +7,7 @@
   import { SEARCH_KIND_CONFIG } from "./search-kind-config";
   import SearchResultCard from "./SearchResultCard.svelte";
 
-  let { group, currentPath, topResultId }: { group: SearchResultGroup; currentPath: string; topResultId?: string } = $props();
+  let { group, currentPath, topResultId, incomplete }: { incomplete: boolean; group: SearchResultGroup; currentPath: string; topResultId?: string } = $props();
   const PAGE_SIZE = 20;
   let visibleCount = $state(PAGE_SIZE);
   const config = $derived(SEARCH_KIND_CONFIG[group.kind]);
@@ -21,11 +21,11 @@
   <header class="flex items-center justify-between gap-3">
     <h2 id={titleId} class="flex items-center gap-2 font-heading text-base font-medium">
       <Icon class="size-4" color={entityAccentForKind(group.kind).primary} aria-hidden="true" />
-      {config.label} <Badge variant="secondary">{group.total}</Badge>
+      {config.label} <Badge variant="secondary">{group.total}{incomplete ? "+" : ""}</Badge>
     </h2>
     <a href={config.href} class={buttonVariants({ variant: "ghost", size: "sm" })} aria-label={`Browse all ${config.label.toLowerCase()}`}>Browse all</a>
   </header>
-  <div class={cn("grid items-start gap-3", wide ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5")}>
+  <div class={cn("grid items-start gap-3", wide ? "grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]" : "grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]")}>
     {#each group.items.slice(0, visibleCount) as item (item.id)}
       <SearchResultCard {item} {currentPath} highlighted={item.id === topResultId} />
     {/each}

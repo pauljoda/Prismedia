@@ -12,7 +12,13 @@
     { id: item.id, kind: item.kind, title: item.title },
     { cover: imageUrl ? { src: imageUrl, alt: item.title } : null },
   ));
-  const subtitle = $derived(item.subtitle !== SEARCH_KIND_CONFIG[item.kind].label ? item.subtitle : null);
+  const subtitle = $derived.by(() => {
+    const details = item.relatedTo
+      ? [item.subtitle]
+      : item.thumbnail?.meta.map(meta => meta.label) ?? [];
+    const context = [item.thumbnail?.subtitle, ...details].filter(Boolean).slice(0, 2).join(" · ");
+    return context || (item.subtitle !== SEARCH_KIND_CONFIG[item.kind].label ? item.subtitle : null);
+  });
 </script>
 
 <Command.Item value={`${item.kind}:${item.id}`} showIndicator={false} onSelect={() => onSelect(item.href)} class="gap-3">

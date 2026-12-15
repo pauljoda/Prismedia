@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
+  import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Search, SearchX, AlertTriangle, SlidersHorizontal, Loader2 } from "@lucide/svelte";
-  import { Badge, Button, ChoiceGroup, SearchInput } from "@prismedia/ui-svelte";
+  import { Search, SearchX, AlertTriangle, SlidersHorizontal, Loader2, CornerDownLeft, X } from "@lucide/svelte";
+  import { Badge, Button, SearchInput, ToggleGroup } from "@prismedia/ui-svelte";
   import SearchResultGroup from "$lib/components/SearchResultGroup.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import StarRatingPicker from "$lib/components/StarRatingPicker.svelte";
@@ -10,16 +10,16 @@
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { ALL_SEARCH_KINDS, type SearchEntityKind, type SearchResponse } from "$lib/search/models";
   import { firstSearchResult, loadMoreSearchResults, searchEntities } from "$lib/search/entity-search";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
   import { SEARCH_KIND_CONFIG } from "$lib/components/search-kind-config";
 
   const nsfw = useNsfw();
-  const currentPath = $derived(`${page.url.pathname}${page.url.search}`);
+
   const filterId = $props.id();
   let query = $state(page.url.searchParams.get("q") ?? "");
-  let activeKinds = $state<SearchEntityKind[]>(initialKinds());
+  let activeKinds = $state<SearchEntityKind[]>(initialKinds(page.url));
   let filtersOpen = $state(false);
-  let minRating = $state<number | null>(null);
+  let minRating = $state<number | null>(initialRating(page.url));
+  let findingRelated = $state(false);
   let results = $state<SearchResponse | null>(null);
   let loading = $state(false);
   let failed = $state(false);
@@ -29,47 +29,67 @@
   let inputRef = $state<HTMLInputElement | null>(null);
   let searchGeneration = 0;
 
-  function initialKinds(): SearchEntityKind[] {
-    const raw = page.url.searchParams.get("kinds")?.split(",") ?? [];
+  function initialRating(url: URL): number | null {
+    const rating = Number(url.searchParams.get("ratingMin"));
+    return Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : null;
+  }
+
+  function initialKinds(url: URL): SearchEntityKind[] {
+    const raw = url.searchParams.get("kinds")?.split(",") ?? [];
     const parsed = ALL_SEARCH_KINDS.filter(kind => raw.includes(kind));
     return parsed.length ? parsed : [...ALL_SEARCH_KINDS];
   }
 
-  const kindChoices = ALL_SEARCH_KINDS.map(kind => ({ value: kind, label: SEARCH_KIND_CONFIG[kind].label, icon: SEARCH_KIND_CONFIG[kind].icon, iconColor: entityAccentForKind(kind).primary }));
   const hasQuery = $derived(query.trim().length >= 2);
-  const filtered = $derived(results ? {
-    ...results,
-    groups: results.groups.filter(group => activeKinds.includes(group.kind)).map(group => {
-      const items = group.items.filter(item => minRating == null || (item.rating ?? 0) >= minRating);
-      return { ...group, items, total: items.length };
-    }).filter(group => group.items.length > 0),
-  } : null);
-  const topResult = $derived(firstSearchResult(filtered));
-  const hasFilters = $derived(minRating != null || activeKinds.length !== ALL_SEARCH_KINDS.length);
+  const topResult = $derived(firstSearchResult(results));
+  const allKinds = $derived(activeKinds.length === ALL_SEARCH_KINDS.length);
+  const hasFilters = $derived(minRating != null || !allKinds);
+  const loadedCount = $derived(results?.groups.reduce((total, group) => total + group.items.length, 0) ?? 0);
+  const incomplete = $derived(findingRelated || Boolean(results?.continuation));
+  const currentPath = $derived.by(() => {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    if (!allKinds) params.set("kinds", activeKinds.join(","));
+    if (minRating != null) params.set("ratingMin", String(minRating));
+    return params.size ? `/search?${params}` : "/search";
+  });
 
-  // Search is the page's primary task. Preserve focus while updating the URL.
-  $effect(() => { inputRef?.focus(); });
+  // The command palette can navigate to another search while this page stays mounted.
+  afterNavigate(({ to }) => {
+    if (!to?.url || to.url.pathname !== "/search" || to.url.pathname + to.url.search === currentPath) return;
+    query = to.url.searchParams.get("q") ?? "";
+    activeKinds = initialKinds(to.url);
+    minRating = initialRating(to.url);
+    filtersOpen = false;
+  });
+
+  // Keep typing local. Only explicit navigation should restart the page or change focus.
+  $effect(() => { inputRef?.focus({ preventScroll: true }); });
   $effect(() => {
-    const q = query.trim();
-    const kinds = [...activeKinds];
+    const href = currentPath;
     const timer = window.setTimeout(() => {
-      const params = new URLSearchParams();
-      if (q) params.set("q", q);
-      if (kinds.length < ALL_SEARCH_KINDS.length) params.set("kinds", kinds.join(","));
-      const qs = params.toString();
-      void goto(`/search${qs ? `?${qs}` : ""}`, { replaceState: true, keepFocus: true, noScroll: true });
-    }, 400);
+      if (href !== page.url.pathname + page.url.search) {
+        void goto(href, { replaceState: true, keepFocus: true, noScroll: true });
+      }
+    }, 200);
     return () => window.clearTimeout(timer);
   });
 
-  // Kind and rating filters operate on fetched matches without repeating the same request.
+  function chooseKinds(selected: string[]) {
+    const kinds = ALL_SEARCH_KINDS.filter(kind => selected.includes(kind));
+    activeKinds = kinds.length ? kinds : [...ALL_SEARCH_KINDS];
+  }
+
   $effect(() => {
     const q = query.trim();
     const hideNsfw = nsfw.mode === "off";
+    const kinds = [...activeKinds];
+    const minimum = minRating;
     void retry;
     searchGeneration += 1;
-    let cancelled = false;
+    const controller = new AbortController();
     results = null;
+    findingRelated = false;
     failed = false;
     loadingMore = false;
     moreFailed = false;
@@ -77,15 +97,27 @@
     if (q.length < 2) return;
     const timer = window.setTimeout(async () => {
       try {
-        const data = await searchEntities({ query: q, hideNsfw, directLimit: 160, relatedSourceLimit: 6, relatedLimitPerSource: 60 });
-        if (!cancelled) results = data;
+        const data = await searchEntities({
+          query: q, hideNsfw, kinds, minRating: minimum, signal: controller.signal,
+          directLimit: 160, relatedSourceLimit: 6, relatedLimitPerSource: 60,
+          onDirectResults: (direct) => {
+            if (controller.signal.aborted) return;
+            results = direct;
+            loading = false;
+            findingRelated = true;
+          },
+        });
+        if (!controller.signal.aborted) results = data;
       } catch {
-        if (!cancelled) failed = true;
+        if (!controller.signal.aborted) failed = true;
       } finally {
-        if (!cancelled) loading = false;
+        if (!controller.signal.aborted) {
+          loading = false;
+          findingRelated = false;
+        }
       }
     }, 300);
-    return () => { cancelled = true; window.clearTimeout(timer); };
+    return () => { controller.abort(); window.clearTimeout(timer); };
   });
 
   function clearFilters() {
@@ -116,27 +148,75 @@
 <div class="flex min-w-0 flex-col gap-6">
   <div class="flex min-w-0 flex-col gap-3">
     <div class="flex items-start gap-2">
-      <SearchInput bind:element={inputRef} bind:value={query} ariaLabel="Search everything" placeholder="Search everything…" {loading}
+      <SearchInput bind:element={inputRef} bind:value={query} ariaLabel="Search everything" class="min-w-0 flex-1" placeholder="Search your library…" {loading}
         onkeydown={event => {
-          if (event.key === "Enter" && topResult && !loading) {
+          if (event.key === "Enter" && !event.isComposing && topResult && !loading) {
             event.preventDefault();
             void goto(buildHrefWithFrom(topResult.href, currentPath));
           }
         }} />
       <Button variant={filtersOpen ? "secondary" : "outline"} class="shrink-0" aria-expanded={filtersOpen} aria-controls={filterId} onclick={() => { filtersOpen = !filtersOpen; }}>
         <SlidersHorizontal data-icon="inline-start" /> Filters
-        {#if minRating != null}<Badge variant="secondary">1</Badge>{/if}
+        {#if hasFilters}<Badge variant="secondary">{Number(!allKinds) + Number(minRating != null)}</Badge>{/if}
       </Button>
     </div>
-    <ChoiceGroup type="multiple" options={kindChoices} value={activeKinds} onValueChange={next => { activeKinds = next; }} ariaLabel="Search entity kinds" />
     {#if filtersOpen}
-      <section id={filterId} aria-label="Search filters" class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card p-4">
-        <div class="flex flex-col gap-2">
-          <h2 class="text-sm font-medium">Minimum rating</h2>
-          <StarRatingPicker value={minRating} onChange={value => { minRating = value; }} ariaLabelPrefix="Minimum" />
+      <section id={filterId} aria-label="Search filters" class="flex flex-col gap-3 rounded-md border border-border bg-card p-4">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="font-heading text-sm font-medium">Media types</h2>
+          <Button size="sm" variant="ghost" disabled={!hasFilters} onclick={clearFilters}>Reset filters</Button>
         </div>
-        {#if minRating != null}<Button variant="ghost" onclick={() => { minRating = null; }}>Clear rating</Button>{/if}
+        <ToggleGroup.Root type="multiple" variant="outline" spacing={2} class="flex-wrap justify-start"
+          aria-label="Search entity kinds" bind:value={() => allKinds ? [] : activeKinds, chooseKinds}>
+          {#each ALL_SEARCH_KINDS as kind (kind)}
+            {@const config = SEARCH_KIND_CONFIG[kind]}
+            <ToggleGroup.Item value={kind}><config.icon aria-hidden="true" />{config.label}</ToggleGroup.Item>
+          {/each}
+        </ToggleGroup.Root>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3">
+          <h2 class="font-heading text-sm font-medium">Minimum rating</h2>
+          <StarRatingPicker value={minRating} onChange={value => { minRating = value; }} ariaLabelPrefix="Minimum" />
+          {#if minRating != null}<Button variant="ghost" size="sm" onclick={() => { minRating = null; }}>Clear rating</Button>{/if}
+        </div>
       </section>
+    {/if}
+    {#if !filtersOpen && hasFilters}
+      <div class="flex flex-wrap gap-2">
+        {#if !allKinds}
+          {#each activeKinds as kind (kind)}
+            <Button variant="outline" size="sm" onclick={() => chooseKinds(activeKinds.filter(value => value !== kind))}>
+              {SEARCH_KIND_CONFIG[kind].label} <X aria-hidden="true" />
+            </Button>
+          {/each}
+        {/if}
+        {#if minRating != null}
+          <Button variant="outline" size="sm" onclick={() => { minRating = null; }}>
+            {minRating}+ stars <X aria-hidden="true" />
+          </Button>
+        {/if}
+      </div>
+    {/if}
+    {#if topResult && results}
+      <div class="flex min-w-0 items-center gap-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <span class="shrink-0 text-sm text-muted-foreground" role="status">
+            {loadedCount} {loadedCount === 1 ? "match" : "matches"}{incomplete ? " so far" : ""}
+          </span>
+          {#if allKinds && results.groups.length > 1 && !filtersOpen}
+            <span class="mx-1 hidden h-4 border-l border-border sm:block" aria-hidden="true"></span>
+            {#each results.groups as group (group.kind)}
+              <Button variant="outline" size="sm" onclick={() => chooseKinds([group.kind])}>
+                {group.label} <span class="font-mono text-xs text-muted-foreground">{group.total}{incomplete ? "+" : ""}</span>
+              </Button>
+            {/each}
+          {/if}
+        </div>
+        <a href={buildHrefWithFrom(topResult.href, currentPath)}
+          class="ml-auto hidden min-w-0 max-w-[40%] items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground md:flex">
+          <CornerDownLeft class="size-3.5 shrink-0" aria-hidden="true" />
+          <span class="truncate">Open {topResult.title}{topResult.thumbnail?.subtitle ? ` · ${topResult.thumbnail.subtitle}` : ""}</span>
+        </a>
+      </div>
     {/if}
   </div>
 
@@ -160,13 +240,13 @@
     <StatePlaceholder icon={AlertTriangle} title="Search couldn't load" description="Check your connection and try again.">
       <Button variant="outline" onclick={() => { retry += 1; }}>Try again</Button>
     </StatePlaceholder>
-  {:else if !filtered?.groups.length}
+  {:else if !results?.groups.length}
     <StatePlaceholder icon={SearchX} title={results?.continuation ? "No matches in the loaded results" : `No matches for “${query.trim()}”`} description={results?.continuation ? "Load more matches or adjust your filters." : hasFilters ? "Try another title or clear your filters." : "Try another title, person, or tag."}>
       {#if hasFilters}<Button variant="outline" onclick={clearFilters}>Clear filters</Button>{/if}
     </StatePlaceholder>
   {:else}
-    {#each filtered.groups as group (`${filtered.query}:${group.kind}:${minRating}`)}
-      <SearchResultGroup {group} {currentPath} topResultId={topResult?.id} />
+    {#each results.groups as group (group.kind)}
+      <SearchResultGroup {group} {incomplete} {currentPath} topResultId={topResult?.id} />
     {/each}
   {/if}
 </div>

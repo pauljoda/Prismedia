@@ -6,14 +6,12 @@ import type { SearchResponse } from "$lib/search/models";
 import CommandPalette from "./CommandPalette.svelte";
 
 const mocks = vi.hoisted(() => ({
-  close: vi.fn(), goto: vi.fn(), search: vi.fn(), add: vi.fn(), remove: vi.fn(), clear: vi.fn(),
+  close: vi.fn(), goto: vi.fn(), search: vi.fn(), userId: "first-member",
 }));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
 vi.mock("$lib/stores/search.svelte", () => ({ useSearch: () => ({ open: true, closePalette: mocks.close }) }));
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
-vi.mock("$lib/stores/recent-searches.svelte", () => ({
-  recentSearches: () => ({ value: ["Previous search"], add: mocks.add, remove: mocks.remove, clear: mocks.clear }),
-}));
+vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({ user: { id: mocks.userId } }) }));
 vi.mock("$lib/search/entity-search", () => ({ searchEntities: mocks.search }));
 
 function response(query = "film"): SearchResponse {
@@ -36,10 +34,18 @@ describe("global search palette", () => {
     };
     HTMLDialogElement.prototype.close = function () { this.open = false; };
   });
-  beforeEach(() => { vi.clearAllMocks(); mocks.search.mockResolvedValue(response()); });
-  afterEach(cleanup);
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.userId = "first-member";
+    mocks.search.mockResolvedValue(response());
+  });
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
 
   it("provides a named search combobox and keyboard-selectable recent searches", async () => {
+    localStorage.setItem(`prismedia:recent-searches:${mocks.userId}`, JSON.stringify(["Previous search"]));
     render(CommandPalette);
     expect(screen.getByRole("dialog", { name: "Search library" })).toBeInTheDocument();
     const input = screen.getByRole("combobox", { name: "Search library" });
@@ -63,6 +69,28 @@ describe("global search palette", () => {
     expect(mocks.close).toHaveBeenCalledOnce();
   });
 
+  it("opens direct results immediately without resetting keyboard selection when related results arrive", async () => {
+    let finish!: (value: SearchResponse) => void;
+    mocks.search.mockImplementationOnce(({ onDirectResults }) => {
+      onDirectResults(response("film"));
+      return new Promise<SearchResponse>(resolve => { finish = resolve; });
+    });
+    render(CommandPalette);
+    const input = screen.getByRole("combobox", { name: "Search library" });
+    await fireEvent.input(input, { target: { value: "film" } });
+    const first = await screen.findByRole("option", { name: /A related result/ });
+    await waitFor(() => expect(input.getAttribute("aria-activedescendant")).toBe(first.id));
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    const second = screen.getByRole("option", { name: /Second result/ });
+    expect(input.getAttribute("aria-activedescendant")).toBe(second.id);
+    finish(response("film"));
+    await tick();
+    await tick();
+    expect(input.getAttribute("aria-activedescendant")).toBe(second.id);
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(mocks.goto).toHaveBeenCalledWith("/movies/movie-1?from=%2F");
+  });
+
   it("clears pending results immediately and ignores an older search response", async () => {
     let finish!: (value: SearchResponse) => void;
     mocks.search.mockImplementationOnce(() => new Promise<SearchResponse>((resolve) => { finish = resolve; }));
@@ -71,6 +99,7 @@ describe("global search palette", () => {
     await fireEvent.input(input, { target: { value: "film" } });
     await waitFor(() => expect(mocks.search).toHaveBeenCalledOnce());
     await fireEvent.input(input, { target: { value: "other" } });
+    expect(mocks.search.mock.calls[0][0].signal.aborted).toBe(true);
     finish(response("film"));
     await tick();
     expect(screen.queryByRole("option", { name: /A related result/ })).not.toBeInTheDocument();
@@ -95,7 +124,29 @@ describe("global search palette", () => {
     await screen.findByRole("option", { name: /A related result/ });
     await fireEvent.keyDown(input, { key: "Enter" });
     expect(mocks.goto).toHaveBeenCalledWith("/movies/movie-0?from=%2F");
-    expect(mocks.add).toHaveBeenCalledWith("film");
+    cleanup();
+    render(CommandPalette);
+    expect(screen.getByRole("option", { name: "film" })).toBeInTheDocument();
+  });
+
+  it("separates recent searches by account and discards unowned browser history", async () => {
+    localStorage.setItem("prismedia:recent-searches", JSON.stringify(["Old search"]));
+    render(CommandPalette);
+    expect(screen.queryByText("Old search")).not.toBeInTheDocument();
+    expect(localStorage.getItem("prismedia:recent-searches")).toBeNull();
+    const input = screen.getByRole("combobox", { name: "Search library" });
+    await fireEvent.input(input, { target: { value: "film" } });
+    await fireEvent.click(await screen.findByRole("option", { name: /A related result/ }));
+    cleanup();
+    mocks.userId = "second-member";
+    render(CommandPalette);
+    expect(screen.queryByText("film")).not.toBeInTheDocument();
+    cleanup();
+    mocks.userId = "first-member";
+    render(CommandPalette);
+    expect(screen.getByText("film")).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Clear history" }));
+    expect(screen.queryByText("film")).not.toBeInTheDocument();
   });
 
   it("keeps the full-search action available when there are no results", async () => {

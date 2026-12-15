@@ -6,7 +6,7 @@ import type { SearchResponse } from "$lib/search/models";
 import SearchPage from "./+page.svelte";
 
 const mocks = vi.hoisted(() => ({ search: vi.fn(), more: vi.fn(), goto: vi.fn() }));
-vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
+vi.mock("$app/navigation", () => ({ goto: mocks.goto, replaceState: vi.fn(), afterNavigate: vi.fn() }));
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 vi.mock("$lib/search/entity-search", async importOriginal => ({
   ...await importOriginal<typeof import("$lib/search/entity-search")>(), searchEntities: mocks.search, loadMoreSearchResults: mocks.more,
@@ -45,15 +45,57 @@ describe("search results page", () => {
     expect(mocks.search).toHaveBeenCalledTimes(2);
   });
 
-  it("uses the shared rating picker to filter cached results", async () => {
+  it("applies rating on the server and keeps it in the return link", async () => {
     render(SearchPage);
     await screen.findByRole("link", { name: "Result 6" });
     await fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const qualified = response();
+    qualified.groups[0].items = qualified.groups[0].items.slice(0, 5);
+    qualified.groups[0].total = 5;
+    mocks.search.mockResolvedValueOnce(qualified);
     await fireEvent.click(screen.getByRole("button", { name: "Minimum 5 star rating" }));
     await waitFor(() => expect(screen.queryByRole("link", { name: "Result 6" })).not.toBeInTheDocument());
-    expect(screen.getByRole("link", { name: "Result 5" })).toBeInTheDocument();
-    expect(mocks.search).toHaveBeenCalledOnce();
+    const fifth = await screen.findByRole("link", { name: "Result 5" });
+    expect(fifth).toHaveAttribute("href", "/books/book-4?from=%2Fsearch%3Fq%3Dstory%26ratingMin%3D5");
+    expect(mocks.search).toHaveBeenLastCalledWith(expect.objectContaining({ minRating: 5 }));
     expect(screen.queryByLabelText("Date From")).not.toBeInTheDocument();
+  });
+
+  it("restores a scoped search and clears the last type without dropping the rating", async () => {
+    page.url = new URL(`http://localhost/search?q=story&kinds=${ENTITY_KIND.book}&ratingMin=4`) as typeof page.url;
+    render(SearchPage);
+    await screen.findByRole("link", { name: "Result 1" });
+    expect(mocks.search).toHaveBeenCalledWith(expect.objectContaining({ kinds: [ENTITY_KIND.book], minRating: 4 }));
+    await fireEvent.click(screen.getByRole("button", { name: "Books" }));
+    await waitFor(() => expect(mocks.search).toHaveBeenCalledTimes(2));
+    expect(mocks.search).toHaveBeenLastCalledWith(expect.objectContaining({
+      kinds: expect.arrayContaining([ENTITY_KIND.book, ENTITY_KIND.movie]), minRating: 4,
+    }));
+  });
+
+  it("opens the first direct result with Enter while related matches are pending", async () => {
+    let finish!: (data: SearchResponse) => void;
+    mocks.search.mockImplementationOnce(({ onDirectResults }) => {
+      onDirectResults(response());
+      return new Promise<SearchResponse>(resolve => { finish = resolve; });
+    });
+    render(SearchPage);
+    await screen.findByRole("link", { name: "Result 1" });
+    await fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Enter" });
+    expect(mocks.goto).toHaveBeenCalledWith("/books/book-0?from=%2Fsearch%3Fq%3Dstory");
+    finish(response());
+    await screen.findByText("25 matches");
+  });
+
+  it("scopes a mixed search to a matching type in one click", async () => {
+    const mixed = response();
+    const film = { ...mixed.groups[0].items[0], kind: ENTITY_KIND.movie, id: "film", title: "Film" };
+    mixed.groups.push({ kind: ENTITY_KIND.movie, label: "Movies", items: [film], total: 1, hasMore: false });
+    mocks.search.mockResolvedValueOnce(mixed);
+    render(SearchPage);
+    await fireEvent.click(await screen.findByRole("button", { name: "Books 25" }));
+    await waitFor(() => expect(mocks.search).toHaveBeenLastCalledWith(expect.objectContaining({ kinds: [ENTITY_KIND.book] })));
+    expect(screen.queryByRole("link", { name: "Film" })).not.toBeInTheDocument();
   });
 
   it("does not restore old results after the query is cleared", async () => {

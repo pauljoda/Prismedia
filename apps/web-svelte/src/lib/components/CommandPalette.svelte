@@ -23,7 +23,7 @@
   let failed = $state(false);
   let inputRef = $state<HTMLInputElement | null>(null);
   let commandApi = $state<Command.CommandRootApi | null>(null);
-  let activeRequest = 0;
+  let pending: AbortController | undefined;
   const currentPath = $derived(`${page.url.pathname}${page.url.search}`);
   const hasQuery = $derived(query.trim().length >= 2);
   const displayGroups = $derived((results?.groups ?? [])
@@ -40,30 +40,38 @@
     if (event.key === "Enter") event.stopPropagation();
   }
 
-  async function runSearch(term: string, requestId: number) {
+  async function runSearch(term: string, hideNsfw: boolean) {
+    const controller = new AbortController();
+    pending = controller;
+    const { signal } = controller;
+    function publish(data: SearchResponse) {
+      if (signal.aborted) return;
+      const firstUpdate = loading;
+      results = data;
+      loading = false;
+      // A later relationship batch must not reset a selection made with the arrow keys.
+      if (firstUpdate) void tick().then(() => {
+        if (!signal.aborted) commandApi?.updateSelectedToIndex(0);
+      });
+    }
+
     try {
       const data = await searchEntities({
-        query: term, hideNsfw: nsfw.mode === "off", directLimit: 30,
-        relatedSourceLimit: 3, relatedLimitPerSource: 8,
+        query: term, hideNsfw, signal, directLimit: 30,
+        relatedSourceLimit: 3, relatedLimitPerSource: 8, onDirectResults: publish,
       });
-      if (requestId !== activeRequest) return;
-      results = data;
+      publish(data);
     } catch {
-      if (requestId !== activeRequest) return;
-      failed = true;
-    } finally {
-      if (requestId === activeRequest) {
-        loading = false;
-        await tick();
-        if (requestId === activeRequest) commandApi?.updateSelectedToIndex(0);
-      }
+      if (signal.aborted) return;
+      loading = false;
+      failed = !results;
     }
   }
 
   function retrySearch() {
     failed = false;
     loading = true;
-    void runSearch(query.trim(), ++activeRequest);
+    void runSearch(query.trim(), nsfw.mode === "off");
     inputRef?.focus();
   }
 
@@ -89,14 +97,18 @@
   // Command handles selection and scrolling; the API owns result ranking.
   $effect(() => {
     const term = query.trim();
-    const requestId = ++activeRequest;
+    const hideNsfw = nsfw.mode === "off";
     results = null;
     failed = false;
     const shouldSearch = search.open && term.length >= 2;
     loading = shouldSearch;
     if (!shouldSearch) return;
-    const timer = window.setTimeout(() => { void runSearch(term, requestId); }, 250);
-    return () => { window.clearTimeout(timer); activeRequest++; };
+    const timer = window.setTimeout(() => { void runSearch(term, hideNsfw); }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      pending?.abort();
+      pending = undefined;
+    };
   });
 </script>
 
@@ -157,13 +169,13 @@
             <Command.Empty forceMount>No results for “{query.trim()}”</Command.Empty>
           {/if}
           {#each displayGroups as { group, shownItems } (group.kind)}
-            <Command.Group heading={`${group.label} · ${group.total}`}>
+            <Command.Group heading={group.label}>
               {#each shownItems as item (`${item.kind}:${item.id}`)}
                 <CommandSearchResult {item} onSelect={navigateTo} />
               {/each}
               {#if group.total > shownItems.length}
                 <Command.Item value={`kind:${group.kind}`} showIndicator={false} onSelect={() => submitSearch(group.kind)}>
-                  <span>See all {group.total} {group.label.toLowerCase()}</span><ArrowRight class="ml-auto" />
+                  <span>See all matching {group.label.toLowerCase()}</span><ArrowRight class="ml-auto" />
                 </Command.Item>
               {/if}
             </Command.Group>

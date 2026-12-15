@@ -55,6 +55,8 @@ export interface SearchResponse {
 export interface SearchPageRequest {
   params: ListEntitiesParams;
   relatedTo?: SearchRelatedEntity;
+  /** An unfiltered matching person, studio or tag can explain a filtered media result. */
+  sourcesOnly?: boolean;
   failed?: boolean;
 }
 
@@ -63,6 +65,7 @@ export interface SearchContinuation {
   requests: SearchPageRequest[];
   expandedSourceIds: string[];
   kinds: SearchEntityKind[];
+  minRating?: number;
   includeRelated: boolean;
   relatedLimit: number;
   batchSize: number;

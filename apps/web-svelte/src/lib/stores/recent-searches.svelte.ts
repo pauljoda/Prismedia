@@ -1,56 +1,64 @@
 import { browser } from "$app/environment";
+import { useSession } from "./session.svelte";
 
 const STORAGE_KEY = "prismedia:recent-searches";
 const MAX_RECENT = 8;
 
-function read(): string[] {
-  if (!browser) return [];
+function read(key: string | null): string[] {
+  if (!browser || !key) return [];
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
+    const entries: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    if (!Array.isArray(entries)) return [];
+    const queries = entries.filter((entry): entry is string => typeof entry === "string" && !!entry.trim());
+    return [...new Set(queries)].slice(0, MAX_RECENT);
   } catch {
     return [];
   }
 }
 
 /**
- * Rune-based store for recent-search localStorage entries. Subscribes to
- * the `storage` event so multiple tabs stay in sync.
+ * Local storage already separates server origins. Scope history within each origin to
+ * the account that chose a result. Sign-in and sign-out both remount the app shell.
  */
 export function recentSearches() {
-  let value = $state<string[]>(read());
+  const userId = useSession().user?.id;
+  const key = userId ? `${STORAGE_KEY}:${userId}` : null;
+  let value = $state<string[]>(read(key));
 
   function persist(next: string[]) {
+    if (!browser || !key) return;
     value = next;
-    if (!browser) return;
-    if (next.length === 0) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    try {
+      if (next.length === 0) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      // Storage can be disabled or full. Opening the result should still work.
+    }
   }
 
-  if (browser) {
-    $effect.root(() => {
-      const handler = (e: StorageEvent) => {
-        if (e.key !== STORAGE_KEY) return;
-        try {
-          value = e.newValue ? (JSON.parse(e.newValue) as string[]) : [];
-        } catch {
-          value = [];
-        }
-      };
-      window.addEventListener("storage", handler);
-      return () => window.removeEventListener("storage", handler);
-    });
-  }
+  $effect(() => {
+    if (!browser || !key) return;
+    try {
+      // The previous shared list has no proof of ownership. Never copy it into a profile.
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Local storage is optional.
+    }
+    function sync(event: StorageEvent) {
+      if (event.key === key || event.key === null) value = read(key);
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  });
 
   function add(query: string) {
     const trimmed = query.trim();
     if (!trimmed) return;
-    const current = read();
-    persist([trimmed, ...current.filter((s) => s !== trimmed)].slice(0, MAX_RECENT));
+    persist([trimmed, ...value.filter((s) => s !== trimmed)].slice(0, MAX_RECENT));
   }
 
   function remove(query: string) {
-    persist(read().filter((s) => s !== query));
+    persist(value.filter((s) => s !== query));
   }
 
   function clear() {
