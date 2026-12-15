@@ -63,6 +63,18 @@ public sealed class ComicContainerProgressTests : IAsyncLifetime {
     }
 
     [Fact]
+    public async Task ChapterWithOnlyACursorUsesTheSameCoverageOnEachDetail() {
+        History(second, DateTimeOffset.UtcNow);
+        db.UserEntityStates.Local.Single().ProgressConsumedCount = 0;
+        await db.SaveChangesAsync();
+
+        var chapter = await Progress(second);
+        Assert.Equal(0.5, chapter.ConsumedPercent);
+        Assert.Equal(chapter.ConsumedPercent / 2, (await Progress(volumeOne)).ConsumedPercent);
+        Assert.Equal(chapter.ConsumedPercent / 4, (await Progress(series)).ConsumedPercent);
+    }
+
+    [Fact]
     public async Task FinishingChaptersAdvancesAcrossVolumesSkipsReadChaptersAndReturnsToGaps() {
         Assert.Null((await Progress(series)).CurrentEntityId);
         await Read(direct, completed: true);

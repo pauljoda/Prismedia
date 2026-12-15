@@ -270,6 +270,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Older comic bookmarks with a saved page but no reading count now contribute to volume and series progress meters.
+
 - Read and Resume now open the right comic page directly from the series, volume or chapter. The web reader opens without waiting for every volume to load, and Re-read starts at the beginning.
 
 - Comic series and volumes now pick up the chapter you were reading, including bookmarks saved before this update. Finishing a chapter points to the next unread chapter in that volume or series.

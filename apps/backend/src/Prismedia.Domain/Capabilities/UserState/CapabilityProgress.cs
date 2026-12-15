@@ -111,13 +111,7 @@ public sealed class CapabilityProgress : EntityCapability {
         CompletedAt = completedAt;
         UpdatedAt = updatedAt;
         Location = location;
-        ConsumedCount = completedAt is not null && total > 0
-            ? total
-            : consumedCount > 0
-                ? consumedCount
-                : currentEntityId is not null && total > 0
-                    ? Math.Clamp(index + 1, 0, total)
-                    : 0;
+        ConsumedCount = RestoreConsumedCount(currentEntityId, index, total, completedAt, consumedCount);
         foreach (var checkpoint in checkpoints ?? []) {
             if (!_checkpoints.TryAdd(checkpoint.Modality, checkpoint)) {
                 throw new ArgumentException(
@@ -130,6 +124,17 @@ public sealed class CapabilityProgress : EntityCapability {
     #endregion
 
     #region Actions - Checkpoints
+
+    /// <summary>
+    /// Restores coverage for a stored cursor. A completed item covers its full length. When
+    /// no count was recorded, the zero-based cursor includes the currently open page.
+    /// </summary>
+    public static int RestoreConsumedCount(
+        Guid? currentEntityId, int index, int total, DateTimeOffset? completedAt, int consumedCount) {
+        if (completedAt is not null && total > 0) return total;
+        if (consumedCount > 0) return consumedCount;
+        return currentEntityId is not null && total > 0 ? Math.Clamp(index + 1, 0, total) : 0;
+    }
 
     /// <summary>Returns the exact checkpoint of <paramref name="modality"/>, if one was recorded.</summary>
     public ProgressCheckpoint? CheckpointFor(ConsumptionModality modality) =>

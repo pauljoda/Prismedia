@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Contracts.Entities;
+using Prismedia.Domain.Capabilities;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Persistence.Entities;
 
@@ -41,6 +42,7 @@ public sealed partial class EfEntityReadService {
                 ParentId = chapter.ParentEntityId!.Value,
                 UpdatedAt = state == null ? (DateTimeOffset?)null : state.ProgressUpdatedAt ?? state.ProgressCompletedAt ?? state.UpdatedAt,
                 CompletedAt = state == null ? null : state.ProgressCompletedAt,
+                Index = state == null ? 0 : state.ProgressIndex,
                 Consumed = state == null ? 0 : state.ProgressConsumedCount,
                 Total = state == null ? 0 : state.ProgressTotal
             }).ToArrayAsync(cancellationToken);
@@ -66,8 +68,13 @@ public sealed partial class EfEntityReadService {
                 index = (index + 1) % ordered.Length;
             } while (ordered[index].CompletedAt is not null);
         }
-        var coverage = ordered.Sum(row => row.CompletedAt is not null ? 1d :
-            row.Total > 0 ? Math.Clamp((double)row.Consumed / row.Total, 0, 1) : 0);
+        var coverage = ordered.Sum(row => {
+            if (row.CompletedAt is not null) return 1d;
+            if (row.Total <= 0) return 0d;
+            var pages = CapabilityProgress.RestoreConsumedCount(
+                row.Id, row.Index, row.Total, row.CompletedAt, row.Consumed);
+            return Math.Clamp((double)pages / row.Total, 0, 1);
+        });
         var progress = new ProgressCapability(
             ordered[index].Id,
             ProgressUnit.Item,
