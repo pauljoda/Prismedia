@@ -1,16 +1,17 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "$app/state";
-import { CONNECTION_STATUS, ENTITY_KIND, INTEGRATION_OPERATION, PLUGIN_CAPABILITY } from "$lib/api/generated/codes";
+import { CONNECTION_STATUS, ENTITY_KIND, INTEGRATION_OPERATION, PLUGIN_CAPABILITY, IDENTIFY_ACTION, PLUGIN_SEARCH_FIELD_TYPE, REQUEST_MEDIA_KIND } from "$lib/api/generated/codes";
 import type { ConnectionResponse } from "$lib/api/generated/model";
 import Page from "./+page.svelte";
 
-const mocks = vi.hoisted(() => ({ isAdmin: true, canRequestContent: true, fetchConnections: vi.fn(), fetchConnectionCatalog: vi.fn(), fetchRequestActivity: vi.fn(), fetchIntegrationTransfers: vi.fn(), fetchManagedRequests: vi.fn(), fetchManagedTracking: vi.fn(), setBreadcrumbs: vi.fn((_items: Array<{ label: string; href?: string }>) => () => {}), goto: vi.fn(), afterNavigate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ isAdmin: true, canRequestContent: true, fetchPluginProviders: vi.fn(), searchRequestsByPlugin: vi.fn(), fetchConnections: vi.fn(), fetchConnectionCatalog: vi.fn(), fetchRequestActivity: vi.fn(), fetchIntegrationTransfers: vi.fn(), fetchManagedRequests: vi.fn(), fetchManagedTracking: vi.fn(), setBreadcrumbs: vi.fn((_items: Array<{ label: string; href?: string }>) => () => {}), goto: vi.fn(), afterNavigate: vi.fn() }));
 vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => mocks }));
 vi.mock("$lib/stores/app-chrome.svelte", () => ({ useAppChrome: () => ({ setBreadcrumbs: mocks.setBreadcrumbs }) }));
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 vi.mock("$lib/api/connections", () => ({ fetchConnections: mocks.fetchConnections, fetchConnectionCatalog: mocks.fetchConnectionCatalog }));
-vi.mock("$lib/api/plugins", () => ({ fetchPluginProviders: async () => [] }));
+vi.mock("$lib/api/requests", () => ({ searchRequestsByPlugin: mocks.searchRequestsByPlugin }));
+vi.mock("$lib/api/plugins", () => ({ fetchPluginProviders: mocks.fetchPluginProviders }));
 vi.mock("$lib/api/settings", () => ({ fetchSettingsValues: async () => ({ values: {} }), fetchLibraryRoots: async () => [] }));
 vi.mock("$lib/api/request-activity", () => ({ fetchRequestActivity: mocks.fetchRequestActivity }));
 vi.mock("$lib/api/integration-transfers", () => ({ fetchIntegrationTransfers: mocks.fetchIntegrationTransfers }));
@@ -21,12 +22,41 @@ vi.mock("$app/navigation", () => ({ goto: mocks.goto, afterNavigate: mocks.after
 describe("Request workspace", () => {
   beforeEach(() => {
     vi.clearAllMocks(); mocks.isAdmin = true; mocks.canRequestContent = true;
+    mocks.fetchPluginProviders.mockResolvedValue([]);
+    mocks.searchRequestsByPlugin.mockResolvedValue({ results: [], providerErrors: [] });
     mocks.fetchConnections.mockResolvedValue([]); mocks.fetchIntegrationTransfers.mockResolvedValue([]); mocks.fetchManagedRequests.mockResolvedValue([]); mocks.fetchManagedTracking.mockResolvedValue([]);
     mocks.fetchRequestActivity.mockResolvedValue({ items: [], sources: [], nextCursor: null });
     mocks.fetchConnectionCatalog.mockResolvedValue({ title: "Source books", items: [], nextCursor: null });
     page.url = new URL("http://localhost/request") as unknown as typeof page.url;
     window.history.replaceState({}, "", "/request");
   });
+  it.each([true, false])("keeps a library title local until submitted, with a preselected kind %s", async (withKind) => {
+    mocks.fetchPluginProviders.mockResolvedValue(["First", "Second"].map(name => ({
+      id: name, name, installed: true, enabled: true, isNsfw: false, missingAuthKeys: [],
+      supports: [{
+        entityKind: ENTITY_KIND.videoSeries, actions: [IDENTIFY_ACTION.search, IDENTIFY_ACTION.lookupId],
+        search: { fields: [{ key: name, label: name + " title", type: PLUGIN_SEARCH_FIELD_TYPE.text, required: true }] },
+      }],
+    })));
+    const url = new URL("http://localhost/request?title=Rock+%26+Roll");
+    if (withKind) url.searchParams.set("kind", REQUEST_MEDIA_KIND.series);
+    page.url = url as unknown as typeof page.url;
+    window.history.replaceState({}, "", url.pathname + url.search);
+    render(Page);
+    if (!withKind) await fireEvent.click(await screen.findByRole("button", { name: "Series" }));
+    const title = await screen.findByLabelText("First title");
+    expect(title).toHaveValue("Rock & Roll");
+    await fireEvent.input(title, { target: { value: "Edited title" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Second" }));
+    expect(await screen.findByLabelText("Second title")).toHaveValue("Edited title");
+    expect(mocks.searchRequestsByPlugin).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(mocks.searchRequestsByPlugin).toHaveBeenCalledWith(expect.objectContaining({ fields: { Second: "Edited title" } }));
+    await fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await fireEvent.click(screen.getByRole("button", { name: "First" }));
+    expect(await screen.findByLabelText("First title")).toHaveValue("");
+  });
+
   it("opens Activity immediately without navigation and leaves Browse ready to return to", async () => {
     render(Page);
     await screen.findByRole("group", { name: "Choose what to find" });

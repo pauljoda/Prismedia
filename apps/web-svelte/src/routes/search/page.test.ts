@@ -5,8 +5,9 @@ import { ENTITY_KIND } from "$lib/entities/entity-codes";
 import type { SearchResponse } from "$lib/search/models";
 import SearchPage from "./+page.svelte";
 
-const mocks = vi.hoisted(() => ({ search: vi.fn(), more: vi.fn(), goto: vi.fn() }));
+const mocks = vi.hoisted(() => ({ canRequest: true, search: vi.fn(), more: vi.fn(), goto: vi.fn() }));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto, replaceState: vi.fn(), afterNavigate: vi.fn() }));
+vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({ canRequestContent: mocks.canRequest }) }));
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 vi.mock("$lib/search/entity-search", async importOriginal => ({
   ...await importOriginal<typeof import("$lib/search/entity-search")>(), searchEntities: mocks.search, loadMoreSearchResults: mocks.more,
@@ -23,6 +24,7 @@ function response(): SearchResponse {
 describe("search results page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.canRequest = true;
     page.url = new URL("http://localhost/search?q=story") as typeof page.url;
     mocks.search.mockResolvedValue(response());
   });
@@ -115,6 +117,21 @@ describe("search results page", () => {
     expect(result).not.toHaveTextContent("Books");
     expect(result).toHaveClass("entity-thumbnail");
     expect(screen.getByRole("link", { name: "Browse all books" })).toHaveAttribute("href", "/books");
+  });
+
+  it("offers a local Request draft only to members who can request", async () => {
+    page.url = new URL(`http://localhost/search?q=Salt+%26+Pepper&kinds=${ENTITY_KIND.movie}`) as typeof page.url;
+    mocks.search.mockResolvedValue({ ...response(), groups: [] });
+    const first = render(SearchPage);
+    const link = await screen.findByRole("link", { name: "Open in Request" });
+    const params = new URL((link as HTMLAnchorElement).href).searchParams;
+    expect(params.get("title")).toBe("Salt & Pepper");
+    expect(params.get("kind")).toBeTruthy();
+    first.unmount();
+    mocks.canRequest = false;
+    render(SearchPage);
+    await screen.findByText(/No matches for/);
+    expect(screen.queryByRole("link", { name: "Open in Request" })).not.toBeInTheDocument();
   });
 
   it("offers server continuation even when the loaded batch has no matching kinds", async () => {

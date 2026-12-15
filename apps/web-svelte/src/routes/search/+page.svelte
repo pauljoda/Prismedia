@@ -2,7 +2,7 @@
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
   import { Search, SearchX, AlertTriangle, SlidersHorizontal, Loader2, CornerDownLeft, X } from "@lucide/svelte";
-  import { Badge, Button, SearchInput, ToggleGroup } from "@prismedia/ui-svelte";
+  import { Badge, Button, buttonVariants, SearchInput, ToggleGroup } from "@prismedia/ui-svelte";
   import SearchResultGroup from "$lib/components/SearchResultGroup.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import StarRatingPicker from "$lib/components/StarRatingPicker.svelte";
@@ -12,7 +12,11 @@
   import { firstSearchResult, loadMoreSearchResults, searchEntities } from "$lib/search/entity-search";
   import { SEARCH_KIND_CONFIG } from "$lib/components/search-kind-config";
 
+  import { DISCOVERABLE_REQUEST_KINDS } from "$lib/requests/request-helpers";
+  import { useSession } from "$lib/stores/session.svelte";
+
   const nsfw = useNsfw();
+  const session = useSession();
 
   const filterId = $props.id();
   let query = $state(page.url.searchParams.get("q") ?? "");
@@ -46,6 +50,15 @@
   const hasFilters = $derived(minRating != null || !allKinds);
   const loadedCount = $derived(results?.groups.reduce((total, group) => total + group.items.length, 0) ?? 0);
   const incomplete = $derived(findingRelated || Boolean(results?.continuation));
+  const requestHref = $derived.by(() => {
+    if (!session.canRequestContent || !hasQuery || results?.continuation) return null;
+    const params = new URLSearchParams({ title: query.trim() });
+    if (activeKinds.length === 1) {
+      const matches = DISCOVERABLE_REQUEST_KINDS.filter(info => info.entityKind === activeKinds[0]);
+      if (matches.length === 1) params.set("kind", matches[0].kind);
+    }
+    return `/request?${params}`;
+  });
   const currentPath = $derived.by(() => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
@@ -242,7 +255,10 @@
     </StatePlaceholder>
   {:else if !results?.groups.length}
     <StatePlaceholder icon={SearchX} title={results?.continuation ? "No matches in the loaded results" : `No matches for “${query.trim()}”`} description={results?.continuation ? "Load more matches or adjust your filters." : hasFilters ? "Try another title or clear your filters." : "Try another title, person, or tag."}>
-      {#if hasFilters}<Button variant="outline" onclick={clearFilters}>Clear filters</Button>{/if}
+      <div class="flex flex-wrap justify-center gap-2">
+        {#if hasFilters}<Button variant="outline" onclick={clearFilters}>Clear filters</Button>{/if}
+        {#if requestHref}<a class={buttonVariants({ variant: "secondary" })} href={requestHref}>Open in Request</a>{/if}
+      </div>
     </StatePlaceholder>
   {:else}
     {#each results.groups as group (group.kind)}

@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- When a title has no matches in Search, members with request access can open it in Request. The title stays local until they submit the provider search.
+
 - Library search can rank exact titles and current alternative titles ahead of partial matches, even in large libraries. It also recognizes common accents and punctuation differences.
 
 - The Prismedia iPhone app can back up the phone's photos and videos to its own folder in an image library, where they appear as a gallery. Admins and members who can create libraries can use it. A backup only adds files: it never overwrites or deletes photos in the folder, skips photos already there, and keeps capture dates and original files.

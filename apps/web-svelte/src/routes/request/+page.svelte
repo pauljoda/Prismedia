@@ -26,6 +26,7 @@
   let error = $state<string | null>(null);
   let routeConnectionId = $state(page.url.searchParams.get("connection"));
   let routeRequestKind = $state<RequestMediaKindCode | null>(requestKindFromUrl(page.url));
+  const routeTitle = $derived(page.url.searchParams.get("title")?.trim() ?? "");
   const selectedConnection = $derived(connections.find((connection) => connection.id === routeConnectionId) ?? null);
   afterNavigate(({ to }) => {
     if (to) syncRoute(to.url);
@@ -99,7 +100,11 @@
         {#if session.isAdmin}<Tabs.Trigger value={activityTab}><Activity />Activity</Tabs.Trigger>{/if}
       </Tabs.List>
       <Tabs.Content value={browseTab} class={activeTab === browseTab ? "pt-5" : "hidden"}>
-        {#if loaded}<RequestDiscover {connections} initialConnectionId={routeConnectionId} initialKind={routeRequestKind} onConnectionChange={chooseConnection} onKindChange={chooseKind} />
+        {#if loaded}
+          {#key routeTitle}
+            <RequestDiscover {connections} initialConnectionId={routeConnectionId} initialKind={routeRequestKind}
+              initialTitle={routeTitle} onConnectionChange={chooseConnection} onKindChange={chooseKind} />
+          {/key}
         {:else}<StatePlaceholder icon={Compass} title="Loading sources" busy />{/if}
       </Tabs.Content>
       {#if session.isAdmin}<Tabs.Content value={activityTab} class="pt-5">{#if activeTab === activityTab}<RequestActivity {connections} />{/if}</Tabs.Content>{/if}

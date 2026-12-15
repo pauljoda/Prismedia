@@ -5,7 +5,7 @@
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { ENTITY_KIND, PLUGIN_CAPABILITY, CONNECTION_STATUS, type RequestMediaKindCode } from "$lib/api/generated/codes";
+  import { ENTITY_KIND, PLUGIN_CAPABILITY, PLUGIN_SEARCH_FIELD_TYPE, CONNECTION_STATUS, type RequestMediaKindCode } from "$lib/api/generated/codes";
   import { fetchSettingsValues } from "$lib/api/settings";
   import type { ConnectionResponse, ExternalIdentity, RequestSearchResult } from "$lib/api/generated/model";
   import type { EntitySearchCandidate, PluginProvider } from "$lib/api/identify-types";
@@ -43,6 +43,8 @@
     back?: string | null;
     connections?: ConnectionResponse[];
     initialConnectionId?: string | null;
+    /** Local Search handoff. Only the form submit may send this title to a provider. */
+    initialTitle?: string;
     initialKind?: RequestMediaKindCode | null;
     onConnectionChange?: (id: string | null) => void;
     onKindChange?: (kind: RequestMediaKindCode | null) => void;
@@ -63,6 +65,7 @@
     connections = [],
     initialConnectionId = null,
     initialKind,
+    initialTitle = "",
     onConnectionChange,
     onKindChange,
   }: Props = $props();
@@ -90,7 +93,8 @@
   let providersError = $state<string | null>(null);
   let selectedKind = $state<RequestMediaKindCode | null>(untrack(() => initialKind ?? null));
   let selectedProviderId = $state("");
-  let searchValues = $state<Record<string, string>>({});
+  let draftTitle = $state(untrack(() => initialTitle));
+  let searchEdits = $state<Record<string, string>>({});
   let results = $state.raw<RequestSearchResult[]>([]);
   let hasSearched = $state(false);
   let searching = $state(false);
@@ -131,7 +135,7 @@
       if (!nextKind) {
         selectedKind = null;
         selectedProviderId = "";
-        searchValues = {};
+        searchEdits = {};
         resetSearch();
         return;
       }
@@ -165,6 +169,7 @@
       : null,
   );
   const activeSearchFields = $derived(activeSupport?.search?.fields ?? []);
+  const searchValues = $derived(seedPluginSearchFields(activeSearchFields, searchEdits, draftTitle));
   const canSubmitSearch = $derived(
     Boolean(activeProvider) &&
       activeSearchFields.length > 0 &&
@@ -256,12 +261,13 @@
     }
     if (nextHideNsfw === lastHideNsfw) return;
     lastHideNsfw = nextHideNsfw;
+    draftTitle = "";
     resetSearch();
 
     const kind = selectedKind;
     if (!kind) {
       selectedProviderId = "";
-      searchValues = {};
+      searchEdits = {};
       return;
     }
 
@@ -275,10 +281,7 @@
       preferredProviderId,
     )[0] ?? null;
     selectedProviderId = nextProvider?.id ?? "";
-    const fields = nextProvider
-      ? discoverSearchSupport(nextProvider, kind, nextHideNsfw)?.search?.fields ?? []
-      : [];
-    searchValues = seedPluginSearchFields(fields, {}, "");
+    searchEdits = {};
   });
 
   function isNavigableResult(result: RequestSearchResult): result is NavigableRequestResult {
@@ -327,10 +330,7 @@
     );
     const nextProvider = nextProviders[0] ?? null;
     selectedProviderId = nextProvider?.id ?? "";
-    const fields = nextProvider
-      ? discoverSearchSupport(nextProvider, kind, hideNsfw)?.search?.fields ?? []
-      : [];
-    searchValues = seedPluginSearchFields(fields, {}, "");
+    searchEdits = {};
     resetSearch();
   }
 
@@ -341,24 +341,29 @@
 
   function chooseProvider(providerId: string) {
     selectedProviderId = providerId;
-    const provider = eligibleProviders.find((item) => item.id === providerId) ?? null;
-    const fields = provider && selectedKind
-      ? discoverSearchSupport(provider, selectedKind, hideNsfw)?.search?.fields ?? []
-      : [];
-    searchValues = seedPluginSearchFields(fields, {}, "");
+    searchEdits = {};
     resetSearch();
   }
 
   function resetToHome() {
     selectedKind = null;
     selectedProviderId = "";
-    searchValues = {};
+    searchEdits = {};
     resetSearch();
     onKindChange?.(null);
   }
 
+  function editSearch(values: Record<string, string>) {
+    searchEdits = values;
+    // Carry only the edited title across provider schemas, including an intentional clear.
+    if (!initialTitle) return;
+    const field = activeSearchFields.find(field => field.type === PLUGIN_SEARCH_FIELD_TYPE.text);
+    if (field) draftTitle = values[field.key] ?? "";
+  }
+
   function clearSearch() {
-    searchValues = Object.fromEntries(activeSearchFields.map((field) => [field.key, ""]));
+    draftTitle = "";
+    searchEdits = {};
     resetSearch();
   }
 
@@ -510,7 +515,7 @@
     {#each providerWarnings as warning (warning)}<Alert.Root role="status"><Alert.Description>{warning}</Alert.Description></Alert.Root>{/each}
     {#if selectedKind && activeProvider}
       <div class="surface-panel p-4">
-        <PluginSearchForm compact fields={activeSearchFields} values={searchValues} onValuesChange={values => searchValues = values}
+        <PluginSearchForm compact fields={activeSearchFields} values={searchValues} onValuesChange={editSearch}
           onSubmit={() => void runSearch()} onClear={clearSearch} loading={searching} submitDisabled={!canSubmitSearch} />
       </div>
       {#if candidates.length}
