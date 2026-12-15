@@ -77,6 +77,21 @@ internal static partial class PrismediaModelConfiguration {
             entity.HasOne<LibraryRootRow>().WithMany().HasForeignKey(row => row.LibraryRootId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<BulkEditReceiptRow>(entity => {
+            entity.ToTable("bulk_edit_receipts");
+            entity.HasKey(row => new { row.UserId, row.OperationId, row.EntityId });
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.OperationId).HasColumnName("operation_id");
+            entity.Property(row => row.EntityId).HasColumnName("entity_id");
+            entity.Property(row => row.RequestHash).HasColumnName("request_hash").HasMaxLength(64).IsRequired();
+            entity.Property(row => row.AfterRevision).HasColumnName("after_revision").HasMaxLength(64).IsRequired();
+            entity.Property(row => row.DeltaJson).HasColumnName("delta_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.Undone).HasColumnName("undone");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<EntityRow>().WithMany().HasForeignKey(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<UserSearchPinRow>(entity => {
             entity.ToTable("user_search_pins");
             entity.HasKey(row => new { row.UserId, row.Id });

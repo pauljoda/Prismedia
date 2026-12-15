@@ -25,6 +25,8 @@ import type {
   AcquisitionTransferView,
   AdminSetPasswordRequest,
   ApiProblem,
+  ApplyBulkEditParams,
+  ApplyBulkEditRequest,
   ApplyIdentifyProposalRequest,
   ApplyIdentifyQueueItemRequest,
   AttachExistingExternalLibraryMountRequest,
@@ -39,6 +41,8 @@ import type {
   BrowseConnectionRequest,
   BrowseLibraryPathParams,
   BrowserSessionResponse,
+  BulkEditPreview,
+  BulkEditResult,
   BulkJobResponse,
   CancelJobsParams,
   CancelManagedRequestInput,
@@ -320,6 +324,8 @@ import type {
   PreparedWantedBookResponse,
   PreparedWantedMovieResponse,
   PreparedWantedSeriesResponse,
+  PreviewBulkEditParams,
+  PreviewBulkEditRequest,
   PreviewCollectionRulesParams,
   PreviewManagedControlsParams,
   ProblemDetails,
@@ -375,6 +381,8 @@ import type {
   TownRenameRequest,
   TrackManagedHoldingRequest,
   TranscodeCacheStatusResponse,
+  UndoBulkEditParams,
+  UndoBulkEditRequest,
   UnidentifiedKindCount,
   UpdateCheckResponse,
   UpdateConnectionRequest,
@@ -4056,6 +4064,177 @@ export const bulkDeleteEntities = async (entityBulkDeleteRequest: EntityBulkDele
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       entityBulkDeleteRequest,)
+  }
+);}
+
+
+
+export type previewBulkEditResponse200 = {
+  data: BulkEditPreview
+  status: 200
+}
+
+export type previewBulkEditResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type previewBulkEditResponse403 = {
+  data: ApiProblem
+  status: 403
+}
+
+export type previewBulkEditResponseSuccess = (previewBulkEditResponse200) & {
+  headers: Headers;
+};
+export type previewBulkEditResponseError = (previewBulkEditResponse400 | previewBulkEditResponse403) & {
+  headers: Headers;
+};
+
+export type previewBulkEditResponse = (previewBulkEditResponseSuccess | previewBulkEditResponseError)
+
+export const getPreviewBulkEditUrl = (params?: PreviewBulkEditParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/entities/bulk-edit/preview?${stringifiedParams}` : `/api/entities/bulk-edit/preview`
+}
+
+/**
+ * @summary Preview tag and organization changes for up to 200 media items.
+ */
+export const previewBulkEdit = async (previewBulkEditRequest: PreviewBulkEditRequest,
+    params?: PreviewBulkEditParams, options?: RequestInit): Promise<previewBulkEditResponse> => {
+
+  return orvalFetch<previewBulkEditResponse>(getPreviewBulkEditUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      previewBulkEditRequest,)
+  }
+);}
+
+
+
+export type applyBulkEditResponse200 = {
+  data: BulkEditResult
+  status: 200
+}
+
+export type applyBulkEditResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type applyBulkEditResponse403 = {
+  data: ApiProblem
+  status: 403
+}
+
+export type applyBulkEditResponseSuccess = (applyBulkEditResponse200) & {
+  headers: Headers;
+};
+export type applyBulkEditResponseError = (applyBulkEditResponse400 | applyBulkEditResponse403) & {
+  headers: Headers;
+};
+
+export type applyBulkEditResponse = (applyBulkEditResponseSuccess | applyBulkEditResponseError)
+
+export const getApplyBulkEditUrl = (params?: ApplyBulkEditParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/entities/bulk-edit/apply?${stringifiedParams}` : `/api/entities/bulk-edit/apply`
+}
+
+/**
+ * @summary Apply a previewed edit to one unchanged item.
+ */
+export const applyBulkEdit = async (applyBulkEditRequest: ApplyBulkEditRequest,
+    params?: ApplyBulkEditParams, options?: RequestInit): Promise<applyBulkEditResponse> => {
+
+  return orvalFetch<applyBulkEditResponse>(getApplyBulkEditUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      applyBulkEditRequest,)
+  }
+);}
+
+
+
+export type undoBulkEditResponse200 = {
+  data: BulkEditResult
+  status: 200
+}
+
+export type undoBulkEditResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type undoBulkEditResponse403 = {
+  data: ApiProblem
+  status: 403
+}
+
+export type undoBulkEditResponseSuccess = (undoBulkEditResponse200) & {
+  headers: Headers;
+};
+export type undoBulkEditResponseError = (undoBulkEditResponse400 | undoBulkEditResponse403) & {
+  headers: Headers;
+};
+
+export type undoBulkEditResponse = (undoBulkEditResponseSuccess | undoBulkEditResponseError)
+
+export const getUndoBulkEditUrl = (params?: UndoBulkEditParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/entities/bulk-edit/undo?${stringifiedParams}` : `/api/entities/bulk-edit/undo`
+}
+
+/**
+ * @summary Undo my edit to an item that has not changed since.
+ */
+export const undoBulkEdit = async (undoBulkEditRequest: UndoBulkEditRequest,
+    params?: UndoBulkEditParams, options?: RequestInit): Promise<undoBulkEditResponse> => {
+
+  return orvalFetch<undoBulkEditResponse>(getUndoBulkEditUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      undoBulkEditRequest,)
   }
 );}
 

@@ -434,6 +434,7 @@ public static class DependencyInjection {
         services.AddScoped<IOrganizePersistence, EfOrganizePersistence>();
         services.AddScoped<IFilesPersistence, EfFilesPersistence>();
         services.AddScoped<IAttentionStorageReader, EfAttentionStorageReader>();
+        services.AddScoped<IBulkEditStore, EfBulkEditStore>();
         services.AddScoped<IAttentionWorkReader, EfAttentionWorkReader>();
         services.AddScoped<IEntitySourcePathOwnerReader, EfEntitySourcePathOwnerReader>();
         services.AddSingleton<IManagedFileStorage, LocalManagedFileStorage>();

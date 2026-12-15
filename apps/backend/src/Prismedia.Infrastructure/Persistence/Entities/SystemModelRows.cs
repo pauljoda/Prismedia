@@ -168,3 +168,15 @@ public sealed class FingerprintSubmissionRow {
     public string? Error { get; set; }
     public DateTimeOffset SubmittedAt { get; set; }
 }
+
+/// <summary>Private durable result and inverse of a single administrator's edit to one library item.</summary>
+public sealed class BulkEditReceiptRow {
+    public Guid UserId { get; set; }
+    public Guid OperationId { get; set; }
+    public Guid EntityId { get; set; }
+    public string RequestHash { get; set; } = string.Empty;
+    public string AfterRevision { get; set; } = string.Empty;
+    public string DeltaJson { get; set; } = string.Empty;
+    public bool Undone { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}

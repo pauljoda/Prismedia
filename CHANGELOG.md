@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Administrators can preview shared tag and organization changes through the API. Repeated requests are safe, and undo skips items edited since the change.
+
 - **Needs attention** brings storage warnings, pending reviews and organization work together for administrators. Jump straight to a library, suggested match, download or filtered list.
 
 - Administrators can check for unavailable library folders, pending metadata matches, failed downloads and imports awaiting review without starting a scan or contacting a provider.
