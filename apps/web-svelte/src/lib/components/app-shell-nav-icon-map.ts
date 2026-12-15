@@ -18,7 +18,7 @@ import {
   Image,
   Images,
   LayoutList,
-  LayoutDashboard,
+  House,
   ListChecks,
   MicVocal,
   Music,
@@ -35,7 +35,7 @@ import {
 
 /** Lucide components keyed by the `icon` slugs used in `appShellSections`. */
 export const appShellNavIconMap: Record<string, Component<Record<string, unknown>>> = {
-  "layout-dashboard": LayoutDashboard as unknown as Component<Record<string, unknown>>,
+  house: House as unknown as Component<Record<string, unknown>>,
   film: Film as unknown as Component<Record<string, unknown>>,
   clapperboard: Clapperboard as unknown as Component<Record<string, unknown>>,
   images: Images as unknown as Component<Record<string, unknown>>,

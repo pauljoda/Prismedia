@@ -54,6 +54,7 @@
     type BookEntityProgressDisplay,
     type BookReaderChapter,
   } from "$lib/entities/book-entity-reader";
+  import { homeBookUsesAudio, homePlaybackId, resumeBookFromHome } from "$lib/entities/home-resume";
   import { bookReaderHref } from "$lib/entities/book-reader-route";
   import { audiobookTrackItems, withAudiobookChapters } from "$lib/entities/audiobook-playback";
   import {
@@ -831,6 +832,19 @@
     playListeningTarget(combined.listening);
     openReadingTarget(combined.reading, { combined: true });
   }
+
+  // The Home card may have been pressed before its format was known. Defer to
+  // the hydrated book and its alignment, never to a guessed track or page.
+  let homeResume = homePlaybackId();
+  $effect(() => {
+    if (!homeResume || book?.id !== homeResume) return;
+    homeResume = null;
+    if (homeBookUsesAudio(book, book)) {
+      if (!(isCurrentAudiobook && playback.playing) && !chapterMappingLoadError) listenToBook();
+    } else if (isSingleFileBook) {
+      void resumeBookFromHome(book.id, true);
+    }
+  });
 
   function listenToBook(options: { startOver?: boolean } = {}) {
     if (!book || audiobookTracks.length === 0) return;

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { homePlaybackId } from "$lib/entities/home-resume";
+  import { getConsumptionState } from "$lib/entities/video-capabilities";
   import { CloudDownload, Info, Play, SlidersHorizontal } from "@lucide/svelte";
   import EntityDetailPageState from "$lib/components/entities/EntityDetailPageState.svelte";
   import EntityDetailHeroDates from "$lib/components/entities/EntityDetailHeroDates.svelte";
@@ -75,7 +77,7 @@
       icon: Play,
       iconFill: "currentColor",
       variant: "primary",
-      onClick: playTrack,
+      onClick: () => playTrack(),
     }];
   });
   const acq = useEntityAcquisition({
@@ -110,9 +112,19 @@
       : []),
   ]);
 
-  function playTrack() {
+  let homeResume = homePlaybackId();
+  $effect(() => {
+    if (!homeResume || track?.id !== homeResume) return;
+    homeResume = null;
+    if (playback.isCurrent(track.id) && playback.playing) return;
+    const saved = getConsumptionState(track.capabilities);
+    playTrack(saved && !saved.completedAt ? saved.resumeSeconds : undefined);
+  });
+
+  function playTrack(startSeconds?: number) {
     if (!trackItem || wanted) return;
     if (playback.isCurrent(trackItem.id)) {
+      if (startSeconds) playback.seek(startSeconds);
       playback.toggle();
       return;
     }
@@ -120,7 +132,7 @@
       albumTitle: trackItem.embeddedAlbum,
       artistName: trackItem.embeddedArtist,
       coverUrl,
-    });
+    }, { startSeconds });
   }
 
 </script>

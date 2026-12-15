@@ -121,6 +121,8 @@
     loadState = "loading";
     errorMessage = null;
     surface = null;
+    const fromHome = url.searchParams.get("returnTo") === "/";
+    if (fromHome) returnHref = "/";
     const nextContext = bookReaderContextFromUrl(url) ?? {
       kind: "book" as const,
       id: bookId,
@@ -137,7 +139,7 @@
       book = nextBook;
       context = nextContext;
       readerTitle = nextBook.title;
-      returnHref = await resolveReaderReturnHref(nextBook.id, nextContext);
+      if (!fromHome) returnHref = await resolveReaderReturnHref(nextBook.id, nextContext);
       sourceUrl = `/entities/${nextBook.id}/files/source`;
       readablePositionTotal = Number(alignment.readablePositionTotal);
       // Reading resumes where the server says to continue: the exact reading checkpoint, or for a
@@ -273,7 +275,7 @@
         pdfLastCount > 0 && pdfLastPage >= pdfLastCount - 1,
       ).catch(() => undefined);
     }
-    await goto(returnHref);
+    await goto(returnHref, { replaceState: returnHref === "/" });
   }
 
   function clampPageIndex(index: number, count: number): number {
@@ -345,7 +347,7 @@
       <section class="reader-route-error">
         <AlertTriangle class="h-5 w-5" />
         <p>{errorMessage ?? "Unable to open reader."}</p>
-        <Button variant="secondary" onclick={() => void goto(returnHref)}>Back</Button>
+        <Button variant="secondary" onclick={() => void closeReader()}>Back</Button>
       </section>
     {/if}
   </main>

@@ -227,7 +227,7 @@
     enableKeyboardShortcuts = true,
     initialMuted = false,
     onEnded,
-    autoPlay = false,
+    autoPlay: requestAutoPlay = false,
     autoRepeat = false,
     handle = $bindable(),
   }: Props = $props();
@@ -254,6 +254,8 @@
   let lastNonZeroVolume = 1;
   let pendingSeekTime: number | null = null;
   let pendingAutoPlay = $state(false);
+  let autoPlayBlocked = $state(false);
+  const autoPlay = $derived(requestAutoPlay && !autoPlayBlocked);
   let markerChaptersTrack: TextTrack | null = null;
   let hlsReadySrc: string | undefined = $state();
   let failedDirectSrc = $state<string | null>(null);
@@ -734,7 +736,16 @@
         await video.play();
       }
       playRetried = false;
-    } catch {
+    } catch (error) {
+      // A browser can require a new gesture after navigation. Retrying in the
+      // background leaves the player spinning, so hand control back to Play.
+      if (error instanceof DOMException && error.name === "NotAllowedError") {
+        autoPlayBlocked = true;
+        pendingAutoPlay = false;
+        buffering = false;
+        showControls = true;
+        return;
+      }
       // A play() rejection means the media isn't ready yet ("media not ready"): a direct file still
       // loading its first frames, an on-demand remux producing its first segment, or a load in flight.
       // Do NOT fall back or force a transcode here — that would cancel a remux before it serves a
@@ -749,7 +760,7 @@
       if (!playRetried) {
         playRetried = true;
         window.setTimeout(() => {
-          if (player && (mediaElement()?.paused ?? player.paused)) {
+          if (pendingAutoPlay && player && (mediaElement()?.paused ?? player.paused)) {
             void playWithFallback();
           }
         }, 400);
@@ -1070,6 +1081,7 @@
     forcedTranscodeSrc = null;
     forceTranscodeRequested = false;
     playRetried = false;
+    autoPlayBlocked = false;
     // Re-apply this device's saved quality choice so a pinned cap follows the viewer across videos.
     const sourcePolicy = resolveInitialVideoPlayerSourcePolicy({
       src,

@@ -158,6 +158,7 @@
 </script>
 
 <aside
+  class:home={pathname === "/"}
   onmouseenter={() => (hovered = true)}
   onmouseleave={() => (hovered = false)}
   class={cn(
@@ -175,7 +176,7 @@
   >
     <a
       href={resolve("/")}
-      aria-label="Dashboard"
+      aria-label="Home"
       class={cn(
         "flex h-full min-w-0 shrink-0 items-center transition-[gap] duration-moderate",
         isExpanded ? "flex-1 gap-2" : "w-full justify-center gap-0",
@@ -381,10 +382,10 @@
                   href={resolve(item.href as "/")}
                   aria-current={active ? "page" : undefined}
                   class={cn(
-                    "group relative flex items-center rounded-sm px-2.5 py-2 text-sm transition-colors duration-fast whitespace-nowrap",
+                    "group relative flex items-center rounded-sm px-2.5 py-2 text-[.95rem] transition-colors duration-fast whitespace-nowrap",
                     active
                       ? "nav-item-active text-text-primary"
-                      : "text-text-muted hover:text-text-primary hover:bg-surface-2",
+                      : "text-text-secondary hover:text-text-primary hover:bg-surface-2",
                   )}
                   title={!isExpanded ? item.label : undefined}
                 >
@@ -559,6 +560,9 @@
     color: color-mix(in srgb, var(--section-accent) 84%, #f5f5f6);
     opacity: 1;
   }
+
+  aside.home { background: var(--color-bg, #000); border-color: var(--color-border-subtle); }
+  .home .nav-item-active { background: rgb(255 255 255 / .14); }
 
   .nav-item-active {
     background: rgb(255 255 255 / 0.055);

@@ -28,6 +28,7 @@
   }
 
   const chrome = useAppChrome();
+  const home = $derived(page.url.pathname === "/" && chrome.breadcrumbs.length === 0);
 
   const pathCrumbs = $derived.by(() => {
     const segments = page.url.pathname.split("/").filter(Boolean);
@@ -90,13 +91,14 @@
 {/snippet}
 
 <header
+  class:home
   class="app-glass sticky top-0 z-40 flex shrink-0 items-center justify-between gap-3 border-b px-5"
   style:height="var(--prismedia-canvas-header-height, 3.5rem)"
 >
   <div class="flex min-w-0 flex-1 items-center gap-3">
     <a
       href="/"
-      aria-label="Dashboard"
+      aria-label="Home"
       class={cn(
         "md:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-sm",
         "text-text-muted hover:text-text-primary hover:bg-surface-2",
@@ -105,9 +107,12 @@
     >
       <LogoMark size={24} alt="" />
     </a>
+    {#if home}
+      <span class="font-heading text-sm font-bold tracking-[.19em] md:hidden">PRISMEDIA</span>
+    {:else}
     <nav class="hidden min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-mono-sm sm:flex" aria-label="Breadcrumb">
       {#if crumbs.length === 0}
-        <span class="truncate text-text-muted">Dashboard</span>
+        <span class="truncate text-text-muted">Home</span>
       {:else}
         {#each desktopCrumbItems as item, i (`desktop-${item.kind}-${i}`)}
           {#if i > 0 && desktopCrumbItems[i - 1]?.kind !== "overflow"}
@@ -135,7 +140,7 @@
     </nav>
     <nav class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden text-mono-sm sm:hidden" aria-label="Breadcrumb">
       {#if mobileCrumbItems.length === 0}
-        <span class="truncate text-text-muted">Dashboard</span>
+        <span class="truncate text-text-muted">Home</span>
       {:else}
         {#each mobileCrumbItems as item, i (`${item.kind}-${i}`)}
           {#if i > 0 && mobileCrumbItems[i - 1]?.kind !== "overflow"}
@@ -161,6 +166,7 @@
         {/each}
       {/if}
     </nav>
+    {/if}
   </div>
 
   <div class="flex items-center gap-2">
@@ -175,7 +181,8 @@
       type="button"
       onclick={() => search.openPalette()}
       class={cn(
-        "group flex items-center justify-center sm:justify-between w-8 sm:w-64 px-0 sm:px-3 py-1.5 rounded-sm",
+        "group flex items-center justify-center sm:justify-between w-8 px-0 sm:px-3 py-1.5 rounded-sm",
+        home ? "sm:w-[min(30vw,28rem)] sm:min-h-10" : "sm:w-64",
         "bg-transparent sm:bg-surface-1 border border-transparent sm:border-border-default",
         "sm:shadow-[var(--shadow-well)]",
         "text-text-muted hover:text-text-primary sm:hover:border-border-accent focus-visible:border-border-accent-strong focus-visible:shadow-focus-accent",
@@ -186,7 +193,7 @@
     >
       <div class="flex items-center gap-2.5">
         <Search class="h-4 w-4 sm:h-3.5 sm:w-3.5 text-text-muted sm:text-text-disabled group-hover:text-text-primary sm:group-hover:text-text-muted transition-colors duration-fast" />
-        <span class="hidden sm:inline text-[0.8rem]">Search...</span>
+        <span class={home ? "hidden sm:inline text-base text-text-primary" : "hidden sm:inline text-[0.8rem]"}>{home ? "Search your library…" : "Search..."}</span>
       </div>
       <kbd class="hidden sm:inline-flex h-5 items-center rounded-xs border border-border-subtle px-1.5 text-[0.65rem] font-mono text-text-disabled bg-surface-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_1px_2px_rgba(0,0,0,0.2)]">
         {searchShortcutKbd}
@@ -194,6 +201,7 @@
     </Button>
     {#if session.canManageServer}
       <a
+        aria-label="Settings"
         href="/settings"
         class="flex h-8 w-8 items-center justify-center rounded-sm text-text-muted hover:text-text-primary hover:bg-surface-2 transition-colors duration-fast"
       >
@@ -203,3 +211,8 @@
   </div>
 
 </header>
+
+
+<style>
+  header.home { background: #000; border-color: transparent; box-shadow: none; }
+</style>

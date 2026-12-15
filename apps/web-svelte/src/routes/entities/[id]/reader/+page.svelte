@@ -164,13 +164,13 @@
     if (!nextItem) return;
     const target = `/entities/${nextItem.id}/reader?returnTo=${encodeURIComponent(returnHref)}`;
     await progressSaveQueue;
-    return goto(target);
+    return goto(target, { replaceState: returnHref === "/" });
   }
 
   async function closeReader() {
     // The destination reloads the parent cursor from the just-saved chapter.
     await progressSaveQueue;
-    return goto(returnHref);
+    return goto(returnHref, { replaceState: returnHref === "/" });
   }
 
   function safeReturnHref(value: string | null): string {
@@ -217,7 +217,7 @@
   <main class="reader-state">
     <h1>Couldn’t open reader</h1>
     <p>{errorMessage}</p>
-    <Button onclick={closeReader}>Back to comics</Button>
+    <Button onclick={closeReader}>{returnHref === "/" ? "Back to Home" : "Back to comics"}</Button>
   </main>
 {:else}
   <main class="reader-state" aria-busy="true">

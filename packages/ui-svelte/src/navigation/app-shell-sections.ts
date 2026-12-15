@@ -4,9 +4,9 @@ export const appShellSections = [
   {
     id: "overview",
     kicker: "Overview",
-    accent: colors.materialSpectrum.red,
+    accent: colors.accent[500],
     items: [
-      { label: "Dashboard", href: "/", icon: "layout-dashboard" },
+      { label: "Home", href: "/", icon: "house" },
       { label: "Search", href: "/search", icon: "search" },
       { label: "Stats", href: "/stats", icon: "chart-no-axes-combined" },
     ],

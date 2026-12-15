@@ -34,11 +34,13 @@
     restoreKey?: string;
     /** Smaller related-entity shelf for detail pages. */
     compact?: boolean;
+    /** Artwork-led Home shelves use quiet captions and responsive poster spacing. */
+    home?: boolean;
     headerAccessory?: Snippet;
     item?: Snippet<[EntityThumbnailCard]>;
   }
 
-  const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, restoreKey, compact = false, headerAccessory, item }: Props = $props();
+  const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, restoreKey, compact = false, home = false, headerAccessory, item }: Props = $props();
   const snapshots = usePageSnapshots();
   const shelfAccent = $derived(entityAccentForKind(cards[0]?.entity.kind));
   const shelfId = $props.id();
@@ -111,6 +113,9 @@
   }
 
   function itemWidthStyle(card: EntityThumbnailCard): string {
+    if (home && !itemWidth && toAspectRatioNumeric(card.aspectRatio) <= 1) {
+      return `calc(var(--home-height) * ${toAspectRatioNumeric(card.aspectRatio).toFixed(4)})`;
+    }
     if (sizing === "width") return itemWidth ?? (compact ? "clamp(132px, 24vw, 156px)" : "clamp(140px, 18vw, 220px)");
     return `calc(var(--shelf-h) * ${toAspectRatioNumeric(card.aspectRatio).toFixed(4)})`;
   }
@@ -118,21 +123,22 @@
 
 <section
   aria-label={label}
-  class={cn("min-w-0", compact && "compact-shelf")}
+  class={cn("min-w-0", compact && "compact-shelf", home && "home-shelf")}
   style:--entity-accent={shelfAccent.primary}
   style:--entity-accent-secondary={shelfAccent.secondary}
 >
   <div class="shelf-header">
     <h2 class="shelf-title">
-      {#if !compact}<span class="shelf-marker" aria-hidden="true"></span>{/if}
+      {#if !compact && !home}<span class="shelf-marker" aria-hidden="true"></span>{/if}
       {#if Icon}
         <span class="shelf-icon"><Icon class="w-4.5 h-4.5" /></span>
       {/if}
       <span class="truncate" title={label}>{label}</span>
       {#if compact}<Badge variant="secondary">{cards.length}</Badge>{/if}
     </h2>
-    <div class="flex shrink-0 items-center gap-2">
-      {@render headerAccessory?.()}
+    {#if home}{@render headerAccessory?.()}{/if}
+    <div class="ml-auto flex shrink-0 items-center gap-2">
+      {#if !home}{@render headerAccessory?.()}{/if}
       {#if href}
         <a
           {href}
@@ -143,7 +149,7 @@
         </a>
       {/if}
       {#if canScrollBack || canScrollForward}
-        <div class="flex gap-1">
+        <div class="shelf-arrows flex gap-1">
           <Button variant="ghost" size="icon-sm" aria-label={`Previous ${label}`} aria-controls={shelfId} disabled={!canScrollBack} onclick={() => scrollPage(-1)}><ChevronLeft /></Button>
           <Button variant="ghost" size="icon-sm" aria-label={`Next ${label}`} aria-controls={shelfId} disabled={!canScrollForward} onclick={() => scrollPage(1)}><ChevronRight /></Button>
         </div>
@@ -162,7 +168,7 @@
         {#if item}
           {@render item(card)}
         {:else}
-          <EntityThumbnail {card} />
+          <EntityThumbnail card={home ? { ...card, meta: [] } : card} />
         {/if}
       </div>
     {/each}
@@ -189,5 +195,20 @@
 
   .shelf-link:hover {
     color: var(--color-text-primary);
+  }
+  .home-shelf { container-type: inline-size; }
+  .home-shelf .shelf-header { justify-content: flex-start; gap: .55rem; }
+  .home-shelf .shelf-title { font-size: clamp(1.4rem,2.3cqi,2rem); line-height: 1.2; letter-spacing: -.025em; }
+  .home-shelf .shelf-icon { color: var(--color-text-primary); }
+  .home-shelf .shelf-link { font-size: .95rem; color: #c9c9ca; }
+  .home-shelf .shelf-items { --home-height: clamp(13.5rem, calc(25cqi - 1.5rem), 22rem); scrollbar-width: none; }
+  .home-shelf :global(.thumbnail-caption h3) { font-size: 1rem; line-height: 1.3; }
+  .home-shelf :global(.thumbnail-caption .subtitle) { font-size: .91rem; color: #bbb; }
+  @container (max-width: 24rem) {
+    .home-shelf .shelf-arrows { display: none; }
+  }
+  @container (max-width: 35rem) {
+    .home-shelf .shelf-items { --home-height: clamp(12.5rem, 57cqi, 16rem); }
+    .home-shelf .shelf-link { font-size: .85rem; }
   }
 </style>

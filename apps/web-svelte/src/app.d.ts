@@ -14,7 +14,10 @@ declare global {
       user?: AuthUser | null;
       needsSetup?: boolean;
     }
-    // interface PageState {}
+    interface PageState {
+      /** Entity chosen with Home's Resume action, separate from normal detail navigation. */
+      homeResumeId?: string;
+    }
     // interface Platform {}
   }
 }

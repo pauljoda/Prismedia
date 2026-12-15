@@ -341,7 +341,8 @@
     <main
       bind:this={mainScroller}
       class={cn(
-        "flex flex-1 flex-col transition-[margin-left] duration-moderate",
+        "flex min-w-0 flex-1 flex-col transition-[margin-left] duration-moderate",
+        page.url.pathname === "/" && "bg-black",
         "h-[calc(100dvh-var(--prismedia-mobile-nav-height))] [scrollbar-gutter:stable] md:h-dvh",
         downloadsWorkspace ? "overflow-hidden" : "overflow-y-auto",
         chrome.sidebarCollapsed ? "md:ml-14" : "md:ml-60",

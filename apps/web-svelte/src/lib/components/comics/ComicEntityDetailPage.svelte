@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Badge as UiBadge } from "@prismedia/ui-svelte";
   import { goto } from "$app/navigation";
+  import { homePlaybackId, resumeComicFromHome } from "$lib/entities/home-resume";
   import {
     BookOpen,
     BookOpenText,
@@ -145,6 +146,15 @@
       ? installmentKindLabel(installmentMetadata?.installmentKind)
       : `${chapters.length} release${chapters.length === 1 ? "" : "s"}`,
   );
+
+  // Volume and series entries use the same validated descendant as the
+  // detail's Read button. Ignore stale progress pointing outside this scope.
+  let homeResume = homePlaybackId();
+  $effect(() => {
+    if (!homeResume || entity?.id !== homeResume) return;
+    homeResume = null;
+    if (reading && !reading.reset) void resumeComicFromHome(reading.target, true);
+  });
 
   function readComic() {
     if (reading) openReader(reading.target, reading.reset);

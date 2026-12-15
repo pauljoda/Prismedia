@@ -132,6 +132,26 @@ describe("VideoPlayer streaming recovery", () => {
     expect(video).not.toHaveAttribute("src");
   });
 
+  it("keeps Play available when a browser requires another gesture after Resume", async () => {
+    render(VideoPlayer, {
+      props: { directSrc: "/api/playback/videos/video-1/stream", autoPlay: true, initialTime: 25 },
+    });
+    const player = document.querySelector("media-player")!;
+    const play = vi.fn().mockRejectedValue(new DOMException("Gesture required", "NotAllowedError"));
+    Object.assign(player, { paused: true, play });
+    const canPlay = () => fireEvent(player, new CustomEvent("can-play", { detail: { duration: 100 } }));
+    await canPlay();
+    await waitFor(() => {
+      expect(play).toHaveBeenCalledOnce();
+      expect(screen.queryAllByRole("status", { name: "Loading video" })).toHaveLength(0);
+    });
+    await canPlay();
+    expect(play).toHaveBeenCalledOnce();
+    play.mockResolvedValue(undefined);
+    await fireEvent.click(screen.getAllByRole("button", { name: "Play" })[0]!);
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
   it("shows the loading status on a cold play before the first segment is renderable", async () => {
     render(VideoPlayer, {
       props: {

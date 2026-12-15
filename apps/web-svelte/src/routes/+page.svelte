@@ -16,7 +16,6 @@
     Users,
     Building2,
     Tag,
-    Play,
     PlayCircle,
     History,
   } from "@lucide/svelte";
@@ -24,8 +23,8 @@
   import type { EntityCard } from "$lib/api/entities";
   import { fetchEntityShelfCached } from "$lib/entities/shelf-cache";
   import { entityCardToThumbnailCard } from "$lib/entities/entity-grid";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
-  import { entityKindIcon } from "$lib/entities/entity-kind-icons";
+  import HomeActivity from "$lib/components/HomeActivity.svelte";
+  import { featuredLimit, type HomeActivity as Activity } from "$lib/entities/home-activity";
   import { resolveEntityHref } from "$lib/entities/entity-routes";
   import { resolveShelfHrefs } from "$lib/entities/entity-route-resolver";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
@@ -80,37 +79,8 @@
   let continueCards: EntityThumbnailCard[] = $state([]);
   let recentCards: EntityThumbnailCard[] = $state([]);
 
-  // The billboard always features the single most recent in-progress item so it
-  // never disagrees with the Continue row beneath it (which carries on from the
-  // second item). Cards without artwork get a material fallback backdrop.
-  const heroCard = $derived(continueCards[0] ?? null);
-  const continueRowCards = $derived(continueCards.slice(1));
-
-  /** Progress fills in the featured item's own family paint, the same pair its card meter uses. */
-  const heroAccent = $derived(heroCard ? entityAccentForKind(heroCard.entity.kind) : null);
-
-  /**
-   * One meter, or two when a Book keeps reading and listening separate: the billboard never merges
-   * progress the server keeps apart.
-   */
-  const heroProgress = $derived.by(() => {
-    if (!heroCard) return [];
-    const meters: Array<{ label: string | null; percent: number }> = [];
-    const reading = progressPercent(heroCard.progress);
-    const listening = heroCard.separateProgress ? progressPercent(heroCard.listeningProgress) : 0;
-    if (heroCard.separateProgress) {
-      if (reading > 0) meters.push({ label: "Read", percent: reading });
-      if (listening > 0) meters.push({ label: "Listened", percent: listening });
-    } else if (reading > 0) {
-      meters.push({ label: null, percent: reading });
-    }
-    return meters;
-  });
-
-  /** Lucide icon for the hero fallback backdrop, derived from the entity kind. */
-  const heroFallbackIcon = $derived(
-    heroCard ? entityKindIcon(heroCard.entity.kind) : PlayCircle,
-  );
+  let featured = $state.raw<Activity[]>([]);
+  const remainingActivity = $derived(continueCards.slice(featuredLimit));
 
   const allSectionsSettled = $derived(sections.every((s) => s.status === "ready"));
   const hasAnyContent = $derived(
@@ -135,6 +105,10 @@
   $effect(() => {
     if (nsfw.mode !== lastNsfwMode) {
       lastNsfwMode = nsfw.mode;
+      activityReady = false;
+      featured = [];
+      recentCards = [];
+      continueCards = [];
       void loadActivity();
       for (const section of sections) {
         if (section.status !== "pending") void loadSection(section.kind);
@@ -176,6 +150,10 @@
       if (request !== activityRequest || (stale && refreshed)) return;
       refreshed = !stale;
       continueCards = toCards(playing, hrefs);
+      featured = playing.flatMap(item => {
+        const href = hrefs.get(item.id);
+        return href ? [{ item, href }] : [];
+      }).slice(0, featuredLimit);
       recentCards = toCards(recent, hrefs);
       activityReady = true;
     }
@@ -204,6 +182,7 @@
   }
 
   async function loadSection(kind: string) {
+    const request = activityRequest;
     const index = sections.findIndex((s) => s.kind === kind);
     if (index < 0) return;
 
@@ -216,13 +195,14 @@
     });
     sections[index] = read.stale
       ? { ...sections[index], status: "ready", cards: toCards(read.stale.items) }
-      : { ...sections[index], status: "loading" };
+      : { ...sections[index], status: "loading", cards: [] };
 
     try {
       const response = await read.fresh;
+      if (request !== activityRequest) return;
       sections[index] = { ...sections[index], status: "ready", cards: toCards(response.items) };
     } catch {
-      if (!read.stale) {
+      if (!read.stale && request === activityRequest) {
         sections[index] = { ...sections[index], status: "ready", cards: [] };
       }
     }
@@ -255,9 +235,6 @@
     };
   }
 
-  function progressPercent(value: number | null | undefined): number {
-    return Math.round(Math.min(1, Math.max(0, typeof value === "number" ? value : 0)) * 100);
-  }
 </script>
 
 {#snippet shelfSkeleton(label: string, Icon: typeof Film)}
@@ -280,7 +257,7 @@
 {/snippet}
 
 <svelte:head>
-  <title>Dashboard — Prismedia</title>
+  <title>Home · Prismedia</title>
 </svelte:head>
 
 {#snippet emptySplash()}
@@ -310,96 +287,18 @@
     <PrismediaLoadingMark label="Loading your library" showLabel />
   </div>
 {:else}
-  <div class="space-y-10 -mx-3" class:pb-16={!showEmptySplash}>
-    {#if heroCard?.href}
-      <section class="px-3">
-        <a
-          href={resolve(heroCard.href as "/")}
-          class="group relative block overflow-hidden rounded-xl border border-border-subtle"
-          style:height="clamp(280px, 38vh, 420px)"
-        >
-          {#if heroCard.cover?.src}
-            <!-- The artwork fills the entire banner; scrims keep the text legible.
-                 This is the page's LCP image, so it loads eagerly at high priority. -->
-            <img
-              src={heroCard.cover.src}
-              alt=""
-              decoding="async"
-              fetchpriority="high"
-              class="absolute inset-0 h-full w-full object-cover"
-            />
-            <div
-              class="absolute inset-0"
-              style:background="linear-gradient(90deg, rgba(7,8,11,0.88) 0%, rgba(7,8,11,0.55) 35%, rgba(7,8,11,0.05) 70%)"
-            ></div>
-          {:else}
-            <!-- No artwork: material gradient backdrop with a dim kind mark. -->
-            {@const HeroIcon = heroFallbackIcon}
-            <div
-              class="absolute inset-0"
-              style:background="linear-gradient(135deg, #202734 0%, #11161d 45%, #07080b 100%)"
-            ></div>
-            <HeroIcon
-              aria-hidden="true"
-              class="absolute right-[8%] top-1/2 hidden h-44 w-44 -translate-y-1/2 text-text-disabled opacity-25 md:block"
-            />
-          {/if}
-          <div
-            class="absolute inset-0"
-            style:background="linear-gradient(180deg, rgba(7,8,11,0.25) 0%, rgba(7,8,11,0.55) 60%, rgba(7,8,11,0.92) 100%)"
-          ></div>
-
-          <div class="relative z-10 flex h-full max-w-2xl flex-col justify-end gap-3 p-5 sm:p-8">
-            <p class="font-mono text-[11px] uppercase tracking-[0.25em] text-text-accent">
-              Continue
-            </p>
-            <h1 class="text-2xl font-semibold leading-tight text-text-primary sm:text-4xl">
-              {heroCard.entity.title}
-            </h1>
-            {#if heroCard.subtitle}
-              <p class="text-sm text-text-muted">{heroCard.subtitle}</p>
-            {/if}
-
-            {#each heroProgress as meter (meter.label ?? "progress")}
-              <div class="flex max-w-sm items-center gap-3">
-                {#if meter.label}
-                  <span class="w-16 font-mono text-[11px] uppercase tracking-[0.12em] text-text-muted">{meter.label}</span>
-                {/if}
-                <div class="h-1 w-full max-w-xs overflow-hidden rounded-xs bg-white/10">
-                  <div
-                    class="h-full rounded-xs"
-                    style:width="{meter.percent}%"
-                    style:background="linear-gradient(90deg, {heroAccent?.primary}, {heroAccent?.secondary})"
-                  ></div>
-                </div>
-                <span class="font-mono text-[11px] tabular-nums text-text-muted">{meter.percent}%</span>
-              </div>
-            {/each}
-
-            <div class="mt-1 flex items-center gap-3">
-              <span
-                class={cn(
-                  buttonVariants({ variant: "primary", size: "md" }),
-                  "pointer-events-none gap-2 px-5",
-                )}
-              >
-                <Play class="h-4 w-4" />
-                Resume
-              </span>
-            </div>
-          </div>
-        </a>
-      </section>
-    {/if}
-
-    {#if continueRowCards.length > 0}
-      <EntityShelf label="Continue" icon={PlayCircle} cards={continueRowCards} sizing="height" />
+  <div class="home -mx-3" class:pb-16={!showEmptySplash}>
+    {#if featured.length}
+      <HomeActivity entries={featured} hideNsfw={nsfw.mode === "off"} />
     {/if}
     {#key [nsfw.mode, bulkEditor.version]}
       <HomeSearchPins hideNsfw={nsfw.mode === "off"} />
     {/key}
+    {#if remainingActivity.length}
+      <EntityShelf home label="More in progress" icon={PlayCircle} cards={remainingActivity} sizing="height" />
+    {/if}
     {#if recentCards.length > 0}
-      <EntityShelf label="Recent" icon={History} cards={recentCards} sizing="height" />
+      <EntityShelf home label="Recent" icon={History} cards={recentCards} sizing="height" />
     {/if}
 
     {#each sections as section (section.kind)}
@@ -410,7 +309,7 @@
           {@render shelfSkeleton(section.label, section.icon)}
         </div>
       {:else}
-        <EntityShelf
+        <EntityShelf home
           label={section.label}
           icon={section.icon}
           cards={section.cards}
@@ -422,3 +321,8 @@
   </div>
   {#if showEmptySplash}{@render emptySplash()}{/if}
 {/if}
+
+
+<style>
+  .home { display: flex; flex-direction: column; gap: clamp(1.5rem, 2.3vw, 2.5rem); min-width: 0; }
+</style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { page } from "$app/state";
+  import { homePlaybackId } from "$lib/entities/home-resume";
   import {
     Captions,
     CloudDownload,
@@ -102,6 +103,7 @@
   let subtitleChoiceLocked = $state(false);
   let playTracked = false;
   let resumeApplied = false;
+  let resumeId = $state(homePlaybackId());
   let playbackUpdateTimer: ReturnType<typeof setInterval> | null = null;
   let lastReportedTime = 0;
   const viewingActivityClock = new ConsumptionActivityClock();
@@ -321,6 +323,7 @@
   // ── Lifecycle ──────────────────────────────────────────────────────
 
   beforeNavigate(() => {
+    resumeId = null;
     flushPlaybackPosition();
   });
 
@@ -481,6 +484,12 @@
 
   async function handlePlayStarted() {
     if (playTracked || !video || !playerProps) return;
+    if (resumeId === video.id) {
+      resumeId = null;
+      if (!resumeApplied && playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 0) {
+        handleResume();
+      }
+    }
     playTracked = true;
 
     try {
@@ -657,6 +666,7 @@
             markers={playerProps.markers}
             duration={playerProps.duration || undefined}
             initialTime={initialPlaybackTime}
+            autoPlay={resumeId === video.id}
             onPlayStarted={handlePlayStarted}
             onPlaybackActive={handlePlaybackActive}
             onPlaybackPaused={handlePlaybackPaused}

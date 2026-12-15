@@ -20,6 +20,7 @@ export interface BookReaderRouteContext {
 
 export interface BookReaderHrefOptions extends BookReaderRouteContext {
   bookId: string;
+  returnHome?: boolean;
 }
 
 export function bookReaderCommand(url: URL): BookReaderCommand | null {
@@ -71,6 +72,7 @@ export function bookReaderHref(options: BookReaderHrefOptions): string {
     id: options.id,
   });
 
+  if (options.returnHome) params.set("returnTo", "/");
   if (options.returnId) params.set("returnId", options.returnId);
   if (options.command) params.set("command", options.command);
   if (options.mode) params.set("mode", options.mode);

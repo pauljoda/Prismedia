@@ -139,7 +139,7 @@
         <Skeleton class="h-44 w-full" />
       </div>
     {:else}
-      <EntityShelf label={pin.name} icon={Pin} cards={row.cards} href={searchHref(pin.criteria)} sizing="height" restoreKey={pin.id}>
+      <EntityShelf home label={pin.name} icon={Pin} cards={row.cards} href={searchHref(pin.criteria)} sizing="height" restoreKey={pin.id}>
         {#snippet headerAccessory()}
           <DropdownMenu.Root>
             <DropdownMenu.Trigger aria-label={`Actions for ${pin.name}`} class={buttonVariants({ variant: "ghost", size: "icon-sm" })}>
