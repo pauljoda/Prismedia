@@ -10,6 +10,48 @@ namespace Prismedia.Api.Tests;
 
 public sealed class EntityListEndpointTests {
     [Fact]
+    public async Task DiscoveryFiltersReachBothListAndShelfAndNormalizeAliases() {
+        var service = new CapturingEntityReadService();
+        using var factory = CreateFactory(service);
+        using var client = factory.CreateAuthenticatedClient();
+        var tag = Guid.NewGuid();
+        var person = Guid.NewGuid();
+        var filters = $"?durationMaxSeconds=7200&relationIds={tag},{person},{tag}&status=reading";
+
+        using var list = await client.GetAsync("/api/entities" + filters);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Equal(7200, service.DurationMaxSeconds);
+        Assert.Equal([tag, person], service.RelationIds);
+        Assert.Equal(EntityListStatus.InProgress.ToCode(), service.Status);
+
+        using var shelf = await client.GetAsync("/api/entities/shelf" + filters);
+        Assert.Equal(HttpStatusCode.OK, shelf.StatusCode);
+        Assert.Equal(7200, service.ShelfQuery?.DurationMaxSeconds);
+        Assert.Equal([tag, person], service.ShelfQuery?.RelationIds);
+        Assert.Equal(EntityListStatus.InProgress.ToCode(), service.ShelfQuery?.Status);
+    }
+
+    [Theory]
+    [InlineData("durationMaxSeconds=-1")]
+    [InlineData("durationMaxSeconds=0")]
+    [InlineData("relationIds=")]
+    [InlineData("relationIds=00000000-0000-0000-0000-000000000000")]
+    [InlineData("relationIds=11111111-1111-1111-1111-111111111111,")]
+    [InlineData("relationIds=11111111-1111-1111-1111-111111111111,unknown")]
+    [InlineData("status=typo")]
+    public async Task InvalidDiscoveryFiltersNeverBroadenResults(string query) {
+        var service = new CapturingEntityReadService();
+        using var factory = CreateFactory(service);
+        using var client = factory.CreateAuthenticatedClient();
+        using var list = await client.GetAsync($"/api/entities?{query}");
+        using var shelf = await client.GetAsync($"/api/entities/shelf?{query}");
+        Assert.Equal(HttpStatusCode.BadRequest, list.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, shelf.StatusCode);
+        Assert.Equal(0, service.ListCallCount);
+        Assert.Equal(0, service.ShelfCallCount);
+    }
+
+    [Fact]
     public async Task KindQueryAcceptsMultipleCanonicalEntityKinds() {
         var entityReadService = new CapturingEntityReadService();
         using var factory = CreateFactory(entityReadService);
@@ -147,6 +189,9 @@ public sealed class EntityListEndpointTests {
         public EntityListSort? Sort { get; private set; }
         public EntitySortDirection? SortDirection { get; private set; }
         public bool? Engaged { get; private set; }
+        public int? DurationMaxSeconds { get; private set; }
+        public IReadOnlyCollection<Guid>? RelationIds { get; private set; }
+        public string? Status { get; private set; }
         public int ShelfCallCount { get; private set; }
         public EntityListQuery? ShelfQuery { get; private set; }
 
@@ -176,7 +221,12 @@ public sealed class EntityListEndpointTests {
             bool? orphaned = null,
             bool? wanted = null,
             AcquisitionStatus? acquisitionStatus = null,
-            Guid? libraryRootId = null) {
+            Guid? libraryRootId = null,
+            int? durationMaxSeconds = null,
+            IReadOnlyCollection<Guid>? relationIds = null) {
+            DurationMaxSeconds = durationMaxSeconds;
+            RelationIds = relationIds;
+            Status = status;
             Kind = kind;
             ListCallCount++;
             Wanted = wanted;

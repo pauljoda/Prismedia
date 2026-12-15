@@ -39,33 +39,8 @@ internal static class EntityListEndpoint {
         IEntityReadService entities,
         CancellationToken cancellationToken,
         string? requiredKind = null) {
-        var resolvedKinds = requiredKind;
-        if (resolvedKinds is null && !TryGetKinds(request.Kind, out resolvedKinds, out var error)) {
-            return error;
-        }
-
-        if (!TryGetAcquisitionStatus(request.AcquisitionStatus, out var acquisitionStatus, out var statusError)) {
-            return statusError;
-        }
-        if (!TryGetOptionalCode(request.Sort, "sort", out EntityListSort? sort, out var sortError)) {
-            return sortError;
-        }
-        if (!TryGetOptionalCode(
-                request.SortDirection,
-                "sort direction",
-                out EntitySortDirection? sortDirection,
-                out var sortDirectionError)) {
-            return sortDirectionError;
-        }
-
-        return Results.Ok(await entities.ListAsync(
-            request.ToQuery(
-                resolvedKinds,
-                NsfwVisibility.ShouldHide(request.HideNsfw, httpContext),
-                sort,
-                sortDirection,
-                acquisitionStatus),
-            cancellationToken));
+        if (!TryBuildQuery(request, httpContext, requiredKind, out var query, out var error)) return error;
+        return Results.Ok(await entities.ListAsync(query, cancellationToken));
     }
 
     internal static async Task<IResult> ShelfAsync(
@@ -73,31 +48,51 @@ internal static class EntityListEndpoint {
         HttpContext httpContext,
         IEntityReadService entities,
         CancellationToken cancellationToken) {
-        if (!TryGetKinds(request.Kind, out var resolvedKinds, out var error)) {
-            return error;
-        }
-        if (!TryGetAcquisitionStatus(request.AcquisitionStatus, out var acquisitionStatus, out var statusError)) {
-            return statusError;
-        }
-        if (!TryGetOptionalCode(request.Sort, "sort", out EntityListSort? sort, out var sortError)) {
-            return sortError;
-        }
-        if (!TryGetOptionalCode(
-                request.SortDirection,
-                "sort direction",
-                out EntitySortDirection? sortDirection,
-                out var sortDirectionError)) {
-            return sortDirectionError;
+        if (!TryBuildQuery(request, httpContext, null, out var query, out var error)) return error;
+        return Results.Ok(await entities.ListShelfAsync(query, cancellationToken));
+    }
+
+    private static bool TryBuildQuery(
+        EntityListParameters request,
+        HttpContext httpContext,
+        string? requiredKind,
+        out EntityListQuery query,
+        out IResult error) {
+        query = new EntityListQuery();
+        var kinds = requiredKind;
+        if (kinds is null && !TryGetKinds(request.Kind, out kinds, out error)) return false;
+        if (!TryGetAcquisitionStatus(request.AcquisitionStatus, out var acquisitionStatus, out error) ||
+            !TryGetOptionalCode(request.Sort, "sort", out EntityListSort? sort, out error) ||
+            !TryGetOptionalCode(request.SortDirection, "sort direction", out EntitySortDirection? direction, out error)) {
+            return false;
         }
 
-        return Results.Ok(await entities.ListShelfAsync(
-            request.ToQuery(
-                resolvedKinds,
-                NsfwVisibility.ShouldHide(request.HideNsfw, httpContext),
-                sort,
-                sortDirection,
-                acquisitionStatus),
-            cancellationToken));
+        var status = EntityListQuery.ParseStatus(request.Status);
+        if (request.Status is not null && status is null) {
+            error = Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, "Unrecognized progress filter."));
+            return false;
+        }
+        if (request.DurationMaxSeconds is <= 0) {
+            error = Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, "Maximum duration must be positive."));
+            return false;
+        }
+
+        HashSet<Guid>? relationIds = null;
+        if (request.RelationIds is not null) {
+            relationIds = [];
+            foreach (var token in request.RelationIds.Split(',', StringSplitOptions.TrimEntries)) {
+                if (!Guid.TryParse(token, out var id) || id == Guid.Empty) {
+                    error = Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, "Invalid person or tag identifier."));
+                    return false;
+                }
+                relationIds.Add(id);
+            }
+        }
+
+        query = request.ToQuery(
+            kinds, NsfwVisibility.ShouldHide(request.HideNsfw, httpContext), sort, direction,
+            acquisitionStatus, status, relationIds);
+        return true;
     }
 
     private static bool TryGetKinds(string? value, out string? kinds, out IResult error) {
@@ -247,12 +242,20 @@ internal sealed record EntityListParameters {
     [FromQuery(Name = "libraryRootId")]
     public Guid? LibraryRootId { get; init; }
 
+    [FromQuery(Name = "durationMaxSeconds")]
+    public int? DurationMaxSeconds { get; init; }
+
+    [FromQuery(Name = "relationIds")]
+    public string? RelationIds { get; init; }
+
     public EntityListQuery ToQuery(
         string? kind,
         bool? hideNsfw,
         EntityListSort? sort,
         EntitySortDirection? sortDirection,
-        AcquisitionStatus? acquisitionStatus = null) => new() {
+        AcquisitionStatus? acquisitionStatus,
+        EntityListStatus? status,
+        IReadOnlyCollection<Guid>? relationIds) => new() {
         Kind = kind,
         Query = Query,
         Cursor = Cursor,
@@ -268,7 +271,7 @@ internal sealed record EntityListParameters {
         RatingMin = RatingMin,
         RatingMax = RatingMax,
         Unrated = Unrated,
-        Status = Status,
+        Status = status?.ToCode(),
         BookType = BookType,
         BookFormat = BookFormat,
         Nsfw = Nsfw,
@@ -278,5 +281,7 @@ internal sealed record EntityListParameters {
         Wanted = Wanted,
         AcquisitionStatus = acquisitionStatus,
         LibraryRootId = LibraryRootId,
+        DurationMaxSeconds = DurationMaxSeconds,
+        RelationIds = relationIds,
     };
 }

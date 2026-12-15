@@ -931,6 +931,15 @@ export const ENTITY_LIST_SORT = {
 
 export type EntityListSortCode = (typeof ENTITY_LIST_SORT)[keyof typeof ENTITY_LIST_SORT];
 
+// source: enum EntityListStatus
+export const ENTITY_LIST_STATUS = {
+  watched: "watched",
+  unwatched: "unwatched",
+  inProgress: "in-progress",
+} as const;
+
+export type EntityListStatusCode = (typeof ENTITY_LIST_STATUS)[keyof typeof ENTITY_LIST_STATUS];
+
 // source: enum EntityMediaQualityFamily
 export const ENTITY_MEDIA_QUALITY_FAMILY = {
   none: "none",

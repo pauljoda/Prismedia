@@ -234,7 +234,7 @@ public sealed partial class EfEntityReadService {
             : await _db.EntityRelationshipLinks.AsNoTracking()
                 .Where(link => ids.Contains(link.EntityId) && link.RelationshipCode == tagsCode)
                 .Join(
-                    _db.Entities.AsNoTracking(),
+                    visibleContributionEntities,
                     link => link.TargetEntityId,
                     tag => tag.Id,
                     (link, tag) => new { link.EntityId, link.SortOrder, tag.Title })

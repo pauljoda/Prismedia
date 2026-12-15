@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Library results can be limited to a maximum running time and to items linked to every chosen person and tag. Items with an unknown running time stay out of time-limited results.
+
 - When a title has no matches in Search, members with request access can open it in Request. The title stays local until they submit the provider search.
 
 - Library search can rank exact titles and current alternative titles ahead of partial matches, even in large libraries. It also recognizes common accents and punctuation differences.

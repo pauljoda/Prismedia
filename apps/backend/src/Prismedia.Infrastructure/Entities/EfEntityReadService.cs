@@ -104,7 +104,9 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         bool? orphaned = null,
         bool? wanted = null,
         AcquisitionStatus? acquisitionStatus = null,
-        Guid? libraryRootId = null) {
+        Guid? libraryRootId = null,
+        int? durationMaxSeconds = null,
+        IReadOnlyCollection<Guid>? relationIds = null) {
         var page = await ListPageAsync(
             new EntityListQuery {
                 Kind = kind,
@@ -132,6 +134,8 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                 Wanted = wanted,
                 AcquisitionStatus = acquisitionStatus,
                 LibraryRootId = libraryRootId,
+                DurationMaxSeconds = durationMaxSeconds,
+                RelationIds = relationIds,
             },
             includeTotalCount: true,
             ThumbnailProjectionMode.Full,
@@ -164,9 +168,10 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         var seed = request.Seed;
         var pageSize = Math.Clamp(request.Limit ?? DefaultPageSize, 1, MaxPageSize);
         var sortKey = request.Sort ?? EntityListSort.Title;
+        var status = EntityListQuery.ParseStatus(request.Status);
         var activityShelfStatus = projectionMode == ThumbnailProjectionMode.Compact &&
-            sortKey == EntityListSort.LastActive
-                ? ParseActivityShelfStatus(request.Status)
+            sortKey == EntityListSort.LastActive && status is EntityListStatus.Watched or EntityListStatus.InProgress
+                ? status
                 : null;
         // An activity shelf applies its status while ordering, not as a filter.
         var (entityQuery, enforceLibraryVisibility) = await FilterEntitiesAsync(
@@ -176,7 +181,9 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         // Rank within the same visible catalog used for counting and paging. With no search
         // text, related results keep the discovery scope and fall back to alphabetical order.
         if (sortKey == EntityListSort.Relevance) {
-            entityQuery = OrderByRelevance(entityQuery, request.Query);
+            entityQuery = string.IsNullOrWhiteSpace(request.Query) && request.ReferencedBy is null
+                ? ApplyOrdering(entityQuery, EntityListSort.DateAdded, descending: true)
+                : OrderByRelevance(entityQuery, request.Query);
         }
 
         // Snapshot the unbounded filtered total before applying the cursor; this is what
@@ -307,7 +314,17 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             entityQuery = ApplyEnabledLibraryVisibility(entityQuery, knownKindCode);
         }
         entityQuery = ApplyNsfwVisibility(entityQuery, request.HideNsfw == true);
+        if (request.DurationMaxSeconds is { } seconds) {
+            entityQuery = entityQuery.Where(entity => _db.EntityTechnical.Any(technical =>
+                technical.EntityId == entity.Id && technical.DurationSeconds > 0 && technical.DurationSeconds <= seconds));
+        }
+        if (request.RelationIds is { Count: > 0 } relationIds) {
+            entityQuery = RequireAllRelations(entityQuery, relationIds, request.HideNsfw == true, enforceLibraryVisibility);
+        }
         if (request.LibraryRootId is { } rootId) {
+            if (enforceLibraryVisibility && (await _libraryVisibility.GetCurrentHiddenRootIdsAsync(cancellationToken)).Contains(rootId)) {
+                return new FilteredEntities(entityQuery.Where(_ => false), enforceLibraryVisibility);
+            }
             entityQuery = entityQuery.Where(entity =>
                 _db.EntityRollups.Any(rollup =>
                     rollup.EntityId == entity.Id && rollup.EffectiveLibraryRootId == rootId) ||
@@ -340,19 +357,6 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         IReadOnlyList<EntityThumbnail> Items,
         string? NextCursor,
         int? TotalCount);
-
-    private enum ActivityShelfStatus {
-        Completed,
-        InProgress,
-    }
-
-    private static ActivityShelfStatus? ParseActivityShelfStatus(string? status) =>
-        status?.Trim().ToLowerInvariant() switch {
-            "watched" or "read" or "completed" or "finished" => ActivityShelfStatus.Completed,
-            "in-progress" or "inprogress" or "in_progress" or "reading" or "watching" =>
-                ActivityShelfStatus.InProgress,
-            _ => null,
-        };
 
     /// <summary>
     /// Parses a comma-separated list of stable enum codes into the recognized enum values,
@@ -492,14 +496,14 @@ public sealed partial class EfEntityReadService : IEntityReadService {
     /// </summary>
     private IQueryable<EntityRow> ApplyActivityShelfOrdering(
         IQueryable<EntityRow> query,
-        ActivityShelfStatus status,
+        EntityListStatus status,
         bool descending) {
         var userId = CurrentUserId;
         var states = _db.UserEntityStates.Where(state => state.UserId == userId);
         // A Book read and listened to separately keeps its listening position only as a checkpoint, so a
         // checkpoint alone marks an unfinished work as in progress.
         var checkpoints = _db.UserProgressCheckpoints.Where(checkpoint => checkpoint.UserId == userId);
-        states = status == ActivityShelfStatus.Completed
+        states = status == EntityListStatus.Watched
             ? states.Where(state => state.CompletedAt != null || state.ProgressCompletedAt != null)
             : states.Where(state =>
                 state.CompletedAt == null && state.ResumeSeconds > 0 ||
@@ -653,27 +657,23 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                 state.RatingValue != null && state.RatingValue <= max));
         }
 
-        var normalizedStatus = status?.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(status)) return query;
         var statusCheckpoints = _db.UserProgressCheckpoints.Where(checkpoint => checkpoint.UserId == userId);
-        if (string.IsNullOrEmpty(normalizedStatus)) {
-            return query;
-        }
-
-        return normalizedStatus switch {
-            "watched" or "read" or "completed" or "finished" =>
+        return EntityListQuery.ParseStatus(status) switch {
+            EntityListStatus.Watched =>
                 query.Join(
                     states.Where(state => state.UserId == userId &&
                         (state.CompletedAt != null || state.ProgressCompletedAt != null)),
                     entity => entity.Id,
                     state => state.EntityId,
                     (entity, _) => entity),
-            "unwatched" or "unread" or "unstarted" or "new" =>
+            EntityListStatus.Unwatched =>
                 query.Where(entity =>
                     !states.Any(state => state.UserId == userId && state.EntityId == entity.Id &&
                         (state.CompletedAt != null || state.AccessCount > 0 || state.ResumeSeconds > 0 ||
                          state.ProgressCompletedAt != null || state.ProgressCurrentEntityId != null || state.ProgressIndex > 0)) &&
                     !statusCheckpoints.Any(checkpoint => checkpoint.EntityId == entity.Id)),
-            "in-progress" or "inprogress" or "in_progress" or "reading" or "watching" =>
+            EntityListStatus.InProgress =>
                 query.Join(
                     states.Where(state => state.UserId == userId &&
                         (state.CompletedAt == null && state.ResumeSeconds > 0 ||
@@ -685,7 +685,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                     entity => entity.Id,
                     state => state.EntityId,
                     (entity, _) => entity),
-            _ => query,
+            _ => query.Where(_ => false),
         };
     }
 

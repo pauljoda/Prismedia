@@ -467,7 +467,9 @@ public sealed class MusicPlayerStateServiceTests {
             bool? orphaned = null,
             bool? wanted = null,
             AcquisitionStatus? acquisitionStatus = null,
-            Guid? libraryRootId = null) =>
+            Guid? libraryRootId = null,
+            int? durationMaxSeconds = null,
+            IReadOnlyCollection<Guid>? relationIds = null) =>
             throw new NotSupportedException();
 
         public Task<EntityCard?> GetAsync(Guid id, bool hideNsfw, CancellationToken cancellationToken) {

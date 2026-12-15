@@ -64,6 +64,8 @@ public interface IEntityReadService {
     /// <param name="libraryRootId">
     /// When set, keeps only entities that live in this library, including containers that hold something from it.
     /// </param>
+    /// <param name="durationMaxSeconds">Inclusive maximum known runtime in seconds.</param>
+    /// <param name="relationIds">People and tags that must all be linked to each result.</param>
     Task<EntityListResponse> ListAsync(
         string? kind,
         string? query,
@@ -90,7 +92,9 @@ public interface IEntityReadService {
         bool? orphaned = null,
         bool? wanted = null,
         AcquisitionStatus? acquisitionStatus = null,
-        Guid? libraryRootId = null);
+        Guid? libraryRootId = null,
+        int? durationMaxSeconds = null,
+        IReadOnlyCollection<Guid>? relationIds = null);
 
     /// <summary>
     /// Lists active entities using the generated query contract shared by the API and frontend.
@@ -122,7 +126,9 @@ public interface IEntityReadService {
             query.Orphaned,
             query.Wanted,
             query.AcquisitionStatus,
-            query.LibraryRootId);
+            query.LibraryRootId,
+            query.DurationMaxSeconds,
+            query.RelationIds);
 
     /// <summary>
     /// Reads one bounded, count-free shelf using the compact thumbnail projection. Dashboard and

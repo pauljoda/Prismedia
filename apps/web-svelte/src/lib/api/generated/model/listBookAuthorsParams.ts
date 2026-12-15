@@ -43,4 +43,9 @@ orphaned?: boolean;
 wanted?: boolean;
 acquisitionStatus?: string;
 libraryRootId?: string;
+/**
+ * @pattern ^-?(?:0|[1-9]\d*)$
+ */
+durationMaxSeconds?: number | string;
+relationIds?: string;
 };

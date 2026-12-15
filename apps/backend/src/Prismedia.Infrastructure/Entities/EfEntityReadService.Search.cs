@@ -55,6 +55,29 @@ public sealed partial class EfEntityReadService {
                select entity;
     }
 
+    /// <summary>
+    /// Match every requested person and tag. Count distinct targets so two credits for the same
+    /// person cannot stand in for a missing tag. A hidden target behaves like a missing target.
+    /// </summary>
+    private IQueryable<EntityRow> RequireAllRelations(
+        IQueryable<EntityRow> query, IReadOnlyCollection<Guid> relationIds, bool hideNsfw, bool enforceLibraryVisibility) {
+        var ids = relationIds.Distinct().ToArray();
+        var person = EntityKind.Person.ToCode();
+        var tag = EntityKind.Tag.ToCode();
+        var targets = _db.Entities.AsNoTracking().Where(target => ids.Contains(target.Id) &&
+            !target.IsLibraryArchived && (target.KindCode == person || target.KindCode == tag));
+        if (enforceLibraryVisibility) targets = ApplyEnabledLibraryVisibility(targets);
+        targets = ApplyNsfwVisibility(targets, hideNsfw);
+
+        var matchingIds =
+            from link in _db.EntityRelationshipLinks
+            join target in targets on link.TargetEntityId equals target.Id
+            group link.TargetEntityId by link.EntityId into links
+            where links.Distinct().Count() == ids.Length
+            select links.Key;
+        return query.Where(entity => matchingIds.Contains(entity.Id));
+    }
+
     /// <summary>Resolve release years for just the visible page, preserving structural subtitles on children.</summary>
     private async Task<IReadOnlyList<EntityThumbnail>> WithSearchYearsAsync(
         IReadOnlyList<EntityThumbnail> page, CancellationToken cancellationToken) {

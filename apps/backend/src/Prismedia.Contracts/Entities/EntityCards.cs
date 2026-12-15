@@ -97,6 +97,24 @@ public sealed record EntityListQuery {
 
     /// <summary>Keeps entities that live in this library, including containers that hold something from it.</summary>
     public Guid? LibraryRootId { get; init; }
+
+    /// <summary>Inclusive upper limit on a known, positive runtime, in seconds.</summary>
+    public int? DurationMaxSeconds { get; init; }
+
+    /// <summary>Every selected person and tag must be visible and directly linked to the result.</summary>
+    public IReadOnlyCollection<Guid>? RelationIds { get; init; }
+
+    /// <summary>Recognizes the canonical progress filters and the reading and playback aliases used by older clients.</summary>
+    public static EntityListStatus? ParseStatus(string? value) {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (value.TryDecodeAs<EntityListStatus>(out var status)) return status;
+        return value.Trim().ToLowerInvariant() switch {
+            "read" or "completed" or "finished" => EntityListStatus.Watched,
+            "unread" or "unstarted" or "new" => EntityListStatus.Unwatched,
+            "inprogress" or "in_progress" or "reading" or "watching" => EntityListStatus.InProgress,
+            _ => null
+        };
+    }
 }
 
 /// <summary>

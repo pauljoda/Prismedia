@@ -17,6 +17,70 @@ public sealed class EfEntityReadServiceTests {
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task DiscoveryRequiresEveryVisibleRelationAndAKnownRuntimeBeforePaging(bool postgres) {
+        await using var database = postgres ? await PostgresTestDatabase.CreateAsync() : null;
+        await using var db = database?.CreateContext() ?? CreateContext();
+        var service = CreateService(db);
+        var tag = new EntityRow { Id = Guid.NewGuid(), KindCode = EntityKind.Tag.ToCode(), Title = "Animation" };
+        var person = new EntityRow { Id = Guid.NewGuid(), KindCode = EntityKind.Person.ToCode(), Title = "Director" };
+        db.Entities.AddRange(tag, person);
+
+        void Link(Guid source, EntityRow target, RelationshipKind relationship) {
+            db.EntityRelationshipLinks.Add(new EntityRelationshipLinkRow {
+                EntityId = source, TargetEntityId = target.Id, TargetKindCode = target.KindCode,
+                RelationshipCode = relationship.ToCode()
+            });
+        }
+        Guid Film(string title, double? runtime, int year, bool tagged = true) {
+            var id = Guid.NewGuid();
+            db.Entities.Add(new EntityRow {
+                Id = id, KindCode = EntityKind.Movie.ToCode(), Title = title, CreatedAt = new DateTimeOffset(year, 1, 1, 0, 0, 0, TimeSpan.Zero)
+            });
+            if (runtime is not null) db.EntityTechnical.Add(new EntityTechnicalRow { EntityId = id, DurationSeconds = runtime });
+            if (tagged) Link(id, tag, RelationshipKind.Tags);
+            Link(id, person, RelationshipKind.Cast);
+            return id;
+        }
+        var shorter = Film("A short film", 12, 2010);
+        var boundary = Film("Two hours", 7200, 2025);
+        Film("Longer", 7200.1, 2026);
+        Film("Unprobed", null, 2026);
+        Film("No runtime", 0, 2026);
+        var untagged = Film("Just the person", 60, 2026, tagged: false);
+        Link(untagged, person, RelationshipKind.Related);
+        await db.SaveChangesAsync();
+
+        var filters = new EntityListQuery {
+            RelationIds = [tag.Id, person.Id, tag.Id], DurationMaxSeconds = 7200, Limit = 1,
+            HideNsfw = true, Sort = EntityListSort.Relevance
+        };
+        Task<EntityListResponse> Search(EntityListQuery query) =>
+            ((IEntityReadService)service).ListAsync(query, default);
+        var first = await Search(filters);
+        Assert.Equal(2, first.TotalCount);
+        Assert.Equal(boundary, Assert.Single(first.Items).Id);
+        var second = await Search(filters with { Cursor = first.NextCursor });
+        Assert.Equal(shorter, Assert.Single(second.Items).Id);
+        Assert.Null(second.NextCursor);
+        Assert.Equal(boundary, Assert.Single((await service.ListShelfAsync(filters, default)).Items).Id);
+        Assert.Empty((await Search(filters with { RelationIds = [person.Id, Guid.NewGuid()] })).Items);
+        Assert.Empty((await Search(filters with { Query = "Longer" })).Items);
+        tag.IsNsfw = true;
+        await db.SaveChangesAsync();
+        Assert.Equal(0, (await Search(filters)).TotalCount);
+        var byPerson = await Search(filters with { RelationIds = [person.Id], Query = "Two hours" });
+        Assert.DoesNotContain(tag.Title, Assert.Single(byPerson.Items).Genres ?? []);
+        var unrestricted = await Search(filters with { HideNsfw = false });
+        Assert.Equal(2, unrestricted.TotalCount);
+        Assert.Contains(tag.Title, Assert.Single(unrestricted.Items).Genres ?? []);
+        tag.IsLibraryArchived = true;
+        await db.SaveChangesAsync();
+        Assert.Equal(0, (await Search(filters with { HideNsfw = false })).TotalCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task RelevanceRanksVisibleTitlesAndCurrentAliasesBeforePaging(bool postgres) {
         await using var database = postgres ? await PostgresTestDatabase.CreateAsync() : null;
         await using var db = database?.CreateContext() ?? CreateContext();
