@@ -9,7 +9,7 @@
   import type { AttentionQueue, AttentionStorageIssue, AttentionWork } from "$lib/api/generated/model";
   import { PHOTO_REVIEW_LIST } from "$lib/api/generated/codes";
   import {
-    fetchAttentionWork, fetchMatchPreviews, fetchStorageIssues, fetchUnorganizedCount, unorganizedHref,
+    fetchAttentionWork, fetchMatchPreviews, fetchStorageIssues, fetchUnorganizedCount, retryStorageScan, unorganizedHref,
   } from "$lib/api/attention";
   import { fetchPhotoReviewCounts, type PhotoReviewCounts } from "$lib/api/photo-review";
   import { photoTrashOf } from "$lib/photos/photo-trash.svelte";
@@ -28,6 +28,8 @@
   let refresh = $state(0);
   let checked = $state<Date | null>(null);
   let issues = $state.raw<AttentionStorageIssue[]>([]);
+  let retries = $state<Record<string, { pending?: boolean; failed?: boolean; message: string }>>({});
+  const retrying = $derived(Object.values(retries).some(retry => retry.pending));
   let work = $state.raw<AttentionWork | null>(null);
   let previews = $state.raw<EntityThumbnailCard[]>([]);
   let unorganized = $state(0);
@@ -50,6 +52,23 @@
     return queue.previewIds.length ? `/downloads?acquisitionId=${queue.previewIds[0]}` : "/downloads";
   }
 
+  async function retryScan(rootId: string) {
+    if (!session.isAdmin || !issues.some(issue => issue.libraryRootId === rootId && issue.partial && !issue.empty)) return;
+    if (retries[rootId] && !retries[rootId].failed) return;
+    const current = retries;
+    current[rootId] = { pending: true, message: "Requesting a routine scan…" };
+    try {
+      const queued = await retryStorageScan(rootId, nsfw.mode === "off");
+      current[rootId] = {
+        message: queued > 0
+          ? "Scan queued. Refresh checks after the scan finishes."
+          : "No new scan queued. Check Jobs for an active scan, then refresh checks.",
+      };
+    } catch {
+      current[rootId] = { failed: true, message: "Couldn’t confirm the scan. Check Jobs before retrying." };
+    }
+  }
+
   $effect(() => {
     if (!session.isAdmin) return;
     void refresh;
@@ -60,6 +79,7 @@
     const { signal } = controller;
     checked = null;
     issues = [];
+    retries = {};
     work = null;
     previews = [];
     unorganized = 0;
@@ -95,17 +115,29 @@
 
 <svelte:head><title>Needs attention · Prismedia</title></svelte:head>
 
-{#snippet task(Icon: Component, title: string, description: string, action: string, href: string, primary = false)}
+{#snippet task(Icon: Component, title: string, description: string, action: string, href: string, primary = false, retryRootId?: string)}
+  {@const retry = retryRootId ? retries[retryRootId] : undefined}
   <div class="flex min-w-0 items-start gap-3 p-4 sm:items-center sm:gap-4 sm:p-5">
     <Icon class="mt-0.5 size-5 shrink-0 text-text-secondary sm:mt-0" aria-hidden="true" />
     <div class="flex min-w-0 flex-1 flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div class="min-w-0">
         <h3 class="break-words font-heading text-base font-medium text-text-primary">{title}</h3>
         <p class="mt-1 text-sm leading-relaxed text-text-muted">{description}</p>
+        {#if retry}
+          <p class="mt-2 text-sm text-text-secondary" role={retry.failed ? "alert" : "status"}>{retry.message}</p>
+        {/if}
       </div>
-      <a {href} class={cn(buttonVariants({ variant: primary ? "primary" : "outline", size: "sm" }), "shrink-0")}>
-        {action}<ArrowRight aria-hidden="true" />
-      </a>
+      <div class="flex flex-wrap gap-2 sm:shrink-0">
+        {#if retryRootId}
+          <Button variant="primary" size="sm" disabled={!!retry && !retry.failed} onclick={() => void retryScan(retryRootId)}>
+            <RefreshCw class={cn(retry?.pending && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
+            Retry scan
+          </Button>
+        {/if}
+        <a {href} class={cn(buttonVariants({ variant: primary ? "primary" : "outline", size: "sm" }), "shrink-0")}>
+          {action}<ArrowRight aria-hidden="true" />
+        </a>
+      </div>
     </div>
   </div>
 {/snippet}
@@ -119,7 +151,7 @@
         <span class="hidden font-mono text-xs text-text-muted sm:inline" role="status">
           {checked ? `Checked ${clock.format(checked)}` : "Checking…"}
         </span>
-        <Button variant="outline" size="sm" disabled={!checked} onclick={() => { refresh++; }} aria-label="Refresh checks">
+        <Button variant="outline" size="sm" disabled={!checked || retrying} onclick={() => { refresh++; }} aria-label="Refresh checks">
           <RefreshCw class={cn(!checked && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
           <span class="hidden sm:inline">Refresh</span>
         </Button>
@@ -127,7 +159,7 @@
     </ManagePageHeader>
     {#if failures.length}
       <StatePlaceholder icon={TriangleAlert} title="Some checks didn’t finish" description={failures.join(" · ")}>
-        <Button variant="outline" size="sm" onclick={() => { refresh++; }}>Try again</Button>
+        <Button variant="outline" size="sm" disabled={retrying} onclick={() => { refresh++; }}>Try again</Button>
       </StatePlaceholder>
     {/if}
     {#if issues.length}
@@ -136,9 +168,16 @@
         <Panel class="divide-y divide-border">
           {#each issues as issue (issue.libraryRootId)}
             {@const indexed = count(Number(issue.affectedFiles), "file")}
-            {@render task(HardDrive, issue.label + (issue.empty ? " appears empty" : " is unavailable"),
-              `${indexed} indexed. Check the folder and its connection before scanning again.`,
-              "Inspect library", `/settings/libraries#library-${issue.libraryRootId}`)}
+            {@const href = `/settings/libraries#library-${issue.libraryRootId}`}
+            {#if issue.partial && !issue.empty}
+              {@render task(HardDrive, `${issue.label} · Scan paused`,
+                `The last scan couldn’t find ${indexed}. Prismedia kept the catalog intact. Reconnect the storage, then retry a routine scan.`,
+                "Inspect library", href, false, issue.libraryRootId)}
+            {:else}
+              {@render task(HardDrive, issue.label + (issue.empty ? " appears empty" : " is unavailable"),
+                `${indexed} indexed. Check the folder and its connection before scanning again.`,
+                "Inspect library", href)}
+            {/if}
           {/each}
         </Panel>
       </section>

@@ -23,7 +23,7 @@
     /** Whether this account may see and set the NSFW flag. */
     showNsfw?: boolean;
     onToggle: (root: LibraryRoot, flag: LibraryFlag) => void;
-    onScan: (root: LibraryRoot) => void;
+    onScan?: (root: LibraryRoot) => void;
     onAccess: (root: LibraryRoot) => void;
     onRemove: (root: LibraryRoot) => void;
   }
@@ -169,10 +169,12 @@
       {root.lastScannedAt ? `scan ${formatRelativeTime(root.lastScannedAt, true)}` : "not scanned"}
     </span>
     <div class="flex items-center gap-1">
-      <Button variant="ghost" size="sm" disabled={scanning || !root.enabled} onclick={() => onScan(root)}>
-        {#if scanning}<Loader2 class="animate-spin" aria-hidden="true" />{:else}<RefreshCw aria-hidden="true" />{/if}
-        Scan
-      </Button>
+      {#if onScan}
+        <Button variant="ghost" size="sm" disabled={scanning || !root.enabled} onclick={() => onScan?.(root)}>
+          {#if scanning}<Loader2 class="animate-spin" aria-hidden="true" />{:else}<RefreshCw aria-hidden="true" />{/if}
+          {readOnly ? "Scan" : "Full rescan"}
+        </Button>
+      {/if}
       {#if canManageAccess}
         <Button variant="ghost" size="icon-sm" aria-label="Access to {root.label}" title="Access" onclick={() => onAccess(root)}>
           <UsersRound aria-hidden="true" />

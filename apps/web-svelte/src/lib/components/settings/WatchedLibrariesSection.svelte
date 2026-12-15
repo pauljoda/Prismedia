@@ -15,7 +15,7 @@
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { useSession } from "$lib/stores/session.svelte";
   import { rescanFileRoot } from "$lib/api/files";
-  import { libraryRescanConfirmation } from "$lib/files/file-actions";
+  import LibraryRescanDialog from "$lib/components/files/LibraryRescanDialog.svelte";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import LibraryAccessDialog from "./LibraryAccessDialog.svelte";
@@ -36,7 +36,7 @@
   const session = useSession();
   let accessDialogRoot = $state<LibraryRoot | null>(null);
   let removeDialogRoot = $state<LibraryRoot | null>(null);
-  let scanConfirmation = $state<ReturnType<typeof libraryRescanConfirmation> | null>(null);
+  let scanRoot = $state.raw<LibraryRoot | null>(null);
   let scanningRootId = $state<string | null>(null);
 
   const nsfw = useNsfw();
@@ -60,6 +60,12 @@
     return roots;
   });
 
+
+  $effect(() => {
+    if (scanRoot && (!session.isAdmin || !rootsVisible.some(root => root.id === scanRoot?.id))) {
+      scanRoot = null;
+    }
+  });
 
   async function openBrowser(targetPath?: string) {
     try {
@@ -123,7 +129,7 @@
 
   function requestScan(root: LibraryRoot) {
     if (root.isReadOnly) void handleScanRoot(root);
-    else scanConfirmation = libraryRescanConfirmation(root.label, () => handleScanRoot(root));
+    else scanRoot = root;
   }
 
   async function handleScanRoot(root: LibraryRoot) {
@@ -334,7 +340,7 @@
           canManageAccess={session.isAdmin}
           showNsfw={session.allowNsfw}
           onToggle={(target, flag) => void handleToggle(target, flag)}
-          onScan={requestScan}
+          onScan={session.isAdmin ? requestScan : undefined}
           onAccess={(target) => (accessDialogRoot = target)}
           onRemove={(target) => (removeDialogRoot = target)}
         />
@@ -357,8 +363,10 @@
   />
 {/if}
 
-{#if scanConfirmation}
-  <ConfirmDialog open {...scanConfirmation} onClose={() => (scanConfirmation = null)} />
+{#if scanRoot}
+  {@const root = scanRoot}
+  <LibraryRescanDialog rootId={root.id} label={root.label}
+    onConfirm={() => handleScanRoot(root)} onClose={() => (scanRoot = null)} />
 {/if}
 
 <ConfirmDialog

@@ -7,6 +7,7 @@
   import FileDetailPane from "$lib/components/files/FileDetailPane.svelte";
   import FileDownloadStatus from "$lib/components/files/FileDownloadStatus.svelte";
   import FileTreePane from "$lib/components/files/FileTreePane.svelte";
+  import LibraryRescanDialog from "$lib/components/files/LibraryRescanDialog.svelte";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import NameInputDialog from "$lib/components/entities/NameInputDialog.svelte";
   import {
@@ -32,7 +33,7 @@
   import { ApiError } from "$lib/api/orval-fetch";
   import { refreshEntity } from "$lib/api/entities";
   import { collectDroppedFiles } from "$lib/files/dropped-files";
-  import { fileContextActions, libraryRescanConfirmation, type FileActionId } from "$lib/files/file-actions";
+  import { fileContextActions, type FileActionId } from "$lib/files/file-actions";
   import {
     createFileTreeRegistry,
     fileTreeRootPath,
@@ -81,6 +82,7 @@
   let lastNsfwMode = $state<string | null>(null);
   let pendingNameDialog = $state<PendingNameDialog | null>(null);
   let pendingConfirmation = $state<PendingConfirmation | null>(null);
+  let scanRoot = $state.raw<FileTreeNodeMeta | null>(null);
   let downloadActivity = $state<DownloadActivity | null>(null);
   const nsfw = useNsfw();
 
@@ -381,7 +383,7 @@
       if (action === "delete") await deleteFile(meta);
       if (action === "rescan") {
         if (meta.path || meta.isReadOnly) await rescan(meta);
-        else pendingConfirmation = libraryRescanConfirmation(meta.name, () => rescan(meta));
+        else scanRoot = meta;
       }
       if (action === "exclude") await excludePath(meta);
       if (action === "remove-exclusion") await removeExclusion(meta);
@@ -520,6 +522,7 @@
   $effect(() => {
     if (lastNsfwMode === null || nsfw.mode === lastNsfwMode) return;
     lastNsfwMode = nsfw.mode;
+    scanRoot = null;
     selectedTreePath = null;
     detail = null;
     registry = new Map();
@@ -618,6 +621,12 @@
   }}
   onClose={() => (pendingNameDialog = null)}
 />
+
+{#if scanRoot}
+  {@const root = scanRoot}
+  <LibraryRescanDialog rootId={root.rootId} label={root.name}
+    onConfirm={() => rescan(root)} onClose={() => (scanRoot = null)} />
+{/if}
 
 <ConfirmDialog
   open={pendingConfirmation !== null}

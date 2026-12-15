@@ -6,11 +6,11 @@ import { parseSearchParams } from "$lib/search/search-url";
 import Attention from "./+page.svelte";
 
 const api = vi.hoisted(() => ({
-  admin: true, work: vi.fn(), storage: vi.fn(), entities: vi.fn(), thumbnails: vi.fn(), photos: vi.fn(),
+  admin: true, work: vi.fn(), storage: vi.fn(), retry: vi.fn(), entities: vi.fn(), thumbnails: vi.fn(), photos: vi.fn(),
 }));
 vi.mock("$lib/api/generated/prismedia", async original => ({
   ...await original<typeof import("$lib/api/generated/prismedia")>(),
-  getAttentionWork: api.work, getAttentionStorage: api.storage,
+  getAttentionWork: api.work, getAttentionStorage: api.storage, retryAttentionStorage: api.retry,
 }));
 vi.mock("$lib/api/entities", () => ({ fetchEntities: api.entities, fetchEntityThumbnails: api.thumbnails }));
 vi.mock("$lib/api/photo-review", () => ({ fetchPhotoReviewCounts: api.photos }));
@@ -21,6 +21,7 @@ vi.mock("$lib/photos/photo-trash.svelte", () => ({ photoTrashOf: () => ({ ids: [
 const queue = (...previewIds: string[]) => ({ count: previewIds.length, previewIds });
 const empty = { matches: queue(), identifyErrors: queue(), failedDownloads: queue(), manualImports: queue() };
 const ok = (data: unknown) => ({ status: 200, data });
+const partial = { libraryRootId: "film", label: "Cinema", empty: false, partial: true, affectedFiles: "12" };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -36,7 +37,65 @@ it("does not initiate any checks for members", () => {
   api.admin = false;
   render(Attention);
   expect(screen.getByText("Administrator access required")).toBeVisible();
-  for (const request of [api.work, api.storage, api.entities, api.photos]) expect(request).not.toHaveBeenCalled();
+  for (const request of [api.work, api.storage, api.retry, api.entities, api.photos]) expect(request).not.toHaveBeenCalled();
+});
+
+it("offers a routine retry only for a partial library, keeping Inspect available for every root", async () => {
+  api.storage.mockResolvedValue(ok([
+    { libraryRootId: "offline", label: "Archive", empty: false, affectedFiles: 50 },
+    { libraryRootId: "empty", label: "Photos", empty: true, affectedFiles: 10 },
+    partial,
+  ]));
+  render(Attention);
+  expect(await screen.findByText("Cinema · Scan paused")).toBeVisible();
+  expect(screen.getAllByText(/couldn’t find 12 files/)).toHaveLength(1);
+  expect(screen.getByText(/kept the catalog intact/)).toHaveTextContent("Reconnect the storage");
+  expect(screen.getByText("Archive is unavailable")).toBeVisible();
+  expect(screen.getByText("Photos appears empty")).toBeVisible();
+  expect(screen.getAllByRole("link", { name: "Inspect library" }).map(link => link.getAttribute("href"))).toEqual([
+    "/settings/libraries#library-offline", "/settings/libraries#library-empty", "/settings/libraries#library-film",
+  ]);
+  expect(screen.getAllByRole("button", { name: "Retry scan" })).toHaveLength(1);
+  expect(api.retry).not.toHaveBeenCalled();
+});
+
+it("prevents duplicate retries and keeps held files visible until a fresh storage check", async () => {
+  let finish!: (data: unknown) => void;
+  api.retry.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  api.storage.mockResolvedValueOnce(ok([partial]));
+  render(Attention);
+  const retry = await screen.findByRole("button", { name: "Retry scan" });
+  const refresh = screen.getByRole("button", { name: "Refresh checks" });
+  await fireEvent.click(retry);
+  expect(api.retry).toHaveBeenCalledExactlyOnceWith("film", { hideNsfw: true });
+  expect(retry).toBeDisabled();
+  expect(refresh).toBeDisabled();
+  finish(ok({ scansQueued: "2" }));
+  expect(await screen.findByText(/Scan queued. Refresh checks/)).toBeVisible();
+  expect(retry).toBeDisabled();
+  expect(screen.getByText("Cinema · Scan paused")).toBeVisible();
+  expect(api.storage).toHaveBeenCalledOnce();
+  await fireEvent.click(refresh);
+  expect(await screen.findByText("Nothing needs attention")).toBeVisible();
+  expect(api.retry).toHaveBeenCalledOnce();
+});
+
+it("keeps retries scoped to each root and explains both request failure and deduplication", async () => {
+  api.storage.mockResolvedValue(ok([partial, { ...partial, libraryRootId: "books", label: "Reading", affectedFiles: 1 }]));
+  api.retry.mockResolvedValueOnce({ status: 403, data: { message: "internal detail" } })
+    .mockResolvedValueOnce(ok({ scansQueued: 0 }));
+  render(Attention);
+  const [first, second] = await screen.findAllByRole("button", { name: "Retry scan" });
+  expect(screen.getByText(/couldn’t find 1 file\./)).toBeVisible();
+  await fireEvent.click(second);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t confirm the scan");
+  expect(second).toBeEnabled();
+  await fireEvent.click(second);
+  expect(await screen.findByText(/No new scan queued/)).toBeVisible();
+  expect(api.retry).toHaveBeenLastCalledWith("books", { hideNsfw: true });
+  expect(first).toBeEnabled();
+  expect(second).toBeDisabled();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("uses the exact scope of the unorganized link and excludes photos already in trash", async () => {

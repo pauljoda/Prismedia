@@ -7,6 +7,8 @@
     title: string;
     message: string;
     confirmLabel?: string;
+    /** Keep Cancel available while the caller checks the impact of a confirmation. */
+    confirmDisabled?: boolean;
     danger?: boolean;
     /** Confirm handler. May be async; the dialog shows a spinner and surfaces thrown errors. */
     onConfirm: () => void | Promise<void>;
@@ -18,6 +20,7 @@
     title,
     message,
     confirmLabel = "Confirm",
+    confirmDisabled = false,
     danger = false,
     onConfirm,
     onClose,
@@ -35,7 +38,7 @@
   });
 
   async function confirm() {
-    if (busy) return;
+    if (busy || confirmDisabled) return;
     busy = true;
     error = null;
     try {
@@ -73,7 +76,7 @@
             event.preventDefault();
             void confirm();
           }}
-          disabled={busy}
+          disabled={busy || confirmDisabled}
         >
           {#if busy}<Loader2 class="animate-spin" aria-hidden="true" />{/if}
           {confirmLabel}

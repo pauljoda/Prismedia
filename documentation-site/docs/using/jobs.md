@@ -12,13 +12,25 @@ Administrators can open **Needs attention** from **Operate**, or from **More** o
 
 | Section | What to look for | Next step |
 | --- | --- | --- |
-| Storage | An enabled library folder is unreachable or unexpectedly empty. The count reflects files recorded during scans. | **Inspect library** highlights the folder in Settings. Check its connection and permissions before scanning again. |
+| Storage | A library is unreachable, looks empty or has missing files from a paused scan. | **Inspect library** highlights it in Settings. Check the drive and any nested mounts before retrying. |
 | Pending reviews | An identification has a suggested match or an error, a download failed, or an import needs a decision. | Choose **Review next** for the oldest pending match, select a specific preview, or open the affected download. |
 | Organization | Items on disk still need organizing, photos lack tags, or groups may contain duplicate photos. | Open the filtered results in Search to [edit selected items](./browsing.md#edit-several-library-items) or compare the photos in Photos Review. |
 
-The same item can appear in multiple groups. An unavailable folder gets a single warning regardless of the file count. The storage check looks at the top of each library folder. It cannot detect missing files inside a nonempty folder or establish that anything was deleted.
+The same item can appear in multiple groups. Storage warnings are grouped by library. Refresh checks the top of each library folder and reads the last scan’s findings. Only a scan can detect a missing subfolder.
 
 Return to the overview after resolving an item to see the remaining work. If one check fails, the other checks remain available. Choose **Try again** to refresh them.
+
+### Recover a missing folder
+
+If an indexed subfolder loses all the media a scanner previously saw there, an ordinary scan can pause before removing catalog entries. A marker file left in the folder does not count as media. The affected scan waits to reconcile changes, including additions, while the files are missing. Other libraries can continue scanning.
+
+1. Reconnect the drive or network share. Check **Files** for the missing folder and its contents.
+2. For **Scan paused**, choose **Retry scan**. This requests a routine scan with the same protection. If a scan is pending, check **Jobs** for its result. For an unavailable or empty library, restore access and allow the next scheduled scan to run.
+3. Choose **Refresh** when the scan finishes. The count covers distinct missing paths still protected. If only some files returned, the rest stay protected.
+
+If you removed the files intentionally outside Prismedia, first verify every mount in the library. **Full rescan** in Settings or **Rescan** on the library root in Files can remove all still-missing entries, including those outside the affected folder. The warning count reflects the last scan and can change before the rescan runs.
+
+The check cannot identify every storage failure. Individual files disappearing among other media in the same folder can still look like ordinary removals. Keep backups of both the media and the database.
 
 ## Job Control
 

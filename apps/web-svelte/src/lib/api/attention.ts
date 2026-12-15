@@ -1,5 +1,5 @@
-import { getAttentionStorage, getAttentionWork } from "$lib/api/generated/prismedia";
-import type { AttentionStorageIssue, AttentionWork } from "$lib/api/generated/model";
+import { getAttentionStorage, getAttentionWork, retryAttentionStorage } from "$lib/api/generated/prismedia";
+import type { AttentionStorageIssue, AttentionWork, FileOperationResponse } from "$lib/api/generated/model";
 import { ENTITY_LIST_SORT } from "$lib/api/generated/codes";
 import { unwrapGenerated } from "$lib/api/generated-response";
 import { fetchEntities, fetchEntityThumbnails } from "$lib/api/entities";
@@ -18,11 +18,19 @@ export async function fetchUnorganizedCount(hideNsfw: boolean, signal: AbortSign
   return Number(result.totalCount);
 }
 
-/** Empty and unreachable roots need different explanations, even at the same file count. */
+/** Each affected root has one warning. The server counts distinct paths across scan types. */
 export async function fetchStorageIssues(hideNsfw: boolean, signal: AbortSignal) {
   return unwrapGenerated<AttentionStorageIssue[]>(
     await getAttentionStorage({ hideNsfw }, { signal }), "Couldn’t check library folders.",
   );
+}
+
+/** Queue ordinary scans for this root only. Zero means no additional scan was queued. */
+export async function retryStorageScan(rootId: string, hideNsfw: boolean): Promise<number> {
+  const result = unwrapGenerated<FileOperationResponse>(
+    await retryAttentionStorage(rootId, { hideNsfw }), "Couldn’t queue the scan.",
+  );
+  return Number(result.scansQueued);
 }
 
 /** Reads local review state only. This does not call the interactive queue or download clients. */

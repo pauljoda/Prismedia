@@ -1,6 +1,7 @@
 import { cleanup, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "$app/state";
+import { fetchStorageIssues } from "$lib/api/attention";
 import { fetchFileChildren, fetchFileDetail, fetchFileRoots, rescanFileRoot, uploadFiles, type FileUploadItem } from "$lib/api/files";
 import { FILE_ENTRY_KIND, PROBLEM_CODE } from "$lib/api/generated/codes";
 import { ApiError } from "$lib/api/orval-fetch";
@@ -16,6 +17,8 @@ vi.mock("$lib/api/files", async (importOriginal) => ({
 }));
 
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
+vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({ isAdmin: true }) }));
+vi.mock("$lib/api/attention", () => ({ fetchStorageIssues: vi.fn() }));
 
 // The tree renders through a custom element jsdom cannot lay out; tests select through its props.
 const tree = vi.hoisted(() => ({ props: null as null | { paths: string[]; onSelect: (treePath: string) => void } }));
@@ -88,6 +91,7 @@ async function expectPageError(message: string | RegExp): Promise<void> {
 
 describe("files page", () => {
   beforeEach(() => {
+    vi.mocked(fetchStorageIssues).mockResolvedValue([]);
     vi.mocked(fetchFileRoots).mockResolvedValue({
       roots: [{ id: ROOT_ID, label: "Photos", path: "/media/photos" }],
     } as Awaited<ReturnType<typeof fetchFileRoots>>);
@@ -122,12 +126,75 @@ describe("files page", () => {
     await openRoot();
     const rescan = screen.getByRole("button", { name: "Rescan" });
     await fireEvent.click(rescan);
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/drive or network share/);
+    expect(await screen.findByRole("alertdialog", { name: "Full rescan of Photos?" })).toHaveTextContent(/drive or network share/);
     await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(rescanFileRoot).not.toHaveBeenCalled();
     await fireEvent.click(rescan);
     await fireEvent.click(await screen.findByRole("button", { name: "Rescan library" }));
+    expect(rescanFileRoot).toHaveBeenCalledExactlyOnceWith({ rootId: ROOT_ID, path: null });
+  });
+
+  it("checks only on full rescan and warns about the files held in this library", async () => {
+    vi.mocked(fetchStorageIssues).mockResolvedValue([
+      { libraryRootId: "other", label: "Photos", empty: false, partial: true, affectedFiles: 45 },
+      { libraryRootId: ROOT_ID, label: "Photos", empty: false, partial: true, affectedFiles: "7" },
+    ]);
+    await openRoot();
+    expect(fetchStorageIssues).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(fetchStorageIssues).toHaveBeenCalledExactlyOnceWith(true, expect.any(AbortSignal));
+    expect(dialog).toHaveTextContent("The last scan kept 7 missing files in the catalog.");
+    expect(dialog).toHaveTextContent("A full rescan removes entries for files that are still missing.");
+    expect(dialog).not.toHaveTextContent("45");
+    expect(rescanFileRoot).not.toHaveBeenCalled();
+  });
+
+  it("keeps Cancel available during a check and discards a cancelled count", async () => {
+    vi.mocked(fetchStorageIssues).mockReturnValueOnce(new Promise(() => {}));
+    await openRoot();
+    await fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
+    expect(await screen.findByRole("button", { name: "Rescan library" })).toBeDisabled();
+    await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(vi.mocked(fetchStorageIssues).mock.calls[0][1].aborted).toBe(true);
+    expect(rescanFileRoot).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { empty: true, description: "appears empty", affectedFiles: 50, expected: "50 files" },
+    { empty: false, description: "is unavailable", affectedFiles: 1, expected: "1 file" },
+  ])("shows indexed counts when a folder $description", async ({ empty, description, affectedFiles, expected }) => {
+    vi.mocked(fetchStorageIssues).mockResolvedValue([
+      { libraryRootId: ROOT_ID, label: "Photos", empty, partial: false, affectedFiles },
+    ]);
+    await openRoot();
+    await fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(`The folder ${description}. Prismedia has ${expected} indexed here.`);
+    expect(dialog).toHaveTextContent("remove every item in the library");
+    expect(dialog).not.toHaveTextContent("The last scan kept");
+    expect(rescanFileRoot).not.toHaveBeenCalled();
+  });
+
+  it("retains the destructive warning if storage checks fail", async () => {
+    vi.mocked(fetchStorageIssues).mockRejectedValueOnce(new Error("offline"));
+    await openRoot();
+    await fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("Couldn’t check for missing files.");
+    expect(dialog).toHaveTextContent("remove every item in the library");
+    expect(rescanFileRoot).not.toHaveBeenCalled();
+  });
+
+  it("retains the provider scan path for a read-only library", async () => {
+    vi.mocked(fetchFileRoots).mockResolvedValue({
+      roots: [{ id: ROOT_ID, label: "Photos", path: "/media/photos", isReadOnly: true }],
+    } as Awaited<ReturnType<typeof fetchFileRoots>>);
+    await openRoot();
+    await fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
+    expect(fetchStorageIssues).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(rescanFileRoot).toHaveBeenCalledExactlyOnceWith({ rootId: ROOT_ID, path: null });
   });
 

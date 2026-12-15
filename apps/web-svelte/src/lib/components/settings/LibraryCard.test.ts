@@ -39,3 +39,12 @@ it("indicates and scrolls only the linked library into view when it arrives", as
   expect(scroll).toHaveBeenCalledOnce();
   for (const action of Object.values(actions)) expect(action).not.toHaveBeenCalled();
 });
+
+it("only offers a full rescan when the host grants scan access", async () => {
+  const view = render(LibraryCard, {
+    root: library("a", "Cinema"), onToggle: vi.fn(), onAccess: vi.fn(), onRemove: vi.fn(),
+  });
+  expect(screen.queryByRole("button", { name: "Full rescan" })).toBeNull();
+  await view.rerender({ onScan: vi.fn() });
+  expect(screen.getByRole("button", { name: "Full rescan" })).toBeEnabled();
+});

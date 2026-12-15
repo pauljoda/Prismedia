@@ -58,6 +58,8 @@ For a forgotten administrator password, follow [Password recovery](../deployment
 
 ## Library scan finds nothing
 
+If a previously populated folder disappeared, check [Needs attention](../using/jobs.md#recover-a-missing-folder) before requesting a full rescan. Reconnect missing drives or shares first. Confirming a full rescan can remove entries for files that are still missing.
+
 1. Open **Files** and check that the watched root contains the files you expect. If the folder is empty there too, check the Docker mount before scanning again.
 2. In **Settings → Watched Libraries**, check the root path. If `/srv/movies` is mounted at `/media/movies`, enter `/media/movies` in Prismedia.
 3. Check that the root is **Enabled**, that the matching scan type is on, and that **Recursive** is on when files are in subfolders.
