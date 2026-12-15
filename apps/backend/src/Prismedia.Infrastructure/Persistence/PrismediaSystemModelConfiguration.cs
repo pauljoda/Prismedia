@@ -77,6 +77,17 @@ internal static partial class PrismediaModelConfiguration {
             entity.HasOne<LibraryRootRow>().WithMany().HasForeignKey(row => row.LibraryRootId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<UserSearchPinRow>(entity => {
+            entity.ToTable("user_search_pins");
+            entity.HasKey(row => new { row.UserId, row.Id });
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.Name).HasColumnName("name").HasMaxLength(60).IsRequired();
+            entity.Property(row => row.CriteriaJson).HasColumnName("criteria_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<UiPreferenceRow>(entity => {
             entity.ToTable("ui_prefs");
             entity.HasKey(row => row.Key);

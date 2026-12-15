@@ -73,6 +73,7 @@ import type {
   CreateManagedControlRequest,
   CreatePhotoBackupFolderParams,
   CreatePhotoTripAlbumParams,
+  CreateSearchPinRequest,
   CustomFormatSaveRequest,
   CustomFormatView,
   DatabaseBackupDto,
@@ -326,6 +327,7 @@ import type {
   RemotePathMappingView,
   RemoveFileExclusionParams,
   RenameFileParams,
+  RenameSearchPinRequest,
   ReplaceBookChapterMappingsRequest,
   RequestActivityPage,
   RequestBookRenditionsCommitRequest,
@@ -350,6 +352,7 @@ import type {
   SaveIdentifyQueueProposalRequest,
   SearchIdentifyQueueItemParams,
   SearchOpdsBooksParams,
+  SearchPin,
   SearchPlacesParams,
   SearchRequestsByPluginParams,
   SearchVideoSubtitlesRequest,
@@ -3949,6 +3952,179 @@ export const bulkDeleteEntities = async (entityBulkDeleteRequest: EntityBulkDele
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       entityBulkDeleteRequest,)
+  }
+);}
+
+
+
+export type listSearchPinsResponse200 = {
+  data: SearchPin[]
+  status: 200
+}
+
+export type listSearchPinsResponseSuccess = (listSearchPinsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listSearchPinsResponse = (listSearchPinsResponseSuccess)
+
+export const getListSearchPinsUrl = () => {
+
+
+
+
+  return `/api/search-pins`
+}
+
+/**
+ * @summary List my pinned searches in creation order.
+ */
+export const listSearchPins = async ( options?: RequestInit): Promise<listSearchPinsResponse> => {
+
+  return orvalFetch<listSearchPinsResponse>(getListSearchPinsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createSearchPinResponse201 = {
+  data: SearchPin
+  status: 201
+}
+
+export type createSearchPinResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type createSearchPinResponseSuccess = (createSearchPinResponse201) & {
+  headers: Headers;
+};
+export type createSearchPinResponseError = (createSearchPinResponse400) & {
+  headers: Headers;
+};
+
+export type createSearchPinResponse = (createSearchPinResponseSuccess | createSearchPinResponseError)
+
+export const getCreateSearchPinUrl = () => {
+
+
+
+
+  return `/api/search-pins`
+}
+
+/**
+ * @summary Pin a live search to my Home page.
+ */
+export const createSearchPin = async (createSearchPinRequest: CreateSearchPinRequest, options?: RequestInit): Promise<createSearchPinResponse> => {
+
+  return orvalFetch<createSearchPinResponse>(getCreateSearchPinUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      createSearchPinRequest,)
+  }
+);}
+
+
+
+export type renameSearchPinResponse200 = {
+  data: SearchPin
+  status: 200
+}
+
+export type renameSearchPinResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type renameSearchPinResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type renameSearchPinResponseSuccess = (renameSearchPinResponse200) & {
+  headers: Headers;
+};
+export type renameSearchPinResponseError = (renameSearchPinResponse400 | renameSearchPinResponse404) & {
+  headers: Headers;
+};
+
+export type renameSearchPinResponse = (renameSearchPinResponseSuccess | renameSearchPinResponseError)
+
+export const getRenameSearchPinUrl = (id: string,) => {
+
+
+
+
+  return `/api/search-pins/${id}`
+}
+
+/**
+ * @summary Rename one of my pinned searches.
+ */
+export const renameSearchPin = async (id: string,
+    renameSearchPinRequest: RenameSearchPinRequest, options?: RequestInit): Promise<renameSearchPinResponse> => {
+
+  return orvalFetch<renameSearchPinResponse>(getRenameSearchPinUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      renameSearchPinRequest,)
+  }
+);}
+
+
+
+export type deleteSearchPinResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteSearchPinResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type deleteSearchPinResponseSuccess = (deleteSearchPinResponse204) & {
+  headers: Headers;
+};
+export type deleteSearchPinResponseError = (deleteSearchPinResponse404) & {
+  headers: Headers;
+};
+
+export type deleteSearchPinResponse = (deleteSearchPinResponseSuccess | deleteSearchPinResponseError)
+
+export const getDeleteSearchPinUrl = (id: string,) => {
+
+
+
+
+  return `/api/search-pins/${id}`
+}
+
+/**
+ * @summary Remove a pinned search from my Home page.
+ */
+export const deleteSearchPin = async (id: string, options?: RequestInit): Promise<deleteSearchPinResponse> => {
+
+  return orvalFetch<deleteSearchPinResponse>(getDeleteSearchPinUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

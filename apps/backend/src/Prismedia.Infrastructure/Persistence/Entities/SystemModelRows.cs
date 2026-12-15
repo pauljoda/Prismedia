@@ -12,6 +12,15 @@ public sealed class MediaFileIgnoreRow {
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+/// <summary>A user's private Home shelf. Only the validated criteria are stored, never matching media.</summary>
+public sealed class UserSearchPinRow {
+    public Guid UserId { get; set; }
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string CriteriaJson { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 public sealed class UiPreferenceRow {
     public string Key { get; set; } = string.Empty;
     public string ValueJson { get; set; } = "{}";

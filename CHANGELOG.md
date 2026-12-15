@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Saved searches follow your account across devices. Each search stays private and uses your current library access, ratings and progress.
+
 - Open Search from a person or tag to browse everything linked to them and narrow it with other filters.
 
 - Search opens with Movie night, Unread books and Favorites. Browse without typing, change the filters, and reopen the same search from its link. Mix media types, progress, library, duration, people, tags, favorites, on-disk availability and organization status.

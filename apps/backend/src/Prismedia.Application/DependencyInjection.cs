@@ -38,6 +38,7 @@ public static class DependencyInjection {
     public static IServiceCollection AddPrismediaApplication(this IServiceCollection services) {
         services.AddScoped<JobService>();
         services.AddScoped<EntityCapabilityService>();
+        services.AddScoped<SearchPinService>();
         services.AddScoped<PhotoTagEditor>();
         services.AddScoped<PhotoDetailEditor>();
         services.AddScoped<PlaceNameService>();

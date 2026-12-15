@@ -392,6 +392,7 @@ public static class DependencyInjection {
         services.AddScoped<IPhotoRatingStore, EfPhotoRatingStore>();
         services.AddScoped<IPhotoSpotReader>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IPhotoTripStore, EfPhotoTripStore>();
+        services.AddScoped<ISearchPinStore, EfSearchPinStore>();
         services.AddScoped<ITownNameStore, EfTownNameStore>();
         services.AddSingleton<IPlaceDirectory, PlaceDirectory>();
         services.AddSingleton<IMapTileStore, MapTileStore>();

@@ -133,6 +133,8 @@ public sealed class PrismediaDbContext : DbContext {
 
     public DbSet<UserLibraryAccessRow> UserLibraryAccess => Set<UserLibraryAccessRow>();
 
+    public DbSet<UserSearchPinRow> UserSearchPins => Set<UserSearchPinRow>();
+
     public DbSet<UiPreferenceRow> UiPreferences => Set<UiPreferenceRow>();
 
     public DbSet<BrowserSessionRow> BrowserSessions => Set<BrowserSessionRow>();
