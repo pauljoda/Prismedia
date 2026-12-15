@@ -223,6 +223,35 @@ public sealed class PrismediaDbContext : DbContext {
 
     #endregion
 
+    #region Actions - Title matching
+
+    /// <summary>Only accepted names whose provider binding and external identity still belong to the same work.</summary>
+    internal IQueryable<EntityAlternativeTitleRow> CurrentAlternativeTitles() =>
+        EntityAlternativeTitles.AsNoTracking()
+            .Where(title => EntityProviderIdentities.Any(binding => binding.EntityId == title.EntityId
+                    && binding.PluginId == title.PluginId && binding.IdentityNamespace == title.IdentityNamespace
+                    && binding.IdentityValue == title.IdentityValue)
+                && EntityExternalIds.Any(identity => identity.EntityId == title.EntityId
+                    && identity.Provider == title.IdentityNamespace && identity.Value == title.IdentityValue));
+
+    /// <summary>UTF-8 storage length, used to recognize titles that may need accent folding.</summary>
+    [DbFunction("octet_length", IsBuiltIn = true)]
+    internal static int Utf8Length(string text) => System.Text.Encoding.UTF8.GetByteCount(text);
+
+    /// <summary>Maps to PostgreSQL's built-in translate. The same substitution runs locally for query text.</summary>
+    [DbFunction("translate", IsBuiltIn = true)]
+    internal static string Translate(string text, string from, string to) {
+        var result = new System.Text.StringBuilder(text.Length);
+        foreach (var character in text) {
+            var index = from.IndexOf(character);
+            if (index < 0) result.Append(character);
+            else if (index < to.Length) result.Append(to[index]);
+        }
+        return result.ToString();
+    }
+
+    #endregion
+
     #region Actions - Model
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) {

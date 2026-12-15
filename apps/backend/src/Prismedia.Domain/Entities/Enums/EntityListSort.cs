@@ -28,5 +28,9 @@ public enum EntityListSort {
 
     /// <summary>Inbound relationship reference count.</summary>
     [Code("references")]
-    References
+    References,
+
+    /// <summary>Search current and alternative titles, prioritizing the closest matches before paging.</summary>
+    [Code("relevance")]
+    Relevance
 }

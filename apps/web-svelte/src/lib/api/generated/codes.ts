@@ -926,6 +926,7 @@ export const ENTITY_LIST_SORT = {
   random: "random",
   lastActive: "last-active",
   references: "references",
+  relevance: "relevance",
 } as const;
 
 export type EntityListSortCode = (typeof ENTITY_LIST_SORT)[keyof typeof ENTITY_LIST_SORT];

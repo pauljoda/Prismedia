@@ -15,6 +15,133 @@ namespace Prismedia.Infrastructure.Tests;
 
 public sealed class EfEntityReadServiceTests {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RelevanceRanksVisibleTitlesAndCurrentAliasesBeforePaging(bool postgres) {
+        await using var database = postgres ? await PostgresTestDatabase.CreateAsync() : null;
+        await using var db = database?.CreateContext() ?? CreateContext();
+        var service = CreateService(db);
+        EntityRow Add(string title) {
+            var item = new EntityRow { Id = Guid.NewGuid(), KindCode = EntityKind.Movie.ToCode(), Title = title };
+            db.Entities.Add(item);
+            return item;
+        }
+
+        for (var i = 0; i < 31; i++) Add($"Earlier {i} sandune");
+        var exact = Add("Dune");
+        var prefix = Add("Dune Part Two");
+        var word = Add("Beyond-Dune");
+        Add("Dune").IsNsfw = true;
+        Add("Dune").IsLibraryArchived = true;
+        var work = Add("Arrakis");
+        const string provider = ExternalIdProviders.Tmdb;
+        const string identity = "12345";
+        var binding = new EntityProviderIdentityRow {
+            EntityId = work.Id, PluginId = provider, IdentityNamespace = provider, IdentityValue = identity
+        };
+        db.EntityProviderIdentities.Add(binding);
+        db.EntityExternalIds.Add(new EntityExternalIdRow {
+            Id = Guid.NewGuid(), EntityId = work.Id, Provider = provider, Value = identity
+        });
+        foreach (var name in new[] { "Dune", "Dune Two" }) {
+            db.EntityAlternativeTitles.Add(new EntityAlternativeTitleRow {
+                EntityId = work.Id, PluginId = provider, IdentityNamespace = provider, IdentityValue = identity, Title = name
+            });
+        }
+        await db.SaveChangesAsync();
+
+        Task<EntityListResponse> Search(string? cursor = null) =>
+            service.ListAsync(null, "  duNE  ", cursor, true, 30, default, sort: EntityListSort.Relevance);
+        var first = await Search();
+        Assert.Equal(35, first.TotalCount);
+        Assert.Equal([exact.Id, work.Id, prefix.Id, word.Id], first.Items.Take(4).Select(item => item.Id));
+        Assert.NotNull(first.NextCursor);
+        var second = await Search(first.NextCursor);
+        Assert.Null(second.NextCursor);
+        Assert.Equal(35, first.Items.Concat(second.Items).Select(item => item.Id).Distinct().Count());
+
+        var browse = await service.ListAsync(null, "dune", null, true, 30, default, sort: EntityListSort.Title);
+        Assert.Equal(34, browse.TotalCount);
+        binding.IdentityValue = "56789";
+        await db.SaveChangesAsync();
+        Assert.Equal(34, (await Search()).TotalCount);
+        binding.IdentityValue = identity;
+        db.EntityExternalIds.RemoveRange(await db.EntityExternalIds.ToArrayAsync());
+        await db.SaveChangesAsync();
+        Assert.Equal(34, (await Search()).TotalCount);
+    }
+
+    [Fact]
+    public async Task RelevanceDistinguishesRemakesByFirstReleaseYearOnlyInSearch() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var original = Guid.NewGuid();
+        var remake = Guid.NewGuid();
+        var movie = EntityKind.Movie.ToCode();
+        db.Entities.AddRange(
+            new EntityRow { Id = original, KindCode = movie, Title = "Dune" },
+            new EntityRow { Id = remake, KindCode = movie, Title = "Dune" });
+        db.EntityDates.AddRange(
+            new EntityDateRow { EntityId = original, Code = EntityDateType.Release.ToCode(), Value = "1984" },
+            new EntityDateRow { EntityId = remake, Code = EntityDateType.Announcement.ToCode(), Value = "2016" },
+            new EntityDateRow { EntityId = remake, Code = EntityDateType.Premiere.ToCode(), Value = "2021-09-03", SortableValue = new DateOnly(2021, 9, 3) },
+            new EntityDateRow { EntityId = remake, Code = EntityDateType.PhysicalRelease.ToCode(), Value = "2022" });
+        await db.SaveChangesAsync();
+
+        var service = CreateService(db);
+        var search = await service.ListAsync(movie, "Dune", null, true, 10, default, sort: EntityListSort.Relevance);
+        Assert.Equal("1984", search.Items.Single(item => item.Id == original).Subtitle);
+        Assert.Equal("2021", search.Items.Single(item => item.Id == remake).Subtitle);
+        var browse = await service.ListAsync(movie, "Dune", null, true, 10, default);
+        Assert.All(browse.Items, item => Assert.Null(item.Subtitle));
+    }
+
+    [Fact]
+    public async Task RelevanceKeepsNestedGalleriesInDiscoveryAndRespectsDisabledLibraries() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var gallery = EntityKind.Gallery.ToCode();
+        var parent = Guid.NewGuid();
+        var child = Guid.NewGuid();
+        var root = Root(Guid.NewGuid(), enabled: true, DateTimeOffset.UtcNow);
+        db.LibraryRoots.Add(root);
+        db.Entities.AddRange(
+            new EntityRow { Id = parent, KindCode = gallery, Title = "Albums" },
+            new EntityRow { Id = child, KindCode = gallery, ParentEntityId = parent, Title = "King's Landing" });
+        db.EntityLibraryRoots.Add(new EntityLibraryRootRow { EntityId = child, LibraryRootId = root.Id });
+        await db.SaveChangesAsync();
+
+        Task<EntityListResponse> Search() =>
+            CreateService(db).ListAsync(gallery, "kings landing", null, true, 10, default, sort: EntityListSort.Relevance);
+        Assert.Equal(child, Assert.Single((await Search()).Items).Id);
+        Assert.Empty((await CreateService(db).ListAsync(gallery, "Landing", null, true, 10, default)).Items);
+
+        root.Enabled = false;
+        await db.SaveChangesAsync();
+        var hidden = await Search();
+        Assert.Empty(hidden.Items);
+        Assert.Equal(0, hidden.TotalCount);
+    }
+
+    [Fact]
+    public async Task RelevanceHandlesAccentsPunctuationAndStableTiesOnPostgres() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid() }.Order().ToArray();
+        foreach (var id in ids.Reverse()) {
+            db.Entities.Add(new EntityRow { Id = id, KindCode = EntityKind.Movie.ToCode(), Title = "Amélie: Le-Film" });
+        }
+        await db.SaveChangesAsync();
+        var service = CreateService(db);
+        var page = await service.ListAsync(null, "amelie le film", null, true, 1, default, sort: EntityListSort.Relevance);
+        Assert.Equal(ids[0], Assert.Single(page.Items).Id);
+        var next = await service.ListAsync(null, "amélie le film", page.NextCursor, true, 1, default, sort: EntityListSort.Relevance);
+        Assert.Equal(ids[1], Assert.Single(next.Items).Id);
+        var symbols = await service.ListAsync(null, "---", null, true, 1, default, sort: EntityListSort.Relevance);
+        Assert.Empty(symbols.Items);
+    }
+
+    [Theory]
     [InlineData(1920, 808, MediaResolutionTier.FullHd)]
     [InlineData(1920, null, MediaResolutionTier.FullHd)]
     [InlineData(null, 1080, MediaResolutionTier.FullHd)]

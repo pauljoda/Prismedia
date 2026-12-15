@@ -18,7 +18,7 @@ public interface IEntityReadService {
     /// </summary>
     /// <param name="kind">One entity kind code, or a comma-separated list matched with OR semantics.</param>
     /// <param name="sort">Canonical server-side ordering strategy.</param>
-    /// <param name="sortDirection">Ordering direction. Ignored for <see cref="EntityListSort.Random"/>.</param>
+    /// <param name="sortDirection">Ordering direction. Ignored for <see cref="EntityListSort.Random"/> and <see cref="EntityListSort.Relevance"/>.</param>
     /// <param name="seed">
     /// Stable seed for the <c>random</c> sort. The same seed reproduces the same
     /// shuffle across every page so cursor paging stays consistent.

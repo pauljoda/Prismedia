@@ -70,9 +70,8 @@ public sealed record EntityThumbnail(
     public EntityKind? ParentKind { get; init; }
 
     /// <summary>
-    /// Meaningful secondary title for hierarchical thumbnails. This is the immediate visible
-    /// structural parent's title, without client-specific labels or formatting; null for root
-    /// entities and when the parent is not visible to the caller.
+    /// Immediate structural parent's title when visible. In relevance searches, root entities
+    /// show their earliest known release year here. Otherwise null.
     /// </summary>
     public string? Subtitle { get; init; }
 

@@ -173,6 +173,12 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             activityShelfStatus is null ? request : request with { Status = null },
             cancellationToken);
 
+        // Rank within the same visible catalog used for counting and paging. With no search
+        // text, related results keep the discovery scope and fall back to alphabetical order.
+        if (sortKey == EntityListSort.Relevance) {
+            entityQuery = OrderByRelevance(entityQuery, request.Query);
+        }
+
         // Snapshot the unbounded filtered total before applying the cursor; this is what
         // drives the client's page-of-pages and seek-to-end behaviour and must stay
         // independent of where in the cursor sequence we currently are.
@@ -218,7 +224,10 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                 .Take(pageSize + 1)
                 .ToArrayAsync(cancellationToken);
         } else {
-            rows = await ApplyOrdering(entityQuery, sortKey, descending)
+            var ordered = sortKey == EntityListSort.Relevance
+                ? entityQuery
+                : ApplyOrdering(entityQuery, sortKey, descending);
+            rows = await ordered
                 .Skip(offset)
                 .Take(pageSize + 1)
                 .ToArrayAsync(cancellationToken);
@@ -231,6 +240,9 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             enforceLibraryVisibility,
             cancellationToken,
             projectionMode: projectionMode);
+        if (sortKey == EntityListSort.Relevance) {
+            thumbnails = await WithSearchYearsAsync(thumbnails, cancellationToken);
+        }
         var nextCursor = rows.Length > pageSize ? EncodeOffsetCursor(offset + pageSize) : null;
         return new EntityListPage(thumbnails, nextCursor, totalCount);
     }
@@ -239,8 +251,8 @@ public sealed partial class EfEntityReadService : IEntityReadService {
     private sealed record FilteredEntities(IQueryable<EntityRow> Query, bool EnforceLibraryVisibility);
 
     /// <summary>
-    /// Applies everything in a list request that decides which Entities match: kind, visibility, search, and
-    /// filters. Ordering and paging stay with the caller.
+    /// Applies kind, visibility, ordinary browse text and filters. Relevance matching, ordering
+    /// and paging stay with the caller.
     /// </summary>
     private async Task<FilteredEntities> FilterEntitiesAsync(
         EntityListQuery request,
@@ -257,7 +269,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             entityQuery = EntityCatalogQueryPolicy.Apply(
                 entityQuery,
                 allEntities,
-                EntityCatalogSurface.KindBrowse,
+                request.Sort == EntityListSort.Relevance ? EntityCatalogSurface.Discovery : EntityCatalogSurface.KindBrowse,
                 kindCodes);
         } else {
             entityQuery = EntityCatalogQueryPolicy.Apply(
@@ -276,7 +288,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                 !DefaultWantedExcludedKindCodes.Contains(entity.KindCode) || !entity.IsWanted);
         }
 
-        if (!string.IsNullOrWhiteSpace(request.Query)) {
+        if (request.Sort != EntityListSort.Relevance && !string.IsNullOrWhiteSpace(request.Query)) {
             var normalized = request.Query.Trim().ToLower();
             entityQuery = entityQuery.Where(entity => entity.Title.ToLower().Contains(normalized));
         }

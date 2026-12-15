@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Library search can rank exact titles and current alternative titles ahead of partial matches, even in large libraries. It also recognizes common accents and punctuation differences.
+
 - The Prismedia iPhone app can back up the phone's photos and videos to its own folder in an image library, where they appear as a gallery. Admins and members who can create libraries can use it. A backup only adds files: it never overwrites or deletes photos in the folder, skips photos already there, and keeps capture dates and original files.
 
 - A Photos page shows every image by the day it was taken, newest first, with a Days view, a Months calendar, photos taken on this day in earlier years, and a track beside the photos that jumps to any month and shows by its color how many photos each month has. Search, libraries, and filters narrow it, whole days can be selected at once, and the viewer moves through the entire timeline. Photos without any date are listed at the end.
