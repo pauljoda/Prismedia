@@ -309,7 +309,7 @@
   );
   const request = $derived(entityGridRequestFromState(gridState, filterOptions));
   const canClearFilters = $derived(Boolean(
-    activeKind !== ENTITY_GRID_ALL_KINDS || filterIds.length > 0 || !includeNsfw || query,
+    activeKind !== ENTITY_GRID_ALL_KINDS || filterIds.length > 0 || !includeNsfw,
   ));
   const pagedCards = $derived(pagination.page(visibleCards));
   const editSelection = $derived(bulkLibraryActions ? onEditSelected : undefined);
@@ -737,7 +737,7 @@
       cards={pagedCards}
       {emptyMessage}
       {emptyTitle}
-      onResetFilters={canClearFilters ? clearFilters : undefined}
+      onResetFilters={canClearFilters || query ? clearFilters : undefined}
       hasVisibleCards={visibleCards.length > 0}
       hoverPreviewSuppressed={viewport.areHoverPreviewsSuppressed}
       {loading}

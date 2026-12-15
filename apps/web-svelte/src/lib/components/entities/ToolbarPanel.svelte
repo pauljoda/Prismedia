@@ -2,10 +2,10 @@
   import type { Snippet } from "svelte";
 
   /** The main panel of a page toolbar, with the page's accent along its top edge. */
-  let { children }: { children: Snippet } = $props();
+  let { children, compact = false }: { children: Snippet; compact?: boolean } = $props();
 </script>
 
-<div class="toolbar-hero">
+<div class="toolbar-hero" class:compact>
   {@render children()}
 </div>
 
@@ -43,4 +43,13 @@
       padding: 0.8rem 0.75rem;
     }
   }
+
+  .toolbar-hero.compact {
+    padding: .4rem;
+    background: color-mix(in srgb, var(--color-surface-1) 94%, transparent);
+    backdrop-filter: blur(18px);
+    border-color: var(--color-border-subtle);
+    border-radius: var(--radius-md);
+  }
+  .toolbar-hero.compact::before { display: none; }
 </style>

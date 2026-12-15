@@ -149,6 +149,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Library shortcuts in Search open a tab with media when available and remember the tab you choose for the session. Switch between related libraries above the grid, see more titles at a glance, and change sorting or layout from a compact toolbar.
 - Search brings discovery shortcuts, library menus, and recently added media together. Sidebar colors carry through to Browse, and smaller groups of matches fit side by side on wider screens.
 - Home now pairs the most recent title with other items in progress. Movies can use their backdrop, books keep their full cover, and Resume opens the saved page or starts playback directly.
 

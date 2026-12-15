@@ -4,6 +4,7 @@
     ChevronsUpDown,
     SlidersHorizontal,
   } from "@lucide/svelte";
+  import type { Snippet } from "svelte";
   import { Badge, Button } from "@prismedia/ui-svelte";
   import type { FilterPreset } from "$lib/filter-presets";
   import type {
@@ -17,6 +18,8 @@
   import ToolbarPanel from "./ToolbarPanel.svelte";
 
   interface Props {
+    children: Snippet;
+    selecting: boolean;
     activeFilterCount: number;
     activePresetId: string | null;
     barsCollapsed: boolean;
@@ -49,6 +52,8 @@
   }
 
   let {
+    children,
+    selecting,
     activeFilterCount,
     activePresetId,
     barsCollapsed,
@@ -81,98 +86,103 @@
   }: Props = $props();
 </script>
 
-<ToolbarPanel>
-  <EntityGridToolbarSearch
-    {entityKind}
-    {onQueryChange}
-    {onReshuffle}
-    {onSortByChange}
-    {onSortDirChange}
-    {query}
-    {sortBy}
-    {sortDir}
-  />
+<ToolbarPanel compact>
+  <div class="grid-tools" class:selecting>
+    <EntityGridToolbarSearch
+      {entityKind}
+      {onQueryChange}
+      {onReshuffle}
+      {onSortByChange}
+      {onSortDirChange}
+      {query}
+      {sortBy}
+      {sortDir}
+    />
 
-  <div class="controls-row">
-    <div class="control-cluster">
-      <EntityGridToolbarViewControls
-        {enableFeedView}
-        {maxScale}
-        {mediaWall}
-        {minScale}
-        {onMediaWallChange}
-        {onScaleChange}
-        {onViewModeChange}
-        {scale}
-        {viewMode}
-      />
-    </div>
+    <div class="controls-row">
+      <div class="control-cluster">
+        <EntityGridToolbarViewControls
+          {enableFeedView}
+          {maxScale}
+          {mediaWall}
+          {minScale}
+          {onMediaWallChange}
+          {onScaleChange}
+          {onViewModeChange}
+          {scale}
+          {viewMode}
+        />
+      </div>
 
-    <div class="control-cluster control-cluster-trailing">
-      <Button
-        variant={drawerOpen ? "secondary" : "outline"}
-        size="sm"
-        aria-label="Filters"
-        aria-expanded={drawerOpen}
-        onclick={() => onDrawerOpenChange(!drawerOpen)}
-      >
-        <SlidersHorizontal class="h-3.5 w-3.5" />
-        <span class="hidden min-[520px]:inline">Filters</span>
-        {#if activeFilterCount > 0}
-          <Badge class="h-4 px-1 text-[10px]">{activeFilterCount}</Badge>
-        {/if}
-      </Button>
-
-      <EntityGridPresetDropdown
-        {activePresetId}
-        {presets}
-        {onApplyPreset}
-        {onSavePreset}
-        {onOverwritePreset}
-        {onDeletePreset}
-      />
-
-      {#if hasCollapsibleRows}
+      <div class="control-cluster control-cluster-trailing">
         <Button
-          variant="ghost"
-          size="icon-sm"
-          title={barsCollapsed ? "Show filter and selection rows" : "Hide filter and selection rows"}
-          aria-label={barsCollapsed ? "Show filter and selection rows" : "Hide filter and selection rows"}
-          aria-expanded={!barsCollapsed}
-          onclick={onToggleCollapse}
+          variant={drawerOpen ? "secondary" : "outline"}
+          size="md"
+          aria-label="Filters"
+          aria-expanded={drawerOpen}
+          onclick={() => onDrawerOpenChange(!drawerOpen)}
         >
-          {#if barsCollapsed}
-            <ChevronsUpDown class="h-3.5 w-3.5" />
-          {:else}
-            <ChevronsDownUp class="h-3.5 w-3.5" />
+          <SlidersHorizontal class="h-3.5 w-3.5" />
+          <span class="hidden min-[520px]:inline">Filters</span>
+          {#if activeFilterCount > 0}
+            <Badge class="h-4 px-1 text-[10px]">{activeFilterCount}</Badge>
           {/if}
         </Button>
-      {/if}
+
+        <EntityGridPresetDropdown
+          {activePresetId}
+          {presets}
+          {onApplyPreset}
+          {onSavePreset}
+          {onOverwritePreset}
+          {onDeletePreset}
+        />
+
+        {#if hasCollapsibleRows}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            title={barsCollapsed ? "Show active filters" : "Hide active filters"}
+            aria-label={barsCollapsed ? "Show active filters" : "Hide active filters"}
+            aria-expanded={!barsCollapsed}
+            onclick={onToggleCollapse}
+          >
+            {#if barsCollapsed}
+              <ChevronsUpDown class="h-3.5 w-3.5" />
+            {:else}
+              <ChevronsDownUp class="h-3.5 w-3.5" />
+            {/if}
+          </Button>
+        {/if}
+      </div>
     </div>
+    {@render children()}
   </div>
 </ToolbarPanel>
 
 <style>
-  .controls-row {
+  .grid-tools {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.5rem 0.4rem;
-    min-width: 0;
+    gap: .5rem;
+    container: grid-tools / inline-size;
   }
-
-  .control-cluster {
-    display: inline-flex;
+  .controls-row, .control-cluster {
+    display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: .35rem;
     min-width: 0;
-    flex-wrap: wrap;
   }
-
-  .control-cluster-trailing {
-    margin-left: auto;
-    justify-content: flex-end;
-    flex-wrap: nowrap;
-    flex-shrink: 0;
+  .controls-row { flex-wrap: wrap; }
+  .control-cluster-trailing { order: -1; }
+  .grid-tools.selecting :global(.bulk-bar) { border-top: 1px solid var(--color-border-subtle); padding-top: .35rem; }
+  @container grid-tools (max-width: 57rem) {
+    .controls-row { flex: 1 1 auto; justify-content: space-between; }
+    .control-cluster-trailing { order: 0; }
+  }
+  @container grid-tools (max-width: 34rem) {
+    .controls-row, .control-cluster { gap: .1rem; }
+    .grid-tools :global(.bulk-bar button[aria-label="Select"] span) { display: none; }
   }
 </style>

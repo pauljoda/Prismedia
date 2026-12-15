@@ -45,7 +45,7 @@
     bind:value={() => viewMode, selectView}>
     {#each views as view (view.value)}
       <ToggleGroup.Item value={view.value} title={`${view.label} view`} aria-label={`${view.label} view`}>
-        <view.icon class="size-3.5" />
+        <view.icon class="size-4" />
       </ToggleGroup.Item>
     {/each}
   </ToggleGroup.Root>
@@ -54,7 +54,7 @@
     <Button variant={mediaWall ? "secondary" : "ghost"} size="icon-sm"
       title="Media wall" aria-label="Media wall" aria-pressed={mediaWall}
       onclick={() => onMediaWallChange(!mediaWall)}>
-      <Image class="size-3.5" />
+      <Image class="size-4" />
     </Button>
 
     <ThumbnailSizeControl min={minScale} max={maxScale} value={scale} label="Thumbnail columns" onChange={onScaleChange} />
@@ -65,6 +65,6 @@
   .view-controls {
     display: flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.25rem;
   }
 </style>

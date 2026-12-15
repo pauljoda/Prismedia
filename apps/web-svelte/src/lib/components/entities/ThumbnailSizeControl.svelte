@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Grid2x2, Grid3x3, LayoutGrid } from "@lucide/svelte";
+  import { Grid2x2, Grid3x3, Scaling } from "@lucide/svelte";
   import { buttonVariants, Popover, Slider } from "@prismedia/ui-svelte";
 
   /** Sets how densely thumbnails are packed. A slider where there is room, behind a button on phones. */
@@ -26,7 +26,7 @@
 <div class="thumb-size-compact">
   <Popover.Root>
     <Popover.Trigger class={buttonVariants({ variant: "ghost", size: "icon-sm" })} title="Thumbnail size" aria-label="Thumbnail size">
-      <LayoutGrid class="size-3.5" />
+      <Scaling class="size-4" />
     </Popover.Trigger>
     <Popover.Content align="end" aria-label="Thumbnail size" class="w-52 flex-row items-center gap-3 px-3 py-2">
       <Grid2x2 class="size-3.5 shrink-0 text-text-disabled" aria-hidden="true" />
@@ -57,5 +57,9 @@
     .thumb-size-compact {
       display: none;
     }
+  }
+  @container grid-tools (max-width: 74rem) {
+    .thumb-size-inline { display: none; }
+    .thumb-size-compact { display: inline-flex; }
   }
 </style>

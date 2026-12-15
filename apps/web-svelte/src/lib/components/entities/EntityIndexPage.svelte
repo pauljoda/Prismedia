@@ -211,11 +211,11 @@
 </svelte:head>
 
 <section
-  class="space-y-5"
+  class="library-index space-y-3"
   style:--entity-accent={pageAccent.primary}
   style:--entity-accent-secondary={pageAccent.secondary}
 >
-  <PageHeader icon={Icon} {title}>
+  <PageHeader icon={Icon} {title} count={page.loadState === "ready" ? remoteTotalCount : undefined}>
     {#if actionHref && actionLabel}
       <a
         href={actionHref}

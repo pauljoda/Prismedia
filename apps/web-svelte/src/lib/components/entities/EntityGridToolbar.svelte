@@ -130,12 +130,8 @@
       .filter((option): option is EntityGridFilterOption => Boolean(option)),
   );
 
-  // The active-filter chip row and the selection/bulk row are the two secondary
-  // toolbar rows that can be collapsed to keep the bar compact (especially on
-  // mobile). The toggle only appears when at least one of them is present.
-  const hasCollapsibleRows = $derived(
-    selectable || activeFilters.length > 0 || canClearFilters,
-  );
+  const hasCollapsibleRows = $derived(activeFilters.length > 0 || canClearFilters);
+  const selecting = $derived(selectionActive || selectedCount > 0);
 
   // A persisted value seeds this mount; later prop changes must not overwrite a
   // manual in-session choice or the controller's scroll-driven compact state.
@@ -146,12 +142,6 @@
   );
 
   onMount(() => collapse.connectScroll());
-
-  // Collapsing never hides the actions for a live selection: once selection mode is on or
-  // anything is selected, the bulk row stays reachable whatever the scroll position.
-  const showBulkSelectionBar = $derived(
-    selectable && (!collapse.barsCollapsed || selectionActive || selectedCount > 0),
-  );
 
 </script>
 
@@ -186,9 +176,31 @@
     {sortBy}
     {sortDir}
     {viewMode}
-  />
+    {selecting}
+  >
+    {#if selectable}
+      <BulkSelectionBar
+        {allSelectedNsfw}
+        {allSelectedWanted}
+        {onRemoveWanted}
+        {bulkActions}
+        {collectionItems}
+        {onClearSelection}
+        {onEditSelected}
+        {onSelectAllVisible}
+        {onSelectionActiveChange}
+        {onToggleNsfwFlag}
+        {showNsfwAction}
+        {selectedCount}
+        {selectedIds}
+        {selectionActive}
+        variant="inline"
+        class={selecting ? "w-full" : ""}
+      />
+    {/if}
+  </EntityGridToolbarHero>
 
-  {#if !collapse.barsCollapsed && (activeFilters.length > 0 || canClearFilters)}
+  {#if !collapse.barsCollapsed && hasCollapsibleRows}
     <EntityGridToolbarActiveFilters
       {activeFilterIds}
       {activeFilters}
@@ -198,23 +210,4 @@
     />
   {/if}
 
-  {#if showBulkSelectionBar}
-    <BulkSelectionBar
-      {allSelectedNsfw}
-      {allSelectedWanted}
-      {onRemoveWanted}
-      {bulkActions}
-      {collectionItems}
-      {onClearSelection}
-      {onEditSelected}
-      {onSelectAllVisible}
-      {onSelectionActiveChange}
-      {onToggleNsfwFlag}
-      {showNsfwAction}
-      {selectedCount}
-      {selectedIds}
-      {selectionActive}
-      tuckedAfterPrevious={activeFilters.length > 0 || canClearFilters}
-    />
-  {/if}
 </ToolbarShell>

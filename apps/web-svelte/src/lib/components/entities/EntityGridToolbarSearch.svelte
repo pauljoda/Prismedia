@@ -32,10 +32,10 @@
 </script>
 
 <div class="search-row">
-  <SearchInput value={query} ariaLabel="Search the library" placeholder="Search the library…"
-    class="min-w-0 flex-1" oninput={(event) => onQueryChange(event.currentTarget.value)} onClear={() => onQueryChange("")} />
+  <SearchInput value={query} ariaLabel="Search the library" placeholder="Search…"
+    class="min-w-0 flex-1 min-h-10 bg-black" inputClass="text-base" oninput={(event) => onQueryChange(event.currentTarget.value)} onClear={() => onQueryChange("")} />
   <div class="search-sort">
-    <Select size="sm" class="w-auto max-[519px]:max-w-24" {options} value={sortBy} ariaLabel="Sort by" onchange={(next) => {
+    <Select size="sm" class="w-auto max-w-36" {options} value={sortBy} ariaLabel="Sort by" onchange={(next) => {
       const option = options.find((option) => option.value === next);
       if (option) onSortByChange(option.value);
     }} />
@@ -58,6 +58,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    flex: 1 1 23rem;
     min-width: 0;
   }
 
@@ -69,4 +70,10 @@
     gap: 0.35rem;
   }
 
+  @container grid-tools (max-width: 57rem) {
+    .search-row { flex-basis: 100%; }
+  }
+  @container grid-tools (max-width: 34rem) {
+    .search-row, .search-sort { gap: .15rem; }
+  }
 </style>

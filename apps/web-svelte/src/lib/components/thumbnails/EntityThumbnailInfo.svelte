@@ -158,4 +158,27 @@
       --spacing-icon-sm: var(--text-caption-compact);
     }
   }
+
+  /* Library titles can use a second line. Other shelves keep their compact captions. */
+  :global(.library-index .cards:not(.is-list)) h3 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: clamp(.94rem, 8cqi, 1.08rem);
+  }
+  :global(.library-index) .chips {
+    margin-top: .1rem;
+    gap: .65rem;
+  }
+  :global(.library-index) .chips :global(.chip) {
+    background: transparent;
+    border-color: transparent;
+    padding: 0;
+    color: var(--color-text-muted);
+    box-shadow: none;
+  }
+  :global(.library-index) .chips :global(.chip svg) { color: inherit; }
 </style>

@@ -123,6 +123,20 @@
     contain-intrinsic-block-size: auto 22rem;
   }
 
+  :global(.library-index) .cards:not(.is-media-wall) {
+    --thumbnail-title-size: 1rem;
+    --thumbnail-subtitle-size: .875rem;
+    row-gap: 1.45rem;
+  }
+  :global(.library-index) .cards.is-list {
+    row-gap: .6rem;
+    --thumbnail-row-height: 6.5rem;
+    --thumbnail-image-fit: contain;
+  }
+  :global(.library-index) .cards.is-list :global(.media.is-list) {
+    --thumbnail-row-width: min(40%, calc(var(--thumbnail-row-height) * var(--thumbnail-art-ratio)));
+  }
+
   .cards.is-list {
     display: flex;
     flex-direction: column;

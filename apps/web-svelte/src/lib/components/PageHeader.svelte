@@ -5,11 +5,13 @@
   interface Props {
     icon: Component<{ class?: string }>;
     title: string;
+    /** Exact number of matches, once the index has loaded. */
+    count?: number;
     /** Actions shown at the end of the row. */
     children?: Snippet;
   }
 
-  let { icon: Icon, title, children }: Props = $props();
+  let { icon: Icon, title, count, children }: Props = $props();
 </script>
 
 <header class="page-head">
@@ -18,6 +20,9 @@
       <Icon class="h-5 w-5 page-head-icon" />
       {title}
     </h1>
+    {#if count !== undefined}
+      <span class="page-count">{count.toLocaleString()}</span>
+    {/if}
   </div>
   {@render children?.()}
 </header>
@@ -53,5 +58,26 @@
 
   .page-head-title :global(.page-head-icon) {
     color: color-mix(in srgb, var(--entity-accent) 80%, var(--color-text-primary));
+  }
+
+  :global(.library-index) .page-head {
+    align-items: center;
+    padding: 0;
+    border: none;
+  }
+  :global(.library-index) .page-head-title {
+    font-size: clamp(1.65rem, 2.4vw, 2.25rem);
+    line-height: 1.2;
+    gap: .65rem;
+  }
+  :global(.library-index) .page-head-title :global(.page-head-icon) {
+    color: color-mix(in srgb, var(--library-accent, var(--entity-accent)) 80%, var(--color-text-primary));
+    width: .85em;
+    height: .85em;
+  }
+  .page-count {
+    color: var(--color-text-muted);
+    font: 500 .95rem/1 var(--font-mono);
+    margin-left: .8rem;
   }
 </style>

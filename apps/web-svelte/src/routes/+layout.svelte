@@ -20,6 +20,7 @@
   import { provideNsfw } from "$lib/nsfw/store.svelte";
   import { browser } from "$app/environment";
   import { provideAppChrome } from "$lib/stores/app-chrome.svelte";
+  import { isLibraryPath } from "$lib/nav/library-landing";
   import { provideNavCustomization } from "$lib/stores/nav-customization.svelte";
   import { MAIN_SCROLL_TOP_EVENT } from "$lib/stores/main-scroll";
   import { providePageSnapshots, type AppPageSnapshot } from "$lib/stores/page-snapshots.svelte";
@@ -110,7 +111,7 @@
     if (editor.visible && !editor.isResult) editor.close();
   });
   const chrome = provideAppChrome(() => layoutData.initialCollapsed);
-  provideNavCustomization();
+  const navigation = provideNavCustomization();
   provideSearch();
   const playback = provideAudioPlayback();
   let mainScroller = $state<HTMLElement | null>(null);
@@ -222,6 +223,9 @@
   }
 
   afterNavigate(({ from, to, type }) => {
+    if (type === "link" && to && isLibraryPath(to.url.pathname)) {
+      navigation.rememberLibraryTab(to.url.pathname);
+    }
     if (!from?.url || !to?.url || type === "popstate") return;
     if (from.url.pathname === to.url.pathname) return;
     scrollMainToTop();
@@ -340,8 +344,9 @@
 
     <main
       bind:this={mainScroller}
+      style:--library-accent={navigation.sectionFor(page.url.pathname)?.accent}
       class={cn(
-        "flex min-w-0 flex-1 flex-col transition-[margin-left] duration-moderate",
+        "flex min-w-0 flex-1 flex-col transition-[margin-left] duration-moderate has-[.library-index]:bg-black",
         (page.url.pathname === "/" || page.url.pathname === "/search") && "bg-black",
         "h-[calc(100dvh-var(--prismedia-mobile-nav-height))] [scrollbar-gutter:stable] md:h-dvh",
         downloadsWorkspace ? "overflow-hidden" : "overflow-y-auto",

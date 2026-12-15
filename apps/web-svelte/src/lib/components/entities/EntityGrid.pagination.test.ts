@@ -275,6 +275,7 @@ describe("EntityGrid pagination", () => {
   });
 
   it("keeps the current page and card order when secondary toolbar rows expand", async () => {
+    seedGridPrefs("toolbar-expansion-test", { includeNsfw: false });
     const onRequestChange = vi.fn();
     const { container } = render(EntityGrid, {
       cards: Array.from({ length: 150 }, (_, index) => card(index)),
@@ -288,9 +289,9 @@ describe("EntityGrid pagination", () => {
     expect(originalTitles).toHaveLength(50);
     const originalRequests = onRequestChange.mock.calls.length;
 
-    await fireEvent.click(screen.getByRole("button", { name: "Hide filter and selection rows" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Hide active filters" }));
     expect(readGridPrefs("toolbar-expansion-test")?.barsCollapsed).toBe(true);
-    await fireEvent.click(screen.getByRole("button", { name: "Show filter and selection rows" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Show active filters" }));
 
     expect(titles()).toEqual(originalTitles);
     expect(screen.getByText("Page 2 / 2")).toBeInTheDocument();
@@ -331,7 +332,8 @@ describe("EntityGrid pagination", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Select all" }));
     const selectedIds = onSelectionChange.mock.lastCall?.[0];
     expect(selectedIds).toHaveLength(6);
-    await fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
+    expect(screen.queryByRole("button", { name: "Clear search and filters" })).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
 
     expect(screen.getByRole("searchbox")).toHaveValue("");
     expect(screen.getByRole("button", { name: "Sort descending; switch to ascending" })).toBeInTheDocument();

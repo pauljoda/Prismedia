@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import EntityGridToolbar from "./EntityGridToolbar.test-harness.svelte";
 
 describe("EntityGridToolbar", () => {
-  it("keeps search, view controls and selection in their original separate rows", async () => {
+  it("keeps selection available alongside search and display controls", async () => {
     render(EntityGridToolbar, { props: { canClearFilters: false } });
     const viewRow = screen.getByRole("radio", { name: "Grid view" }).closest(".controls-row");
     expect(viewRow).toContainElement(screen.getByRole("button", { name: "Filters" }));
@@ -21,24 +21,24 @@ describe("EntityGridToolbar", () => {
     const onBarsCollapsedChange = vi.fn();
     render(EntityGridToolbar, { props: { onBarsCollapsedChange } });
 
-    await fireEvent.click(screen.getByRole("button", { name: "Hide filter and selection rows" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Hide active filters" }));
     expect(onBarsCollapsedChange).toHaveBeenCalledWith(true);
-    expect(screen.getByRole("button", { name: "Show filter and selection rows" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show active filters" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Grid view" })).toBeInTheDocument();
 
-    await fireEvent.click(screen.getByRole("button", { name: "Show filter and selection rows" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Show active filters" }));
     expect(onBarsCollapsedChange).toHaveBeenLastCalledWith(false);
   });
 
-  it("keeps the selection row available while selecting, even when collapsed", async () => {
-    render(EntityGridToolbar, { props: { canClearFilters: false } });
+  it("keeps selection available when active filters are collapsed", async () => {
+    render(EntityGridToolbar);
 
     await fireEvent.click(screen.getByRole("button", { name: "Select" }));
-    await fireEvent.click(screen.getByRole("button", { name: "Hide filter and selection rows" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Hide active filters" }));
     const selectionRow = screen.getByRole("status");
     expect(within(selectionRow).getByText("0 selected")).toBeInTheDocument();
 
     await fireEvent.click(within(selectionRow).getByRole("button", { name: "Done" }));
-    expect(screen.queryByRole("button", { name: "Select" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Select" })).toBeVisible();
   });
 });

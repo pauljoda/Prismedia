@@ -50,6 +50,19 @@ export class NavCustomizationStore {
 
   prefs = $state<NavPrefs>(defaultNavPrefs());
   editing = $state(false);
+  /** In-memory tab choices are scoped to this navigation session and never synced to another account. */
+  readonly lastLibraryTabs = new Map<string, string>();
+
+  /** The visible sidebar group owns both the tab order and the library accent. */
+  sectionFor(path: string) {
+    return this.visibleSections.find(section => section.items.some(item => item.href === path));
+  }
+
+  /** Track a deliberate navigation without changing saved preferences. */
+  rememberLibraryTab(path: string) {
+    const group = this.sectionFor(path);
+    if (group) this.lastLibraryTabs.set(group.id, path);
+  }
 
   constructor(private readonly canUse: (href: string) => boolean = () => true) {}
 
@@ -288,6 +301,7 @@ export class NavCustomizationStore {
 
   /** Restore the seeded layout. */
   reset() {
+    this.lastLibraryTabs.clear();
     this.commit(defaultNavPrefs());
   }
 }

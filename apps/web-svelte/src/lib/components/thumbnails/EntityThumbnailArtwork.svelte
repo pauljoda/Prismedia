@@ -10,6 +10,7 @@
     hasHoverPreview,
     iconForKind,
     placeholderGradient,
+    toAspectRatioNumeric,
     toAspectRatioValue,
     type EntityThumbnailAsset,
     type EntityThumbnailCard,
@@ -115,7 +116,7 @@
   });
   const asset = $derived(getThumbnailAsset(card, hoverBroken || isSpriteHover ? null : pointerRatio));
   const aspectRatio = $derived(toAspectRatioValue(card.aspectRatio));
-  const imageFit = $derived(card.fit ?? "cover");
+  const imageFit = $derived(`var(--thumbnail-image-fit, ${card.fit ?? "cover"})`);
   const usesBrandPlate = $derived(
     ENTITY_KIND_DEFINITIONS[card.entity.kind].presentation.artworkSurface ===
       ENTITY_ARTWORK_SURFACE.brandPlate,
@@ -371,6 +372,7 @@
   class:is-list={layout === "list"}
   class:is-hovering={pointerRatio !== null}
   role="presentation"
+  style:--thumbnail-art-ratio={layout === "list" ? toAspectRatioNumeric(card.aspectRatio) : undefined}
   style:aspect-ratio={layout === "list" ? undefined : aspectRatio}
   style:background={showPlaceholder ? gradient : undefined}
   onpointerenter={handlePointerEnter}

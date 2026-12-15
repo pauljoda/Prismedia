@@ -2,6 +2,8 @@
   import { Ellipsis, History, Search, Settings } from "@lucide/svelte";
   import { page } from "$app/state";
   import { Button, cn, DropdownMenu } from "@prismedia/ui-svelte";
+  import { isLibraryPath } from "$lib/nav/library-landing";
+  import LibraryTabs from "./LibraryTabs.svelte";
   import { useAppChrome } from "$lib/stores/app-chrome.svelte";
   import { useSession } from "$lib/stores/session.svelte";
   import { useBulkEditor } from "$lib/entities/bulk-edit.svelte";
@@ -93,6 +95,7 @@
 
 <header
   class:home
+  class:library={isLibraryPath(page.url.pathname)}
   class:searching
   class="app-glass sticky top-0 z-40 flex shrink-0 items-center justify-between gap-3 border-b px-5"
   style:height="var(--prismedia-canvas-header-height, 3.5rem)"
@@ -111,6 +114,8 @@
     </a>
     {#if searching}
       <span class="font-heading text-2xl font-semibold tracking-tight">Search</span>
+    {:else if isLibraryPath(page.url.pathname) && !chrome.breadcrumbs.length}
+      <LibraryTabs path={page.url.pathname} fallback={crumbs.at(-1)?.label ?? ""} />
     {:else if home}
       <span class="font-heading text-sm font-bold tracking-[.19em] md:hidden">PRISMEDIA</span>
     {:else}
@@ -227,5 +232,13 @@
 
 
 <style>
+  @media (max-width: 640px) {
+    header.library { padding-inline: .7rem; gap: .4rem; }
+    header.library > div { gap: .35rem; }
+  }
+  @media (max-width: 360px) {
+    header.library { padding-inline: .35rem; gap: .2rem; }
+    header.library > div { gap: .1rem; }
+  }
   header.searching, header.home { background: #000; border-color: transparent; box-shadow: none; }
 </style>
