@@ -54,6 +54,13 @@ Clients use the current cursor for Continue or Resume actions and use consumed p
 season, series, and book meters. "Start over" is the explicit operation that resets both cursor and
 coverage.
 
+Comic readers save pages on the installment. A volume or series detail read derives its item
+cursor from the account's latest chapter progress within that scope. A newer explicit action on
+the container takes precedence. Direct releases come first, followed by each volume's chapters
+in library order. After a completed chapter, the cursor advances to the next unread chapter,
+wrapping to earlier gaps before declaring the scope complete. The meter averages chapter
+coverage, including partial chapters. Open the target chapter to restore its precise page.
+
 ## HTTP compatibility
 
 The 3.0 Entity architecture remains the public boundary. Reads use `GET /api/entities/{id}` and the

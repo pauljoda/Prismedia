@@ -270,6 +270,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Comic series and volumes now pick up the chapter you were reading, including bookmarks saved before this update. Finishing a chapter points to the next unread chapter in that volume or series.
+
 - Routine scans pause when a previously indexed subfolder loses all its media, protecting catalog entries and personal history until the files return or an administrator accepts the removals.
 
 - Going Back from a search result restores expanded groups, loaded pages and keyboard focus when the item is still available.

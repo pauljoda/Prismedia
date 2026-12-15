@@ -762,6 +762,12 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             ChildrenByKind = detailGroups.Children,
             Relationships = detailGroups.Relationships
         };
+        if (entity.Definition.ProgressTopology is EntityProgressTopology.OrderedContainerTopology {
+                ItemKind: EntityKind.ComicInstallment
+            } && CurrentUserId != Guid.Empty) {
+            return await EnrichComicProgressAsync(
+                card, detailGroups.VisibleChildren, hideNsfw, enforceLibraryVisibility, cancellationToken);
+        }
         return await EnrichProgressAsync(card, hideNsfw, cancellationToken);
     }
 
@@ -1162,7 +1168,10 @@ public sealed partial class EfEntityReadService : IEntityReadService {
     /// each group through the thumbnail pipeline separately multiplied its batched contributor and
     /// asset queries by the number of groups.
     /// </summary>
-    private async Task<(IReadOnlyList<EntityGroup> Children, IReadOnlyList<EntityGroup> Relationships)> ProjectDetailGroupsAsync(
+    private async Task<(
+        IReadOnlyList<EntityGroup> Children,
+        IReadOnlyList<EntityGroup> Relationships,
+        EntityRow[] VisibleChildren)> ProjectDetailGroupsAsync(
         Guid entityId,
         bool hideNsfw,
         bool enforceLibraryVisibility,
@@ -1262,7 +1271,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             });
         }
 
-        return (children, relationships);
+        return (children, relationships, childRows);
     }
 
     private static IReadOnlyList<EntityThumbnail> MapProjectedThumbnails(
