@@ -17,6 +17,7 @@
   } from "$lib/components/entities/EntityDetail.svelte";
   import EntityGrid from "$lib/components/entities/EntityGrid.svelte";
   import { useIdentifyDetailAction } from "$lib/components/identify/use-identify-detail-action.svelte";
+  import { relationshipSearchAction } from "$lib/search/relationship-search-action";
   import MetadataCard from "$lib/components/MetadataCard.svelte";
   let relatedCards = $state<EntityThumbnailCard[]>([]);
 
@@ -53,7 +54,12 @@
   });
 
   const identifyAction = useIdentifyDetailAction(() => person);
-  const heroActions = $derived.by((): EntityDetailActionButton[] => identifyAction.action ? [identifyAction.action] : []);
+  const heroActions = $derived.by((): EntityDetailActionButton[] => {
+    if (!person) return [];
+    const actions = [relationshipSearchAction(person.id)];
+    if (identifyAction.action) actions.push(identifyAction.action);
+    return actions;
+  });
 
   const dates = $derived(card?.dates ?? []);
   const profile = $derived(person ? getPersonProfileCapability(person.capabilities) : undefined);

@@ -13,6 +13,7 @@
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
   import EntityDetail from "$lib/components/entities/EntityDetail.svelte";
   import EntityGrid from "$lib/components/entities/EntityGrid.svelte";
+  import { relationshipSearchAction } from "$lib/search/relationship-search-action";
   let relatedCards = $state<EntityThumbnailCard[]>([]);
 
   const detail = useEntityDetailPage<EntityCardFull>({
@@ -72,6 +73,7 @@
         onMetadataSave={detail.saveMetadata}
         ratingBusy={detail.ratingBusy}
         posterSize="large"
+        actionButtons={[relationshipSearchAction(tag.id)]}
       >
         {#snippet heroMeta()}
           {#if relatedCards.length > 0}

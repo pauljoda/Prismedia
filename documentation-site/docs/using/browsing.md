@@ -168,6 +168,8 @@ Open **Search** to explore without typing. **Movie night** finds unwatched movie
 
 For a name search, enter at least two characters. Search ranks exact titles and current alternative titles ahead of partial matches. It handles common differences in accents and punctuation and shows release years when available. Direct results appear first. A matching person, studio or tag can bring in related items as they load. Press Enter in the search box to open the first match.
 
+On a person or tag page, choose **Open in Search** to see linked items. For example, start with a director and then filter by movies you haven’t watched.
+
 <DocScreenshot src="/img/screenshots/search.webp" alt="Library search results grouped by media type." width={2430} height={1920} />
 
 Choose a media type above the results to narrow the list in one step, or open **Filters** to combine several types with a library, progress, minimum rating, favorites, file availability or organization status. **Duration** excludes items whose running time is unknown. **People and tags** requires every selection to be linked to the result. Remove individual filters or use **Reset filters**. The search link keeps the choices.

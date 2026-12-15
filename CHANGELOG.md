@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Open Search from a person or tag to browse everything linked to them and narrow it with other filters.
+
 - Search opens with Movie night, Unread books and Favorites. Browse without typing, change the filters, and reopen the same search from its link. Mix media types, progress, library, duration, people, tags, favorites, on-disk availability and organization status.
 
 - Library results can be limited to a maximum running time and to items linked to every chosen person and tag. Items with an unknown running time stay out of time-limited results.
