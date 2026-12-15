@@ -11,4 +11,5 @@ export interface AttentionStorageIssue {
   /** @pattern ^-?(?:0|[1-9]\d*)$ */
   affectedFiles: number | string;
   empty: boolean;
+  partial?: boolean;
 }

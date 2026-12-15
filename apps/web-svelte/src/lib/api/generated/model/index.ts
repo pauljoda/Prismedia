@@ -733,6 +733,7 @@ export * from './requestSearchResponse';
 export * from './requestSearchResult';
 export * from './rescanFileRootParams';
 export * from './resolveIdentifyQueueCandidateParams';
+export * from './retryAttentionStorageParams';
 export * from './reviewedFulfillmentOwnership';
 export * from './reviewedManagedComicRun';
 export * from './reviewedManagedRequest';

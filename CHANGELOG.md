@@ -268,6 +268,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Routine scans pause when a previously indexed subfolder loses all its media, protecting catalog entries and personal history until the files return or an administrator accepts the removals.
+
 - Going Back from a search result restores expanded groups, loaded pages and keyboard focus when the item is still available.
 
 - Requesting or monitoring a series recognizes seasons and episodes you already have by their number, so a season named "Season 2" or an episode with another title is no longer added a second time as missing. When two entries already share the same external ID, the search continues with the one that has a file instead of stopping for the whole series or album.

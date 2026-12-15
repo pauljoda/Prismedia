@@ -19,8 +19,20 @@ internal static class AttentionStorageEndpoint {
             .RequireAdmin()
             .WithTags("Attention")
             .WithName("GetAttentionStorage")
-            .WithSummary("List unavailable or unexpectedly empty library folders.")
+            .WithSummary("List inaccessible roots and paused file removals.")
             .Produces<IReadOnlyList<AttentionStorageIssue>>()
+            .Produces<ApiProblem>(StatusCodes.Status403Forbidden);
+
+        routes.MapPost("/api/attention/storage/{rootId:guid}/retry", async (
+            Guid rootId, bool? hideNsfw, HttpContext context, FilesService files, CancellationToken token) =>
+            FilesEndpoints.ToResult(await FilesEndpoints.RunAsync(() => files.RetryStorageScanAsync(
+                rootId, NsfwVisibility.ShouldHide(hideNsfw, context), token))))
+            .RequireAdmin()
+            .WithTags("Attention")
+            .WithName("RetryAttentionStorage")
+            .WithSummary("Queue ordinary scans of a library with paused removals, retaining storage checks.")
+            .Produces<FileOperationResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound)
             .Produces<ApiProblem>(StatusCodes.Status403Forbidden);
     }
 }

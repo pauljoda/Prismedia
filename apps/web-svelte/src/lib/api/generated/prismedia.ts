@@ -351,6 +351,7 @@ import type {
   RequestSearchResponse,
   RescanFileRootParams,
   ResolveIdentifyQueueCandidateParams,
+  RetryAttentionStorageParams,
   ReviewEntityRequestParams,
   ReviewManagedComicRunInput,
   ReviewManagedRequestInput,
@@ -586,7 +587,7 @@ export const getGetAttentionStorageUrl = (params?: GetAttentionStorageParams,) =
 }
 
 /**
- * @summary List unavailable or unexpectedly empty library folders.
+ * @summary List inaccessible roots and paused file removals.
  */
 export const getAttentionStorage = async (params?: GetAttentionStorageParams, options?: RequestInit): Promise<getAttentionStorageResponse> => {
 
@@ -594,6 +595,63 @@ export const getAttentionStorage = async (params?: GetAttentionStorageParams, op
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type retryAttentionStorageResponse200 = {
+  data: FileOperationResponse
+  status: 200
+}
+
+export type retryAttentionStorageResponse403 = {
+  data: ApiProblem
+  status: 403
+}
+
+export type retryAttentionStorageResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type retryAttentionStorageResponseSuccess = (retryAttentionStorageResponse200) & {
+  headers: Headers;
+};
+export type retryAttentionStorageResponseError = (retryAttentionStorageResponse403 | retryAttentionStorageResponse404) & {
+  headers: Headers;
+};
+
+export type retryAttentionStorageResponse = (retryAttentionStorageResponseSuccess | retryAttentionStorageResponseError)
+
+export const getRetryAttentionStorageUrl = (rootId: string,
+    params?: RetryAttentionStorageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/attention/storage/${rootId}/retry?${stringifiedParams}` : `/api/attention/storage/${rootId}/retry`
+}
+
+/**
+ * @summary Queue ordinary scans of a library with paused removals, retaining storage checks.
+ */
+export const retryAttentionStorage = async (rootId: string,
+    params?: RetryAttentionStorageParams, options?: RequestInit): Promise<retryAttentionStorageResponse> => {
+
+  return orvalFetch<retryAttentionStorageResponse>(getRetryAttentionStorageUrl(rootId,params),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

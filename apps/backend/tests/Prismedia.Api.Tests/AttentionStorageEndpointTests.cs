@@ -20,6 +20,8 @@ public sealed class AttentionStorageEndpointTests {
         using var factory = CreateFactory(reader, allowNsfw: false);
         using var member = factory.CreateClient();
         using var admin = factory.CreateAuthenticatedClient();
+        var retry = $"{Route}/{Guid.NewGuid()}/retry";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await member.PostAsync(retry, null)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await member.GetAsync(Route)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await member.GetAsync(WorkRoute)).StatusCode);
         using var account = await admin.PostAsJsonAsync("/api/users",
@@ -27,6 +29,7 @@ public sealed class AttentionStorageEndpointTests {
         account.EnsureSuccessStatusCode();
         using var login = await member.PostAsJsonAsync("/api/auth/login", new LoginRequest("viewer", "viewer-test-password"));
         login.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PostAsync(retry, null)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(Route)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(WorkRoute)).StatusCode);
         Assert.Empty(reader.Requests);

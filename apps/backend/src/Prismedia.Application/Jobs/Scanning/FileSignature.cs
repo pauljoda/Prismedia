@@ -9,4 +9,10 @@ namespace Prismedia.Application.Jobs.Scanning;
 /// <param name="Path">Absolute file path.</param>
 /// <param name="SizeBytes">File length in bytes.</param>
 /// <param name="ModifiedTicks">Last-write time, in UTC ticks.</param>
-public sealed record FileSignature(string Path, long SizeBytes, long ModifiedTicks);
+public sealed record FileSignature(string Path, long SizeBytes, long ModifiedTicks) {
+    /// <summary>The scanner has deferred removal of this unexpectedly missing path.</summary>
+    public bool StorageHold { get; init; }
+
+    /// <summary>The app successfully removed this path since its last observation on disk.</summary>
+    public bool RemovalApproved { get; init; }
+}

@@ -186,7 +186,6 @@ public sealed class FilesService(
         var target = await ResolveAsync(request.TargetRootId, request.TargetPath, hideNsfw, cancellationToken);
         await EnsureVisiblePathAsync(target, hideNsfw, cancellationToken);
         await MoveResolvedAsync(source, target, cancellationToken);
-        await AcceptEmptiedRootAsync(source.Root);
         if (source.Root.Id == target.Root.Id) {
             return new FileOperationResponse(await QueueChangedScansAsync(
                 source.Root, [source.AbsolutePath, target.AbsolutePath], cancellationToken));
@@ -209,6 +208,7 @@ public sealed class FilesService(
 
         var target = await ResolveAsync(request.RootId, request.Path, hideNsfw, cancellationToken);
         await EnsureVisiblePathAsync(target, hideNsfw, cancellationToken);
+        EnsureChildPath(target);
         var executed = await sourcePathMutations.ExecuteAsync(
             target.AbsolutePath,
             token => storage.DeleteAsync(target, token),
@@ -216,7 +216,7 @@ public sealed class FilesService(
         if (!executed) {
             throw SourceLifecycleConflict(target.RelativePath);
         }
-        await AcceptEmptiedRootAsync(target.Root);
+        await RecordRemovalAsync(target);
         return new FileOperationResponse(await QueueChangedScansAsync(
             target.Root, [target.AbsolutePath], cancellationToken));
     }
@@ -267,7 +267,7 @@ public sealed class FilesService(
         CancellationToken cancellationToken) {
         var root = await GetRootAsync(request.RootId, hideNsfw, cancellationToken);
         if (string.IsNullOrWhiteSpace(request.Path)) {
-            await SupersedeScansOfEmptyRootAsync(root, cancellationToken);
+            await SupersedeHeldScansAsync(root, cancellationToken);
             return new FileOperationResponse(await QueueScansAsync([root], cancellationToken, forceReconcile: true));
         }
         var target = await ResolveAsync(request.RootId, request.Path, hideNsfw, cancellationToken);
@@ -275,22 +275,40 @@ public sealed class FilesService(
             root, [target.AbsolutePath], cancellationToken));
     }
 
-    /// <summary>
-    /// Records that Prismedia removed a root's last file, so later scans settle the empty folder instead of
-    /// holding it back as disconnected storage. Runs to completion because the file is already gone.
-    /// </summary>
-    private async Task AcceptEmptiedRootAsync(FileLibraryRoot root) {
-        if (scanSnapshots is not null && LibraryRootContents.IsReachableAndEmpty(root.Path)) {
-            await scanSnapshots.ClearAsync(root.Id, CancellationToken.None);
+    /// <summary>Retries an ordinary scan of a visible, writable library without accepting a loss of files.</summary>
+    public async Task<FileOperationResponse> RetryStorageScanAsync(
+        Guid rootId, bool hideNsfw, CancellationToken cancellationToken) {
+        var root = await GetRootAsync(rootId, hideNsfw, cancellationToken);
+        if (!root.Enabled || root.IsReadOnly || scanSnapshots is null ||
+            !await scanSnapshots.HasStorageHoldAsync(root.Id, cancellationToken)) {
+            return new FileOperationResponse(0);
+        }
+
+        return new FileOperationResponse(await QueueScansAsync([root], cancellationToken));
+    }
+
+    // A normalized alias such as "." must never remove the entire library or approve all of its paths.
+    private static void EnsureChildPath(ResolvedFilePath source) {
+        if (FileSystemPathComparison.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(source.Root.Path)),
+            Path.TrimEndingDirectorySeparator(source.AbsolutePath))) {
+            throw new FileOperationException(ApiProblemCodes.InvalidPath, "Removing a library root from Files is not supported.");
         }
     }
 
-    /// <summary>
-    /// Cancels pending ordinary scans of an empty root before an explicit rescan. Such a scan waits to retry
-    /// after refusing the empty folder, and queue deduplication would otherwise drop the user's rescan.
-    /// </summary>
-    private async Task SupersedeScansOfEmptyRootAsync(FileLibraryRoot root, CancellationToken cancellationToken) {
-        if (!root.Enabled || !LibraryRootContents.IsReachableAndEmpty(root.Path)) {
+    private async Task RecordRemovalAsync(ResolvedFilePath source) {
+        if (scanSnapshots is null) return;
+        // The filesystem operation has already succeeded, even if the client disconnects now.
+        await scanSnapshots.ApproveRemovalAsync(source.Root.Id, source.AbsolutePath, CancellationToken.None);
+        if (LibraryRootContents.IsReachableAndEmpty(source.Root.Path)) {
+            await scanSnapshots.ClearAsync(source.Root.Id, CancellationToken.None);
+        }
+    }
+
+    // An explicit full rescan must supersede a pending ordinary retry, or deduplication will keep
+    // the protective scan and silently discard the user's explicit reconciliation.
+    private async Task SupersedeHeldScansAsync(FileLibraryRoot root, CancellationToken cancellationToken) {
+        if (!root.Enabled || (!LibraryRootContents.IsReachableAndEmpty(root.Path) &&
+            (scanSnapshots is null || !await scanSnapshots.HasStorageHoldAsync(root.Id, cancellationToken)))) {
             return;
         }
 
@@ -309,6 +327,7 @@ public sealed class FilesService(
         ResolvedFilePath source,
         ResolvedFilePath target,
         CancellationToken cancellationToken) {
+        EnsureChildPath(source);
         var executed = await sourcePathMutations.ExecuteAsync(
             source.AbsolutePath,
             async token => {
@@ -322,6 +341,7 @@ public sealed class FilesService(
         if (!executed) {
             throw SourceLifecycleConflict(source.RelativePath);
         }
+        await RecordRemovalAsync(source);
     }
 
     private async Task CollectArchiveEntriesAsync(

@@ -30,6 +30,8 @@ public sealed class EmptyLibraryRootScanPostgresTests : IAsyncLifetime {
 
     private string Root => Path.Combine(_folder.FullName, "library");
     private string Detached => Path.Combine(_folder.FullName, "detached");
+    private string Branch => Path.Combine(Root, "Private author");
+    private string[] BranchPaths => [Path.Combine(Branch, "Amber.pdf"), Path.Combine(Branch, "Cobalt.pdf")];
 
     public async Task InitializeAsync() {
         _database = await PostgresTestDatabase.CreateAsync();
@@ -61,7 +63,7 @@ public sealed class EmptyLibraryRootScanPostgresTests : IAsyncLifetime {
 
     public static TheoryData<string, bool> LostStorageScans => new() {
         { "routine", true }, { "routine", false },
-        { "deep", true },
+        { "deep", true }, { "deep", false },
         { "changes", true }, { "changes", false },
         { "all-roots", true }, { "all-roots", false },
     };
@@ -74,12 +76,7 @@ public sealed class EmptyLibraryRootScanPostgresTests : IAsyncLifetime {
         DetachStorage(leavesEmptyFolder);
         if (scan == "changes") await RecordChangesAsync();
 
-        var failure = await Assert.ThrowsAnyAsync<Exception>(() => ScanAsync(scan switch {
-            "deep" => Full with { Deep = true },
-            "changes" => Changes,
-            "all-roots" => null,
-            _ => Full
-        }));
+        var failure = await Assert.ThrowsAnyAsync<Exception>(() => ScanAsync(PayloadFor(scan)));
 
         Assert.DoesNotContain("Private shelf", failure.Message);
         if (leavesEmptyFolder) Assert.Contains("reconnect it", failure.Message);
@@ -90,6 +87,103 @@ public sealed class EmptyLibraryRootScanPostgresTests : IAsyncLifetime {
         await ScanAsync(Full);
         Assert.Equal(books, await BookIdsAsync());
         Assert.Equal(2, await SnapshotCountAsync());
+    }
+
+    private ScanRootPayload? PayloadFor(string scan) => scan switch {
+        "deep" => Full with { Deep = true },
+        "changes" => Changes,
+        "all-roots" => null,
+        _ => Full
+    };
+
+    [Theory]
+    [MemberData(nameof(LostStorageScans))]
+    public Task LostBranchPreservesBooksAndPersonalStateUntilAnOrdinaryScanFindsItAgain(
+        string scan, bool leavesEmptyFolder) =>
+        VerifyBranchRecoveryAsync(PayloadFor(scan), leavesEmptyFolder);
+
+    [Fact]
+    public Task AKeepMarkerAloneDoesNotAuthorizeRemovalOfTheBranch() =>
+        VerifyBranchRecoveryAsync(Full, leavesEmptyFolder: true, marker: true);
+
+    private async Task VerifyBranchRecoveryAsync(ScanRootPayload? payload, bool leavesEmptyFolder, bool marker = false) {
+        var siblings = await BookIdsAsync();
+        await AddBranchAsync();
+        var books = await BookIdsAsync();
+        var branchBooks = books.Except(siblings).ToArray();
+        Assert.Equal(2, branchBooks.Length);
+        await SeedReadingStateAsync(branchBooks);
+
+        Directory.Move(Branch, Detached);
+        if (leavesEmptyFolder) Directory.CreateDirectory(Branch);
+        if (marker) await File.WriteAllTextAsync(Path.Combine(Branch, ".keep"), string.Empty);
+        // A watcher may deliver only one disappearance before the batch runs.
+        if (payload?.ChangesOnly == true) await RecordChangesAsync(BranchPaths[0]);
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => ScanAsync(payload));
+        Assert.DoesNotContain("Private shelf", failure.Message);
+        Assert.DoesNotContain(Root, failure.Message);
+        Assert.DoesNotContain(Path.GetFileName(Branch), failure.Message);
+        foreach (var path in BranchPaths) Assert.DoesNotContain(Path.GetFileNameWithoutExtension(path), failure.Message);
+        Assert.Equal(books, await BookIdsAsync());
+        await AssertReadingStateAsync(branchBooks);
+        Assert.Equal(4, await SnapshotCountAsync());
+        Assert.Equal(BranchPaths, await HeldBookPathsAsync());
+        var issue = Assert.Single(await StorageIssuesAsync());
+        Assert.Equal(_rootId, issue.LibraryRootId);
+        Assert.True(issue.Partial);
+        Assert.False(issue.Empty);
+        Assert.Equal(2, issue.AffectedFiles);
+
+        // The signatures are identical on return. The normal unchanged fast path must still lift the hold.
+        if (leavesEmptyFolder) Directory.Delete(Branch, recursive: true);
+        Directory.Move(Detached, Branch);
+        await ScanAsync(Full);
+
+        Assert.Equal(books, await BookIdsAsync());
+        await AssertReadingStateAsync(branchBooks);
+        Assert.Equal(4, await SnapshotCountAsync());
+        Assert.Empty(await HeldBookPathsAsync());
+        Assert.Empty(await StorageIssuesAsync());
+    }
+
+    [Fact]
+    public async Task RestoringOneBookKeepsTheOtherOnHoldUntilItReturns() {
+        await AddBranchAsync();
+        var books = await BookIdsAsync();
+        Directory.Move(Branch, Detached);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ScanAsync(Full));
+
+        Directory.CreateDirectory(Branch);
+        var paths = BranchPaths;
+        File.Move(Path.Combine(Detached, Path.GetFileName(paths[0])), paths[0]);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ScanAsync(Full));
+        Assert.Equal(paths[1], Assert.Single(await HeldBookPathsAsync()));
+        Assert.Equal(1, Assert.Single(await StorageIssuesAsync()).AffectedFiles);
+        Assert.Equal(books, await BookIdsAsync());
+
+        File.Move(Path.Combine(Detached, Path.GetFileName(paths[1])), paths[1]);
+        await ScanAsync(Full);
+        Assert.Equal(books, await BookIdsAsync());
+        Assert.Empty(await HeldBookPathsAsync());
+        Assert.Empty(await StorageIssuesAsync());
+    }
+
+    [Fact]
+    public async Task PartialStorageCountExcludesHealthySiblingsAndCountsAPathAcrossScanKindsOnce() {
+        await AddBranchAsync();
+        Directory.Move(Branch, Detached);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ScanAsync(Full));
+        await using var db = _database.CreateContext();
+        db.ScannedFiles.Add(new ScannedFileRow {
+            LibraryRootId = _rootId, ScanKind = JobType.ScanComic.ToCode(),
+            Path = BranchPaths[0], StorageHold = true, UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var issue = Assert.Single(await StorageIssuesAsync());
+        Assert.True(issue.Partial);
+        Assert.Equal(2, issue.AffectedFiles);
     }
 
     [Fact]
@@ -121,10 +215,38 @@ public sealed class EmptyLibraryRootScanPostgresTests : IAsyncLifetime {
     public async Task ExplicitRescanReplacesTheRefusedScanAndAcceptsTheEmptyFolder() {
         DetachStorage(leavesEmptyFolder: true);
         await using (var db = _database.CreateContext()) {
-            var queue = new JobQueueService(db);
             await LibraryScanJobs.QueueScansForRootAsync(
-                queue, _rootId, "Private shelf", new LibraryScanSelection(false, false, false, Books: true, Comics: true),
-                CancellationToken.None);
+                new JobQueueService(db), _rootId, "Private shelf",
+                new LibraryScanSelection(false, false, false, Books: true, Comics: true), CancellationToken.None);
+        }
+        await ReplaceQueuedScanWithExplicitRescanAsync();
+        Assert.Empty(await BookIdsAsync());
+        Assert.Equal(0, await SnapshotCountAsync());
+    }
+
+    [Fact]
+    public async Task ExplicitRescanAcceptsTheMissingBranchAndRetainsHealthySiblings() {
+        var siblings = await BookIdsAsync();
+        await AddBranchAsync();
+        Directory.Move(Branch, Detached);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ScanAsync(Full));
+        Assert.Equal(BranchPaths, await HeldBookPathsAsync());
+
+        await WithFilesAsync(files => files.RetryStorageScanAsync(_rootId, false, CancellationToken.None));
+        await ReplaceQueuedScanWithExplicitRescanAsync();
+
+        Assert.Equal(siblings, await BookIdsAsync());
+        Assert.Equal(2, await SnapshotCountAsync());
+        Assert.Empty(await HeldBookPathsAsync());
+        Assert.Empty(await StorageIssuesAsync());
+    }
+
+    private async Task ReplaceQueuedScanWithExplicitRescanAsync() {
+        await using (var db = _database.CreateContext()) {
+            var ordinary = await db.JobRuns.AsNoTracking()
+                .SingleAsync(run => run.Type == JobType.ScanBook && run.Status == JobRunStatus.Queued);
+            Assert.True(ScanRootPayload.TryParse(ordinary.PayloadJson, out var payload));
+            Assert.False(payload.ForceReconcile);
         }
 
         await WithFilesAsync(files => files.RescanAsync(
@@ -134,10 +256,27 @@ public sealed class EmptyLibraryRootScanPostgresTests : IAsyncLifetime {
             var queued = await db.JobRuns.AsNoTracking()
                 .SingleAsync(run => run.Type == JobType.ScanBook && run.Status == JobRunStatus.Queued);
             Assert.True(ScanRootPayload.TryParse(queued.PayloadJson, out var payload));
+            Assert.Equal(_rootId, payload.RootId);
+            Assert.True(payload.ForceReconcile);
             await ScanAsync(payload);
         }
-        Assert.Empty(await BookIdsAsync());
-        Assert.Equal(0, await SnapshotCountAsync());
+    }
+
+    [Fact]
+    public async Task DeletingTheBranchBooksInFilesAllowsCleanupAndKeepsSiblings() {
+        var siblings = await BookIdsAsync();
+        await AddBranchAsync();
+        foreach (var path in BranchPaths) {
+            await WithFilesAsync(files => files.DeleteAsync(
+                new FileDeleteRequest(_rootId, Path.GetRelativePath(Root, path)), false, CancellationToken.None));
+        }
+        Assert.Empty(Directory.EnumerateFileSystemEntries(Branch));
+
+        await ScanAsync(Changes);
+
+        Assert.Equal(siblings, await BookIdsAsync());
+        Assert.Equal(2, await SnapshotCountAsync());
+        Assert.Empty(await StorageIssuesAsync());
     }
 
     [Fact]
@@ -162,6 +301,55 @@ public sealed class EmptyLibraryRootScanPostgresTests : IAsyncLifetime {
     private void AttachStorage() {
         if (Directory.Exists(Root)) Directory.Delete(Root);
         Directory.Move(Detached, Root);
+    }
+
+    private async Task AddBranchAsync() {
+        Directory.CreateDirectory(Branch);
+        foreach (var path in BranchPaths) await File.WriteAllTextAsync(path, Path.GetFileName(path));
+        await ScanAsync(Full);
+        Assert.Equal(4, (await BookIdsAsync()).Length);
+    }
+
+    private async Task SeedReadingStateAsync(Guid[] books) {
+        await using var db = _database.CreateContext();
+        db.Users.Add(new UserRow {
+            Id = TestUserContext.UserId, Username = "reader", NormalizedUsername = "reader",
+            DisplayName = "Reader", Role = UserRole.Admin
+        });
+        for (var i = 0; i < books.Length; i++) {
+            db.UserEntityStates.Add(new UserEntityStateRow {
+                UserId = TestUserContext.UserId, EntityId = books[i], IsFavorite = true, RatingValue = 4 + i,
+                ProgressUnit = ProgressUnit.Page.ToCode(), ProgressIndex = 17 + i, ProgressTotal = 92,
+                ProgressUpdatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+            });
+        }
+        await db.SaveChangesAsync();
+    }
+
+    private async Task AssertReadingStateAsync(Guid[] books) {
+        await using var db = _database.CreateContext();
+        var states = await db.UserEntityStates.AsNoTracking().Where(row => row.UserId == TestUserContext.UserId)
+            .ToDictionaryAsync(row => row.EntityId);
+        for (var i = 0; i < books.Length; i++) {
+            var state = states[books[i]];
+            Assert.True(state.IsFavorite);
+            Assert.Equal(4 + i, state.RatingValue);
+            Assert.Equal(ProgressUnit.Page.ToCode(), state.ProgressUnit);
+            Assert.Equal(17 + i, state.ProgressIndex);
+            Assert.Equal(92, state.ProgressTotal);
+        }
+    }
+
+    private async Task<string[]> HeldBookPathsAsync() {
+        await using var db = _database.CreateContext();
+        return await db.ScannedFiles.AsNoTracking()
+            .Where(row => row.LibraryRootId == _rootId && row.ScanKind == ScanKind && row.StorageHold)
+            .OrderBy(row => row.Path).Select(row => row.Path).ToArrayAsync();
+    }
+
+    private async Task<IReadOnlyList<AttentionStorageIssue>> StorageIssuesAsync() {
+        await using var db = _database.CreateContext();
+        return await new EfAttentionStorageReader(db, TestUserContext.Admin()).ListAsync(false, CancellationToken.None);
     }
 
     private async Task ScanAsync(ScanRootPayload? payload, int attempt = 3) {
@@ -198,10 +386,11 @@ public sealed class EmptyLibraryRootScanPostgresTests : IAsyncLifetime {
             new EfScanSnapshotStore(db)));
     }
 
-    private async Task RecordChangesAsync() {
+    private async Task RecordChangesAsync(params string[] paths) {
         await using var db = _database.CreateContext();
+        if (paths.Length == 0) paths = [Path.Combine(Root, "First.pdf"), Path.Combine(Root, "Second.pdf")];
         await new EfLibraryFileChangeIntake(db).RecordAsync(
-            _rootId, ScanKind, [Path.Combine(Root, "First.pdf"), Path.Combine(Root, "Second.pdf")], CancellationToken.None);
+            _rootId, ScanKind, paths, CancellationToken.None);
     }
 
     private async Task<bool> HasPendingChangesAsync() {

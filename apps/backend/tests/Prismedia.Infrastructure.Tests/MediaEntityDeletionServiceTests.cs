@@ -2037,6 +2037,38 @@ public sealed class MediaEntityDeletionServiceTests {
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MixedPhysicalDeletionApprovesOnlySuccessfulPathsEvenWhenTheRootLooksEmpty(bool failure) {
+        await using var db = CreateContext();
+        var folder = Directory.CreateTempSubdirectory("prismedia-mixed-deletion-");
+        try {
+            var root = new FileLibraryRoot(Guid.NewGuid(), folder.FullName, "Movies", true, true, false, false, false, false);
+            var movieId = Guid.NewGuid();
+            var first = Path.Combine(root.Path, "first.mkv");
+            var second = Path.Combine(root.Path, "second.mkv");
+            db.Entities.Add(NewEntity(movieId, EntityKind.Movie.ToCode(), "Film"));
+            db.EntityFiles.AddRange(NewSourceFile(movieId, first), NewSourceFile(movieId, second));
+            await db.SaveChangesAsync();
+            var snapshots = new EfScanSnapshotStore(db);
+            var scanKind = JobType.ScanLibrary.ToCode();
+            await snapshots.ApplyAsync(root.Id, scanKind,
+                new ScanDelta([new(first, 1, 1), new(second, 1, 1)], [], [], 0), default);
+            var storage = new RecordingStorage();
+            if (failure) storage.FailPaths.Add(second);
+            else storage.NotFoundPaths.Add(second);
+            var result = await CreateDeletionService(db, root, storage, snapshots: snapshots)
+                .DeleteAsync(movieId, deleteFiles: true, default);
+            Assert.Equal(!failure, result.Deleted);
+            var entries = await snapshots.LoadAsync(root.Id, scanKind, default);
+            Assert.Equal(first, Assert.Single(entries, file => file.RemovalApproved).Path);
+            Assert.Equal(second, Assert.Single(entries, file => !file.RemovalApproved).Path);
+        } finally {
+            folder.Delete(recursive: true);
+        }
+    }
+
     private static MediaEntityDeletionService CreateDeletionService(
         PrismediaDbContext db,
         FileLibraryRoot root,

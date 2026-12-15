@@ -61,8 +61,11 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.Path).HasColumnName("path");
             entity.Property(row => row.SizeBytes).HasColumnName("size_bytes");
             entity.Property(row => row.ModifiedTicks).HasColumnName("modified_ticks");
+            entity.Property(row => row.StorageHold).HasColumnName("storage_hold").HasDefaultValue(false);
+            entity.Property(row => row.RemovalApproved).HasColumnName("removal_approved").HasDefaultValue(false);
             entity.Property(row => row.UpdatedAt).HasColumnName("updated_at");
             entity.HasIndex(row => new { row.LibraryRootId, row.ScanKind });
+            entity.HasIndex(row => row.LibraryRootId).HasFilter("storage_hold = true");
             entity.HasOne<LibraryRootRow>().WithMany().HasForeignKey(row => row.LibraryRootId).OnDelete(DeleteBehavior.Cascade);
         });
 

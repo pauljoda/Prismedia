@@ -23,6 +23,12 @@ public sealed class ScannedFileRow {
     /// <summary>Last-write time in UTC ticks at last scan.</summary>
     public long ModifiedTicks { get; set; }
 
+    /// <summary>True while the scanner defers reconciliation of this unexpectedly missing file.</summary>
+    public bool StorageHold { get; set; }
+
+    /// <summary>True only for a path Prismedia successfully moved or deleted since the last observation.</summary>
+    public bool RemovalApproved { get; set; }
+
     /// <summary>When this row was last written.</summary>
     public DateTimeOffset UpdatedAt { get; set; }
 }

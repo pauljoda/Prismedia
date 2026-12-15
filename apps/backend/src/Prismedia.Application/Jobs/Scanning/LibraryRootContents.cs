@@ -7,14 +7,6 @@ namespace Prismedia.Application.Jobs.Scanning;
 /// </summary>
 public static class LibraryRootContents {
     /// <summary>
-    /// Whether the folder is missing or has no entries of any kind, including hidden files and empty
-    /// subfolders. A folder that cannot be read throws, because its contents are unknown.
-    /// </summary>
-    /// <param name="rootPath">Absolute library folder path.</param>
-    public static bool IsMissingOrEmpty(string rootPath) =>
-        !Directory.Exists(rootPath) || !Directory.EnumerateFileSystemEntries(rootPath).Any();
-
-    /// <summary>
     /// Whether the folder was reachable and empty when checked. Only meaningful right after a file in it
     /// was actually deleted or moved, which shows that the storage was still attached.
     /// </summary>

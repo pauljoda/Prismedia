@@ -3213,6 +3213,33 @@ public sealed class ScanJobHandlerTests {
         Assert.Equal(0, discovery.DetailedDiscoveryCalls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IdenticalReturnRevokesRemovalApprovalEvenWhenAnotherBranchPreventsReconciliation(bool missingSibling) {
+        var root = new LibraryRootData(Guid.NewGuid(), "/media/videos", "Videos", true, true,
+            ScanVideos: true, ScanImages: false, ScanAudio: false, ScanBooks: false, IsNsfw: false);
+        const string returned = "/media/videos/First/clip.mkv";
+        const string missing = "/media/videos/Other/clip.mkv";
+        var kind = JobType.ScanLibrary.ToCode();
+        var snapshots = new FakeScanSnapshotStore();
+        snapshots.Seed(root.Id, kind, missingSibling ? [returned, missing] : [returned]);
+        await snapshots.ApproveRemovalAsync(root.Id, returned, default);
+        var persistence = new FakeScanPersistence([root]) { Settings = DisabledGeneratedWorkSettings };
+        var handler = new ScanLibraryJobHandler(NullLogger<ScanLibraryJobHandler>.Instance,
+            new RecordingFileDiscovery([returned]), persistence, persistence, persistence, snapshots);
+        var context = new JobContext(SingleRootScanJob(root), new RecordingJobQueue());
+
+        if (missingSibling) await Assert.ThrowsAsync<InvalidOperationException>(() => handler.HandleAsync(context, default));
+        else await handler.HandleAsync(context, default);
+
+        var state = (await snapshots.LoadAsync(root.Id, kind, default)).ToDictionary(file => file.Path);
+        Assert.False(state[returned].RemovalApproved);
+        if (missingSibling) Assert.True(state[missing].StorageHold);
+        Assert.Empty(persistence.ReboundVideoPaths);
+        Assert.Empty(persistence.UpsertedVideoItems);
+    }
+
     [Fact]
     public async Task DurableFileChangeScansOnlyTheChangedFilesParentDirectory() {
         var tempRoot = Path.Combine(Path.GetTempPath(), $"prismedia-scan-scope-{Guid.NewGuid():N}");
@@ -3577,7 +3604,44 @@ public sealed class ScanJobHandlerTests {
             return Task.CompletedTask;
         }
 
+        public Task ResetApprovalsAsync(Guid rootId, string scanKind, IReadOnlyCollection<string> paths,
+            CancellationToken cancellationToken) {
+            if (_store.TryGetValue((rootId, scanKind), out var map)) {
+                foreach (var path in paths) {
+                    if (map.TryGetValue(path, out var file)) map[path] = file with { RemovalApproved = false };
+                }
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> HasStorageHoldAsync(Guid rootId, CancellationToken cancellationToken) =>
+            Task.FromResult(_store.Any(pair => pair.Key.Root == rootId && pair.Value.Values.Any(file => file.StorageHold)));
+
+        public Task SetStorageHoldAsync(Guid rootId, string scanKind, IReadOnlyCollection<string> paths,
+            CancellationToken cancellationToken) {
+            if (_store.TryGetValue((rootId, scanKind), out var map)) {
+                foreach (var file in map.Values.ToArray()) {
+                    map[file.Path] = file with { StorageHold = !file.RemovalApproved && paths.Contains(file.Path) };
+                }
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task ApproveRemovalAsync(Guid rootId, string absolutePath, CancellationToken cancellationToken) {
+            foreach (var pair in _store.Where(pair => pair.Key.Root == rootId)) {
+                foreach (var file in pair.Value.Values.ToArray()) {
+                    if (Prismedia.Application.Files.FileSystemPathComparison.Equals(absolutePath, file.Path) ||
+                        (!file.StorageHold && Prismedia.Application.Files.FileSystemPathComparison.IsSameOrDescendant(absolutePath, file.Path))) {
+                        pair.Value[file.Path] = file with { StorageHold = false, RemovalApproved = true };
+                    }
+                }
+            }
+            return Task.CompletedTask;
+        }
+
         public Task ClearAsync(Guid rootId, CancellationToken cancellationToken) {
+            if (_store.Any(pair => pair.Key.Root == rootId && pair.Value.Values.Any(file => !file.RemovalApproved)))
+                return Task.CompletedTask;
             foreach (var key in _store.Keys.Where(key => key.Root == rootId).ToArray()) _store.Remove(key);
             return Task.CompletedTask;
         }

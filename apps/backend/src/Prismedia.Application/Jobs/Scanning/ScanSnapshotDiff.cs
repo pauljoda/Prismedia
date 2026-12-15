@@ -47,6 +47,7 @@ public static class ScanSnapshotDiff {
         var removed = new List<FileSignature>();
         var changed = new List<FileSignature>();
         var unchanged = 0;
+        var returned = new List<string>();
 
         foreach (var pair in byPath.Values) {
             switch (pair) {
@@ -57,6 +58,9 @@ public static class ScanSnapshotDiff {
                     removed.Add(onlyPrevious);
                     break;
                 case { Previous: { } before, Current: { } after }:
+                    // Even an identical file can return between scans. Reset approval without
+                    // manufacturing a media replacement or invalidating probe and playback data.
+                    if (before.RemovalApproved) returned.Add(before.Path);
                     if (before.SizeBytes == after.SizeBytes && before.ModifiedTicks == after.ModifiedTicks) {
                         unchanged++;
                     } else {
@@ -67,7 +71,7 @@ public static class ScanSnapshotDiff {
             }
         }
 
-        return new ScanDelta(added, removed, changed, unchanged);
+        return new ScanDelta(added, removed, changed, unchanged) { ReturnedApprovedPaths = returned };
     }
 
     private readonly record struct SignaturePair(FileSignature? Previous, FileSignature? Current);

@@ -1,6 +1,7 @@
 using Prismedia.Application.Files;
 using Prismedia.Application.Entities;
 using Prismedia.Application.Jobs;
+using Prismedia.Application.Jobs.Ports;
 using Prismedia.Contracts.Files;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Files;
@@ -295,7 +296,7 @@ public sealed partial class FilesServiceTests : IDisposable {
     private RecordingSourcePathOwnerReader SourceOwners { get; } = new();
     private RecordingLifecycleMutationLease Lifecycle { get; } = new();
 
-    private FilesService CreateService() {
+    private FilesService CreateService(IScanSnapshotStore? snapshots = null) {
         Persistence.Roots[_rootId] = new FileLibraryRoot(
             _rootId,
             _tempRoot.FullName,
@@ -312,7 +313,7 @@ public sealed partial class FilesServiceTests : IDisposable {
             new LocalManagedFileStorage(new TestFileMutationGuard()),
             new FileArchivePreparationService(),
             Queue,
-            new EntitySourcePathMutationCoordinator(SourceOwners, Lifecycle));
+            new EntitySourcePathMutationCoordinator(SourceOwners, Lifecycle), scanSnapshots: snapshots);
     }
 
     public void Dispose() {
@@ -438,6 +439,11 @@ public sealed partial class FilesServiceTests : IDisposable {
 
     private sealed class RecordingJobQueue : IJobQueueService {
         public List<EnqueueJobRequest> Enqueued { get; } = [];
+        public List<(JobType Type, string Target)> Cancelled { get; } = [];
+        public Task<int> CancelTargetAsync(JobType type, string targetEntityId, CancellationToken cancellationToken) {
+            Cancelled.Add((type, targetEntityId));
+            return Task.FromResult(1);
+        }
 
         public Task<JobRunSnapshot> EnqueueAsync(JobType type, CancellationToken cancellationToken) =>
             EnqueueAsync(new EnqueueJobRequest(type), cancellationToken);

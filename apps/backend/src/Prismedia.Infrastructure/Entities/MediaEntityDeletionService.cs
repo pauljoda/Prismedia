@@ -1005,8 +1005,8 @@ public sealed class MediaEntityDeletionService(
                 group => (IReadOnlyCollection<string>)group.Select(entry => entry.Path).Distinct().ToArray());
 
         try {
-            // This deletion emptied these roots while their storage was attached, so the scans may settle
-            // them instead of holding them back as disconnected.
+            // The snapshot store accepts an empty root only when every remembered path across
+            // all scan kinds was deliberately removed. Other missing paths stay protected.
             if (scanSnapshots is not null) {
                 foreach (var rootId in physicalDeletion.EmptiedRootIds) {
                     await scanSnapshots.ClearAsync(rootId, CancellationToken.None);
@@ -1154,8 +1154,16 @@ public sealed class MediaEntityDeletionService(
                 deleted++;
                 touchedRoots.Add(target.Root);
                 deletedPaths.Add((target.Root, target.Path));
-                // Only a path that was really there proves the storage was attached. One already gone,
-                // handled below, may have vanished with its mount.
+                // Never approve a NotFound below. Only the successful part of a multi-file operation
+                // has actually changed on disk, even if another path fails and needs a retry.
+                if (scanSnapshots is not null) {
+                    try {
+                        await scanSnapshots.ApproveRemovalAsync(target.Root.Id, target.Path, CancellationToken.None);
+                    } catch (Exception exception) {
+                        // Failing closed can result in a storage hold but cannot undo the physical deletion.
+                        logger.LogWarning(exception, "MediaEntityDeletion: could not record a confirmed file removal for the next scan.");
+                    }
+                }
                 if (LibraryRootContents.IsReachableAndEmpty(target.Root.Path)) {
                     emptiedRootIds.Add(target.Root.Id);
                 }

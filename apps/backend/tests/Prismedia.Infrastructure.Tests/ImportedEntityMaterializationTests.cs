@@ -1751,6 +1751,15 @@ public sealed partial class ImportedEntityMaterializationTests : IDisposable {
     }
 
     private sealed class FixedSnapshotStore(string sourcePath) : IScanSnapshotStore {
+        public Task ResetApprovalsAsync(Guid rootId, string scanKind, IReadOnlyCollection<string> paths,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task SetStorageHoldAsync(Guid rootId, string scanKind, IReadOnlyCollection<string> paths,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task ApproveRemovalAsync(Guid rootId, string absolutePath,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> HasStorageHoldAsync(Guid rootId, CancellationToken cancellationToken) => Task.FromResult(false);
+
+
         public Task<IReadOnlyList<FileSignature>> LoadAsync(
             Guid rootId,
             string scanKind,

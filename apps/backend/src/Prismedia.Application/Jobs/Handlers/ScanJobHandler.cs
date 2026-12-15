@@ -26,9 +26,9 @@ namespace Prismedia.Application.Jobs.Handlers;
 /// <see cref="ScanCategories"/>.
 /// </para>
 /// <para>
-/// A root that held files at the last scan but is now missing or completely empty fails without touching
-/// the catalog or its snapshot, because a dropped mount looks exactly like that. An explicit full rescan
-/// accepts the empty folder. Read-only external roots are exempt: their cleanup only marks sources
+/// A root or nested folder that unexpectedly loses its contents pauses reconciliation. A scan
+/// remembers suspected removals without discarding identities. An explicit full rescan
+/// accepts the removals. Read-only external roots are exempt: their cleanup only marks sources
 /// unavailable and keeps every identity.
 /// </para>
 /// </summary>
@@ -220,9 +220,13 @@ public abstract class ScanJobHandler(
                 previous = await snapshots.LoadAsync(root.Id, scanKind, cancellationToken);
             }
             previousCount = previous.Count;
+            var hadHold = previous.Any(file => file.StorageHold);
+            // A watcher batch can see one disappearance at a time. Recheck the whole scan kind
+            // before processing an unexpected removal or releasing any earlier holds.
+            var scoped = changesOnly && previous.Count > 0 && !hadHold;
 
             IReadOnlyList<FileSignature> current;
-            if (changesOnly && previous.Count > 0) {
+            if (scoped) {
                 using (timer.Phase("signature-scope-enumerate")) {
                     delta = await ComputeScopedDeltaAsync(
                         root,
@@ -241,7 +245,17 @@ public abstract class ScanJobHandler(
                     delta = ScanSnapshotDiff.Compute(previous, current);
                 }
             }
+            if (scoped && !root.IsReadOnly && delta.Removed.Any(file => !file.RemovalApproved)) {
+                current = await EnumerateSignaturesAsync(root, excluded, cancellationToken);
+                delta = ScanSnapshotDiff.Compute(previous, current);
+                scoped = false;
+            }
             currentCount = current.Count;
+            // A recognized return revokes a prior move/delete approval even when the file's
+            // signature is unchanged or a different missing folder pauses this scan.
+            if (delta.ReturnedApprovedPaths.Count > 0) {
+                await snapshots.ResetApprovalsAsync(root.Id, scanKind, delta.ReturnedApprovedPaths, cancellationToken);
+            }
 
             // A snapshot exists and nothing on disk changed since it was taken, so the entities,
             // structure, and assets this scan would produce are already persisted. The first scan (no
@@ -260,29 +274,31 @@ public abstract class ScanJobHandler(
                         await OnUnchangedIntegrityScanAsync(context, root, cancellationToken);
                     }
                 }
+                if (hadHold) await snapshots.SetStorageHoldAsync(root.Id, scanKind, [], cancellationToken);
                 await CompletePendingChangesAsync(root.Id, scanKind, pendingChanges, cancellationToken);
                 LogRootMetrics(context.Job.Type, root, mode, currentCount, previousCount, delta, timer.Finish());
                 return;
             }
 
-            if (delta.Removed.Count > 0
-                && !forceReconcile
-                && !root.IsReadOnly
-                && LibraryRootContents.IsMissingOrEmpty(root.Path)) {
-                mode = "root-missing-or-empty";
-                // The kept snapshot lets any later scan find these changes again, so the last attempt drops
-                // the watcher hints. Otherwise they would queue another failing scan every sweep.
-                if (changesOnly && context.Job.IsFinalAttempt) {
-                    await CompletePendingChangesAsync(root.Id, scanKind, pendingChanges, cancellationToken);
+            if (!forceReconcile && !root.IsReadOnly && delta.Removed.Count > 0) {
+                var held = ScanRemovalGuard.FindSuspectPaths(root.Path, delta.Removed, current, excluded, cancellationToken);
+                if (held.Count > 0) {
+                    mode = "storage-hold";
+                    await snapshots.SetStorageHoldAsync(root.Id, scanKind, held, cancellationToken);
+                    // The snapshot survives all retries. Drop only exhausted watcher hints to
+                    // avoid enqueuing the same failure indefinitely on every sweep.
+                    if (changesOnly && context.Job.IsFinalAttempt) {
+                        await CompletePendingChangesAsync(root.Id, scanKind, pendingChanges, cancellationToken);
+                    }
+                    throw MissingStorage(held.Count);
                 }
-                throw MissingOrEmptyRoot(previous.Count);
             }
 
             mode = forceReconcile
                 ? "forced-full"
                 : previous.Count == 0
                 ? "full-no-snapshot"
-                : changesOnly
+                : scoped
                     ? "surgical-change-intake"
                     : "full-changed";
             if (delta.HasChanges && previous.Count > 0) {
@@ -319,7 +335,7 @@ public abstract class ScanJobHandler(
                         root,
                         current,
                         delta,
-                        authoritativeSnapshot: !changesOnly,
+                        authoritativeSnapshot: !scoped,
                         cancellationToken);
             }
 
@@ -334,6 +350,7 @@ public abstract class ScanJobHandler(
                     cancellationToken);
             }
             ThrowIfFilesFailed(detailedOutcome);
+            if (hadHold) await snapshots.SetStorageHoldAsync(root.Id, scanKind, [], cancellationToken);
             await CompletePendingChangesAsync(root.Id, scanKind, pendingChanges, cancellationToken);
             LogRootMetrics(context.Job.Type, root, mode, currentCount, previousCount, delta, timer.Finish());
         } catch (OperationCanceledException) {
@@ -394,15 +411,11 @@ public abstract class ScanJobHandler(
             $"{outcome.FailedPaths.Count} file(s) could not be persisted and were skipped so the rest of the scan could finish: {sample}. They will be retried on the next scan.");
     }
 
-    /// <summary>
-    /// Explains a scan stopped because a populated library now holds nothing, which is what a disconnected
-    /// drive looks like. An explicit Scan of the library is the confirmed way to accept the removal. The
-    /// message omits the library's name because an all-roots job shows it to every client.
-    /// </summary>
-    private static InvalidOperationException MissingOrEmptyRoot(int previousCount) => new(
-        $"The library folder is missing or empty, but the last scan found {previousCount} {(previousCount == 1 ? "file" : "files")} in it. "
-        + "Nothing was removed from Prismedia. If its drive or network share is disconnected, reconnect it and the next scan continues as before. "
-        + "Only if you emptied the folder on purpose, choose Scan for this library in Settings → Libraries to remove its items.");
+    // Aggregate jobs can be visible beyond this library. Never include labels or paths.
+    private static InvalidOperationException MissingStorage(int count) => new(
+        $"Scan paused because {count} previously indexed {(count == 1 ? "file is" : "files are")} missing. "
+        + "Nothing was removed from Prismedia. If storage is disconnected, reconnect it and retry the scan. "
+        + "Only use a full library rescan if the removals were intentional.");
 
     /// <summary>
     /// Enumerates the current file signatures across every media category this scan covers, combined

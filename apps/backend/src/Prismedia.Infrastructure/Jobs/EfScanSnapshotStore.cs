@@ -18,7 +18,9 @@ public sealed class EfScanSnapshotStore(PrismediaDbContext db) : IScanSnapshotSt
         Guid rootId, string scanKind, CancellationToken cancellationToken) =>
         await db.ScannedFiles.AsNoTracking()
             .Where(row => row.LibraryRootId == rootId && row.ScanKind == scanKind)
-            .Select(row => new FileSignature(row.Path, row.SizeBytes, row.ModifiedTicks))
+            .Select(row => new FileSignature(row.Path, row.SizeBytes, row.ModifiedTicks) {
+                StorageHold = row.StorageHold, RemovalApproved = row.RemovalApproved
+            })
             .ToArrayAsync(cancellationToken);
 
     /// <inheritdoc />
@@ -65,6 +67,11 @@ public sealed class EfScanSnapshotStore(PrismediaDbContext db) : IScanSnapshotSt
                 row.SizeBytes = signature.SizeBytes;
                 row.ModifiedTicks = signature.ModifiedTicks;
                 row.UpdatedAt = now;
+                row.StorageHold = false;
+                row.RemovalApproved = false;
+                // Set-based flag updates may have bypassed this context's tracked snapshot.
+                db.Entry(row).Property(file => file.StorageHold).IsModified = true;
+                db.Entry(row).Property(file => file.RemovalApproved).IsModified = true;
             }
         }
 
@@ -84,8 +91,76 @@ public sealed class EfScanSnapshotStore(PrismediaDbContext db) : IScanSnapshotSt
     }
 
     /// <inheritdoc />
+    public async Task ResetApprovalsAsync(Guid rootId, string scanKind, IReadOnlyCollection<string> paths,
+        CancellationToken cancellationToken) {
+        if (paths.Count == 0) return;
+        var returned = paths.ToArray();
+        var rows = db.ScannedFiles.Where(row => row.LibraryRootId == rootId && row.ScanKind == scanKind &&
+            row.RemovalApproved && returned.Contains(row.Path));
+        if (db.Database.IsRelational()) {
+            await rows.ExecuteUpdateAsync(update => update.SetProperty(row => row.RemovalApproved, false), cancellationToken);
+            return;
+        }
+
+        foreach (var row in await rows.ToArrayAsync(cancellationToken)) row.RemovalApproved = false;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> HasStorageHoldAsync(Guid rootId, CancellationToken cancellationToken) =>
+        db.ScannedFiles.AnyAsync(row => row.LibraryRootId == rootId && row.StorageHold, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task SetStorageHoldAsync(Guid rootId, string scanKind, IReadOnlyCollection<string> paths,
+        CancellationToken cancellationToken) {
+        var held = paths.Distinct(FileSystemPathComparison.Comparer).ToArray();
+        var snapshot = db.ScannedFiles.Where(row => row.LibraryRootId == rootId && row.ScanKind == scanKind);
+        // One statement replaces the set. Never rewrite unmodified signatures or set a hold over
+        // an intentional removal that committed after the scanner read its snapshot.
+        var changed = held.Length == 0
+            ? snapshot.Where(row => row.StorageHold)
+            : snapshot.Where(row => row.StorageHold != (!row.RemovalApproved && held.Contains(row.Path)));
+        if (db.Database.IsRelational()) {
+            await changed.ExecuteUpdateAsync(update => update.SetProperty(row => row.StorageHold, row => !row.StorageHold),
+                cancellationToken);
+            return;
+        }
+
+        foreach (var row in await changed.ToArrayAsync(cancellationToken)) row.StorageHold = !row.StorageHold;
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task ApproveRemovalAsync(Guid rootId, string absolutePath, CancellationToken cancellationToken) {
+        var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(absolutePath));
+        var prefix = path + Path.DirectorySeparatorChar;
+        var snapshot = db.ScannedFiles.Where(row => row.LibraryRootId == rootId && !row.RemovalApproved);
+        // Removing a directory does not prove a missing child was still there. A held child
+        // requires direct evidence of its own return or an explicit reconciliation.
+        var matches = OperatingSystem.IsWindows()
+            ? snapshot.Where(row => row.Path.ToUpper() == path.ToUpper() ||
+                (!row.StorageHold && row.Path.ToUpper().StartsWith(prefix.ToUpper())))
+            : snapshot.Where(row => row.Path == path || (!row.StorageHold && row.Path.StartsWith(prefix)));
+        if (db.Database.IsRelational()) {
+            await matches.ExecuteUpdateAsync(update => update
+                .SetProperty(row => row.RemovalApproved, true)
+                .SetProperty(row => row.StorageHold, false), cancellationToken);
+            return;
+        }
+
+        foreach (var row in await matches.ToArrayAsync(cancellationToken)) {
+            row.RemovalApproved = true;
+            row.StorageHold = false;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task ClearAsync(Guid rootId, CancellationToken cancellationToken) {
-        var rows = db.ScannedFiles.Where(row => row.LibraryRootId == rootId);
+        var snapshot = db.ScannedFiles.Where(row => row.LibraryRootId == rootId);
+        // Guard and delete in the same statement. A directory being empty does not by itself
+        // authorize accepting the loss of any unrelated files or other scan kinds.
+        var rows = snapshot.Where(row => row.RemovalApproved && !snapshot.Any(other => !other.RemovalApproved));
         if (db.Database.IsRelational()) {
             await rows.ExecuteDeleteAsync(cancellationToken);
             return;

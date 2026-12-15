@@ -14,6 +14,12 @@ public sealed record ScanDelta(
     IReadOnlyList<FileSignature> Removed,
     IReadOnlyList<FileSignature> Changed,
     int UnchangedCount) {
+    /// <summary>
+    /// Previously approved paths observed again on disk, even with unchanged signatures.
+    /// These must lose removal approval before a no-op or another path's hold can short-circuit the scan.
+    /// </summary>
+    public IReadOnlyList<string> ReturnedApprovedPaths { get; init; } = [];
+
     /// <summary>An empty delta — nothing on either side.</summary>
     public static ScanDelta Empty { get; } = new([], [], [], 0);
 

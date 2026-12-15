@@ -29,9 +29,21 @@ public interface IScanSnapshotStore {
     /// <param name="cancellationToken">Cancellation token.</param>
     Task ApplyAsync(Guid rootId, string scanKind, ScanDelta delta, CancellationToken cancellationToken);
 
+    /// <summary>Replaces the exact set of unexpectedly absent files for one family, excluding approved removals.</summary>
+    Task SetStorageHoldAsync(Guid rootId, string scanKind, IReadOnlyCollection<string> paths, CancellationToken cancellationToken);
+
+    /// <summary>Records an actual successful deletion or move of the named file or directory tree across scan kinds.</summary>
+    Task ApproveRemovalAsync(Guid rootId, string absolutePath, CancellationToken cancellationToken);
+
+    /// <summary>Forget old removal approvals for paths observed again in the current scan.</summary>
+    Task ResetApprovalsAsync(Guid rootId, string scanKind, IReadOnlyCollection<string> paths, CancellationToken cancellationToken);
+
+    /// <summary>Whether any family under the root is holding missing files for recovery.</summary>
+    Task<bool> HasStorageHoldAsync(Guid rootId, CancellationToken cancellationToken);
+
     /// <summary>
-    /// Forgets every scan kind's snapshot of a root after Prismedia itself deleted or moved out its last
-    /// file. The next scans then reconcile the empty root in full instead of treating it as lost storage.
+    /// Forgets an emptied root's snapshots only when Prismedia itself removed every remembered path.
+    /// An unrelated missing file in any family keeps the evidence intact.
     /// </summary>
     /// <param name="rootId">Library root identifier.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

@@ -5313,15 +5313,30 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("modified_ticks");
 
+                    b.Property<bool>("RemovalApproved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("removal_approved");
+
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint")
                         .HasColumnName("size_bytes");
+
+                    b.Property<bool>("StorageHold")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("storage_hold");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
                     b.HasKey("LibraryRootId", "ScanKind", "Path");
+
+                    b.HasIndex("LibraryRootId")
+                        .HasFilter("storage_hold = true");
 
                     b.HasIndex("LibraryRootId", "ScanKind");
 
