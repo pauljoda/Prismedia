@@ -14,7 +14,7 @@ Administrators can open **Needs attention** from **Operate**, or from **More** o
 | --- | --- | --- |
 | Storage | An enabled library folder is unreachable or unexpectedly empty. The count reflects files recorded during scans. | **Inspect library** highlights the folder in Settings. Check its connection and permissions before scanning again. |
 | Pending reviews | An identification has a suggested match or an error, a download failed, or an import needs a decision. | Choose **Review next** for the oldest pending match, select a specific preview, or open the affected download. |
-| Organization | Items on disk still need organizing, photos lack tags, or groups may contain duplicate photos. | Open the filtered results in Search or compare the photos in Photos Review. |
+| Organization | Items on disk still need organizing, photos lack tags, or groups may contain duplicate photos. | Open the filtered results in Search to [edit selected items](./browsing.md#edit-several-library-items) or compare the photos in Photos Review. |
 
 The same item can appear in multiple groups. An unavailable folder gets a single warning regardless of the file count. The storage check looks at the top of each library folder. It cannot detect missing files inside a nonempty folder or establish that anything was deleted.
 

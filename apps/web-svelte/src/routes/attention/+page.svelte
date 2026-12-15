@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useBulkEditor } from "$lib/entities/bulk-edit.svelte";
   import type { Component } from "svelte";
   import {
     ArrowRight, CircleCheck, Download, FolderOpen, HardDrive, Images, Import, ListChecks,
@@ -21,6 +22,7 @@
 
   const session = useSession();
   const nsfw = useNsfw();
+  const bulkEditor = useBulkEditor();
   const format = new Intl.NumberFormat();
   const clock = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
   let refresh = $state(0);
@@ -51,6 +53,7 @@
   $effect(() => {
     if (!session.isAdmin) return;
     void refresh;
+    void bulkEditor.version;
     const hideNsfw = nsfw.mode === "off";
     const excludedPhotoIds = photoTrashOf(session.user?.id ?? "").ids;
     const controller = new AbortController();

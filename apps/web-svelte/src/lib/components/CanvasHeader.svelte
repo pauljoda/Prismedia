@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Ellipsis, Search, Settings } from "@lucide/svelte";
+  import { Ellipsis, History, Search, Settings } from "@lucide/svelte";
   import { page } from "$app/state";
   import { Button, cn, DropdownMenu } from "@prismedia/ui-svelte";
   import { useAppChrome } from "$lib/stores/app-chrome.svelte";
   import { useSession } from "$lib/stores/session.svelte";
+  import { useBulkEditor } from "$lib/entities/bulk-edit.svelte";
   import { useSearch } from "$lib/stores/search.svelte";
   import { getCanvasHeaderBreadcrumbItems } from "./canvas-header-breadcrumbs";
   import LogoMark from "./LogoMark.svelte";
@@ -51,6 +52,7 @@
   const mobileCrumbItems = $derived(getCanvasHeaderBreadcrumbItems(crumbs, 1));
 
   const search = useSearch();
+  const editor = useBulkEditor();
   const session = useSession();
 
   let appleMod = $state(false);
@@ -162,6 +164,13 @@
   </div>
 
   <div class="flex items-center gap-2">
+    {#if session.isAdmin && editor.hasHistory}
+      {@const label = editor.interrupted ? "Resume edit" : "Last edit"}
+      <Button variant="ghost" size="sm" class="px-2 text-text-muted" aria-label={label} title={label}
+        onclick={() => editor.reopen()}>
+        <History class="size-4" /><span class="hidden min-[380px]:inline">{label}</span>
+      </Button>
+    {/if}
     <Button variant="outline" size="sm"
       type="button"
       onclick={() => search.openPalette()}

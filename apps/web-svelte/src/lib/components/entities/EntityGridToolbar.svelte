@@ -44,6 +44,7 @@
     onBarsCollapsedChange?: (collapsed: boolean) => void;
     onClearFilters: () => void;
     onClearSelection: () => void;
+    onEditSelected?: (ids: string[]) => void;
     onDeletePreset: (id: string) => void;
     onDrawerOpenChange: (open: boolean) => void;
     onSelectAllVisible: () => void;
@@ -94,6 +95,7 @@
     onBarsCollapsedChange,
     onClearFilters,
     onClearSelection,
+    onEditSelected,
     onDeletePreset,
     onDrawerOpenChange,
     onSelectAllVisible,
@@ -204,6 +206,7 @@
       {bulkActions}
       {collectionItems}
       {onClearSelection}
+      {onEditSelected}
       {onSelectAllVisible}
       {onSelectionActiveChange}
       {onToggleNsfwFlag}

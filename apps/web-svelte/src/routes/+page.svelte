@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useBulkEditor } from "$lib/entities/bulk-edit.svelte";
   import { resolve } from "$app/paths";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
   import { ENTITY_LIST_SORT, ENTITY_LIST_STATUS, ENTITY_SORT_DIRECTION } from "$lib/api/generated/codes";
@@ -69,6 +70,7 @@
   const SECTION_LIMIT = 20;
 
   const nsfw = useNsfw();
+  const bulkEditor = useBulkEditor();
 
   let activityReady = $state(false);
   let sections: DashboardSection[] = $state(
@@ -381,7 +383,7 @@
     {#if continueRowCards.length > 0}
       <EntityShelf label="Continue" icon={PlayCircle} cards={continueRowCards} sizing="height" />
     {/if}
-    {#key nsfw.mode}
+    {#key [nsfw.mode, bulkEditor.version]}
       <HomeSearchPins hideNsfw={nsfw.mode === "off"} />
     {/key}
     {#if recentCards.length > 0}

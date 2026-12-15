@@ -37,6 +37,18 @@ Use the shelf’s **…** menu to rename it or choose **Remove from Home**. Remo
 
 All three support grid, list, and media-wall browsing, library-wide search, sort, filters, and bulk actions.
 
+## Edit several library items
+
+Administrators can choose **Select** in Search or a media library, pick items and choose **Edit selected**. **Select all** covers the displayed page or expanded results. It leaves out unloaded pages, collapsed results and non-media entries such as people and tags.
+
+1. Choose existing tags to add or remove, check **Mark as organized**, or do both. These changes are shared. Your files, ratings, favorites and progress stay intact.
+2. Choose **Preview changes**. Check which items will change and which already match. Prismedia skips unavailable or read-only items. If a parent owns the tags, selecting a child cannot change the parent’s tags.
+3. Apply the changes to the displayed count. Items that changed after preview are skipped. To try them again, review a fresh selection.
+
+If confirmation was interrupted, open **Resume edit** in the header and choose **Retry unconfirmed**. Only outstanding items are checked again. After all responses arrive, choose **Undo** in the result or reopen it from **Last edit**. Undo skips items edited since the operation.
+
+Your most recent edit remains available in that browser tab through a refresh when session storage is enabled. Closing the tab or applying another batch ends access to the previous result.
+
 ## Images and galleries
 
 **Images** are loose image files. **Galleries** are folders of images and animated clips, and they nest. Gallery details show child galleries, image grids, metadata, ratings, tags, linked people/studios, and artwork.

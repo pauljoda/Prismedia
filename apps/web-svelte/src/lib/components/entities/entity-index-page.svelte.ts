@@ -155,6 +155,7 @@ export class EntityIndexPageState {
     this.#searchAbort?.abort();
     this.#searchAbort = new AbortController();
     const signal = this.#searchAbort.signal;
+    this.loadingMore = false;
 
     const params: ListEntitiesParams = {
       kind: this.#options.getKind(),
@@ -202,6 +203,8 @@ export class EntityIndexPageState {
 
   async loadMore() {
     if (!this.nextCursor || this.loadingMore) return;
+    // A cursor belongs to the current result set. An edit or undo can invalidate it mid-request.
+    const signal = this.#searchAbort?.signal;
     this.loadingMore = true;
     this.loadMoreError = null;
 
@@ -215,13 +218,14 @@ export class EntityIndexPageState {
         ...this.serverQuery,
         ...this.#options.lockedServerQuery,
       });
+      if (signal?.aborted) return;
       this.items = [...this.items, ...response.items];
       this.nextCursor = response.nextCursor;
       this.totalCount = requireTotalCount(response.totalCount);
     } catch (err) {
-      this.loadMoreError = err instanceof Error ? err.message : String(err);
+      if (!signal?.aborted) this.loadMoreError = err instanceof Error ? err.message : String(err);
     } finally {
-      this.loadingMore = false;
+      if (!signal?.aborted) this.loadingMore = false;
     }
   }
 

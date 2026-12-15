@@ -192,6 +192,35 @@ describe("EntityGrid pagination", () => {
     });
   });
 
+  it("edits only explicit selections on the current page and skips the lightbox while selecting", async () => {
+    const onEditSelected = vi.fn();
+    const onCardActivate = vi.fn();
+    render(EntityGrid, {
+      cards: [card(0), card(1), card(2)],
+      initialPageSize: 2, initialSortBy: "title", initialSortDir: "asc",
+      onEditSelected, onCardActivate,
+    });
+    await fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    expect(screen.queryByRole("button", { name: "Edit selected" })).toBeNull();
+    await fireEvent.click(screen.getByRole("checkbox", { name: "Video 0001" }));
+    expect(onCardActivate).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("button", { name: "Edit selected" }));
+    expect(onEditSelected).toHaveBeenCalledWith(["video-1"]);
+    await fireEvent.click(screen.getByLabelText("Next page"));
+    expect(screen.queryByRole("button", { name: "Edit selected" })).toBeNull();
+    await fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Edit selected" }));
+    expect(onEditSelected).toHaveBeenLastCalledWith(["video-2"]);
+  });
+
+  it("keeps editing out of non-library pickers", async () => {
+    render(EntityGrid, {
+      cards: [card(0)], bulkLibraryActions: false, initialSelectionActive: true, onEditSelected: vi.fn(),
+    });
+    await fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    expect(screen.queryByRole("button", { name: "Edit selected" })).toBeNull();
+  });
+
   it("omits pagination chrome for grids that do not exceed the smallest page size", async () => {
     const cards = Array.from({ length: 100 }, (_, index) => card(index));
     const { container } = render(EntityGrid, {

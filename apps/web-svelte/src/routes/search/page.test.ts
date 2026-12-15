@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fromStore, writable } from "svelte/store";
 import { page } from "$app/state";
 import { ENTITY_LIST_STATUS } from "$lib/api/generated/codes";
 import { ENTITY_KIND } from "$lib/entities/entity-codes";
@@ -7,6 +8,7 @@ import type { SearchResponse } from "$lib/search/models";
 import SearchPage from "./+page.svelte";
 
 const mocks = vi.hoisted(() => ({
+  isAdmin: false, edit: vi.fn(),
   canRequest: true, search: vi.fn(), more: vi.fn(), goto: vi.fn(), listPins: vi.fn(), createPin: vi.fn(),
 }));
 vi.mock("$lib/search/pins", async importOriginal => ({
@@ -14,7 +16,13 @@ vi.mock("$lib/search/pins", async importOriginal => ({
   listSearchPins: mocks.listPins, createSearchPin: mocks.createPin,
 }));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto, replaceState: vi.fn(), afterNavigate: vi.fn() }));
-vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({ canRequestContent: mocks.canRequest }) }));
+const version = fromStore(writable(0));
+vi.mock("$lib/entities/bulk-edit.svelte", () => ({
+  useBulkEditor: () => ({ open: mocks.edit, get version() { return version.current; } }),
+}));
+vi.mock("$lib/stores/session.svelte", () => ({
+  useSession: () => ({ canRequestContent: mocks.canRequest, isAdmin: mocks.isAdmin }),
+}));
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 vi.mock("$lib/search/entity-search", async importOriginal => ({
   ...await importOriginal<typeof import("$lib/search/entity-search")>(), searchEntities: mocks.search, loadMoreSearchResults: mocks.more,
@@ -32,6 +40,7 @@ describe("search results page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.canRequest = true;
+    mocks.isAdmin = false;
     mocks.listPins.mockResolvedValue([]);
     mocks.createPin.mockImplementation(async (name, criteria) => ({ name, criteria, id: "new" }));
     page.url = new URL("http://localhost/search?q=story") as typeof page.url;
@@ -41,11 +50,57 @@ describe("search results page", () => {
   it("reveals the remaining fetched results without another request", async () => {
     render(SearchPage);
     await screen.findByRole("link", { name: "Result 1" });
+    expect(screen.queryByRole("button", { name: "Select" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Result 25" })).not.toBeInTheDocument();
     await fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
     expect(await screen.findByRole("link", { name: "Result 25" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Show more/ })).not.toBeInTheDocument();
     expect(mocks.search).toHaveBeenCalledOnce();
+  });
+
+  it("lets admins edit only explicitly selected visible matches across groups", async () => {
+    mocks.isAdmin = true;
+    const mixed = response();
+    const film = { ...mixed.groups[0].items[0], kind: ENTITY_KIND.movie, id: "film", title: "Film" };
+    mixed.groups.push({ kind: ENTITY_KIND.movie, label: "Movies", items: [film], total: 1, hasMore: false });
+    const tag = { ...film, kind: ENTITY_KIND.tag, id: "tag-1", title: "Drama" };
+    mixed.groups.push({ kind: ENTITY_KIND.tag, label: "Tags", items: [tag], total: 1, hasMore: false });
+    mocks.search.mockResolvedValueOnce(mixed);
+    render(SearchPage);
+    await fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+    expect(screen.queryByRole("button", { name: "Edit selected" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Drama" })).toBeNull();
+    await fireEvent.click(screen.getByRole("checkbox", { name: "Result 2" }));
+    await fireEvent.keyDown(screen.getByRole("checkbox", { name: "Film" }), { key: " " });
+    await fireEvent.click(screen.getByRole("button", { name: "Edit selected" }));
+    expect(mocks.edit).toHaveBeenCalledWith(["book-1", "film"]);
+    await fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    await fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
+    await fireEvent.click(screen.getByRole("button", { name: "Edit selected" }));
+    expect(mocks.edit).toHaveBeenLastCalledWith([...mixed.groups[0].items.slice(0, 20).map(item => item.id), "film"]);
+    await fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.getByRole("link", { name: "Film" })).toBeInTheDocument();
+    expect(mocks.search).toHaveBeenCalledOnce();
+  });
+
+  it("refreshes the Unorganized search after edit and undo, never selecting new results", async () => {
+    mocks.isAdmin = true;
+    page.url = new URL("http://localhost/search?organized=false&hasFile=true") as typeof page.url;
+    render(SearchPage);
+    await fireEvent.click(await screen.findByRole("button", { name: "Select" }));
+    await fireEvent.click(screen.getByLabelText("Select Result 1"));
+    await fireEvent.click(screen.getByRole("button", { name: "Edit selected" }));
+    expect(mocks.edit).toHaveBeenCalledWith(["book-0"]);
+    mocks.search.mockResolvedValueOnce({ ...response(), groups: [] });
+    version.current++;
+    await screen.findByText("No items match these filters");
+    version.current++;
+    await screen.findByRole("link", { name: "Result 1" });
+    expect(screen.queryByRole("button", { name: "Edit selected" })).toBeNull();
+    expect(mocks.search).toHaveBeenCalledTimes(3);
+    for (const [criteria] of mocks.search.mock.calls) {
+      expect(criteria.filters).toEqual({ organized: false, hasFile: true });
+    }
   });
 
   it("shows a retry action on failure instead of a blank results area", async () => {

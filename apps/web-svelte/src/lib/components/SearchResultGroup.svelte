@@ -7,15 +7,14 @@
   import { SEARCH_KIND_CONFIG } from "./search-kind-config";
   import SearchResultCard from "./SearchResultCard.svelte";
 
-  const PAGE_SIZE = 20;
-  let { group, currentPath, topResultId, incomplete, visibleCount = PAGE_SIZE, onExpand }: {
+  let { group, currentPath, topResultId, incomplete, remaining, onExpand, selected, onSelectedChange }: {
     incomplete: boolean; group: SearchResultGroup; currentPath: string; topResultId?: string;
-    visibleCount?: number; onExpand: (count: number) => void;
+    remaining: number; onExpand: () => void;
+    selected: ReadonlySet<string>; onSelectedChange?: (id: string, value: boolean) => void;
   } = $props();
   const config = $derived(SEARCH_KIND_CONFIG[group.kind]);
   const Icon = $derived(config.icon);
   const wide = $derived(toAspectRatioNumeric(aspectRatioForKind(group.kind)) > 1);
-  const remaining = $derived(Math.max(0, group.items.length - visibleCount));
   const titleId = $props.id();
 </script>
 
@@ -28,13 +27,15 @@
     <a href={config.href} class={buttonVariants({ variant: "ghost", size: "sm" })} aria-label={`Browse all ${config.label.toLowerCase()}`}>Browse all</a>
   </header>
   <div class={cn("grid items-start gap-3", wide ? "grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]" : "grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]")}>
-    {#each group.items.slice(0, visibleCount) as item (item.id)}
-      <SearchResultCard {item} {currentPath} highlighted={item.id === topResultId} />
+    {#each group.items as item (item.id)}
+      <SearchResultCard {item} {currentPath} highlighted={!onSelectedChange && item.id === topResultId}
+        selected={selected.has(item.id)}
+        onSelectedChange={onSelectedChange ? value => onSelectedChange?.(item.id, value) : undefined} />
     {/each}
   </div>
   {#if remaining > 0}
     <div class="flex justify-center">
-      <Button variant="outline" onclick={() => onExpand(visibleCount + PAGE_SIZE)}>
+      <Button variant="outline" onclick={onExpand}>
         <ChevronDown data-icon="inline-start" /> Show more ({remaining} remaining)
       </Button>
     </div>

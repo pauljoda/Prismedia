@@ -3,10 +3,15 @@
   import { page } from "$app/state";
   import type { Snapshot } from "@sveltejs/kit";
   import { tick } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import { fetchEntities } from "$lib/api/entities";
   import { Search, SearchX, AlertTriangle, SlidersHorizontal, Loader2, CornerDownLeft } from "@lucide/svelte";
   import { Badge, Button, buttonVariants, SearchInput } from "@prismedia/ui-svelte";
   import SearchResultGroup from "$lib/components/SearchResultGroup.svelte";
+  import BulkSelectionBar from "$lib/components/entities/BulkSelectionBar.svelte";
+  import ToolbarShell from "$lib/components/entities/ToolbarShell.svelte";
+  import { isMediaEntityKind } from "$lib/entities/entity-codes";
+  import { useBulkEditor } from "$lib/entities/bulk-edit.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import PinSearch from "$lib/components/PinSearch.svelte";
   import SearchFilters from "$lib/components/SearchFilters.svelte";
@@ -21,6 +26,8 @@
 
   const nsfw = useNsfw();
   const session = useSession();
+  const bulkEditor = useBulkEditor();
+  const GROUP_PAGE_SIZE = 20;
 
   const filterId = $props.id();
   const initial = parseSearchParams(page.url.searchParams);
@@ -41,6 +48,27 @@
   let surface: HTMLDivElement;
   let expanded = $state<Partial<Record<SearchEntityKind, number>>>({});
   let extraPages = 0;
+  let selectionActive = $state(false);
+  const selecting = $derived(session.isAdmin && selectionActive);
+  const selected = new SvelteSet<string>();
+  // Both the card list and Select all use this exact slice, excluding collapsed and unloaded matches.
+  const displayedGroups = $derived((results?.groups ?? []).map(group => {
+    const count = expanded[group.kind] ?? GROUP_PAGE_SIZE;
+    const items = group.items.slice(0, count);
+    return { group: { ...group, items }, media: isMediaEntityKind(group.kind), remaining: group.items.length - items.length, count };
+  }));
+  const visibleIds = $derived(displayedGroups.flatMap(({ group, media }) => media ? group.items.map(item => item.id) : []));
+  const selectedIds = $derived(visibleIds.filter(id => selected.has(id)));
+
+  function setSelectionActive(active: boolean) {
+    selectionActive = active;
+    if (!active) selected.clear();
+  }
+
+  function setSelected(id: string, value: boolean) {
+    if (value) selected.add(id);
+    else selected.delete(id);
+  }
 
   // Keep only navigation state. Re-fetch every page under the current permissions.
   interface SearchPosition {
@@ -123,6 +151,8 @@
     const search = criteria;
     const hideNsfw = nsfw.mode === "off";
     void retry;
+    void bulkEditor.version;
+    setSelectionActive(false);
     searchGeneration += 1;
     const controller = new AbortController();
     expanded = {};
@@ -213,11 +243,11 @@
 <svelte:head><title>Search · Prismedia</title></svelte:head>
 
 <div bind:this={surface} class="flex min-w-0 flex-col gap-6">
-  <div class="flex min-w-0 flex-col gap-3">
+  <div class={["flex min-w-0 flex-col gap-3", topResult && results && "-mb-5"]}>
     <div class="flex items-start gap-2">
       <SearchInput bind:element={inputRef} bind:value={query} ariaLabel="Search everything" class="min-w-0 flex-1" placeholder={ready ? "Search…" : "Search your library…"} {loading}
         onkeydown={event => {
-          if (event.key === "Enter" && !event.isComposing && topResult && !loading) {
+          if (event.key === "Enter" && !event.isComposing && topResult && !loading && !selecting) {
             event.preventDefault();
             void goto(buildHrefWithFrom(topResult.href, currentPath));
           }
@@ -231,9 +261,11 @@
     <SearchFilters id={filterId} open={filtersOpen} kinds={activeKinds} {filters} {minRating}
       onKinds={chooseKinds} onChange={next => { filters = next; }} onRating={value => { minRating = value; }}
       onReset={clearFilters} onDone={() => { filtersOpen = false; }} />
-    {#if topResult && results}
+  </div>
+  {#if topResult && results}
+    <ToolbarShell sticky={selecting}>
       <div class="flex min-w-0 items-center gap-3">
-        <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <div class="flex min-w-0 flex-wrap items-center gap-2" class:hidden={selecting}>
           <span class="shrink-0 text-sm text-muted-foreground" role="status">
             {#if results.totalCount != null && results.totalCount > loadedCount}
               {loadedCount} of {results.totalCount.toLocaleString()} matches
@@ -250,14 +282,29 @@
             {/each}
           {/if}
         </div>
-        <a href={buildHrefWithFrom(topResult.href, currentPath)}
-          class="ml-auto hidden min-w-0 max-w-[40%] items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground md:flex">
-          <CornerDownLeft class="size-3.5 shrink-0" aria-hidden="true" />
-          <span class="truncate">Open {topResult.title}{topResult.thumbnail?.subtitle ? ` · ${topResult.thumbnail.subtitle}` : ""}</span>
-        </a>
+        {#if !selecting}
+          <a href={buildHrefWithFrom(topResult.href, currentPath)}
+            class="ml-auto hidden min-w-0 max-w-[40%] items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground md:flex">
+            <CornerDownLeft class="size-3.5 shrink-0" aria-hidden="true" />
+            <span class="truncate">Open {topResult.title}{topResult.thumbnail?.subtitle ? ` · ${topResult.thumbnail.subtitle}` : ""}</span>
+          </a>
+        {/if}
+        {#if session.isAdmin && visibleIds.length}
+          <BulkSelectionBar
+            variant="inline"
+            class={selecting ? "app-glass w-full rounded-md border p-2" : "ml-auto shrink-0 md:ml-0"}
+            {selectionActive}
+            {selectedIds}
+            selectedCount={selectedIds.length}
+            onSelectionActiveChange={setSelectionActive}
+            onClearSelection={() => selected.clear()}
+            onSelectAllVisible={() => visibleIds.forEach(id => selected.add(id))}
+            onEditSelected={ids => bulkEditor.open(ids)}
+          />
+        {/if}
       </div>
-    {/if}
-  </div>
+    </ToolbarShell>
+  {/if}
 
   {#if results?.continuation && !loading}
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -291,9 +338,10 @@
       </div>
     </StatePlaceholder>
   {:else}
-    {#each results.groups as group (group.kind)}
+    {#each displayedGroups as { group, remaining, count, media } (group.kind)}
       <SearchResultGroup {group} {incomplete} {currentPath} topResultId={topResult?.id}
-        visibleCount={expanded[group.kind]} onExpand={count => { expanded[group.kind] = count; }} />
+        {remaining} onExpand={() => { expanded[group.kind] = count + GROUP_PAGE_SIZE; }}
+        {selected} onSelectedChange={selecting && media ? setSelected : undefined} />
     {/each}
   {/if}
 </div>

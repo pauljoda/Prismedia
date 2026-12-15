@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BellOff, CheckCheck, EllipsisVertical, Flame, ListChecks, X } from "@lucide/svelte";
+  import { BellOff, CheckCheck, EllipsisVertical, Flame, ListChecks, Pencil, X } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import { cubicOut } from "svelte/easing";
   import { slide } from "svelte/transition";
@@ -22,6 +22,8 @@
     /** What the page calls a collection. */
     collectionNoun?: "collection" | "album";
     onClearSelection: () => void;
+    /** Opens the host's editor with a snapshot of the explicit selection. */
+    onEditSelected?: (ids: string[]) => void;
     /** Selects everything the host shows. Left out where that is not offered. */
     onSelectAllVisible?: () => void;
     onSelectionActiveChange?: (active: boolean) => void;
@@ -32,7 +34,7 @@
     showNsfwAction?: boolean;
     showSelectionToggle?: boolean;
     tuckedAfterPrevious?: boolean;
-    variant?: "toolbar" | "track-list";
+    variant?: "toolbar" | "track-list" | "inline";
   }
 
   let {
@@ -45,6 +47,7 @@
     collectionItems = [],
     collectionNoun,
     onClearSelection,
+    onEditSelected,
     onSelectAllVisible,
     onSelectionActiveChange,
     onToggleNsfwFlag,
@@ -90,7 +93,7 @@
         <span class="bulk-btn-label">Done</span>
       {:else}
         <ListChecks class="h-3.5 w-3.5" />
-        <span class="bulk-btn-label">Select</span>
+        <span class:bulk-btn-label={variant !== "inline"}>Select</span>
       {/if}
     </Button>
   {/if}
@@ -125,6 +128,19 @@
       </Button>
 
       {#if selectedCount > 0}
+        {#if onEditSelected}
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label="Edit selected"
+            title="Edit selected"
+            onclick={() => onEditSelected?.([...selectedIds])}
+          >
+            <Pencil class="h-3.5 w-3.5" />
+            <span class:bulk-btn-label={variant !== "inline"}>Edit selected</span>
+          </Button>
+        {/if}
+
         {#if canToggleNsfw}
           <Separator orientation="vertical" class="mx-0.5 h-4" />
           <Button

@@ -92,6 +92,8 @@
     minScale?: number;
     nsfwMode?: NsfwMode;
     onCardActivate?: (card: EntityThumbnailCard, visibleCards: EntityThumbnailCard[]) => void;
+    /** Opts a library index into editing the current page's explicit selection. */
+    onEditSelected?: (ids: string[]) => void;
     onLoadMore?: () => void | Promise<void>;
     onPageSizeChange?: (pageSize: number) => void;
     onRequestChange?: (request: EntityGridRequest) => void;
@@ -140,6 +142,7 @@
     minScale = 2,
     nsfwMode,
     onCardActivate,
+    onEditSelected,
     onLoadMore,
     onPageSizeChange,
     onRequestChange,
@@ -309,6 +312,9 @@
     activeKind !== ENTITY_GRID_ALL_KINDS || filterIds.length > 0 || !includeNsfw || query,
   ));
   const pagedCards = $derived(pagination.page(visibleCards));
+  const editSelection = $derived(bulkLibraryActions ? onEditSelected : undefined);
+  // A server-backed index can retain several cursor pages behind the displayed one.
+  const selectionScope = $derived(editSelection ? pagedCards : visibleCards);
 
   interface EntityGridSnapshot {
     query: string;
@@ -408,7 +414,7 @@
   });
 
   $effect(() => {
-    const visibleIds = new Set(visibleCards.map((card) => card.entity.id));
+    const visibleIds = new Set(selectionScope.map((card) => card.entity.id));
     const nextSelected = selectedIds.filter((id) => visibleIds.has(id));
     if (nextSelected.length !== selectedIds.length) {
       selectedIds = nextSelected;
@@ -563,13 +569,20 @@
   }
 
   function selectAllVisible() {
-    selectedIds = visibleCards.map((c) => c.entity.id);
+    selectedIds = selectionScope.map((c) => c.entity.id);
     onSelectionChange?.(selectedIds);
   }
 
   function clearSelection() {
     selectedIds = [];
     onSelectionChange?.(selectedIds);
+  }
+
+  /** A batch refresh starts from the first server page with fresh flags and the same filters. */
+  export function resetAfterBulkEdit() {
+    pagination.resetPage();
+    capabilityOverrides.clear();
+    setSelectionActive(false);
   }
 
   /**
@@ -660,6 +673,7 @@
     onBarsCollapsedChange={(collapsed) => (barsCollapsed = collapsed)}
     onClearFilters={clearFilters}
     onClearSelection={clearSelection}
+    onEditSelected={editSelection}
     onDeletePreset={deletePreset}
     onDrawerOpenChange={(open) => (drawerOpen = open)}
     onMediaWallChange={setMediaWall}
@@ -728,12 +742,12 @@
       hoverPreviewSuppressed={viewport.areHoverPreviewsSuppressed}
       {loading}
       {mediaWall}
-      {onCardActivate}
+      onCardActivate={selectionActive && editSelection ? undefined : onCardActivate}
       onCardSelectedChange={updateSelection}
       {selectable}
       {selectedIds}
       {selectionActive}
-      {viewMode}
+      viewMode={selectionActive && editSelection && viewMode === "feed" ? "grid" : viewMode}
     />
   </div>
 

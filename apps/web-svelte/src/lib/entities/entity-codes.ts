@@ -80,6 +80,11 @@ export function isEntityKindCode(value: string): value is EntityKindCode {
   return (ENTITY_KINDS as readonly string[]).includes(value);
 }
 
+/** Whether selections of this kind can contain library media. */
+export function isMediaEntityKind(kind: string): boolean {
+  return isEntityKindCode(kind) && ENTITY_KIND_DEFINITIONS[kind].category === ENTITY_KIND_CATEGORY.media;
+}
+
 /** Whether a kind belongs to the shared taxonomy/reference category. */
 export function isTaxonomyEntityKind(kind: string): kind is EntityKindCode {
   return isEntityKindCode(kind) && ENTITY_KIND_DEFINITIONS[kind].category === ENTITY_KIND_CATEGORY.taxonomy;

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ENTITY_KIND } from "$lib/api/generated/codes";
 import type { EntityKind } from "$lib/api/generated/model";
 import type { EntityCard } from "$lib/api/entities";
 import {
@@ -199,6 +200,25 @@ describe("EntityIndexPageState", () => {
 
     expect(fetchEntities).toHaveBeenCalledTimes(2);
     expect(refreshedVisit.cards[0]?.entity.title).toBe("After");
+  });
+
+  it("ignores late cursor results after an edit refreshes the index", async () => {
+    let finish!: (result: unknown) => void;
+    fetchEntities
+      .mockResolvedValueOnce({ items: [entity("first", ENTITY_KIND.movie, "First")], nextCursor: "more", totalCount: 2 })
+      .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce({ items: [], nextCursor: null, totalCount: 0 });
+    const state = new EntityIndexPageState({ getKind: () => ENTITY_KIND.movie, getHideNsfw: () => true });
+    await state.loadInitial();
+    const pending = state.loadMore();
+    clearEntityIndexPageCache();
+    await state.loadInitial();
+    expect(state.loadingMore).toBe(false);
+    finish({ items: [entity("stale", ENTITY_KIND.movie, "Stale")], nextCursor: "later", totalCount: 2 });
+    await pending;
+    expect(state.cards).toHaveLength(0);
+    expect(state.nextCursor).toBeNull();
+    expect(state.totalCount).toBe(0);
   });
 });
 

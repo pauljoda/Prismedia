@@ -8,6 +8,8 @@
   import { cn } from "@prismedia/ui-svelte";
   import { EntityArtworkTransition, provideEntityArtworkTransition } from "$lib/motion/entity-artwork-transition";
   import Sidebar from "$lib/components/Sidebar.svelte";
+  import BulkEditDialog from "$lib/components/entities/BulkEditDialog.svelte";
+  import { provideBulkEditor } from "$lib/entities/bulk-edit.svelte";
   import CanvasHeader from "$lib/components/CanvasHeader.svelte";
   import MobileNav from "$lib/components/MobileNav.svelte";
   import CommandPalette from "$lib/components/CommandPalette.svelte";
@@ -92,10 +94,21 @@
     }
   });
 
-  provideNsfw(() => ({
+  const nsfw = provideNsfw(() => ({
     initialMode: readNsfwCookie() ?? layoutData.initialNsfwMode ?? "off",
     allowed: session.allowNsfw,
   }));
+  const editor = provideBulkEditor(() => nsfw.mode === "off");
+  onMount(() => {
+    if (session.isAdmin && session.user) editor.restore(session.user.id);
+  });
+  // A privacy shortcut can fire even with a preview open or still loading.
+  let previousMode = nsfw.mode;
+  $effect(() => {
+    if (nsfw.mode === previousMode || editor.busy) return;
+    previousMode = nsfw.mode;
+    if (editor.visible && !editor.isResult) editor.close();
+  });
   const chrome = provideAppChrome(() => layoutData.initialCollapsed);
   provideNavCustomization();
   provideSearch();
@@ -344,6 +357,9 @@
 
     <MobileNav />
     <CommandPalette />
+    {#if session.isAdmin && editor.visible}
+      <BulkEditDialog {editor} onClose={() => editor.close()} />
+    {/if}
     <AudioVidStackPlayer />
   </div>
 {/if}

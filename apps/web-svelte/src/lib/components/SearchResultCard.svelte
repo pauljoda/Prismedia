@@ -10,12 +10,16 @@
     item: SearchResultItem;
     currentPath?: string;
     highlighted?: boolean;
+    selected?: boolean;
+    onSelectedChange?: (selected: boolean) => void;
   }
 
   let {
     item,
     currentPath,
     highlighted = false,
+    selected = false,
+    onSelectedChange,
   }: Props = $props();
 
   const href = $derived(buildHrefWithFrom(item.href, currentPath ?? ""));
@@ -38,5 +42,9 @@
   card={resultCard}
   hoverPreviewsEnabled={false}
   artworkReactive={false}
+  selectable={!!onSelectedChange}
+  selectMode={!!onSelectedChange}
+  {selected}
+  {onSelectedChange}
   {highlighted}
 />

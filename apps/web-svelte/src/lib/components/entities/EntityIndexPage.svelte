@@ -6,6 +6,9 @@
   import { goto } from "$app/navigation";
   import { ImageLibraries } from "$lib/hooks/image-libraries.svelte";
   import { useNsfw } from "$lib/nsfw/store.svelte";
+  import { useSession } from "$lib/stores/session.svelte";
+  import { isMediaEntityKind } from "$lib/entities/entity-codes";
+  import { useBulkEditor } from "$lib/entities/bulk-edit.svelte";
   import EntityLightbox from "$lib/components/EntityLightbox.svelte";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import EntityGrid from "./EntityGrid.svelte";
@@ -88,6 +91,10 @@
   }: Props = $props();
 
   const nsfw = useNsfw();
+  const session = useSession();
+  const bulkEditor = useBulkEditor();
+  let lastEditVersion = bulkEditor.version;
+  let grid = $state<ReturnType<typeof EntityGrid>>();
   const libraries = new ImageLibraries(untrack(() => enableLibraryFilter));
   // Create/delete management is offered only for the user-managed taxonomy kinds and when the
   // page provides a singular noun for the labels.
@@ -163,6 +170,15 @@
   });
 
   $effect(() => {
+    if (lastEditVersion === bulkEditor.version) return;
+    lastEditVersion = bulkEditor.version;
+    untrack(() => {
+      grid?.resetAfterBulkEdit();
+      void page.loadInitial();
+    });
+  });
+
+  $effect(() => {
     if (nsfw.mode !== lastNsfwMode) {
       lastNsfwMode = nsfw.mode;
       void page.loadInitial();
@@ -230,6 +246,7 @@
     </Alert.Root>
   {:else}
     <EntityGrid
+      bind:this={grid}
       cards={page.cards}
       loading={page.loadState === "loading"}
       entityKind={kind}
@@ -249,6 +266,7 @@
       {remoteTotalCount}
       bulkActions={canManage || canDeleteMedia ? bulkActions : undefined}
       onCardActivate={enableLightbox ? handleCardActivate : undefined}
+      onEditSelected={session.isAdmin && isMediaEntityKind(kind) ? ids => bulkEditor.open(ids) : undefined}
       onPageSizeChange={(size) => page.setPageSize(size)}
       onLoadMore={() => page.loadMore()}
       onRequestChange={handleRequestChange}

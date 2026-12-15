@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Choose **Edit selected** in Search or a media library to add or remove tags and mark items organized. Review each change first, retry interrupted edits or undo the last batch in the same tab.
+
 - Administrators can preview shared tag and organization changes through the API. Repeated requests are safe, and undo skips items edited since the change.
 
 - **Needs attention** brings storage warnings, pending reviews and organization work together for administrators. Jump straight to a library, suggested match, download or filtered list.
