@@ -27,6 +27,7 @@
   import { entityAccentForKind } from "$lib/entities/entity-accent";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
   import { resolveEntityHref } from "$lib/entities/entity-routes";
+  import { resolveShelfHrefs } from "$lib/entities/entity-route-resolver";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import EntityShelf from "$lib/components/entities/EntityShelf.svelte";
@@ -141,11 +142,16 @@
     }
   });
 
-  function toCards(items: EntityCard[]): EntityThumbnailCard[] {
-    return items.map((item) => entityCardToThumbnailCard(item, resolveEntityHref(item.kind, item.id)));
+  function toCards(items: EntityCard[], hrefs?: Map<string, string>): EntityThumbnailCard[] {
+    return items.flatMap(item => {
+      const href = hrefs ? hrefs.get(item.id) : resolveEntityHref(item.kind, item.id);
+      return href ? [entityCardToThumbnailCard(item, href)] : [];
+    });
   }
 
+  let activityRequest = 0;
   async function loadActivity() {
+    const request = ++activityRequest;
     const hideNsfw = nsfw.mode === "off";
     const continueRead = fetchEntityShelfCached({
       status: ENTITY_LIST_STATUS.inProgress,
@@ -164,10 +170,17 @@
 
     // Returning to the dashboard renders the last-known shelves instantly; the
     // background refresh replaces them the moment current data lands.
-    if (continueRead.stale && recentRead.stale) {
-      continueCards = toCards(continueRead.stale.items);
-      recentCards = toCards(recentRead.stale.items);
+    let refreshed = false;
+    async function publish(playing: EntityCard[], recent: EntityCard[], stale = false) {
+      const hrefs = await resolveShelfHrefs([...playing, ...recent], hideNsfw);
+      if (request !== activityRequest || (stale && refreshed)) return;
+      refreshed = !stale;
+      continueCards = toCards(playing, hrefs);
+      recentCards = toCards(recent, hrefs);
       activityReady = true;
+    }
+    if (continueRead.stale && recentRead.stale) {
+      void publish(continueRead.stale.items, recentRead.stale.items, true);
     }
 
     const [continueItems, recentItems] = await Promise.all([
@@ -179,14 +192,13 @@
         .catch(() => (recentRead.stale?.items ?? []) as EntityCard[]),
     ]);
 
-    continueCards = toCards(continueItems);
-    recentCards = toCards(recentItems);
-    activityReady = true;
+    await publish(continueItems, recentItems);
+    if (request !== activityRequest) return;
 
     // A library with no engagement yet is small or brand new: resolve every
     // section immediately so the empty-library splash can render decisively
     // instead of waiting on scroll-triggered loads that may never fire.
-    if (continueItems.length === 0 && recentItems.length === 0) {
+    if (continueCards.length === 0 && recentCards.length === 0) {
       for (const def of SECTION_DEFS) void loadSection(def.kind);
     }
   }
@@ -299,7 +311,7 @@
   </div>
 {:else}
   <div class="space-y-10 -mx-3" class:pb-16={!showEmptySplash}>
-    {#if heroCard}
+    {#if heroCard?.href}
       <section class="px-3">
         <a
           href={resolve(heroCard.href as "/")}

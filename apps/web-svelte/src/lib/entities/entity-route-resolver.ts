@@ -1,4 +1,4 @@
-import { fetchEntity } from "$lib/api/entities";
+import { fetchEntity, fetchEntityThumbnails, type EntityThumbnail } from "$lib/api/entities";
 import { ENTITY_KIND_DEFINITIONS, isEntityKindCode, resolveEntityHref } from "./entity-codes";
 
 export interface EntityRouteRecord {
@@ -12,6 +12,50 @@ export type EntityRouteFetcher = (id: string) => Promise<EntityRouteRecord>;
 export interface EntityRouteResolveOptions {
   hideNsfw?: boolean;
   fetchRecord?: EntityRouteFetcher;
+}
+
+type ShelfItem = Pick<EntityThumbnail, "id" | "kind" | "parentEntityId" | "parentKind">;
+
+/** Resolve nested shelf links in batches. A volume may sit between a chapter and its required series. */
+export async function resolveShelfHrefs(items: ShelfItem[], hideNsfw: boolean): Promise<Map<string, string>> {
+  const hrefs = new Map<string, string>();
+  const known = new Map(items.map(item => [item.id, item]));
+  const requested = new Set<string>();
+  let pending = items;
+  while (pending.length) {
+    const missing = new Set<string>();
+    const deferred: ShelfItem[] = [];
+    for (const item of pending) {
+      if (!isEntityKindCode(item.kind)) continue;
+      const required = ENTITY_KIND_DEFINITIONS[item.kind].navigation?.requiredAncestorKind;
+      let href = resolveEntityHref(item.kind, item.id);
+      if (required) {
+        let current: ShelfItem | undefined = item;
+        const seen = new Set([item.id]);
+        while (current?.parentEntityId && !seen.has(current.parentEntityId)) {
+          const id: string = current.parentEntityId;
+          seen.add(id);
+          const parent = known.get(id);
+          if ((current.parentKind ?? parent?.kind) === required) {
+            href = resolveEntityHref(item.kind, item.id, { id, kind: required });
+            break;
+          }
+          if (!parent && !requested.has(id)) {
+            missing.add(id);
+            deferred.push(item);
+          }
+          current = parent;
+        }
+      }
+      if (href) hrefs.set(item.id, href);
+    }
+    if (!missing.size) break;
+    for (const id of missing) requested.add(id);
+    const parents = await fetchEntityThumbnails([...missing], { hideNsfw }).catch(() => []);
+    for (const parent of parents) known.set(parent.id, parent);
+    pending = deferred;
+  }
+  return hrefs;
 }
 
 export async function resolveEntityHrefById(

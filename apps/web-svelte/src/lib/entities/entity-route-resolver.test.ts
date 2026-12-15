@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveEntityHrefById, type EntityRouteRecord } from "./entity-route-resolver";
+import { ENTITY_KIND } from "./entity-codes";
+import { resolveEntityHrefById, resolveShelfHrefs, type EntityRouteRecord } from "./entity-route-resolver";
 
-const api = vi.hoisted(() => ({ fetchEntity: vi.fn() }));
-vi.mock("$lib/api/entities", () => ({ fetchEntity: api.fetchEntity }));
+const api = vi.hoisted(() => ({ fetchEntity: vi.fn(), fetchEntityThumbnails: vi.fn() }));
+vi.mock("$lib/api/entities", () => api);
 
 const records: Record<string, EntityRouteRecord> = {
   book: { id: "book", kind: "book", parentEntityId: null },
@@ -21,6 +22,25 @@ async function fetchRecord(id: string): Promise<EntityRouteRecord> {
 describe("entity route resolver", () => {
   beforeEach(() => {
     api.fetchEntity.mockReset();
+    api.fetchEntityThumbnails.mockReset();
+  });
+
+  it("routes mixed Home activity through the series instead of a shared volume and skips orphaned chapters", async () => {
+    const installment = { kind: ENTITY_KIND.comicInstallment, parentEntityId: "vol", parentKind: ENTITY_KIND.comicVolume };
+    api.fetchEntityThumbnails.mockResolvedValue([
+      { id: "vol", kind: ENTITY_KIND.comicVolume, parentEntityId: "comic", parentKind: ENTITY_KIND.comicSeries },
+    ]);
+    const hrefs = await resolveShelfHrefs([
+      { id: "first", ...installment }, { id: "second", ...installment },
+      { id: "chapter", kind: ENTITY_KIND.bookChapter, parentEntityId: "book", parentKind: ENTITY_KIND.book },
+      { id: "orphan", kind: ENTITY_KIND.bookChapter, parentEntityId: null },
+      { id: "film", kind: ENTITY_KIND.movie, parentEntityId: null },
+    ], true);
+    expect(api.fetchEntityThumbnails).toHaveBeenCalledExactlyOnceWith(["vol"], { hideNsfw: true });
+    expect(Object.fromEntries(hrefs)).toEqual({
+      first: "/comics/comic/installments/first", second: "/comics/comic/installments/second",
+      chapter: "/books/book/chapters/chapter", film: "/movies/film",
+    });
   });
 
   it("resolves top-level entity routes directly", async () => {
