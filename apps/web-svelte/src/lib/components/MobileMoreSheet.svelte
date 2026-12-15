@@ -482,7 +482,8 @@
 <style>
 
   .section-label {
-    color: var(--color-text-muted);
+    color: color-mix(in srgb, var(--section-accent) 62%, white);
+    font-weight: 600;
   }
 
   .section-heading {
@@ -501,17 +502,17 @@
   }
 
   .nav-item-active {
-    background: rgb(255 255 255 / 0.055);
+    background: color-mix(in srgb, var(--section-accent) 19%, var(--color-surface-1));
     box-shadow: inset 0 0 0 1px var(--color-border-subtle);
   }
 
   .active-rail {
-    background: color-mix(in srgb, var(--section-accent) 76%, #c7c9cc);
+    background: color-mix(in srgb, var(--section-accent) 80%, white);
     opacity: 0.9;
   }
 
-  .nav-item-icon-active {
-    color: var(--color-text-primary);
+  .nav-item-active :global(.nav-item-icon-active) {
+    color: color-mix(in srgb, var(--section-accent) 58%, white);
   }
   .sheet-backdrop {
     will-change: opacity;

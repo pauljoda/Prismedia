@@ -406,7 +406,7 @@
 
 <style>
   .media { position: relative; z-index: 2; box-sizing: border-box; width: 100%; min-height: 0; overflow: hidden; touch-action: pan-x pan-y; border: 1px solid var(--color-border-subtle, rgb(255 255 255 / 0.08)); border-radius: var(--radius-sm, 6px); background: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.08), transparent 34%), linear-gradient(135deg, rgb(15 16 18 / 0.96), rgb(28 25 20 / 0.92)), #111; box-shadow: var(--shadow-card); transition: transform 200ms var(--ease-default, cubic-bezier(0.4, 0, 0.2, 1)), border-color 200ms var(--ease-default, cubic-bezier(0.4, 0, 0.2, 1)), box-shadow 200ms var(--ease-default, cubic-bezier(0.4, 0, 0.2, 1)); }
-  .media.is-list { flex: 0 0 auto; width: clamp(5.5rem, 30%, 7.5rem); border: 0; border-right: 1px solid rgb(255 255 255 / 0.1); border-radius: 5px 0 0 5px; box-shadow: none; transition: none; }
+  .media.is-list { flex: 0 0 auto; width: var(--thumbnail-row-width, clamp(5.5rem, 30%, 7.5rem)); border: 0; border-right: 1px solid rgb(255 255 255 / 0.1); border-radius: 5px 0 0 5px; box-shadow: none; transition: none; }
   .media.is-list.is-compact { width: 3.25rem; }
   .media.is-image-only { border-radius: var(--radius-sm, 6px); }
   .media.is-image-loading { background: linear-gradient(110deg, rgb(255 255 255 / 0.035) 8%, rgb(255 255 255 / 0.085) 18%, rgb(255 255 255 / 0.035) 33%), radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.08), transparent 34%), linear-gradient(135deg, rgb(15 16 18 / 0.96), rgb(28 25 20 / 0.92)), #111; background-size: 220% 100%, auto, auto, auto; }

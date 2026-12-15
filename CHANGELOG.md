@@ -149,6 +149,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Search brings discovery shortcuts, library menus, and recently added media together. Sidebar colors carry through to Browse, and smaller groups of matches fit side by side on wider screens.
 - Home now pairs the most recent title with other items in progress. Movies can use their backdrop, books keep their full cover, and Resume opens the saved page or starts playback directly.
 
 - Search and the command palette show direct matches while related items load, with release years when available. Select a matching media type in one step or combine types and a minimum rating in Filters. Both filters apply across the library and stay in the search link.

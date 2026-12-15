@@ -23,6 +23,7 @@ vi.mock("$lib/entities/bulk-edit.svelte", () => ({
 vi.mock("$lib/stores/session.svelte", () => ({
   useSession: () => ({ canRequestContent: mocks.canRequest, isAdmin: mocks.isAdmin }),
 }));
+vi.mock("$lib/stores/nav-customization.svelte", () => ({ useNavCustomization: () => ({ visibleSections: [] }) }));
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 vi.mock("$lib/search/entity-search", async importOriginal => ({
   ...await importOriginal<typeof import("$lib/search/entity-search")>(), searchEntities: mocks.search, loadMoreSearchResults: mocks.more,

@@ -13,7 +13,7 @@
   let retry = $state(0);
   let pinnedLink = $state<HTMLAnchorElement>();
   const pinned = $derived(pins?.find(pin => sameSearch(pin.criteria, criteria)));
-  const compact = "max-sm:size-control max-sm:px-0";
+  const compact = "min-h-12 sm:min-h-14 sm:px-5 text-base max-sm:w-12 max-sm:px-0";
 
   // Load once for the page, then match locally as the query and filters change.
   $effect(() => {

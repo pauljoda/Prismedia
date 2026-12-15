@@ -11,6 +11,7 @@
     currentPath?: string;
     highlighted?: boolean;
     selected?: boolean;
+    row?: boolean;
     onSelectedChange?: (selected: boolean) => void;
   }
 
@@ -19,6 +20,7 @@
     currentPath,
     highlighted = false,
     selected = false,
+    row = false,
     onSelectedChange,
   }: Props = $props();
 
@@ -39,7 +41,8 @@
 </script>
 
 <EntityThumbnail
-  card={resultCard}
+  card={row ? { ...resultCard, fit: "contain" } : resultCard}
+  layout={row ? "list" : "grid"}
   hoverPreviewsEnabled={false}
   artworkReactive={false}
   selectable={!!onSelectedChange}

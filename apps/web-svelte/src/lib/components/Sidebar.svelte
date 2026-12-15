@@ -40,7 +40,8 @@
 
   const editing = $derived(nav.editing);
   // Editing always needs labels, so force the rail open while editing.
-  const isExpanded = $derived(!collapsed || hovered || editing);
+  let keyboardFocus = $state(false);
+  const isExpanded = $derived(!collapsed || hovered || keyboardFocus || editing);
   const brandLogoSize = $derived(isExpanded ? 40 : 34);
   const brandLogoNsfw = $derived(nsfw.mode === "show");
   const updateAvailable = $derived(releaseStatus?.updateAvailable === true);
@@ -52,16 +53,6 @@
   });
   const pathname = $derived(page.url.pathname);
   const docsHref = "https://pauljoda.github.io/Prismedia/";
-
-  // Normal-mode rendering: drop hidden items and empty sections from the permitted catalog.
-  const visibleSections = $derived(
-    nav.resolvedSections
-      .map((section) => ({
-        ...section,
-        items: section.items.filter((i) => !i.hidden),
-      }))
-      .filter((section) => section.items.length > 0),
-  );
 
   // --- Drag-and-drop edit state ---------------------------------------------
   interface DndItem {
@@ -158,7 +149,9 @@
 </script>
 
 <aside
-  class:home={pathname === "/"}
+  class:compact={!isExpanded}
+  onfocusin={(event) => { keyboardFocus = event.target instanceof Element && event.target.matches(":focus-visible"); }}
+  onfocusout={() => { keyboardFocus = false; }}
   onmouseenter={() => (hovered = true)}
   onmouseleave={() => (hovered = false)}
   class={cn(
@@ -346,13 +339,13 @@
   {:else}
     <!-- Normal mode -->
     <nav class="flex-1 overflow-y-auto overflow-x-hidden py-3 scrollbar-hidden">
-      {#each visibleSections as section (section.id)}
-        <Collapsible.Root class="nav-section mb-4" style={`--section-accent: ${section.accent}`}
+      {#each nav.visibleSections as section (section.id)}
+        <Collapsible.Root class="nav-section mb-3" style={`--section-accent: ${section.accent}`}
           bind:open={() => !isExpanded || !section.collapsed, () => nav.toggleSectionCollapsed(section.id)}>
           <Collapsible.Trigger
             tabindex={isExpanded ? 0 : -1}
             class={cn(
-              "section-toggle group/sec flex w-full items-center gap-1 px-4 pb-1.5 text-left text-xs font-medium whitespace-nowrap transition-[max-height,opacity] duration-moderate overflow-hidden hover:text-text-muted",
+              "section-toggle group/sec flex w-full items-center flex-row-reverse justify-between gap-1 px-5 pb-1.5 text-left text-[.85rem] font-medium whitespace-nowrap transition-[max-height,opacity] duration-moderate overflow-hidden hover:text-text-muted",
               isExpanded ? "max-h-8 opacity-100" : "max-h-0 opacity-0",
             )}
           >
@@ -382,7 +375,7 @@
                   href={resolve(item.href as "/")}
                   aria-current={active ? "page" : undefined}
                   class={cn(
-                    "group relative flex items-center rounded-sm px-2.5 py-2 text-[.95rem] transition-colors duration-fast whitespace-nowrap",
+                    "group relative flex items-center rounded-sm px-2.5 py-1.5 text-[.95rem] transition-colors duration-fast whitespace-nowrap",
                     active
                       ? "nav-item-active text-text-primary"
                       : "text-text-secondary hover:text-text-primary hover:bg-surface-2",
@@ -541,17 +534,23 @@
     filter: none;
   }
 
-  /* Matches the .text-kicker token used by normal-mode section labels. The
-     global input font rules (anti-iOS-zoom + font:inherit opt-out) would
-     otherwise override the class, so we restate the kicker metrics in this
-     unlayered scoped rule. Colour still comes from .text-kicker. */
-
+  .section-label::before {
+    content: "";
+    display: inline-block;
+    vertical-align: .1em;
+    width: .55rem;
+    height: .55rem;
+    border-radius: 2px;
+    margin-inline-end: .55rem;
+    background: var(--section-accent);
+  }
   .section-label {
-    color: var(--color-text-muted);
+    color: color-mix(in srgb, var(--section-accent) 62%, white);
+    font-weight: 600;
   }
 
   .section-collapse-icon {
-    color: color-mix(in srgb, var(--section-accent) 72%, #c7c9cc);
+    color: color-mix(in srgb, var(--section-accent) 62%, white);
     opacity: 0.9;
     transition: color var(--duration-fast) var(--ease-default), opacity var(--duration-fast) var(--ease-default);
   }
@@ -561,21 +560,21 @@
     opacity: 1;
   }
 
-  aside.home { background: var(--color-bg, #000); border-color: var(--color-border-subtle); }
-  .home .nav-item-active { background: rgb(255 255 255 / .14); }
+  aside.app-glass { background: rgb(6 6 7 / .96); border-color: var(--color-border-subtle); }
+  .compact .separator { background: var(--section-accent); height: 2px; }
 
   .nav-item-active {
-    background: rgb(255 255 255 / 0.055);
+    background: color-mix(in srgb, var(--section-accent) 19%, var(--color-surface-1));
     box-shadow: inset 0 0 0 1px var(--color-border-subtle);
   }
 
   .active-rail {
-    background: color-mix(in srgb, var(--section-accent) 76%, #c7c9cc);
+    background: color-mix(in srgb, var(--section-accent) 80%, white);
     opacity: 0.9;
   }
 
-  .nav-item-icon-active {
-    color: var(--color-text-primary);
+  .nav-item-active :global(.nav-item-icon-active) {
+    color: color-mix(in srgb, var(--section-accent) 58%, white);
   }
 
   /* Drag-and-drop: replace the library default outline with a rounded,

@@ -30,6 +30,7 @@
   const chrome = useAppChrome();
   const home = $derived(page.url.pathname === "/" && chrome.breadcrumbs.length === 0);
 
+  const searching = $derived(page.url.pathname === "/search");
   const pathCrumbs = $derived.by(() => {
     const segments = page.url.pathname.split("/").filter(Boolean);
     return segments
@@ -92,6 +93,7 @@
 
 <header
   class:home
+  class:searching
   class="app-glass sticky top-0 z-40 flex shrink-0 items-center justify-between gap-3 border-b px-5"
   style:height="var(--prismedia-canvas-header-height, 3.5rem)"
 >
@@ -107,7 +109,9 @@
     >
       <LogoMark size={24} alt="" />
     </a>
-    {#if home}
+    {#if searching}
+      <span class="font-heading text-2xl font-semibold tracking-tight">Search</span>
+    {:else if home}
       <span class="font-heading text-sm font-bold tracking-[.19em] md:hidden">PRISMEDIA</span>
     {:else}
     <nav class="hidden min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-mono-sm sm:flex" aria-label="Breadcrumb">
@@ -177,28 +181,37 @@
         <History class="size-4" /><span class="hidden min-[380px]:inline">{label}</span>
       </Button>
     {/if}
-    <Button variant="outline" size="sm"
-      type="button"
-      onclick={() => search.openPalette()}
-      class={cn(
-        "group flex items-center justify-center sm:justify-between w-8 px-0 sm:px-3 py-1.5 rounded-sm",
-        home ? "sm:w-[min(30vw,28rem)] sm:min-h-10" : "sm:w-64",
-        "bg-transparent sm:bg-surface-1 border border-transparent sm:border-border-default",
-        "sm:shadow-[var(--shadow-well)]",
-        "text-text-muted hover:text-text-primary sm:hover:border-border-accent focus-visible:border-border-accent-strong focus-visible:shadow-focus-accent",
-        "transition-all duration-fast cursor-text select-none outline-none",
-      )}
-      aria-label="Open search"
-      title={`Search (${searchShortcutKbd})`}
-    >
-      <div class="flex items-center gap-2.5">
-        <Search class="h-4 w-4 sm:h-3.5 sm:w-3.5 text-text-muted sm:text-text-disabled group-hover:text-text-primary sm:group-hover:text-text-muted transition-colors duration-fast" />
-        <span class={home ? "hidden sm:inline text-base text-text-primary" : "hidden sm:inline text-[0.8rem]"}>{home ? "Search your library…" : "Search..."}</span>
-      </div>
-      <kbd class="hidden sm:inline-flex h-5 items-center rounded-xs border border-border-subtle px-1.5 text-[0.65rem] font-mono text-text-disabled bg-surface-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_1px_2px_rgba(0,0,0,0.2)]">
-        {searchShortcutKbd}
-      </kbd>
-    </Button>
+    {#if searching}
+      <Button variant="ghost" size="sm" onclick={() => search.openPalette()}
+        title={`Quick search (${searchShortcutKbd})`} aria-label="Open quick search">
+        <span class="hidden sm:inline text-text-muted">Quick search</span>
+        <Search class="size-4 sm:hidden" aria-hidden="true" />
+        <kbd class="hidden font-mono text-xs text-text-secondary sm:inline">{searchShortcutKbd}</kbd>
+      </Button>
+    {:else}
+      <Button variant="outline" size="sm"
+        type="button"
+        onclick={() => search.openPalette()}
+        class={cn(
+          "group flex items-center justify-center sm:justify-between w-8 px-0 sm:px-3 py-1.5 rounded-sm",
+          home ? "sm:w-[min(30vw,28rem)] sm:min-h-10" : "sm:w-64",
+          "bg-transparent sm:bg-surface-1 border border-transparent sm:border-border-default",
+          "sm:shadow-[var(--shadow-well)]",
+          "text-text-muted hover:text-text-primary sm:hover:border-border-accent focus-visible:border-border-accent-strong focus-visible:shadow-focus-accent",
+          "transition-all duration-fast cursor-text select-none outline-none",
+        )}
+        aria-label="Open search"
+        title={`Search (${searchShortcutKbd})`}
+      >
+        <div class="flex items-center gap-2.5">
+          <Search class="h-4 w-4 sm:h-3.5 sm:w-3.5 text-text-muted sm:text-text-disabled group-hover:text-text-primary sm:group-hover:text-text-muted transition-colors duration-fast" />
+          <span class={home ? "hidden sm:inline text-base text-text-primary" : "hidden sm:inline text-[0.8rem]"}>{home ? "Search your library…" : "Search..."}</span>
+        </div>
+        <kbd class="hidden sm:inline-flex h-5 items-center rounded-xs border border-border-subtle px-1.5 text-[0.65rem] font-mono text-text-disabled bg-surface-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_1px_2px_rgba(0,0,0,0.2)]">
+          {searchShortcutKbd}
+        </kbd>
+      </Button>
+    {/if}
     {#if session.canManageServer}
       <a
         aria-label="Settings"
@@ -214,5 +227,5 @@
 
 
 <style>
-  header.home { background: #000; border-color: transparent; box-shadow: none; }
+  header.searching, header.home { background: #000; border-color: transparent; box-shadow: none; }
 </style>

@@ -57,6 +57,11 @@ export class NavCustomizationStore {
   resolvedSections = $derived<ResolvedNavSection[]>(
     resolveNav(this.catalog.filter(item => this.canUse(item.href)), this.prefs),
   );
+  /** Shared by the desktop sidebar and Browse so hidden destinations stay hidden. */
+  visibleSections = $derived(this.resolvedSections
+    .map(section => ({ ...section, items: section.items.filter(item => !item.hidden) }))
+    .filter(section => section.items.length > 0));
+
   permittedFavorites = $derived(this.prefs.mobileFavorites.filter(href => this.canUse(href)));
   /** Up to four visible items for the mobile bottom bar. */
   resolvedFavorites = $derived<ResolvedNavItem[]>(

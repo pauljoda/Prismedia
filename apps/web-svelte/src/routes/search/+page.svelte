@@ -244,16 +244,16 @@
 
 <div bind:this={surface} class="flex min-w-0 flex-col gap-6">
   <div class={["flex min-w-0 flex-col gap-3", topResult && results && "-mb-5"]}>
-    <div class="flex items-start gap-2">
-      <SearchInput bind:element={inputRef} bind:value={query} ariaLabel="Search everything" class="min-w-0 flex-1" placeholder={ready ? "Search…" : "Search your library…"} {loading}
+    <div class="flex items-center gap-2">
+      <SearchInput bind:element={inputRef} bind:value={query} ariaLabel="Search everything" class="min-w-0 flex-1 min-h-12 px-1 sm:min-h-14 sm:px-2 bg-surface-1" inputClass="text-base md:text-lg" searchIconClass="size-5" placeholder="Search your library…" {loading}
         onkeydown={event => {
           if (event.key === "Enter" && !event.isComposing && topResult && !loading && !selecting) {
             event.preventDefault();
             void goto(buildHrefWithFrom(topResult.href, currentPath));
           }
         }} />
-      <Button variant={filtersOpen ? "secondary" : "outline"} class="shrink-0" aria-expanded={filtersOpen} aria-controls={filterId} onclick={() => { filtersOpen = !filtersOpen; }}>
-        <SlidersHorizontal data-icon="inline-start" /> Filters
+      <Button variant={filtersOpen ? "secondary" : "outline"} class="shrink-0 min-h-12 sm:min-h-14 sm:px-5 text-base" aria-expanded={filtersOpen} aria-controls={filterId} onclick={() => { filtersOpen = !filtersOpen; }}>
+        <SlidersHorizontal data-icon="inline-start" /><span class="max-sm:sr-only">Filters</span>
         {#if hasFilters}<Badge variant="secondary">{filterCount}</Badge>{/if}
       </Button>
       {#if ready}<PinSearch {criteria} />{/if}
@@ -338,10 +338,12 @@
       </div>
     </StatePlaceholder>
   {:else}
-    {#each displayedGroups as { group, remaining, count, media } (group.kind)}
-      <SearchResultGroup {group} {incomplete} {currentPath} topResultId={topResult?.id}
-        {remaining} onExpand={() => { expanded[group.kind] = count + GROUP_PAGE_SIZE; }}
-        {selected} onSelectedChange={selecting && media ? setSelected : undefined} />
-    {/each}
+    <div class="grid gap-x-9 gap-y-7 grid-cols-[repeat(auto-fit,minmax(min(100%,28rem),1fr))]">
+      {#each displayedGroups as { group, remaining, count, media } (group.kind)}
+        <SearchResultGroup {group} {incomplete} {currentPath} topResultId={topResult?.id}
+          {remaining} onExpand={() => { expanded[group.kind] = count + GROUP_PAGE_SIZE; }}
+          {selected} onSelectedChange={selecting && media ? setSelected : undefined} />
+      {/each}
+    </div>
   {/if}
 </div>

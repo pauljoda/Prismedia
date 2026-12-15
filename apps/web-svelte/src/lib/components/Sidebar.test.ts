@@ -52,6 +52,7 @@ vi.mock("$lib/stores/nav-customization.svelte", async () => {
     editing: false,
     favoritesFull: false,
     resolvedSections: resolveNav(catalog, prefs),
+    visibleSections: resolveNav(catalog, prefs),
     resolvedFavorites: [],
     isFavorite: () => false,
     toggleEdit: () => {},

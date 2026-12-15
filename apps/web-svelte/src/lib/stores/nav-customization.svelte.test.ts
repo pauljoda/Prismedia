@@ -30,6 +30,15 @@ describe("NavCustomizationStore", () => {
     expect(store.resolvedFavorites.map(item => item.href)).toEqual(["/movies", "/books", "/tracks", "/videos"]);
   });
 
+  it("shares visible groups and their colors between Browse and the sidebar", () => {
+    const store = new NavCustomizationStore(href => href === "/books" || href === "/movies");
+    store.setSectionAccent("books", "#0ab3e6");
+    store.toggleHidden("/movies");
+    expect(store.visibleSections).toMatchObject([
+      { id: "books", accent: "#0ab3e6", items: [{ href: "/books" }] },
+    ]);
+  });
+
   it("keeps administrator placements intact when a member rearranges neighboring routes", () => {
     const store = new NavCustomizationStore(href => href !== "/attention");
     store.prefs.sections = [{ id: "custom", label: "Custom", items: ["/movies", "/attention", "/books"] }];

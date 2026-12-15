@@ -86,7 +86,7 @@
     overflow: hidden;
     color: var(--color-text, #f4efe6);
     font-family: var(--font-heading, Geist, sans-serif);
-    font-size: var(--text-control);
+    font-size: var(--thumbnail-title-size, var(--text-control));
     font-weight: 600;
     line-height: 1.25;
     letter-spacing: -0.01em;
@@ -104,7 +104,7 @@
     margin: 0;
     color: var(--color-text-muted, #8a93a6);
     font-family: var(--font-body, Inter, sans-serif);
-    font-size: var(--text-caption);
+    font-size: var(--thumbnail-subtitle-size, var(--text-caption));
     line-height: 1.35;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -126,7 +126,8 @@
     flex: 1 1 0;
     min-width: 0;
     min-height: auto;
-    min-block-size: 5.25rem;
+    min-block-size: var(--thumbnail-row-height, 5.25rem);
+    justify-content: center;
     height: auto;
     margin-top: 0;
     padding: 0.72rem 0.9rem;
