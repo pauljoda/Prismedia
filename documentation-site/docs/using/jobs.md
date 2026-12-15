@@ -6,6 +6,22 @@ description: Read worker status, execution lanes, waiting workflows, and failure
 
 # Jobs & Operations
 
+## Needs attention
+
+Administrators can open **Needs attention** from **Operate**, or from **More** on a phone. Opening the overview and choosing **Refresh** are read-only. They check library folders and saved work without starting a scan, retrying a download or changing metadata.
+
+| Section | What to look for | Next step |
+| --- | --- | --- |
+| Storage | An enabled library folder is unreachable or unexpectedly empty. The count reflects files recorded during scans. | **Inspect library** highlights the folder in Settings. Check its connection and permissions before scanning again. |
+| Pending reviews | An identification has a suggested match or an error, a download failed, or an import needs a decision. | Choose **Review next** for the oldest pending match, select a specific preview, or open the affected download. |
+| Organization | Items on disk still need organizing, photos lack tags, or groups may contain duplicate photos. | Open the filtered results in Search or compare the photos in Photos Review. |
+
+The same item can appear in multiple groups. An unavailable folder gets a single warning regardless of the file count. The storage check looks at the top of each library folder. It cannot detect missing files inside a nonempty folder or establish that anything was deleted.
+
+Return to the overview after resolving an item to see the remaining work. If one check fails, the other checks remain available. Choose **Try again** to refresh them.
+
+## Job Control
+
 Open **Jobs** to see what the server is doing. The page is titled **Job Control** and separates work that is actively running from workflows waiting for a decision or an external event.
 
 <DocScreenshot src="/img/screenshots/jobs.webp" alt="Job Control with worker status, active execution lanes, and workflows waiting for review." width={2430} height={1920} />

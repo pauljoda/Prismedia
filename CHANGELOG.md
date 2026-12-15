@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Docs
 
+- The operations guide explains the checks in Needs attention and how to review each issue.
+
 - The browsing guide explains how to pin a search, revisit its filters and manage Home shelves.
 
 - The browsing guide explains finding titles, exploring by filter and carrying a missing title into Request.
@@ -17,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Documented the executor protocol for durable jobs, sealed output manifests, retained artifacts, and independently retryable import acknowledgements.
 
 ### Added
+
+- **Needs attention** brings storage warnings, pending reviews and organization work together for administrators. Jump straight to a library, suggested match, download or filtered list.
 
 - Administrators can check for unavailable library folders, pending metadata matches, failed downloads and imports awaiting review without starting a scan or contacting a provider.
 

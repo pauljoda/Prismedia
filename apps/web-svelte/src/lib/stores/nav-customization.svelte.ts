@@ -11,6 +11,8 @@ import {
   type ResolvedNavItem,
   type ResolvedNavSection,
 } from "$lib/nav/nav-catalog";
+import { useSession } from "./session.svelte";
+import { navItemVisible } from "$lib/nav/nav-visibility";
 import { fetchNavLayout, saveNavLayout } from "$lib/api/nav-layout";
 import { colors } from "@prismedia/ui-svelte";
 
@@ -49,8 +51,13 @@ export class NavCustomizationStore {
   prefs = $state<NavPrefs>(defaultNavPrefs());
   editing = $state(false);
 
-  /** Sections resolved for rendering (includes hidden items, flagged). */
-  resolvedSections = $derived<ResolvedNavSection[]>(resolveNav(this.catalog, this.prefs));
+  constructor(private readonly canUse: (href: string) => boolean = () => true) {}
+
+  /** Apply permissions before editing, rendering or backfilling mobile favorites. */
+  resolvedSections = $derived<ResolvedNavSection[]>(
+    resolveNav(this.catalog.filter(item => this.canUse(item.href)), this.prefs),
+  );
+  permittedFavorites = $derived(this.prefs.mobileFavorites.filter(href => this.canUse(href)));
   /** Up to four visible items for the mobile bottom bar. */
   resolvedFavorites = $derived<ResolvedNavItem[]>(
     resolveFavorites(this.catalog, this.prefs, this.resolvedSections),
@@ -146,7 +153,16 @@ export class NavCustomizationStore {
    * and item order are taken verbatim; hidden/favorites are untouched.
    */
   setLayout(sections: NavPrefs["sections"]) {
-    this.commit({ ...this.prefs, sections: sections.map((s) => ({ ...s, items: [...s.items] })) });
+    const next = sections.map(section => {
+      const items = [...section.items];
+      // The desktop editor only sees allowed links. Keep other accounts' placements intact.
+      const previous = this.prefs.sections.find(existing => existing.id === section.id);
+      previous?.items.forEach((href, index) => {
+        if (!this.canUse(href)) items.splice(index, 0, href);
+      });
+      return { ...section, items };
+    });
+    this.commit({ ...this.prefs, sections: next });
   }
 
   /** Reorder sections to the given id order (desktop drag-and-drop). */
@@ -188,9 +204,12 @@ export class NavCustomizationStore {
   moveItemWithinSection(sectionId: string, href: string, offset: number) {
     this.mapSections((s) => {
       if (s.id !== sectionId) return s;
+      const visible = s.items.filter(item => this.canUse(item));
+      const position = visible.indexOf(href);
+      const neighbor = visible[position + offset];
+      if (position === -1 || !neighbor) return s;
       const idx = s.items.indexOf(href);
-      const target = idx + offset;
-      if (idx === -1 || target < 0 || target >= s.items.length) return s;
+      const target = s.items.indexOf(neighbor);
       const items = [...s.items];
       [items[idx], items[target]] = [items[target], items[idx]];
       return { ...s, items };
@@ -228,7 +247,7 @@ export class NavCustomizationStore {
 
   /** Whether the favorites bar is already full. */
   get favoritesFull(): boolean {
-    return this.prefs.mobileFavorites.length >= MAX_MOBILE_FAVORITES;
+    return this.permittedFavorites.length >= MAX_MOBILE_FAVORITES;
   }
 
   /**
@@ -243,8 +262,8 @@ export class NavCustomizationStore {
       });
       return true;
     }
-    if (this.favoritesFull) return false;
-    this.commit({ ...this.prefs, mobileFavorites: [...this.prefs.mobileFavorites, href] });
+    if (!this.canUse(href) || this.favoritesFull) return false;
+    this.commit({ ...this.prefs, mobileFavorites: [...this.permittedFavorites, href] });
     return true;
   }
 
@@ -269,7 +288,8 @@ export class NavCustomizationStore {
 }
 
 export function provideNavCustomization() {
-  const store = ctx.provide(new NavCustomizationStore());
+  const session = useSession();
+  const store = ctx.provide(new NavCustomizationStore(href => navItemVisible(href, session)));
   if (browser) void store.hydrateFromServer();
   return store;
 }

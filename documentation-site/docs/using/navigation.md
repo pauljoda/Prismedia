@@ -20,7 +20,9 @@ The sidebar groups destinations into sections. Out of the box:
 | **Audio** | Artists, Audio |
 | **Books** | Books, Comics, eBooks |
 | **Browse** | People, Studios, Tags, Collections |
-| **Operate** | Files, Identify, Plugins, Jobs, Settings |
+| **Operate** | Files, Identify, [Needs attention](./jobs.md#needs-attention), Request, Downloads, Calendar, Plugins, Jobs, Settings |
+
+Only destinations available to your account appear in the sidebar, layout editor and mobile favorites.
 
 ### Editing the layout
 

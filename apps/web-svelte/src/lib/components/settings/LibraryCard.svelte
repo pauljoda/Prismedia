@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+  import { page } from "$app/state";
   import { ExternalLink, EyeOff, FolderOpen, Loader2, RefreshCw, Sparkles, Trash2, UsersRound } from "@lucide/svelte";
   import { Button, Toggle, cn } from "@prismedia/ui-svelte";
   import { ENTITY_KIND, LIBRARY_ROOT_MEDIA_CAPABILITY } from "$lib/api/generated/codes";
@@ -38,6 +39,17 @@
     onRemove,
   }: Props = $props();
 
+  let card: HTMLElement;
+  const anchorId = $derived(`library-${root.id}`);
+  const linked = $derived(page.url.hash === `#${anchorId}`);
+
+  $effect(() => {
+    if (!linked) return;
+    // Wait for the app shell's navigation scroll reset and the library grid's first layout.
+    const frame = requestAnimationFrame(() => card.scrollIntoView({ block: "center" }));
+    return () => cancelAnimationFrame(frame);
+  });
+
   /** What a library can scan for, each painted as the media family it feeds. */
   const SCANS = [
     { flag: LIBRARY_ROOT_MEDIA_CAPABILITY.scanVideos, label: "Video", family: mediaFamilyForKind(ENTITY_KIND.video) },
@@ -63,7 +75,10 @@
 
 <!-- One watched folder: where it is, which media families it feeds, and the switches that shape it. -->
 <article
-  class="relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)] shadow-[var(--shadow-card)]"
+  bind:this={card}
+  id={anchorId}
+  class="relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)] shadow-[var(--shadow-card)] aria-[current=location]:ring-2 aria-[current=location]:ring-text-primary/70"
+  aria-current={linked ? "location" : undefined}
   aria-label={root.label}
 >
   <span class="absolute inset-x-0 top-0 h-px opacity-80" style:background={beam} aria-hidden="true"></span>

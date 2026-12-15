@@ -95,6 +95,13 @@ describe("Sidebar", () => {
     nsfwMode.value = "off";
   });
 
+  it("shows the administrator’s Needs attention link with an icon", () => {
+    render(Sidebar, { collapsed: false, onToggle: vi.fn() });
+    const link = screen.getByRole("link", { name: "Needs attention" });
+    expect(link).toHaveAttribute("href", "/attention");
+    expect(link.querySelector("svg")).not.toBeNull();
+  });
+
   it("does not expose development routes in navigation", () => {
     const { container } = render(Sidebar, {
       props: {

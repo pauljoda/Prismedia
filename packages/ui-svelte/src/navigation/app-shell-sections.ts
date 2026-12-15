@@ -70,6 +70,7 @@ export const appShellSections = [
     items: [
       { label: "Files", href: "/files", icon: "folder-tree" },
       { label: "Identify", href: "/identify", icon: "scan-search" },
+      { label: "Needs attention", href: "/attention", icon: "list-checks" },
       { label: "Request", href: "/request", icon: "send" },
       { label: "Downloads", href: "/downloads", icon: "hard-drive-download" },
       { label: "Calendar", href: "/calendar", icon: "calendar-days" },

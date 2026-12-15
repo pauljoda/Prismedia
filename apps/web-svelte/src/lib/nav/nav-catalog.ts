@@ -149,6 +149,17 @@ export function normalizeNavPrefs(parsed: unknown): NavPrefs | null {
   }
   if (sections.length === 0) return null;
 
+  // Preserve a customized management section on upgrade. Materialize the new route here
+  // so mobile reorder can move it before the layout has been saved again.
+  if (!sections.some(section => section.items.includes("/attention"))) {
+    const section = sections.find(section => section.items.includes("/identify"))
+      ?? sections.find(section => section.items.includes("/jobs"));
+    if (section) {
+      const identify = section.items.indexOf("/identify");
+      section.items.splice(identify >= 0 ? identify + 1 : section.items.indexOf("/jobs"), 0, "/attention");
+    }
+  }
+
   return {
     v: 1,
     sections,

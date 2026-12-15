@@ -20,6 +20,25 @@ describe("NavCustomizationStore", () => {
     expect(store.prefs.sections.map((s) => s.id)).toContain("books");
   });
 
+  it("filters restricted entries before rendering editors and filling the mobile bar", () => {
+    const store = new NavCustomizationStore(href => href !== "/attention");
+    store.prefs.mobileFavorites = ["/attention", "/movies", "/books", "/tracks"];
+    expect(store.resolvedSections.flatMap(section => section.items.map(item => item.href))).not.toContain("/attention");
+    expect(store.resolvedFavorites.map(item => item.href)).toEqual(["/movies", "/books", "/tracks", "/files"]);
+    expect(store.favoritesFull).toBe(false);
+    expect(store.toggleFavorite("/videos")).toBe(true);
+    expect(store.resolvedFavorites.map(item => item.href)).toEqual(["/movies", "/books", "/tracks", "/videos"]);
+  });
+
+  it("keeps administrator placements intact when a member rearranges neighboring routes", () => {
+    const store = new NavCustomizationStore(href => href !== "/attention");
+    store.prefs.sections = [{ id: "custom", label: "Custom", items: ["/movies", "/attention", "/books"] }];
+    store.moveItemWithinSection("custom", "/movies", 1);
+    expect(store.prefs.sections[0].items).toEqual(["/books", "/attention", "/movies"]);
+    store.setLayout([{ id: "custom", label: "Custom", items: ["/movies", "/books"] }]);
+    expect(store.prefs.sections[0].items).toEqual(["/movies", "/attention", "/books"]);
+  });
+
   it("debounces edits into a single server save", async () => {
     const store = new NavCustomizationStore();
     store.toggleHidden("/images");

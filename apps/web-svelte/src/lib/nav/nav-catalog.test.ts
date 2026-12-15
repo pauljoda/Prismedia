@@ -35,6 +35,7 @@ describe("defaultNavPrefs", () => {
 
     const operate = prefs.sections.find((s) => s.id === "operate");
     expect(operate?.items).toContain("/downloads");
+    expect(operate?.items.at(operate.items.indexOf("/identify") + 1)).toBe("/attention");
 
     expect(prefs.mobileFavorites).toEqual(["/files", "/videos", "/galleries", "/people"]);
   });
@@ -100,6 +101,26 @@ describe("normalizeNavPrefs", () => {
     });
 
     expect(prefs?.sections[0]?.items).toEqual(["/audio", "/artists", "/tracks"]);
+  });
+
+  it("places Needs attention by Identify on upgrade without moving an existing customization", () => {
+    const previous = {
+      version: 1,
+      sections: [{ id: "custom", label: "Tools", items: ["/jobs", "/identify", "/files"] }],
+    };
+    const upgraded = normalizeNavPrefs(previous)!;
+    expect(upgraded.sections[0].items).toEqual(["/jobs", "/identify", "/attention", "/files"]);
+    expect(previous.sections[0].items).toEqual(["/jobs", "/identify", "/files"]);
+    const customized = normalizeNavPrefs({
+      ...previous,
+      sections: [...previous.sections, { id: "quick", label: "Quick", items: ["/attention"] }],
+      hidden: ["/attention"],
+    })!;
+    const resolved = resolveNav(buildNavCatalog(), customized);
+    expect(resolved.flatMap(section => section.items).filter(item => item.href === "/attention")).toHaveLength(1);
+    expect(resolved.find(section => section.id === "quick")?.items[0]).toMatchObject({
+      href: "/attention", hidden: true, label: "Needs attention",
+    });
   });
 
   it("drops unsafe persisted section accent values", () => {

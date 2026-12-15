@@ -23,8 +23,6 @@
   import ChangelogDialog from "./ChangelogDialog.svelte";
   import UserChip from "./auth/UserChip.svelte";
   import { useNsfw } from "$lib/nsfw/store.svelte";
-  import { useSession } from "$lib/stores/session.svelte";
-  import { navItemVisible } from "$lib/nav/nav-visibility";
   import { APP_VERSION, fetchReleaseUpdateStatus, type ReleaseUpdateStatus } from "$lib/version";
 
   interface Props {
@@ -36,7 +34,6 @@
 
   const nav = useNavCustomization();
   const nsfw = useNsfw();
-  const session = useSession();
 
   let hovered = $state(false);
   let releaseStatus = $state<ReleaseUpdateStatus | null>(null);
@@ -56,12 +53,12 @@
   const pathname = $derived(page.url.pathname);
   const docsHref = "https://pauljoda.github.io/Prismedia/";
 
-  // Normal-mode rendering: drop hidden items, permission-gated items, and empty sections.
+  // Normal-mode rendering: drop hidden items and empty sections from the permitted catalog.
   const visibleSections = $derived(
     nav.resolvedSections
       .map((section) => ({
         ...section,
-        items: section.items.filter((i) => !i.hidden && navItemVisible(i.href, session)),
+        items: section.items.filter((i) => !i.hidden),
       }))
       .filter((section) => section.items.length > 0),
   );

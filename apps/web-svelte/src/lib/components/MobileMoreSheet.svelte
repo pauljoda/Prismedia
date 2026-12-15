@@ -22,7 +22,6 @@
   import { Button, Sheet, cn, ColorInput } from "@prismedia/ui-svelte";
   import { useNavCustomization } from "$lib/stores/nav-customization.svelte";
   import { useSession } from "$lib/stores/session.svelte";
-  import { navItemVisible } from "$lib/nav/nav-visibility";
   import UserAvatar from "./auth/UserAvatar.svelte";
   import { appShellNavIconMap } from "./app-shell-nav-icon-map";
   import ChangelogDialog from "./ChangelogDialog.svelte";
@@ -186,7 +185,7 @@
       <div class="border-t border-border-subtle px-4 py-3">
         <div class="mb-2 flex items-center justify-between">
           <span class="text-kicker text-text-muted">Bottom bar</span>
-          <span class="text-mono-sm text-text-disabled">{nav.prefs.mobileFavorites.length}/4 · star to pin</span>
+          <span class="text-mono-sm text-text-disabled">{nav.permittedFavorites.length}/4 · star to pin</span>
         </div>
         <div class="grid grid-cols-4 gap-1.5">
           {#each favorites as fav, i (fav.href)}
@@ -228,7 +227,7 @@
       style:scrollbar-width="thin"
     >
       {#each sections as section, sectionIndex (section.id)}
-        {@const visibleItems = editing ? section.items : section.items.filter((i) => !i.hidden && navItemVisible(i.href, session))}
+        {@const visibleItems = editing ? section.items : section.items.filter((i) => !i.hidden)}
         {#if editing || visibleItems.length > 0}
           <div class="nav-section mb-3 last:mb-0" style:--section-accent={section.accent}>
             <!-- Section header -->

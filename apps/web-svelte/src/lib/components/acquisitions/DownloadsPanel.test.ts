@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "$app/state";
 import { ACQUISITION_STATUS, ENTITY_KIND, THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
 import type { EntityThumbnail, EntityKind } from "$lib/api/generated/model";
 import DownloadsPanel from "./DownloadsPanel.svelte";
@@ -78,6 +79,8 @@ vi.mock("$lib/components/entities/ConfirmDialog.svelte", async () => ({
 }));
 
 describe("DownloadsPanel", () => {
+  const originalUrl = page.url;
+
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -93,7 +96,37 @@ describe("DownloadsPanel", () => {
 
   afterEach(() => {
     cleanup();
+    page.url = originalUrl;
     vi.restoreAllMocks();
+  });
+
+  it("inspects the linked transfer once and respects later queue navigation on refresh", async () => {
+    page.url = new URL("http://localhost/downloads?acquisitionId=download-2") as typeof page.url;
+    const { container } = render(DownloadsPanel);
+    const workbench = container.querySelector(".downloads-workbench");
+    expect(await screen.findByText("Details for download-2")).toBeInTheDocument();
+    expect(workbench).toHaveClass("is-inspecting");
+
+    await fireEvent.click(screen.getByRole("button", { name: "Back to downloads" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Inspect first download" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Back to downloads" }));
+    await fireEvent(window, new Event("focus"));
+    await waitFor(() => expect(mocks.fetchDownloadQueue).toHaveBeenCalledTimes(2));
+    expect(workbench).not.toHaveClass("is-inspecting");
+    expect(screen.getByText("Details for download-1")).toBeInTheDocument();
+    expect(mocks.deleteAcquisition).not.toHaveBeenCalled();
+    expect(mocks.reSearchAcquisition).not.toHaveBeenCalled();
+  });
+
+  it("leaves the queue open when the linked transfer is absent on initial load", async () => {
+    page.url = new URL("http://localhost/downloads?acquisitionId=download-2") as typeof page.url;
+    mocks.fetchDownloadQueue.mockResolvedValueOnce([{ acquisitionId: "download-1", entityId: null }]);
+    const { container } = render(DownloadsPanel);
+    await screen.findByText("No transfer selected");
+    await fireEvent(window, new Event("focus"));
+    await waitFor(() => expect(screen.getByTestId("entry-count")).toHaveTextContent("2"));
+    expect(container.querySelector(".downloads-workbench")).not.toHaveClass("is-inspecting");
+    expect(screen.getByText("No transfer selected")).toBeInTheDocument();
   });
 
   it("uses the shared empty state before a transfer is selected", async () => {

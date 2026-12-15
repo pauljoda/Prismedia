@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { onMount, tick } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { ArrowLeft, ExternalLink, GripHorizontal, HardDriveDownload, Trash2 } from "@lucide/svelte";
@@ -46,6 +47,7 @@
   let resizeStartY = 0;
   let resizeStartDetailHeight = 0;
   let thumbnailEntityKey = "";
+  let initialAcquisitionId = page.url.searchParams.get("acquisitionId");
 
   const ACTIVE_POLL_INTERVAL_MS = 4_000;
   const IDLE_POLL_INTERVAL_MS = 15_000;
@@ -140,6 +142,12 @@
       rows = nextRows;
       if (selectedKey && !selectedKey.startsWith("entity:") && !nextRows.some((row) => row.acquisitionId === selectedKey)) {
         selectedKey = null;
+      }
+      // Consume the link on the first successful snapshot. Polls must respect later user choices.
+      if (initialAcquisitionId) {
+        const id = initialAcquisitionId;
+        initialAcquisitionId = null;
+        if (nextRows.some((row) => row.acquisitionId === id)) void inspectDownload(id);
       }
       error = null;
     } catch (err) {
