@@ -9,6 +9,8 @@ public static class EndpointRouteBuilderExtensions {
         routes.MapUserEndpoints();
         routes.MapEntityEndpoints();
         routes.MapSearchPinEndpoints();
+        routes.MapAttentionStorageEndpoint();
+        routes.MapAttentionWorkEndpoint();
         routes.MapVideoEndpoints();
         routes.MapMovieEndpoints();
         routes.MapSeriesEndpoints();

@@ -433,6 +433,8 @@ public static class DependencyInjection {
     private static void RegisterFilesAndOrganization(IServiceCollection services) {
         services.AddScoped<IOrganizePersistence, EfOrganizePersistence>();
         services.AddScoped<IFilesPersistence, EfFilesPersistence>();
+        services.AddScoped<IAttentionStorageReader, EfAttentionStorageReader>();
+        services.AddScoped<IAttentionWorkReader, EfAttentionWorkReader>();
         services.AddScoped<IEntitySourcePathOwnerReader, EfEntitySourcePathOwnerReader>();
         services.AddSingleton<IManagedFileStorage, LocalManagedFileStorage>();
         services.AddSingleton<IPhotoBackupStorage, LocalPhotoBackupStorage>();

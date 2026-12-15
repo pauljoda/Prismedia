@@ -19,11 +19,18 @@ public static class LibraryRootContents {
     /// was actually deleted or moved, which shows that the storage was still attached.
     /// </summary>
     /// <param name="rootPath">Absolute library folder path.</param>
-    public static bool IsReachableAndEmpty(string rootPath) {
+    public static bool IsReachableAndEmpty(string rootPath) => IsEmptyIfReachable(rootPath) == true;
+
+    /// <summary>
+    /// Checks for a single directory entry without descending into subfolders. Null means the root
+    /// could not be read, distinct from an accessible directory with no entries.
+    /// </summary>
+    public static bool? IsEmptyIfReachable(string rootPath) {
         try {
             return !Directory.EnumerateFileSystemEntries(rootPath).Any();
-        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
-            return false;
+        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+            ArgumentException or NotSupportedException or System.Security.SecurityException) {
+            return null;
         }
     }
 }

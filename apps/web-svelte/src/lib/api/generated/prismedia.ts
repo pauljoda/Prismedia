@@ -28,6 +28,8 @@ import type {
   ApplyIdentifyProposalRequest,
   ApplyIdentifyQueueItemRequest,
   AttachExistingExternalLibraryMountRequest,
+  AttentionStorageIssue,
+  AttentionWork,
   AudioPlaybackDiagnosticRequest,
   BookAcquisitionProfileSaveRequest,
   BookAcquisitionProfileView,
@@ -128,6 +130,8 @@ import type {
   FileRenameRequest,
   FileRescanRequest,
   FileRootsResponse,
+  GetAttentionStorageParams,
+  GetAttentionWorkParams,
   GetConsumptionStatisticsParams,
   GetEntityChildReferencesParams,
   GetEntityChildrenParams,
@@ -529,6 +533,106 @@ export const getGetDatabaseRestoreHealthUrl = () => {
 export const getDatabaseRestoreHealth = async ( options?: RequestInit): Promise<getDatabaseRestoreHealthResponse> => {
 
   return orvalFetch<getDatabaseRestoreHealthResponse>(getGetDatabaseRestoreHealthUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAttentionStorageResponse200 = {
+  data: AttentionStorageIssue[]
+  status: 200
+}
+
+export type getAttentionStorageResponse403 = {
+  data: ApiProblem
+  status: 403
+}
+
+export type getAttentionStorageResponseSuccess = (getAttentionStorageResponse200) & {
+  headers: Headers;
+};
+export type getAttentionStorageResponseError = (getAttentionStorageResponse403) & {
+  headers: Headers;
+};
+
+export type getAttentionStorageResponse = (getAttentionStorageResponseSuccess | getAttentionStorageResponseError)
+
+export const getGetAttentionStorageUrl = (params?: GetAttentionStorageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/attention/storage?${stringifiedParams}` : `/api/attention/storage`
+}
+
+/**
+ * @summary List unavailable or unexpectedly empty library folders.
+ */
+export const getAttentionStorage = async (params?: GetAttentionStorageParams, options?: RequestInit): Promise<getAttentionStorageResponse> => {
+
+  return orvalFetch<getAttentionStorageResponse>(getGetAttentionStorageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAttentionWorkResponse200 = {
+  data: AttentionWork
+  status: 200
+}
+
+export type getAttentionWorkResponse403 = {
+  data: ApiProblem
+  status: 403
+}
+
+export type getAttentionWorkResponseSuccess = (getAttentionWorkResponse200) & {
+  headers: Headers;
+};
+export type getAttentionWorkResponseError = (getAttentionWorkResponse403) & {
+  headers: Headers;
+};
+
+export type getAttentionWorkResponse = (getAttentionWorkResponseSuccess | getAttentionWorkResponseError)
+
+export const getGetAttentionWorkUrl = (params?: GetAttentionWorkParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/attention/work?${stringifiedParams}` : `/api/attention/work`
+}
+
+/**
+ * @summary Count metadata decisions, failed downloads and imports needing review.
+ */
+export const getAttentionWork = async (params?: GetAttentionWorkParams, options?: RequestInit): Promise<getAttentionWorkResponse> => {
+
+  return orvalFetch<getAttentionWorkResponse>(getGetAttentionWorkUrl(params),
   {
     ...options,
     method: 'GET'

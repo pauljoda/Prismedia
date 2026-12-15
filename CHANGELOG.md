@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Administrators can check for unavailable library folders, pending metadata matches, failed downloads and imports awaiting review without starting a scan or contacting a provider.
+
 - Choose **Pin to Home** in Search to put a live shelf below Continue. Open all matches, rename the shelf or remove it without changing your library.
 
 - Saved searches follow your account across devices. Each search stays private and uses your current library access, ratings and progress.
