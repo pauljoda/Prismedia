@@ -3,6 +3,7 @@
   import { page } from "$app/state";
   import { Button } from "@prismedia/ui-svelte";
   import ComicReader from "$lib/components/ComicReader.svelte";
+  import { readableChapters } from "$lib/components/comics/comic-reading";
   import {
     CAPABILITY_KIND,
     CONSUMPTION_EVENT_KIND,
@@ -71,11 +72,6 @@
       const savedIndex = progress?.currentEntityId === nextEntity.id && !progress.completedAt
         ? Number(progress.index)
         : 0;
-      const nextSequence = await resolveOrderedEntitySequence(nextEntity, { signal });
-      signal.throwIfAborted();
-      const itemIndex = nextSequence?.items.findIndex((item) => item.id === nextEntity.id) ?? -1;
-      const following = itemIndex >= 0 ? nextSequence?.items[itemIndex + 1] : undefined;
-
       entity = nextEntity;
       manifest = nextManifest;
       images = nextManifest.pages.map((readerPage) => manifestPageImage(nextEntity, readerPage));
@@ -85,7 +81,7 @@
       initialIndex = currentIndex;
       readerMode = comicReaderMode(progress?.mode ?? nextManifest.defaultMode);
       pendingReset = reset;
-      nextItem = following ? { id: following.id, title: following.title } : null;
+      nextItem = null;
       loadState = "ready";
 
       void recordEntityConsumptionEvent(nextEntity.id, {
@@ -93,6 +89,12 @@
         sessionId: createUuid(),
       }).catch(() => undefined);
       if (reset) queueProgressSave(0, readerMode);
+      // Discover the next chapter independently so a slow sibling cannot block reading.
+      void resolveOrderedEntitySequence(nextEntity, { signal }).then(sequence => {
+        if (signal.aborted || !sequence) return;
+        const index = sequence.items.findIndex(item => item.id === nextEntity.id);
+        if (index >= 0) nextItem = readableChapters(sequence.items.slice(index + 1))[0] ?? null;
+      }).catch(() => undefined);
     } catch (error) {
       if (signal.aborted) return;
       errorMessage = error instanceof Error ? error.message : "Failed to open the reader.";
@@ -146,7 +148,6 @@
     const reset = pendingReset;
     pendingReset = false;
     progressSaveQueue = progressSaveQueue
-      .catch(() => undefined)
       .then(() => updateEntityProgress(activeEntity.id, {
         currentEntityId: activeEntity.id,
         unit: PROGRESS_UNIT.page,
@@ -155,16 +156,20 @@
         mode,
         completed: index >= pageCount - 1 ? true : null,
         reset,
-      }));
+      }))
+      .catch(() => { console.warn("Could not save comic reading progress."); });
   }
 
-  function openNextItem() {
+  async function openNextItem() {
     if (!nextItem) return;
     const target = `/entities/${nextItem.id}/reader?returnTo=${encodeURIComponent(returnHref)}`;
+    await progressSaveQueue;
     return goto(target);
   }
 
-  function closeReader() {
+  async function closeReader() {
+    // The destination reloads the parent cursor from the just-saved chapter.
+    await progressSaveQueue;
     return goto(returnHref);
   }
 

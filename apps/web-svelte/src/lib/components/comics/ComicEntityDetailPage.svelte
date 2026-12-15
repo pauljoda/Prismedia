@@ -8,7 +8,6 @@
     Images,
     Info,
     LibraryBig,
-    Play,
     SlidersHorizontal,
     Users,
   } from "@lucide/svelte";
@@ -33,11 +32,10 @@
   import { fetchEntityReaderManifest } from "$lib/api/entity-reader";
   import {
     fetchEntity,
-    fetchEntityChildReferences,
+    fetchEntityChildren,
     fetchEntityWithChildren,
     type EntityCardFull,
   } from "$lib/api/entities";
-  import { getChildIds } from "$lib/entities/entity-children";
   import {
     entityCardToDetailCard,
     type EntityDetailCardFull,
@@ -46,12 +44,12 @@
   } from "$lib/entities/entity-detail";
   import { refreshAfterManagedFileRevert } from "$lib/entities/entity-file-management";
   import {
-    fetchOrderedEntityThumbnails,
     hydrateStandardRelationshipCards,
     thumbnailsToCards,
   } from "$lib/entities/entity-relationship-thumbnails";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
-  import type { EntityReaderManifestResponse } from "$lib/api/generated/model";
+  import { comicReadingAction, readableChapters } from "./comic-reading";
+  import type { EntityReaderManifestResponse, EntityThumbnail } from "$lib/api/generated/model";
   import { requestableDirectChildCards } from "$lib/requests/requestable-entity-children";
   import {
     CAPABILITY_KIND,
@@ -73,7 +71,7 @@
   let parentVolume = $state.raw<EntityCardFull | null>(null);
   let volumeCards = $state<EntityThumbnailCard[]>([]);
   let installmentCards = $state<EntityThumbnailCard[]>([]);
-  let allInstallmentCards = $state<EntityThumbnailCard[]>([]);
+  let chapters = $state.raw<EntityThumbnail[]>([]);
   let pageManifest = $state.raw<EntityReaderManifestResponse | null>(null);
   let relationshipCredits = $state<EntityDetailCredit[]>([]);
   let relationshipStudio = $state<EntityDetailCredit | null>(null);
@@ -126,50 +124,42 @@
   const progress = $derived(
     entity ? getCapability(entity.capabilities, CAPABILITY_KIND.progress) : undefined,
   );
-  const readTargetId = $derived.by(() => {
-    if (pageSequence) return entity?.id ?? null;
-    if (progress?.currentEntityId && allInstallmentCards.some((item) => item.entity.id === progress.currentEntityId)) {
-      return progress.currentEntityId;
-    }
-    return allInstallmentCards[0]?.entity.id ?? null;
-  });
-  const firstInstallmentId = $derived(allInstallmentCards[0]?.entity.id ?? null);
-  const lastInstallmentId = $derived(allInstallmentCards.at(-1)?.entity.id ?? null);
+  const reading = $derived(comicReadingAction(
+    entity && pageManifest?.pages.length ? entity.id : null, chapters, progress,
+  ));
   const completed = $derived(Boolean(progress?.completedAt));
   const progressIndex = $derived(numberValue(progress?.index) ?? 0);
   const progressTotal = $derived(
-    pageSequence ? numberValue(pageSequence.pageCount) ?? 0 : allInstallmentCards.length,
+    pageSequence ? numberValue(pageSequence.pageCount) ?? 0 : chapters.length,
   );
-  const progressPercent = $derived.by(() => {
-    const projected = numberValue(progress?.consumedPercent);
-    if (!pageSequence && projected != null) return projected;
-    return progressTotal > 0 ? Math.min(100, Math.max(0, (progressIndex / progressTotal) * 100)) : 0;
+  const progressPositionLabel = $derived.by(() => {
+    if (completed) return null;
+    if (pageSequence) return progressTotal > 0 ? `Page ${Math.min(progressIndex + 1, progressTotal)} of ${progressTotal}` : null;
+    const chapter = chapters.find(item => item.id === reading?.target);
+    if (!chapter) return null;
+    const volume = volumeCards.find(item => item.entity.id === chapter.parentEntityId);
+    return volume ? `${volume.entity.title} · ${chapter.title}` : chapter.title;
   });
-  const currentInstallment = $derived(
-    allInstallmentCards.find((item) => item.entity.id === progress?.currentEntityId) ?? null,
-  );
-  const progressPositionLabel = $derived(
-    pageSequence
-      ? progressTotal > 0 ? `Page ${Math.min(progressIndex + 1, progressTotal)} of ${progressTotal}` : null
-      : currentInstallment?.entity.title ?? null,
-  );
   const progressCountLabel = $derived(
     pageSequence
       ? installmentKindLabel(installmentMetadata?.installmentKind)
-      : `${allInstallmentCards.length} release${allInstallmentCards.length === 1 ? "" : "s"}`,
+      : `${chapters.length} release${chapters.length === 1 ? "" : "s"}`,
   );
-  const hasProgressSurface = $derived(Boolean(pageSequence || allInstallmentCards.length > 0));
+
+  function readComic() {
+    if (reading) openReader(reading.target, reading.reset);
+  }
 
   const identifyAction = useIdentifyDetailAction(() => entity);
   const heroActions = $derived.by((): EntityDetailActionButton[] => {
     const actions: EntityDetailActionButton[] = [];
-    if (readTargetId) {
+    if (reading) {
       actions.push({
         id: "read",
-        label: completed ? "Re-read" : progress?.currentEntityId ? "Resume" : "Read",
-        icon: pageSequence ? BookOpenText : Play,
+        label: reading.label,
+        icon: BookOpenText,
         variant: "primary",
-        onClick: () => openReader(readTargetId, completed),
+        onClick: readComic,
       });
     }
     if (identifyAction.action) actions.push(identifyAction.action);
@@ -227,33 +217,17 @@
       ? await fetchEntity(nextEntity.parentEntityId, { signal })
       : nextEntity.kind === ENTITY_KIND.comicVolume ? nextEntity : null;
 
-    const volumeIds = getChildIds(nextEntity, ENTITY_KIND.comicVolume);
-    const directInstallmentIds = getChildIds(nextEntity, ENTITY_KIND.comicInstallment);
-    const nestedGroups = volumeIds.length > 0
-      ? await fetchEntityChildReferences(volumeIds, { signal })
-      : [];
-    const nestedByParent = new Map(nestedGroups.map((group) => [group.parentId, group.items]));
-    const nestedInstallmentIds = volumeIds.flatMap((volumeId) =>
-      (nestedByParent.get(volumeId) ?? [])
-        .filter((item) => item.kind === ENTITY_KIND.comicInstallment)
-        .map((item) => item.id),
-    );
-    const allInstallmentIds = [...new Set([...directInstallmentIds, ...nestedInstallmentIds])];
-    const [volumes, directInstallments, allInstallments, relationships, nextPageManifest] = await Promise.all([
-      fetchOrderedEntityThumbnails(volumeIds, { signal }),
-      fetchOrderedEntityThumbnails(directInstallmentIds, { signal }),
-      fetchOrderedEntityThumbnails(allInstallmentIds, { signal }),
+    const volumes = nextEntity.childrenByKind.find(group => group.kind === ENTITY_KIND.comicVolume)?.entities ?? [];
+    const directInstallments = nextEntity.childrenByKind.find(group => group.kind === ENTITY_KIND.comicInstallment)?.entities ?? [];
+    const [nestedGroups, relationships, nextPageManifest] = await Promise.all([
+      fetchEntityChildren(volumes.map(volume => volume.id), { signal }),
       hydrateStandardRelationshipCards(nextEntity, { signal }),
       nextPageSequence
         ? fetchEntityReaderManifest(nextEntity.id, { signal })
         : Promise.resolve(null),
     ]);
     signal.throwIfAborted();
-    const installmentById = new Map(allInstallments.map((item) => [item.id, item]));
-    const orderedInstallments = allInstallmentIds.flatMap((id) => {
-      const item = installmentById.get(id);
-      return item ? [item] : [];
-    });
+    chapters = readableChapters([...directInstallments, ...nestedGroups.flatMap(group => group.items)]);
 
     parentSeries = nextSeries;
     parentVolume = nextVolume;
@@ -261,9 +235,6 @@
       hrefFor: (thumbnail) => `/comics/${nextSeries.id}/volumes/${thumbnail.id}`,
     });
     installmentCards = thumbnailsToCards(directInstallments, {
-      hrefFor: (thumbnail) => `/comics/${nextSeries.id}/installments/${thumbnail.id}`,
-    });
-    allInstallmentCards = thumbnailsToCards(orderedInstallments, {
       hrefFor: (thumbnail) => `/comics/${nextSeries.id}/installments/${thumbnail.id}`,
     });
     pageManifest = nextPageManifest;
@@ -294,7 +265,7 @@
 
   async function toggleCompleted(nextCompleted: boolean) {
     if (!entity || progressBusy) return;
-    const currentId = pageSequence ? entity.id : nextCompleted ? lastInstallmentId : readTargetId;
+    const currentId = pageSequence ? entity.id : nextCompleted ? chapters.at(-1)?.id : reading?.target;
     if (!currentId) return;
     progressBusy = true;
     try {
@@ -313,7 +284,7 @@
   }
 
   function startOver() {
-    const target = pageSequence ? entity?.id : firstInstallmentId;
+    const target = reading?.first;
     if (target) openReader(target, true);
   }
 
@@ -389,20 +360,21 @@
         {/snippet}
       </EntityDetail>
 
-      {#if hasProgressSurface}
+      {#if reading}
         <section class="progress-section">
           <MediaProgressPanel
             kind="read"
             {completed}
-            percent={progressPercent}
+            percent={reading.coverage}
             positionLabel={progressPositionLabel}
             countLabel={progressCountLabel}
-            canResume={Boolean(readTargetId) && !completed}
-            canStartOver={Boolean(firstInstallmentId || pageSequence)}
+            canResume
+            started={reading.resuming}
+            canStartOver={reading.resuming}
             busy={progressBusy}
-            resumeLabel={pageSequence ? "Resume" : "Continue"}
+            resumeLabel={reading.label}
             onToggleCompleted={toggleCompleted}
-            onResume={() => readTargetId && openReader(readTargetId)}
+            onResume={readComic}
             onStartOver={startOver}
           />
         </section>

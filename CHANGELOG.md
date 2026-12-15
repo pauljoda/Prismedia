@@ -270,6 +270,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Read and Resume now open the right comic page directly from the series, volume or chapter. The web reader opens without waiting for every volume to load, and Re-read starts at the beginning.
+
 - Comic series and volumes now pick up the chapter you were reading, including bookmarks saved before this update. Finishing a chapter points to the next unread chapter in that volume or series.
 
 - Routine scans pause when a previously indexed subfolder loses all its media, protecting catalog entries and personal history until the files return or an administrator accepts the removals.

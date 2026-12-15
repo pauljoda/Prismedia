@@ -9,17 +9,13 @@ import { ENTITY_SEQUENCE_ROLE } from "$lib/api/generated/codes";
 
 const mocks = vi.hoisted(() => ({
   fetchEntity: vi.fn(),
-  fetchOrderedEntityThumbnails: vi.fn(),
+  fetchEntityChildren: vi.fn(),
 }));
 
 vi.mock("$lib/api/entities", () => ({
   completeEntityChildren: async (entity: unknown) => entity,
   fetchEntity: mocks.fetchEntity,
-  fetchEntityWithChildren: (...args: unknown[]) => mocks.fetchEntity(...args),
-}));
-
-vi.mock("$lib/entities/entity-relationship-thumbnails", () => ({
-  fetchOrderedEntityThumbnails: mocks.fetchOrderedEntityThumbnails,
+  fetchEntityChildren: mocks.fetchEntityChildren,
 }));
 
 import { resolveOrderedEntitySequence } from "./ordered-entity-sequence";
@@ -27,7 +23,7 @@ import { resolveOrderedEntitySequence } from "./ordered-entity-sequence";
 describe("ordered Entity sequences", () => {
   beforeEach(() => {
     mocks.fetchEntity.mockReset();
-    mocks.fetchOrderedEntityThumbnails.mockReset();
+    mocks.fetchEntityChildren.mockReset();
   });
 
   it("keeps direct items in their own root scope", async () => {
@@ -36,19 +32,17 @@ describe("ordered Entity sequences", () => {
       [ENTITY_KIND.comicVolume]: ["volume-1"],
     });
     const selected = sequenceItem("direct-1", "series", 1);
-    const thumbnails = new Map([
-      ["direct-1", thumbnail("direct-1", "Direct 1", 1, "series")],
-      ["direct-2", thumbnail("direct-2", "Direct 2", 2, "series")],
-    ]);
+    root.childrenByKind[0].entities = [
+      thumbnail("direct-2", "Direct 2", 2, "series"),
+      thumbnail("direct-1", "Direct 1", 1, "series"),
+    ];
     mocks.fetchEntity.mockResolvedValue(root);
-    mocks.fetchOrderedEntityThumbnails.mockImplementation(async (ids: string[]) =>
-      ids.flatMap((id) => thumbnails.get(id) ?? []));
 
     const result = await resolveOrderedEntitySequence(selected);
 
     expect(result?.items.map((item) => item.id)).toEqual(["direct-1", "direct-2"]);
     expect(mocks.fetchEntity).toHaveBeenCalledTimes(1);
-    expect(mocks.fetchEntity).not.toHaveBeenCalledWith("volume-1", undefined);
+    expect(mocks.fetchEntityChildren).not.toHaveBeenCalled();
   });
 
   it("orders grouped items by container before their local item order", async () => {
@@ -56,29 +50,25 @@ describe("ordered Entity sequences", () => {
       [ENTITY_KIND.comicInstallment]: ["direct-1"],
       [ENTITY_KIND.comicVolume]: ["volume-2", "volume-1"],
     });
-    const volumeOne = detail("volume-1", ENTITY_KIND.comicVolume, "series", 1, {
-      [ENTITY_KIND.comicInstallment]: ["chapter-2", "chapter-1"],
-    });
-    const volumeTwo = detail("volume-2", ENTITY_KIND.comicVolume, "series", 2, {
-      [ENTITY_KIND.comicInstallment]: ["chapter-3"],
-    });
+    root.childrenByKind[1].entities = [
+      { ...thumbnail("volume-2", "Volume 2", 2, "series"), kind: ENTITY_KIND.comicVolume },
+      { ...thumbnail("volume-1", "Volume 1", 1, "series"), kind: ENTITY_KIND.comicVolume },
+    ];
     const selected = sequenceItem("chapter-1", "volume-1", 0);
-    const entities = new Map([
-      ["series", root],
-      ["volume-1", volumeOne],
-      ["volume-2", volumeTwo],
+    const first = detail("volume-1", ENTITY_KIND.comicVolume, "series", 1, {});
+    mocks.fetchEntity.mockResolvedValueOnce(first).mockResolvedValueOnce(root);
+    mocks.fetchEntityChildren.mockResolvedValue([
+      { parentId: "volume-1", items: [
+        thumbnail("chapter-2", "Chapter 2", 1, "volume-1"),
+        thumbnail("chapter-1", "Chapter 1", 0, "volume-1"),
+      ] },
+      { parentId: "volume-2", items: [thumbnail("chapter-3", "Chapter 3", 0, "volume-2")] },
     ]);
-    const thumbnails = new Map([
-      ["chapter-1", thumbnail("chapter-1", "Chapter 1", 0, "volume-1")],
-      ["chapter-2", thumbnail("chapter-2", "Chapter 2", 1, "volume-1")],
-      ["chapter-3", thumbnail("chapter-3", "Chapter 3", 0, "volume-2")],
-    ]);
-    mocks.fetchEntity.mockImplementation(async (id: string) => entities.get(id));
-    mocks.fetchOrderedEntityThumbnails.mockImplementation(async (ids: string[]) =>
-      ids.flatMap((id) => thumbnails.get(id) ?? []));
 
     const result = await resolveOrderedEntitySequence(selected);
 
+    expect(mocks.fetchEntityChildren).toHaveBeenCalledWith(["volume-1", "volume-2"], undefined);
+    expect(mocks.fetchEntity).toHaveBeenCalledTimes(2);
     expect(result?.items.map((item) => item.id)).toEqual([
       "chapter-1",
       "chapter-2",

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button, Progress, ToggleButton } from "@prismedia/ui-svelte";
-  import { Play, RotateCcw, Eye, Glasses, Headphones } from "@lucide/svelte";
+  import { BookOpenText, Play, RotateCcw, Eye, Glasses, Headphones } from "@lucide/svelte";
 
   type ProgressKind = "watch" | "read" | "listen";
 
@@ -9,6 +9,8 @@
     kind: ProgressKind;
     /** Whether the item is marked watched/read. */
     completed: boolean;
+    /** A saved position can exist before coverage reaches the first whole unit. */
+    started?: boolean;
     /** Progress through the item, 0..100. */
     percent: number;
     /** Human-readable position, e.g. "12:34 / 32:31" or "Page 45 of 200". */
@@ -34,6 +36,7 @@
   let {
     kind,
     completed,
+    started = false,
     percent,
     positionLabel = null,
     countLabel = null,
@@ -55,9 +58,9 @@
     if (kind === "listen") {
       return { kicker: "Listening", active: "Listening", complete: "Listened", mark: "Mark listened", unmark: "Mark unlistened" };
     }
-    return { kicker: "Reading", active: "Reading", complete: "Read", mark: "Mark read", unmark: "Mark unread" };
+    return { kicker: "Reading", active: "In progress", complete: "Read", mark: "Mark read", unmark: "Mark unread" };
   });
-  const statusLabel = $derived(completed ? copy.complete : clampedPercent > 0 ? copy.active : "Not started");
+  const statusLabel = $derived(completed ? copy.complete : started || clampedPercent > 0 ? copy.active : "Not started");
   const toggleTitle = $derived(completed ? copy.unmark : copy.mark);
   const showMeter = $derived(!completed && clampedPercent > 0);
 
@@ -98,14 +101,18 @@
           onclick={onResume}
           disabled={busy}
         >
-          <Play class="h-3.5 w-3.5" />
-          <span class="entity-action-button-label">{resumeLabel}</span>
+          {#if kind === "read"}
+            <BookOpenText class="h-3.5 w-3.5" />
+          {:else}
+            <Play class="h-3.5 w-3.5" />
+          {/if}
+          <span class:entity-action-button-label={kind !== "read"}>{resumeLabel}</span>
         </Button>
       {/if}
       {#if canStartOver && onStartOver}
         <Button variant="outline" size="sm" onclick={onStartOver} disabled={busy}>
           <RotateCcw class="h-3.5 w-3.5" />
-          <span class="entity-action-button-label">Start over</span>
+          <span class:entity-action-button-label={kind !== "read"}>Start over</span>
         </Button>
       {/if}
     </div>

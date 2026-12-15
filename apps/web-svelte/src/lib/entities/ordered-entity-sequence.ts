@@ -7,11 +7,9 @@ import { getCapability } from "$lib/api/capabilities";
 import {
   completeEntityChildren,
   fetchEntity,
-  fetchEntityWithChildren,
+  fetchEntityChildren,
   type EntityCardFull,
 } from "$lib/api/entities";
-import { getChildIds } from "$lib/entities/entity-children";
-import { fetchOrderedEntityThumbnails } from "$lib/entities/entity-relationship-thumbnails";
 import type { EntityThumbnail } from "$lib/api/generated/model";
 
 export interface OrderedEntitySequence {
@@ -43,32 +41,21 @@ export async function resolveOrderedEntitySequence(
   root = await completeEntityChildren(root, options);
 
   if (selected.parentEntityId === root.id) {
-    const items = await fetchOrderedEntityThumbnails(
-      getChildIds(root, sequence.itemKind),
-      options,
-    );
-    items.sort(compareSequenceItems);
-    return { root, items };
+    const direct = root.childrenByKind.find(group => group.kind === sequence.itemKind);
+    return { root, items: [...(direct?.entities ?? [])].sort(compareSequenceItems) };
   }
 
-  const nestedContainerIds = [...containerKinds]
-    .filter((kind) => kind !== root.kind)
-    .flatMap((kind) => getChildIds(root, kind));
-  const nestedContainers = await Promise.all(
-    nestedContainerIds.map((id) => fetchEntityWithChildren(id, options)),
+  // Details already include the ordered container thumbnails. Batch the next level so opening
+  // a chapter in a long series does not fetch progress and artwork for each volume separately.
+  const ids = root.childrenByKind
+    .filter(group => group.kind !== root.kind && containerKinds.has(group.kind))
+    .flatMap(group => group.entities)
+    .sort(compareSequenceItems)
+    .map(container => container.id);
+  const groups = await fetchEntityChildren(ids, options);
+  const items = groups.flatMap(group =>
+    group.items.filter(item => item.kind === sequence.itemKind).sort(compareSequenceItems),
   );
-  nestedContainers.sort(compareSequenceItems);
-
-  const items: EntityThumbnail[] = [];
-  for (const container of nestedContainers) {
-    const children = await fetchOrderedEntityThumbnails(
-      getChildIds(container, sequence.itemKind),
-      options,
-    );
-    children.sort(compareSequenceItems);
-    items.push(...children);
-  }
-
   return { root, items };
 }
 
