@@ -1,6 +1,9 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
+  import type { Snapshot } from "@sveltejs/kit";
+  import { tick } from "svelte";
+  import { fetchEntities } from "$lib/api/entities";
   import { Search, SearchX, AlertTriangle, SlidersHorizontal, Loader2, CornerDownLeft } from "@lucide/svelte";
   import { Badge, Button, buttonVariants, SearchInput } from "@prismedia/ui-svelte";
   import SearchResultGroup from "$lib/components/SearchResultGroup.svelte";
@@ -34,6 +37,36 @@
   let retry = $state(0);
   let inputRef = $state<HTMLInputElement | null>(null);
   let searchGeneration = 0;
+  let surface: HTMLDivElement;
+  let expanded = $state<Partial<Record<SearchEntityKind, number>>>({});
+  let extraPages = 0;
+
+  // Keep only navigation state. Re-fetch every page under the current permissions.
+  interface SearchPosition {
+    userId?: string;
+    hideNsfw: boolean;
+    expanded: typeof expanded;
+    extraPages: number;
+    focusPath?: string;
+    top: number;
+    filtersOpen: boolean;
+  }
+  let pendingPosition: SearchPosition | undefined;
+  export const snapshot: Snapshot<SearchPosition> = {
+    capture: () => {
+      const link = document.activeElement;
+      return {
+        userId: session.user?.id, hideNsfw: nsfw.mode === "off", expanded: { ...expanded }, extraPages,
+        focusPath: link instanceof HTMLAnchorElement && surface.contains(link) ? link.pathname : undefined,
+        top: surface.closest("main")?.scrollTop ?? 0, filtersOpen,
+      };
+    },
+    restore: position => {
+      if (!position || position.userId !== session.user?.id || position.hideNsfw !== (nsfw.mode === "off")) return;
+      pendingPosition = ready ? position : undefined;
+      filtersOpen = position.filtersOpen;
+    },
+  };
 
   const criteria = $derived({ query, kinds: activeKinds, minRating, filters });
   const ready = $derived(hasSearchCriteria(criteria));
@@ -67,7 +100,9 @@
   });
 
   // Keep typing local. Only explicit navigation should restart the page or change focus.
-  $effect(() => { inputRef?.focus({ preventScroll: true }); });
+  $effect(() => {
+    if (!window.matchMedia?.("(pointer: coarse)").matches) inputRef?.focus({ preventScroll: true });
+  });
   $effect(() => {
     const href = currentPath;
     const timer = window.setTimeout(() => {
@@ -89,6 +124,8 @@
     void retry;
     searchGeneration += 1;
     const controller = new AbortController();
+    expanded = {};
+    extraPages = 0;
     results = null;
     findingRelated = false;
     failed = false;
@@ -97,18 +134,42 @@
     loading = ready;
     if (!ready) return;
     const timer = window.setTimeout(async () => {
+      const position = pendingPosition;
+      pendingPosition = undefined;
+      if (position) expanded = position.expanded;
       try {
-        const data = await searchEntities({
+        let data = await searchEntities({
           ...search, hideNsfw, signal: controller.signal,
           directLimit: 160, relatedSourceLimit: 6, relatedLimitPerSource: 60,
           onDirectResults: (direct) => {
-            if (controller.signal.aborted) return;
+            if (controller.signal.aborted || position?.extraPages) return;
             results = direct;
             loading = false;
             findingRelated = true;
           },
         });
-        if (!controller.signal.aborted) results = data;
+        if (controller.signal.aborted) return;
+        results = data;
+        if (position) {
+          while (extraPages < position.extraPages && data.continuation && !data.partialFailure) {
+            data = await loadMoreSearchResults(data, params => fetchEntities(params, { signal: controller.signal }));
+            if (controller.signal.aborted) return;
+            results = data;
+            extraPages++;
+          }
+          findingRelated = false;
+          loading = false;
+          await tick();
+          if (controller.signal.aborted) return;
+          const main = surface.closest("main");
+          if (main) main.scrollTop = position.top;
+          if (position.focusPath) {
+            const target = [...surface.querySelectorAll<HTMLAnchorElement>("a.entity-thumbnail")]
+              .find(link => link.pathname === position.focusPath);
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView?.({ block: "nearest" });
+          }
+        }
       } catch {
         if (!controller.signal.aborted) failed = true;
       } finally {
@@ -118,7 +179,7 @@
         }
       }
     }, 300);
-    return () => { controller.abort(); window.clearTimeout(timer); };
+    return () => { pendingPosition = undefined; controller.abort(); window.clearTimeout(timer); };
   });
 
   function clearFilters() {
@@ -135,7 +196,10 @@
     moreFailed = false;
     try {
       const next = await loadMoreSearchResults(current);
-      if (results === current) results = next;
+      if (results === current) {
+        results = next;
+        extraPages++;
+      }
     } catch {
       if (results === current) moreFailed = true;
     } finally {
@@ -147,7 +211,7 @@
 
 <svelte:head><title>Search · Prismedia</title></svelte:head>
 
-<div class="flex min-w-0 flex-col gap-6">
+<div bind:this={surface} class="flex min-w-0 flex-col gap-6">
   <div class="flex min-w-0 flex-col gap-3">
     <div class="flex items-start gap-2">
       <SearchInput bind:element={inputRef} bind:value={query} ariaLabel="Search everything" class="min-w-0 flex-1" placeholder="Search your library…" {loading}
@@ -226,7 +290,8 @@
     </StatePlaceholder>
   {:else}
     {#each results.groups as group (group.kind)}
-      <SearchResultGroup {group} {incomplete} {currentPath} topResultId={topResult?.id} />
+      <SearchResultGroup {group} {incomplete} {currentPath} topResultId={topResult?.id}
+        visibleCount={expanded[group.kind]} onExpand={count => { expanded[group.kind] = count; }} />
     {/each}
   {/if}
 </div>

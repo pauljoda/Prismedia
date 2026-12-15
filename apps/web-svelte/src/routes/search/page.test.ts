@@ -48,6 +48,23 @@ describe("search results page", () => {
     expect(mocks.search).toHaveBeenCalledTimes(2);
   });
 
+  it("reopens expanded groups and focuses the same card using fresh results on Back", async () => {
+    const first = render(SearchPage);
+    await fireEvent.click(await screen.findByRole("button", { name: /Show more/ }));
+    const card = await screen.findByRole("link", { name: "Result 25" });
+    card.focus();
+    const position = first.component.snapshot.capture();
+    expect(JSON.stringify(position)).not.toContain("Result 25");
+    first.unmount();
+    const refreshed = response();
+    refreshed.groups[0].items[24].title = "Updated title";
+    mocks.search.mockResolvedValueOnce(refreshed);
+    const back = render(SearchPage);
+    back.component.snapshot.restore(position);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Updated title" })).toHaveFocus());
+    expect(mocks.search).toHaveBeenCalledTimes(2);
+  });
+
   it("applies rating on the server and keeps it in the return link", async () => {
     render(SearchPage);
     await screen.findByRole("link", { name: "Result 6" });

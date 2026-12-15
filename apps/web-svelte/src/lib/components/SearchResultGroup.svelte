@@ -7,9 +7,11 @@
   import { SEARCH_KIND_CONFIG } from "./search-kind-config";
   import SearchResultCard from "./SearchResultCard.svelte";
 
-  let { group, currentPath, topResultId, incomplete }: { incomplete: boolean; group: SearchResultGroup; currentPath: string; topResultId?: string } = $props();
   const PAGE_SIZE = 20;
-  let visibleCount = $state(PAGE_SIZE);
+  let { group, currentPath, topResultId, incomplete, visibleCount = PAGE_SIZE, onExpand }: {
+    incomplete: boolean; group: SearchResultGroup; currentPath: string; topResultId?: string;
+    visibleCount?: number; onExpand: (count: number) => void;
+  } = $props();
   const config = $derived(SEARCH_KIND_CONFIG[group.kind]);
   const Icon = $derived(config.icon);
   const wide = $derived(toAspectRatioNumeric(aspectRatioForKind(group.kind)) > 1);
@@ -32,7 +34,7 @@
   </div>
   {#if remaining > 0}
     <div class="flex justify-center">
-      <Button variant="outline" onclick={() => { visibleCount += PAGE_SIZE; }}>
+      <Button variant="outline" onclick={() => onExpand(visibleCount + PAGE_SIZE)}>
         <ChevronDown data-icon="inline-start" /> Show more ({remaining} remaining)
       </Button>
     </div>
