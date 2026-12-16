@@ -6,10 +6,13 @@
   import { Users, Building2, Calendar, CloudDownload, Info, SlidersHorizontal } from "@lucide/svelte";
   import EntityDetailPageState from "$lib/components/entities/EntityDetailPageState.svelte";
   import { useEntityDetailPage } from "$lib/components/entities/entity-detail-page-controller.svelte";
-  import MediaProgressPanel from "$lib/components/MediaProgressPanel.svelte";
-  import { PROGRESS_UNIT } from "$lib/api/generated/codes";
-  import { fetchEntityChildReferences, fetchEntityWithChildren, type EntityCardFull } from "$lib/api/entities";
-  import { updateEntityProgress } from "$lib/api/consumption";
+  import { episodeAvailable } from "$lib/entities/episode-playback";
+  import SeriesPlayback from "$lib/components/entities/SeriesPlayback.svelte";
+  import EpisodeList from "$lib/components/entities/EpisodeList.svelte";
+  import { homePlaybackId } from "$lib/entities/home-resume";
+  import type { EntityThumbnail } from "$lib/api/entities";
+  import { numberValue } from "$lib/utils/format";
+  import { fetchEntityChildReferences, fetchEntityChildren, fetchEntityWithChildren, type EntityCardFull } from "$lib/api/entities";
   import { getCapability } from "$lib/api/capabilities";
   import { refreshAfterManagedFileRevert } from "$lib/entities/entity-file-management";
   import EntityAcquisitionCard from "$lib/components/acquisitions/EntityAcquisitionCard.svelte";
@@ -26,10 +29,6 @@
   } from "$lib/entities/entity-relationship-thumbnails";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
   import { CAPABILITY_KIND, CREDIT_ROLE, ENTITY_KIND } from "$lib/entities/entity-codes";
-  import {
-    videoContainerProgressDisplay,
-    videoProgressEpisodeFromCard,
-  } from "$lib/entities/video-container-progress";
   import EntityDetail, {
     type EntityDetailActionButton,
     type EntityDetailSection,
@@ -41,12 +40,13 @@
   let seasonCards = $state<EntityThumbnailCard[]>([]);
   let childSeriesCards = $state<EntityThumbnailCard[]>([]);
   let episodeCards = $state<EntityThumbnailCard[]>([]);
-  let orderedSeriesEpisodeIds = $state<string[]>([]);
-  let seriesProgressEpisodeCard = $state<EntityThumbnailCard | null>(null);
+  let directEpisodes = $state.raw<EntityThumbnail[]>([]);
+  let seasons = $state.raw<EntityThumbnail[]>([]);
   let relationshipCredits = $state<EntityDetailCredit[]>([]);
   let relationshipStudio = $state<EntityDetailCredit | null>(null);
   let relationshipTags = $state<EntityDetailTag[]>([]);
-  let progressBusy = $state(false);
+  const homeId = homePlaybackId();
+  let episodes = $state.raw<EntityThumbnail[]>([]);
 
   const detail = useEntityDetailPage<EntityCardFull>({
     loadKey: () => page.params.id ?? "",
@@ -104,11 +104,12 @@
   const seriesProgress = $derived(
     series ? getCapability(series.capabilities, CAPABILITY_KIND.progress) : undefined,
   );
-  const progressDisplay = $derived(videoContainerProgressDisplay(
-    seriesProgress,
-    videoProgressEpisodeFromCard(seriesProgressEpisodeCard),
-  ));
-  const firstEpisodeId = $derived(orderedSeriesEpisodeIds[0] ?? null);
+  const contents = $derived.by(() => {
+    const tabs: EntityDetailTab[] = [];
+    if (hasSeasons) tabs.push({ id: "seasons", label: "Seasons", icon: Calendar, count: seasonCount, sections: ["seasons"], readOnly: true });
+    if (hasEpisodes) tabs.push({ id: "episodes", label: hasSeasons ? "Specials" : "Episodes", count: episodeCards.length, sections: ["episodes"], readOnly: true });
+    return tabs;
+  });
   // Built-in sections come from EntityDetail's core catalog; only label overrides
   // are declared here.
   const detailSections = $derived.by((): EntityDetailSection[] => [
@@ -117,11 +118,13 @@
       label: "Cast",
       icon: Users,
     },
+    ...contents.map(({ id }) => ({ id })),
     { id: "acquisition" },
   ]);
   const detailTabs = $derived.by((): EntityDetailTab[] => {
     if (!card) return [];
     return [
+      ...contents,
       {
         id: "details",
         label: "Details",
@@ -143,103 +146,49 @@
 
   async function loadSeries(signal: AbortSignal): Promise<EntityCardFull> {
     const nextSeries = await fetchEntityWithChildren(page.params.id ?? "", { signal });
-    const hydration = await hydrateSeriesThumbnails(nextSeries, signal);
-    const episodeState = await loadSeriesEpisodes(nextSeries, hydration.episodeCards, signal);
+    const seasonIds = getChildIds(nextSeries, ENTITY_KIND.videoSeason);
+    const [hydration, groups] = await Promise.all([
+      hydrateSeriesThumbnails(nextSeries, signal),
+      fetchEntityChildReferences(seasonIds, { signal }),
+    ]);
+    const grouped = new Map(groups.map(group => [
+      group.parentId, group.items.filter(item => item.kind === ENTITY_KIND.videoEpisode),
+    ]));
+    const ids = seasonIds.flatMap(id => grouped.get(id)?.map(item => item.id) ?? []);
+    const progress = getCapability(nextSeries.capabilities, CAPABILITY_KIND.progress);
+    const targets = await loadSeasonTargets(ids, seasonIds, progress?.currentEntityId, signal);
     signal.throwIfAborted();
-
+    seasons = hydration.seasons;
+    directEpisodes = hydration.episodes;
+    seasonEpisodeCounts = Object.fromEntries([...grouped].map(([id, items]) => [id, items.length]));
+    episodes = [...targets, ...directEpisodes];
     seasonCards = hydration.seasonCards;
     childSeriesCards = hydration.childSeriesCards;
     episodeCards = hydration.episodeCards;
     relationshipCredits = hydration.relationshipCredits;
     relationshipStudio = hydration.relationshipStudio;
     relationshipTags = hydration.relationshipTags;
-    seasonEpisodeCounts = episodeState.counts;
-    orderedSeriesEpisodeIds = episodeState.ids;
-    seriesProgressEpisodeCard = episodeState.progressCard;
     return nextSeries;
+  }
+
+  // Most series only need two thumbnails, even when they span hundreds of episodes.
+  // Fall back to the ordered hierarchy when the server cursor is stale or unavailable.
+  async function loadSeasonTargets(ids: string[], seasonIds: string[], cursor: string | null | undefined, signal: AbortSignal) {
+    if (!ids.length) return [];
+    const candidates = cursor && ids.includes(cursor) ? [...new Set([ids[0], cursor])] : [ids[0]];
+    const targets = await fetchOrderedEntityThumbnails(candidates, { signal });
+    const current = targets.at(-1);
+    if (targets.length === candidates.length && targets.every(episodeAvailable)
+        && current && Number(current.progress ?? 0) < 1 && (!cursor || cursor === current.id)) {
+      return targets;
+    }
+    const groups = await fetchEntityChildren(seasonIds, { signal });
+    const byId = new Map(groups.flatMap(group => group.items.map(item => [item.id, item] as const)));
+    return ids.map(id => byId.get(id)).filter((item): item is EntityThumbnail => !!item);
   }
 
   function refreshSeries(): Promise<void> {
     return detail.reload({ showLoading: false });
-  }
-
-  async function loadSeriesEpisodes(
-    nextSeries: EntityCardFull,
-    directEpisodeCards: EntityThumbnailCard[],
-    signal: AbortSignal,
-  ): Promise<{
-    counts: Record<string, number>;
-    ids: string[];
-    progressCard: EntityThumbnailCard | null;
-  }> {
-    const seasonIds = getChildIds(nextSeries, ENTITY_KIND.videoSeason);
-    if (seasonIds.length === 0) {
-      const progress = getCapability(nextSeries.capabilities, CAPABILITY_KIND.progress);
-      return {
-        counts: {},
-        ids: directEpisodeCards.map((card) => card.entity.id),
-        progressCard: directEpisodeCards.find((card) => card.entity.id === progress?.currentEntityId) ?? null,
-      };
-    }
-
-    const seasonChildren = await fetchEntityChildReferences(seasonIds, { signal });
-    const episodeIds = seasonChildren.flatMap((group) =>
-      group.items
-        .filter((child) => child.kind === ENTITY_KIND.videoEpisode)
-        .map((child) => child.id),
-    );
-    const progress = getCapability(nextSeries.capabilities, CAPABILITY_KIND.progress);
-    const progressCards = progress?.currentEntityId && episodeIds.includes(progress.currentEntityId)
-      ? thumbnailsToCards(await fetchOrderedEntityThumbnails([progress.currentEntityId], { signal }))
-      : [];
-
-    return {
-      counts: Object.fromEntries(seasonChildren.map((group) => [
-        group.parentId,
-        group.items.filter((child) => child.kind === ENTITY_KIND.videoEpisode).length,
-      ])),
-      ids: episodeIds,
-      progressCard: progressCards[0] ?? null,
-    };
-  }
-
-  function continueSeries() {
-    if (!progressDisplay) return;
-    void goto(`/videos/${progressDisplay.episodeId}`);
-  }
-
-  async function handleToggleSeriesWatched(watched: boolean) {
-    if (!series || !progressDisplay || progressBusy) return;
-    progressBusy = true;
-    try {
-      await updateEntityProgress(series.id, {
-        currentEntityId: progressDisplay.episodeId,
-        unit: PROGRESS_UNIT.item,
-        index: progressDisplay.index,
-        total: progressDisplay.total,
-        completed: watched,
-      });
-      await detail.reload({ showLoading: false });
-    } finally {
-      progressBusy = false;
-    }
-  }
-
-  async function startSeriesOver() {
-    if (!series || !firstEpisodeId || !progressDisplay || progressBusy) return;
-    progressBusy = true;
-    try {
-      await updateEntityProgress(series.id, {
-        currentEntityId: firstEpisodeId,
-        unit: PROGRESS_UNIT.item,
-        index: 0,
-        total: progressDisplay.total,
-        reset: true,
-      });
-      await detail.reload({ showLoading: false });
-    } finally {
-      progressBusy = false;
-    }
   }
 
   async function hydrateSeriesThumbnails(nextSeries: EntityCardFull, signal: AbortSignal) {
@@ -260,6 +209,7 @@
     ]);
 
     return {
+      seasons, episodes,
       seasonCards: thumbnailsToCards(seasons, {
         hrefFor: (thumbnail) => `/series/${nextSeries.id}/seasons/${thumbnail.id}`,
       }),
@@ -309,18 +259,28 @@
           <span class="meta-sep"></span>
         {/if}
         {#if seasonCount > 0}
-          <span class="meta-item">Seasons: {seasonCount}</span>
+          <span class="meta-item">{seasonCount} {seasonCount === 1 ? "season" : "seasons"}</span>
         {/if}
         {#if seasonCount > 0 && totalEpisodeCount > 0}
           <span class="meta-sep"></span>
         {/if}
         {#if totalEpisodeCount > 0}
-          <span class="meta-item">Episodes: {totalEpisodeCount}</span>
+          <span class="meta-item">{totalEpisodeCount} {totalEpisodeCount === 1 ? "episode" : "episodes"}</span>
         {/if}
       {/snippet}
 
+      {#snippet heroPrimary()}
+        <SeriesPlayback owner={series} {episodes} {homeId} refresh={refreshSeries}
+          seasonNumber={item => numberValue(seasons.find(s => s.id === item.parentEntityId)?.sortOrder)} />
+      {/snippet}
+
       {#snippet sectionContent(section)}
-        {#if section.id === "acquisition"}
+        {#if section.id === "seasons"}
+          <EntityGrid cards={seasonCards} prefsKey={`series-${series.id}-seasons`} initialSortBy="position"
+            dockControls={false} showPagination={false} emptyTitle="No seasons" emptyMessage="This series has no seasons." />
+        {:else if section.id === "episodes"}
+          <EpisodeList items={directEpisodes} season={null} currentId={seriesProgress?.currentEntityId} prefsKey={`series-${series.id}-videos`} />
+        {:else if section.id === "acquisition"}
           <EntityAcquisitionCard
             {acq}
             entity={series}
@@ -330,42 +290,6 @@
         {/if}
       {/snippet}
       </EntityDetail>
-
-    {#if progressDisplay}
-      <section class="progress-section">
-        <MediaProgressPanel
-          kind="watch"
-          completed={progressDisplay.completed}
-          percent={progressDisplay.percent}
-          positionLabel={progressDisplay.positionLabel}
-          countLabel={progressDisplay.episodeLabel}
-          canResume={progressDisplay.canContinue}
-          canStartOver
-          busy={progressBusy}
-          resumeLabel="Continue"
-          onToggleCompleted={handleToggleSeriesWatched}
-          onResume={continueSeries}
-          onStartOver={startSeriesOver}
-        />
-      </section>
-    {/if}
-
-    {#if hasSeasons}
-      <EntityGridSection
-        title="Seasons"
-        count={seasonCards.length}
-        icon={Calendar}
-        prefsKey={`series-${series?.id}-seasons-section`}
-      >
-        <EntityGrid
-          cards={seasonCards}
-          prefsKey={`series-${series?.id}-seasons`}
-          initialSortBy="position"
-          emptyTitle="No seasons"
-          emptyMessage="This series has no seasons."
-        />
-      </EntityGridSection>
-    {/if}
 
     {#if hasChildSeries}
       <EntityGridSection
@@ -379,22 +303,6 @@
           prefsKey={`series-${series?.id}-children`}
           emptyTitle="No sub-series"
           emptyMessage="This series has no sub-series."
-        />
-      </EntityGridSection>
-    {/if}
-
-    {#if hasEpisodes}
-      <EntityGridSection
-        title={hasSeasons ? "Specials" : "Episodes"}
-        count={episodeCards.length}
-        prefsKey={`series-${series?.id}-videos-section`}
-      >
-        <EntityGrid
-          cards={episodeCards}
-          prefsKey={`series-${series?.id}-videos`}
-          initialSortBy="position"
-          emptyTitle={hasSeasons ? "No specials" : "No episodes"}
-          emptyMessage="No loose episodes in this series."
         />
       </EntityGridSection>
     {/if}

@@ -1,3 +1,4 @@
+import { numberValue } from "$lib/utils/format";
 import type {
   EntityCard,
   EntityCreditMetadata,
@@ -148,4 +149,28 @@ export async function hydrateStandardRelationshipCards(
     ),
     studio: detailStudioFromThumbnails(relationships.studio),
   };
+}
+
+/**
+ * Resolves the series an episode belongs to by walking the parent chain
+ * (episode → season → series), so the video can link back to its series. A standalone
+ * video leaves the series unset.
+ */
+export async function resolveSeries(nextVideo: Pick<EntityCard, "parentEntityId">, signal: AbortSignal) {
+  const seasonId = nextVideo.parentEntityId;
+  if (!seasonId) return { seriesCard: null, seriesRef: null };
+  const [season] = await fetchEntityThumbnails([seasonId], { signal }).catch(() => []);
+  signal.throwIfAborted();
+  const series = season?.kind === ENTITY_KIND.videoSeason && season.parentEntityId
+    ? (await fetchEntityThumbnails([season.parentEntityId], { signal }).catch(() => []))[0]
+    : season;
+  signal.throwIfAborted();
+  if (series?.kind !== ENTITY_KIND.videoSeries) return { seriesCard: null, seriesRef: null };
+  const href = resolveEntityHref(series.kind, series.id);
+  const [seriesCard] = thumbnailsToCards([series], { hrefFor: () => href });
+  return { seriesCard: seriesCard ?? null, seriesRef: {
+    id: series.id, title: series.title,
+    season: season?.kind === ENTITY_KIND.videoSeason
+      ? { id: season.id, title: season.title, number: numberValue(season.sortOrder) } : undefined,
+  } };
 }

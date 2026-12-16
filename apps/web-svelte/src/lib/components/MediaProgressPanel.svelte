@@ -109,8 +109,10 @@
         >
           {#if kind === "read"}
             <BookOpenText />
+          {:else if inline && playing}
+            <Pause />
           {:else if inline && kind === "listen"}
-            {#if playing}<Pause />{:else}<Headphones />{/if}
+            <Headphones />
           {:else}
             <Play />
           {/if}
@@ -166,6 +168,7 @@
   }
   .inline .lines { font: 500 1rem/1.4 var(--font-body); color: var(--color-text-primary); }
   .inline .position { flex: 1; text-wrap: balance; overflow-wrap: anywhere; }
+  .inline .count { flex-basis: 100%; font: var(--text-label)/1.4 var(--font-body); }
   .inline .percent { margin-inline-start: auto; font: .85rem var(--font-mono); }
   .inline .footer { justify-content: flex-start; gap: var(--spacing-detail-gap); }
   .inline .buttons { align-items: center; gap: var(--spacing-detail-gap); }

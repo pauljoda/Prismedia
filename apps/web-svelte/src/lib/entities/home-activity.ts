@@ -68,7 +68,8 @@ export function describeActivity(entry: HomeActivity, context?: Awaited<ReturnTy
   const listening = item.kind === ENTITY_KIND.audioTrack
     || homeBookUsesAudio(item, detail);
   const reading = !listening && isReadingItem(item);
-  const watching = item.kind === ENTITY_KIND.movie || item.kind === ENTITY_KIND.video || item.kind === ENTITY_KIND.videoEpisode;
+  const watching = item.kind === ENTITY_KIND.movie || item.kind === ENTITY_KIND.video || item.kind === ENTITY_KIND.videoEpisode
+    || item.kind === ENTITY_KIND.videoSeries || item.kind === ENTITY_KIND.videoSeason;
   const detailsOnly = item.isWanted || !(reading || watching || listening);
   const position = reading ? singleFileBookProgressDisplay(detail)?.positionLabel : null;
   const dates = getCapability(capabilities, CAPABILITY_KIND.dates)?.items ?? [];

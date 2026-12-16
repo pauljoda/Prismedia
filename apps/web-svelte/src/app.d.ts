@@ -17,6 +17,7 @@ declare global {
     interface PageState {
       /** Entity chosen with Home's Resume action, separate from normal detail navigation. */
       homeResumeId?: string;
+      episodePlay?: { id: string; startOver: boolean };
     }
     // interface Platform {}
   }

@@ -2,6 +2,10 @@
   import { onMount } from "svelte";
   import { beforeNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { episodePlayIntent } from "$lib/entities/play-episode";
+  import { episodeCode } from "$lib/entities/episode-playback";
+  import { durationToSeconds, formatDuration, numberValue } from "$lib/utils/format";
+  import MediaProgressPanel from "$lib/components/MediaProgressPanel.svelte";
   import { homePlaybackId } from "$lib/entities/home-resume";
   import {
     Captions,
@@ -16,7 +20,7 @@
   import EntityDetailPageState from "$lib/components/entities/EntityDetailPageState.svelte";
   import EntityDetailHeroDates from "$lib/components/entities/EntityDetailHeroDates.svelte";
   import { useEntityDetailPage } from "$lib/components/entities/entity-detail-page-controller.svelte";
-  import { fetchEntity, fetchEntityThumbnails, type EntityCardFull } from "$lib/api/entities";
+  import { fetchEntity, type EntityCardFull } from "$lib/api/entities";
   import { fetchSettingsValues, type LibrarySettings } from "$lib/api/settings";
   import { updateEntityConsumption } from "$lib/api/consumption";
   import { reportVideoPlayback } from "$lib/api/playback";
@@ -25,7 +29,6 @@
     loadPlaybackPlan as loadPlaybackPlanRequest,
     negotiateForceTranscodeSrc,
   } from "$lib/player/playback-negotiation";
-  import { durationToSeconds } from "$lib/utils/format";
   import { settingKeys, valuesToLibrarySettings } from "$lib/settings/app-settings";
   import { getCapability, isPlayableVideo } from "$lib/api/capabilities";
   import { refreshAfterManagedFileRevert } from "$lib/entities/entity-file-management";
@@ -34,7 +37,7 @@
   import { entityCardToDetailCard, type EntityDetailCardFull } from "$lib/entities/entity-detail";
   import {
     hydrateStandardRelationshipCards,
-    thumbnailsToCards,
+    resolveSeries,
     type EntityThumbnailCard,
   } from "$lib/entities/entity-relationship-thumbnails";
   import { resolveEntityHref } from "$lib/entities/entity-routes";
@@ -71,7 +74,7 @@
   // When this video is an episode, the series it belongs to (resolved by walking the
   // season → series parent chain) so it can be linked from the breadcrumb and the detail tab.
   let seriesCard = $state<EntityThumbnailCard | null>(null);
-  let seriesRef = $state<{ id: string; title: string } | null>(null);
+  let seriesRef = $state<Awaited<ReturnType<typeof resolveSeries>>["seriesRef"]>(null);
 
   const detail = useEntityDetailPage<EntityCardFull>({
     loadKey: () => page.params.id ?? "",
@@ -101,8 +104,9 @@
       return nextVideo;
     },
     breadcrumbs: (currentVideo) => [
-      { label: "Videos", href: "/videos" },
+      seriesRef ? { label: "Series", href: "/series" } : { label: "Videos", href: "/videos" },
       ...(seriesRef ? [{ label: seriesRef.title, href: `/series/${seriesRef.id}` }] : []),
+      ...(seriesRef?.season ? [{ label: seriesRef.season.title, href: `/series/${seriesRef.id}/seasons/${seriesRef.season.id}` }] : []),
       { label: currentVideo.title },
     ],
   });
@@ -115,13 +119,17 @@
   let selectedAudioStreamIndex = $state<number | null>(null);
   let subtitleChoiceLocked = $state(false);
   let playTracked = false;
-  let resumeApplied = false;
-  let resumeId = $state(homePlaybackId());
+  let resumeApplied = $state(false);
+  let ended = $state(false);
+  const request = episodePlayIntent();
+  let resumeId = $state(request?.id ?? homePlaybackId());
+  const fromStart = $derived(request?.id === video?.id && request?.startOver);
+  const isEpisode = $derived(video?.kind === ENTITY_KIND.videoEpisode);
   let playbackUpdateTimer: ReturnType<typeof setInterval> | null = null;
   let lastReportedTime = 0;
   // True between the player's play and pause events. A stall does not pause the player, so this
   // stays true while playback is wedged — which is exactly when the session must keep pinging.
-  let playbackActive = false;
+  let playbackActive = $state(false);
   const viewingActivityClock = new ConsumptionActivityClock();
   // Tracks which video id the playback session belongs to. Used so a same-video metadata
   // refresh (e.g. onTracksChanged) does not reset playback tracking and kill the update timer.
@@ -182,7 +190,7 @@
       id: "playback",
       label: "Playback",
       icon: Play,
-      hidden: !playbackState,
+      hidden: !playbackState || isEpisode,
     },
     {
       // Series back-link rail for episodes; the custom content renders its own labeled row.
@@ -282,12 +290,21 @@
     return durationToSeconds(getCapability(video.capabilities, CAPABILITY_KIND.technical)?.duration ?? null) ?? 0;
   });
   const initialPlaybackTime = $derived(
-    playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 5
+    !fromStart && playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 0
       ? playbackState.resumeSeconds
       : 0,
   );
 
   let playbackBusy = $state(false);
+  const episodeTime = $derived(resumeApplied || displayTime ? displayTime : initialPlaybackTime);
+
+  function toggleEpisode() {
+    if (!playbackActive) {
+      if (!resumeApplied && initialPlaybackTime) handleResume();
+      videoWrapperEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    playerHandle?.togglePlay();
+  }
 
   /** Resumes inline playback from the stored position and brings the player into view. */
   function handleResume() {
@@ -303,6 +320,7 @@
     playbackBusy = true;
     try {
       await updateEntityConsumption(video.id, { completed: watched });
+      if (isEpisode) ended = watched && !playbackActive;
       await refreshVideo();
     } catch {
       // best-effort; the card reflects the last known state on failure
@@ -320,7 +338,9 @@
     try {
       await updateEntityConsumption(video.id, { positionSeconds: 0 });
       resumeApplied = true;
+      displayTime = currentTime = 0;
       playerHandle?.seekTo(0);
+      if (isEpisode && !playbackActive) toggleEpisode();
       await refreshVideo();
     } catch {
       // best-effort
@@ -397,7 +417,9 @@
     if (nextId === trackedVideoId) return;
     trackedVideoId = nextId;
     playTracked = false;
+    ended = false;
     resumeApplied = false;
+    displayTime = currentTime = 0;
     playbackActive = false;
     selectedAudioStreamIndex = null;
     lastReportedTime = 0;
@@ -466,27 +488,6 @@
     return { ...relationships, ...series };
   }
 
-  /**
-   * Resolves the series an episode belongs to by walking the parent chain
-   * (episode → season → series), so the video can link back to its series. A standalone
-   * video leaves the series unset.
-   */
-  async function resolveSeries(nextVideo: EntityCardFull, signal: AbortSignal) {
-    const seasonId = nextVideo.parentEntityId;
-    if (!seasonId) return { seriesCard: null, seriesRef: null };
-    const [season] = await fetchEntityThumbnails([seasonId], { signal }).catch(() => []);
-    signal.throwIfAborted();
-    if (season?.kind !== ENTITY_KIND.videoSeason || !season.parentEntityId) {
-      return { seriesCard: null, seriesRef: null };
-    }
-    const [series] = await fetchEntityThumbnails([season.parentEntityId], { signal }).catch(() => []);
-    signal.throwIfAborted();
-    if (series?.kind !== ENTITY_KIND.videoSeries) return { seriesCard: null, seriesRef: null };
-    const href = resolveEntityHref(series.kind, series.id);
-    const [seriesCard] = thumbnailsToCards([series], { hrefFor: () => href });
-    return { seriesCard: seriesCard ?? null, seriesRef: { id: series.id, title: series.title } };
-  }
-
   async function loadPlaybackPlan(
     videoId: string,
     sessionId?: string | null,
@@ -515,7 +516,7 @@
       video &&
       playbackState &&
       !playbackState.completedAt &&
-      playbackState.resumeSeconds > 5
+      !fromStart && playbackState.resumeSeconds > 0
     ) {
       resumeApplied = true;
       playerHandle?.seekTo(playbackState.resumeSeconds);
@@ -543,7 +544,7 @@
     if (playTracked || !video || !playerProps) return;
     if (resumeId === video.id) {
       resumeId = null;
-      if (!resumeApplied && playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 0) {
+      if (!fromStart && !resumeApplied && playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 0) {
         handleResume();
       }
     }
@@ -596,6 +597,7 @@
   }
 
   function handlePlaybackActive() {
+    ended = false;
     playbackActive = true;
     viewingActivityClock.start();
   }
@@ -615,6 +617,8 @@
   }
 
   async function handleVideoEnded() {
+    ended = true;
+    playTracked = false;
     playbackActive = false;
     if (!video || !playerProps) return;
     if (playbackUpdateTimer) {
@@ -814,7 +818,18 @@
       </div>
     </NsfwBlur>
 
+    {#snippet episodePrimary()}
+      {@const watched = ended || (Boolean(playbackState?.completedAt) && !playbackActive && !displayTime)}
+      <MediaProgressPanel inline kind="watch" completed={watched} playing={playbackActive}
+        percent={durationSeconds ? episodeTime / durationSeconds * 100 : 0}
+        positionLabel={watched ? "Watched" : [formatDuration(episodeTime), formatDuration(durationSeconds)].filter(Boolean).join(" / ")}
+        canResume canStartOver={!watched && episodeTime > 0}
+        resumeLabel={playbackActive ? "Pause" : watched ? "Play again" : episodeTime ? "Resume" : "Play"}
+        busy={playbackBusy} onResume={toggleEpisode} onStartOver={handleStartOver} onToggleCompleted={handleToggleWatched} />
+    {/snippet}
+
     <EntityDetail
+      heroPrimary={isEpisode ? episodePrimary : undefined}
       {card}
       wantedStatus={acq.acquisition?.summary.status ?? null}
       onRatingChange={detail.changeRating}
@@ -830,6 +845,11 @@
       defaultCreditRole={CREDIT_ROLE.actor}
     >
       {#snippet heroMeta()}
+        {#if isEpisode && seriesRef}
+          <a class="meta-item is-studio" href={`/series/${seriesRef.id}`}>{seriesRef.title}</a>
+          <span class="meta-sep"></span>
+          <span class="meta-item">{episodeCode(seriesRef.season?.number ?? null, numberValue(video.sortOrder))}</span>
+        {/if}
         {#if primaryStudio}
           <a href={resolveEntityHref(primaryStudio.kind as EntityKindCode, primaryStudio.id)} class="meta-item is-studio">{primaryStudio.title}</a>
         {/if}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { browser } from "$app/environment";
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import { isNsfw, isWanted, withFlagCapability } from "$lib/api/capabilities";
   import { removeWantedEntities } from "$lib/api/requests";
@@ -82,6 +82,8 @@
     hasMore?: boolean;
     initialPageSize?: number;
     initialMediaWall?: boolean;
+    /** Optional domain rows use the same filtered, sorted page and toolbar as the grid. */
+    listContent?: Snippet<[EntityThumbnailCard[]]>;
     initialSortBy?: EntityGridSort;
     initialSortDir?: EntityGridSortDir;
     dockControls?: boolean;
@@ -131,6 +133,7 @@
     hasMore = false,
     initialPageSize = DEFAULT_PAGE_SIZE,
     initialMediaWall = false,
+    listContent,
     initialSortBy = "title",
     initialSortDir = "asc",
     dockControls = true,
@@ -225,7 +228,7 @@
   // not offer the feed toggle, so a stale device pref can't strand the view.
   // svelte-ignore state_referenced_locally
   let viewMode = $state<EntityGridViewMode>(
-    persistedPrefs?.viewMode === "feed" && !enableFeedView ? "grid" : (persistedPrefs?.viewMode ?? "grid"),
+    persistedPrefs?.viewMode === "feed" && !enableFeedView ? "grid" : (persistedPrefs?.viewMode ?? (listContent ? "list" : "grid")),
   );
   // Manual collapse of the secondary toolbar rows, persisted per grid like the
   // rest of the view state. Scroll-driven collapse is handled inside the toolbar
@@ -732,23 +735,27 @@
     style:--entity-grid-scroll-max-height={viewport.effectiveScrollMaxHeight ?? undefined}
     onwheel={viewport.markScrolling}
   >
-    <EntityGridContent
-      {cardLinks}
-      cards={pagedCards}
-      {emptyMessage}
-      {emptyTitle}
-      onResetFilters={canClearFilters || query ? clearFilters : undefined}
-      hasVisibleCards={visibleCards.length > 0}
-      hoverPreviewSuppressed={viewport.areHoverPreviewsSuppressed}
-      {loading}
-      {mediaWall}
-      onCardActivate={selectionActive && editSelection ? undefined : onCardActivate}
-      onCardSelectedChange={updateSelection}
-      {selectable}
-      {selectedIds}
-      {selectionActive}
-      viewMode={selectionActive && editSelection && viewMode === "feed" ? "grid" : viewMode}
-    />
+    {#if listContent && viewMode === "list" && !selectionActive && pagedCards.length}
+      {@render listContent(pagedCards)}
+    {:else}
+      <EntityGridContent
+        {cardLinks}
+        cards={pagedCards}
+        {emptyMessage}
+        {emptyTitle}
+        onResetFilters={canClearFilters || query ? clearFilters : undefined}
+        hasVisibleCards={visibleCards.length > 0}
+        hoverPreviewSuppressed={viewport.areHoverPreviewsSuppressed}
+        {loading}
+        {mediaWall}
+        onCardActivate={selectionActive && editSelection ? undefined : onCardActivate}
+        onCardSelectedChange={updateSelection}
+        {selectable}
+        {selectedIds}
+        {selectionActive}
+        viewMode={selectionActive && editSelection && viewMode === "feed" ? "grid" : viewMode}
+      />
+    {/if}
   </div>
 
   {#if pagination.shouldRender}

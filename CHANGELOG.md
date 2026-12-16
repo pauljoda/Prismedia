@@ -149,6 +149,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- TV series and seasons open on their contents. Play or resume the next available episode from the series, season or episode page, with watched counts separate from playback time.
+
 - Detail pages use consistent sizing for playback, ratings, favorites and management actions.
 - Books put reading and listening controls beside the cover. Resume either format or both together from the title or the current chapter.
 - Comic series, volumes and chapters put Read or Resume beside the cover, show where you’ll land and open on the contents. A bookmark marks your saved page in the chapter grid.

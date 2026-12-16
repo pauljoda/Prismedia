@@ -47,6 +47,8 @@ export function resumeFromHome(item: EntityCard, href: string, detail?: EntityCa
     case ENTITY_KIND.comicVolume:
     case ENTITY_KIND.comicSeries:
     case ENTITY_KIND.video:
+    case ENTITY_KIND.videoSeries:
+    case ENTITY_KIND.videoSeason:
     case ENTITY_KIND.videoEpisode:
     case ENTITY_KIND.movie:
     case ENTITY_KIND.audioTrack:
