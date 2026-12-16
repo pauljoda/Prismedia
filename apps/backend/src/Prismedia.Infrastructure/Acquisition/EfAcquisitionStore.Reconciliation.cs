@@ -154,7 +154,7 @@ public sealed partial class EfAcquisitionStore {
         var now = DateTimeOffset.UtcNow;
         foreach (var candidate in fulfilled) {
             candidate.Status = AcquisitionStatus.Cancelled;
-            candidate.StatusMessage = "Target Entity was fulfilled by another import or scan.";
+            candidate.StatusMessage = AcquisitionReconciliationMessage.FulfilledElsewhere;
             candidate.ImportCheckpointJson = null;
             candidate.ImportClaimJobId = null;
             candidate.UpdatedAt = now;

@@ -111,7 +111,7 @@ public sealed partial class EfMonitorStore {
         var acquisitionIds = new HashSet<Guid>();
         foreach (var candidate in fulfilled) {
             candidate.Acquisition.Status = AcquisitionStatus.Cancelled;
-            candidate.Acquisition.StatusMessage = "Target Entity was fulfilled by another import or scan.";
+            candidate.Acquisition.StatusMessage = AcquisitionReconciliationMessage.FulfilledElsewhere;
             candidate.Acquisition.ImportCheckpointJson = null;
             candidate.Acquisition.ImportClaimJobId = null;
             candidate.Acquisition.UpdatedAt = now;

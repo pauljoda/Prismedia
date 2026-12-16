@@ -241,7 +241,7 @@ public sealed partial class TvCatalogRepair(PrismediaDbContext db, IEntityLifecy
     }
 
     private async Task<string?> ReadOperationBlockerAsync(Guid seriesId, Guid[] affectedIds, Guid[] changedIds,
-        Guid? retainedReviewId, CancellationToken token) {
+        Guid? retainedReviewId, CancellationToken token, bool allowTrickplay = false) {
         var ids = (await new EfEntityHierarchyReader(db).ListSubtreeIdsAsync(seriesId, token)).ToArray();
         var jobs = await db.Acquisitions.AsNoTracking().Where(row => row.EntityId.HasValue && ids.Contains(row.EntityId.Value))
             .Select(row => new { row.Id, EntityId = row.EntityId!.Value, row.Status, row.TeardownIntent, row.ImportClaimJobId })
@@ -252,6 +252,7 @@ public sealed partial class TvCatalogRepair(PrismediaDbContext db, IEntityLifecy
         }
         var allJobTargets = ids.Concat(jobs.Select(row => row.Id)).Select(id => id.ToString()).ToArray();
         if (await db.JobRuns.AsNoTracking().AnyAsync(row => (row.Status == JobRunStatus.Queued || row.Status == JobRunStatus.Running)
+            && (!allowTrickplay || row.Type != JobType.GenerateTrickplay)
             && (row.TargetEntityId != null && allJobTargets.Contains(row.TargetEntityId)
                 || row.Type == JobType.ScanLibrary && row.Status == JobRunStatus.Running), token)) {
             return "A scan or queued series job must finish before repairing the catalog.";

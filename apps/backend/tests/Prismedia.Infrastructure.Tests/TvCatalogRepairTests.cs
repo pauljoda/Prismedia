@@ -101,6 +101,114 @@ public sealed class TvCatalogRepairTests {
         Assert.Equal(duplicate.Id, Assert.Single(db.AcquisitionHistory).EntityId);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClosesOnlyAfterVerifyingTheAttachedBytesAndPreservesTheTransfer(bool fulfilledByScan) {
+        await using var db = CreateContext();
+        var (series, season, _) = Seed(db);
+        var episode = db.Entities.Local.Single(row => row.ParentEntityId == season.Id);
+        var file = Assert.Single(db.EntityFiles.Local);
+        var path = Path.GetTempFileName();
+        try {
+            var bytes = new byte[] { 12, 34, 56 };
+            await File.WriteAllBytesAsync(path, bytes);
+            file.Path = path;
+            file.SizeBytes = bytes.Length;
+            db.MediaSources.Add(new() { Id = Guid.NewGuid(), EntityId = episode.Id, EntityFileId = file.Id, Path = path });
+            var folder = Path.GetDirectoryName(path)!;
+            var root = db.LibraryRoots.Add(new() { Id = Guid.NewGuid(), Path = Path.GetDirectoryName(folder)! }).Entity;
+            db.EntitySources.Add(new() { EntityId = season.Id, Code = EntitySourceCode.Folder.ToCode(), Value = folder });
+            var acquisition = db.Acquisitions.Add(new() {
+                Id = Guid.NewGuid(), EntityId = season.Id, Kind = EntityKind.VideoSeason,
+                Status = fulfilledByScan ? AcquisitionStatus.Cancelled : AcquisitionStatus.ManualImportRequired,
+                StatusMessage = fulfilledByScan ? "Target Entity was fulfilled by another import or scan." : null,
+                ImportManualReview = true, TargetLibraryRootId = root.Id
+            }).Entity;
+            var initialStatus = acquisition.Status;
+            var transfer = db.DownloadTransfers.Add(new() {
+                Id = Guid.NewGuid(), AcquisitionId = acquisition.Id, ContentPath = path, Progress = 1, ClientItemId = "retained"
+            }).Entity;
+            await db.SaveChangesAsync();
+            var repair = new TvCatalogRepair(db, new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)));
+            var request = new TvCatalogRepair.ReviewRequest(series.Id, acquisition.Id,
+                [new(episode.Id, Convert.ToHexString(SHA256.HashData(bytes)))], []);
+            var preview = await repair.ResolveReviewAsync(request, null, default);
+            Assert.NotNull(preview.Confirmation);
+
+            await File.WriteAllBytesAsync(path, [56, 34, 12]);
+            Assert.NotNull((await repair.ResolveReviewAsync(request, preview.Confirmation, default)).Blocker);
+            Assert.Equal(initialStatus, acquisition.Status);
+            await File.WriteAllBytesAsync(path, bytes);
+            preview = await repair.ResolveReviewAsync(request, null, default);
+            Assert.Null((await repair.ResolveReviewAsync(request, preview.Confirmation, default)).Blocker);
+
+            Assert.Equal(AcquisitionStatus.Imported, acquisition.Status);
+            Assert.False(season.IsWanted);
+            Assert.Equal(transfer.Id, Assert.Single(db.DownloadTransfers).Id);
+            Assert.Equal(AcquisitionHistoryEvent.MappingRepaired, Assert.Single(db.AcquisitionHistory).Event);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(path));
+        } finally {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task PublishesAnExactEpisodeLinkAndKeepsTheOriginalAndHeldDownload() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var directory = Directory.CreateTempSubdirectory();
+        try {
+            var libraryFolder = Directory.CreateDirectory(Path.Combine(directory.FullName, "library"));
+            var seasonFolder = Directory.CreateDirectory(Path.Combine(libraryFolder.FullName, "Season 01"));
+            var root = db.LibraryRoots.Add(new() { Id = Guid.NewGuid(), Path = libraryFolder.FullName, Label = "Test library" }).Entity;
+            var series = Add(db, EntityKind.VideoSeries, "Series", null, null);
+            var season = Add(db, EntityKind.VideoSeason, "First season", series.Id, 1, wanted: true);
+            var episode = Add(db, EntityKind.VideoEpisode, "First episode", season.Id, 1, wanted: true);
+            var archived = Add(db, EntityKind.VideoEpisode, episode.Title, null, 1);
+            archived.IsLibraryArchived = true;
+            db.EntitySources.Add(new() { EntityId = season.Id, Code = EntitySourceCode.Folder.ToCode(), Value = seasonFolder.FullName });
+            var hold = db.Acquisitions.Add(new() {
+                Id = Guid.NewGuid(), EntityId = season.Id, Kind = EntityKind.VideoSeason, TargetLibraryRootId = root.Id,
+                Status = AcquisitionStatus.ManualImportRequired
+            }).Entity;
+            var bytes = new byte[] { 12, 34, 56 };
+            var path = Path.Combine(directory.FullName, "staged.mkv");
+            await File.WriteAllBytesAsync(path, bytes);
+            var previousPath = Path.Combine(seasonFolder.FullName, "Incorrect media.mkv");
+            await File.WriteAllBytesAsync(previousPath, [9, 8, 7]);
+            var previous = db.EntityFiles.Add(new() {
+                Id = Guid.NewGuid(), EntityId = episode.Id, Path = previousPath, Role = EntityFileRole.Source, SizeBytes = 3
+            }).Entity;
+            db.MediaSources.Add(new() {
+                Id = Guid.NewGuid(), EntityId = episode.Id, EntityFileId = previous.Id, Path = previousPath
+            });
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+            var repair = new TvCatalogRepair(db, new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)));
+            var request = new TvCatalogRepair.PlacementRequest(series.Id, season.Id, hold.Id, [
+                new(episode.Id, 1, episode.Title, path, Convert.ToHexString(SHA256.HashData(bytes)),
+                    "Series - S01E01 - First episode.mkv", null, archived.Id)
+            ], []);
+            var preview = await repair.PlaceReviewedSeasonAsync(request, null, default);
+            Assert.NotNull(preview.Confirmation);
+
+            Assert.Null((await repair.PlaceReviewedSeasonAsync(request, preview.Confirmation, default)).Blocker);
+
+            var file = await db.EntityFiles.AsNoTracking().SingleAsync(row => row.Role == EntityFileRole.Source);
+            var retained = await db.EntityFiles.AsNoTracking().SingleAsync(row => row.Id == previous.Id);
+            Assert.Equal(episode.Id, file.EntityId);
+            Assert.Equal(archived.Id, retained.EntityId);
+            Assert.Equal(EntityFileRole.UnavailableSource, retained.Role);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(file.Path));
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(path));
+            Assert.Equal(new byte[] { 9, 8, 7 }, await File.ReadAllBytesAsync(retained.Path));
+            Assert.Equal(AcquisitionStatus.ManualImportRequired, (await db.Acquisitions.AsNoTracking().SingleAsync()).Status);
+        } finally {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ReassignsTheExistingFileAndMediaRowsOnlyWhenTheReviewedBytesMatch() {
         await using var db = CreateContext();

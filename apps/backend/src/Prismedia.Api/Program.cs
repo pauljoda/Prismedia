@@ -26,6 +26,11 @@ if (args is ["repair-tv-catalog", .. var repairArguments]) {
     return;
 }
 
+if (args is ["repair-tv-hold", .. var reviewArguments]) {
+    Environment.ExitCode = await TvHoldRepairCommand.RunAsync(reviewArguments);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 var configuredStaticWebRoot = builder.Configuration["PRISMEDIA_STATIC_WEB_ROOT"] ??
