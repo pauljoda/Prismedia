@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Administrators can preview and repair duplicate TV season records and stale acquisition badges from the server command line while keeping files, metadata, and acquisition history.
+
 - **Needs attention** groups missing files by library and lets administrators retry a paused scan after reconnecting storage. Full rescans in Files and Settings now show the last known impact before you confirm.
 
 - Choose **Edit selected** in Search or a media library to add or remove tags and mark items organized. Review each change first, retry interrupted edits or undo the last batch in the same tab.

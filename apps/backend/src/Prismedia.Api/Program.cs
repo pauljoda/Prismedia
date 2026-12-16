@@ -21,6 +21,11 @@ using Prismedia.Infrastructure.Videos;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.StaticFiles;
 
+if (args is ["repair-tv-catalog", .. var repairArguments]) {
+    Environment.ExitCode = await TvCatalogRepairCommand.RunAsync(repairArguments);
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 var configuredStaticWebRoot = builder.Configuration["PRISMEDIA_STATIC_WEB_ROOT"] ??
