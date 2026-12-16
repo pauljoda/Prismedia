@@ -1,10 +1,11 @@
 <script lang="ts">
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
-  import EntityGridSection from "$lib/components/entities/EntityGridSection.svelte";
+  import MusicPlaybackActions from "$lib/components/MusicPlaybackActions.svelte";
+  import { collectAlbumTracks, type AudioTrackCollectionResult } from "$lib/entities/audio-track-collections";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { CloudDownload, Info, MicVocal, Music, Play, Shuffle, SlidersHorizontal, Users } from "@lucide/svelte";
+  import { CloudDownload, Info, MicVocal, Music, ListMusic, SlidersHorizontal, Users } from "@lucide/svelte";
   import EntityDetailPageState from "$lib/components/entities/EntityDetailPageState.svelte";
   import { useEntityDetailPage } from "$lib/components/entities/entity-detail-page-controller.svelte";
   import EntityDetailHeroDates from "$lib/components/entities/EntityDetailHeroDates.svelte";
@@ -32,7 +33,6 @@
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
   import EntityCastAndCrewSection from "$lib/components/entities/EntityCastAndCrewSection.svelte";
   import EntityDetail, {
-    type EntityDetailActionButton,
     type EntityDetailSection,
     type EntityDetailTab,
   } from "$lib/components/entities/EntityDetail.svelte";
@@ -49,6 +49,7 @@
   let relationshipCredits = $state<EntityDetailCredit[]>([]);
   let relationshipStudio = $state<EntityDetailCredit | null>(null);
   let relationshipTags = $state<EntityDetailTag[]>([]);
+  let nested = $state.raw<AudioTrackCollectionResult>({ tracks: [], albumCoverUrls: {} });
   let trackItems = $state<AudioTrackListItemDto[]>([]);
   let trackCards = $state<EntityThumbnailCard[]>([]);
   let artistLink = $state<{ id: string; title: string } | null>(null);
@@ -57,9 +58,7 @@
     loadKey: () => page.params.id ?? "",
     load: ({ signal }) => loadLibrary(signal),
     breadcrumbs: (entity) => {
-      // Albums are scanned under their artist, so surface the artist as a breadcrumb crumb
-      // ("Audio / Imagine Dragons / Evolve") when the music-artist parent resolved.
-      const crumbs: AppBreadcrumb[] = [{ label: "Audio", href: "/audio" }];
+      const crumbs: AppBreadcrumb[] = [{ label: "Albums", href: "/audio" }];
       if (artistLink) {
         crumbs.push({
           label: artistLink.title,
@@ -73,7 +72,7 @@
   const library = $derived(detail.entity);
 
   const playableTrackItems = $derived(
-    trackItems.filter((track) => track.hasSourceMedia !== false && track.isWanted !== true),
+    [...trackItems.filter((track) => track.hasSourceMedia !== false && track.isWanted !== true), ...nested.tracks],
   );
 
   const card = $derived.by((): EntityDetailCardFull | null => {
@@ -115,39 +114,19 @@
     ),
   };
 
-  const heroActions = $derived.by((): EntityDetailActionButton[] => {
-    const actions: EntityDetailActionButton[] = [];
-    if (playableTrackItems.length > 0) {
-      actions.push(
-        {
-          id: "play-all",
-          label: "Play All",
-          icon: Play,
-          iconFill: "currentColor",
-          variant: "primary",
-          onClick: playAll,
-        },
-        {
-          id: "shuffle",
-          label: "Shuffle",
-          icon: Shuffle,
-          onClick: shuffleAll,
-        },
-      );
-    }
-    if (identifyAction.action) actions.push(identifyAction.action);
-    return actions;
-  });
-
   // Description + artist/studio/performers stay on the main "Details" tab; metadata cards move to a
   // separate "Metadata" tab. Built-in sections come from EntityDetail's core catalog; only the
   // artist rail and the credits label override are declared here.
   const detailSections = $derived.by((): EntityDetailSection[] => [
+    { id: "tracks", hidden: trackItems.length === 0 },
+    { id: "albums", hidden: subLibraryCards.length === 0 },
     { id: "artists", hidden: artistCards.length === 0 },
     { id: "credits", label: "Performers", icon: Users },
     { id: "acquisition" },
   ]);
   const detailTabs = $derived.by((): EntityDetailTab[] => [
+    { id: "tracks", label: "Tracks", icon: ListMusic, count: trackItems.length, sections: ["tracks"], readOnly: true },
+    { id: "albums", label: "Albums", icon: Music, count: subLibraryCards.length, sections: ["albums"], readOnly: true },
     { id: "details", label: "Details", icon: Info, sections: ["description", "tags", "artists", "studio", "credits"] },
     { id: "metadata", label: "Metadata", icon: SlidersHorizontal, sections: ["stats", "dates", "classification", "technical", "source", "links"], layout: "grid" },
     ...(acq.visible
@@ -160,13 +139,10 @@
 
       // Separate track children from non-track children using the entity groups
       const trackGroup = nextLibrary.childrenByKind.find((g) => g.kind === ENTITY_KIND.audioTrack);
-      const nonTrackGroups = nextLibrary.childrenByKind.filter((g) => g.kind !== ENTITY_KIND.audioTrack);
-      const nonTrackIds = nonTrackGroups.flatMap((g) => g.entities.map((e) => e.id));
-
-      // The album's parent (when set) is its artist grouping; resolve its title for a back-link.
+      const children = nextLibrary.childrenByKind.find((group) => group.kind === ENTITY_KIND.audioLibrary)?.entities ?? [];
       const parentId = nextLibrary.parentEntityId;
-      const [children, relationships, parentThumbs] = await Promise.all([
-        fetchOrderedEntityThumbnails(nonTrackIds, { signal }),
+      const [descendants, relationships, parentThumbs] = await Promise.all([
+        collectAlbumTracks(children, { signal, groupByAlbum: true }),
         hydrateStandardRelationshipCards(nextLibrary, { signal }),
         parentId ? fetchOrderedEntityThumbnails([parentId], { signal }) : Promise.resolve([]),
       ]);
@@ -177,6 +153,7 @@
       const resolvedArtist = parentThumb ? { id: parentThumb.id, title: parentThumb.title } : null;
       artistLink = resolvedArtist;
 
+      nested = descendants;
       childCards = thumbnailsToCards(children, {
         hrefFor: (thumbnail) => resolveEntityHref(ENTITY_KIND.audioLibrary, thumbnail.id),
       });
@@ -256,18 +233,8 @@
       artistId: artistLink?.id ?? null,
       artistName: artistLink?.title ?? null,
       coverUrl: coverUrl ?? null,
+      albumCoverUrls: nested.albumCoverUrls,
     };
-  }
-
-  function playAll() {
-    const firstTrack = playableTrackItems[0];
-    if (!firstTrack) return;
-    playback.play(playableTrackItems, firstTrack.id, albumContext(), { shuffle: false });
-  }
-
-  function shuffleAll() {
-    if (playableTrackItems.length === 0) return;
-    playback.play(playableTrackItems, undefined, albumContext(), { shuffle: true });
   }
 
   function playTrack(trackId: string) {
@@ -301,10 +268,14 @@
       peopleLabel="Performers"
       defaultCreditRole={CREDIT_ROLE.artist}
       posterSize="large"
-      actionButtons={heroActions}
+      groupHeroControls
+      actionButtons={identifyAction.action ? [identifyAction.action] : []}
       tabs={detailTabs}
       sections={detailSections}
     >
+      {#snippet heroPrimary()}
+        <MusicPlaybackActions tracks={playableTrackItems} context={albumContext()} />
+      {/snippet}
       {#snippet heroMeta()}
         {#if artistLink}
           <a href={resolveEntityHref(ENTITY_KIND.musicArtist, artistLink.id)} class="meta-item is-studio">{artistLink.title}</a>
@@ -312,17 +283,35 @@
           <a href={resolveEntityHref(ENTITY_KIND.studio, studio.id)} class="meta-item is-studio">{studio.title}</a>
         {/if}
         <EntityDetailHeroDates {dates} leadingSeparator={Boolean(artistLink || studio)} />
-        {#if trackItems.length > 0}
+        {#if trackItems.length + nested.tracks.length > 0}
+          {@const total = trackItems.length + nested.tracks.length}
           {#if artistLink || studio || dates.length > 0}<span class="meta-sep"></span>{/if}
           <span class="meta-item">
-            {playableTrackItems.length} of {trackItems.length} {trackItems.length === 1 ? "track" : "tracks"} present
+            {playableTrackItems.length < total ? `${playableTrackItems.length} of ${total}` : total} {total === 1 ? "track" : "tracks"}
           </span>
         {/if}
       {/snippet}
 
-
       {#snippet sectionContent(section)}
-        {#if section.id === "artists" && artistCards.length > 0}
+        {#if section.id === "tracks"}
+          <AudioTrackList
+            tracks={trackItems}
+            activeTrackId={playback.currentTrack?.id ?? null}
+            isPlaying={playback.playing}
+            onPlay={playTrack}
+            onRatingChange={handleTrackRatingChange}
+            onRename={handleTrackRename}
+          />
+        {:else if section.id === "albums"}
+          <EntityGrid
+            dockControls={false}
+            entityKind={ENTITY_KIND.audioLibrary}
+            cards={subLibraryCards}
+            prefsKey={`audio-${library.id}-children`}
+            emptyTitle="No sub-libraries"
+            emptyMessage="No sub-libraries in this collection."
+          />
+        {:else if section.id === "artists" && artistCards.length > 0}
           <EntityCastAndCrewSection
             relatedCards={artistCards}
             relatedLabel="Artist"
@@ -341,28 +330,6 @@
       {/snippet}
     </EntityDetail>
 
-    {#if subLibraryCards.length > 0}
-      <EntityGridSection title="Sub-libraries" icon={Music} count={subLibraryCards.length} prefsKey={`audio-${library?.id}-children-section`}>
-        <EntityGrid
-          cards={subLibraryCards}
-          prefsKey={`audio-${library?.id}-children`}
-          emptyTitle="No sub-libraries"
-          emptyMessage="No sub-libraries in this collection."
-        />
-      </EntityGridSection>
-    {/if}
-
-    {#if trackItems.length > 0}
-      <AudioTrackList
-        tracks={trackItems}
-        activeTrackId={playback.currentTrack?.id ?? null}
-        isPlaying={playback.playing}
-        onPlay={playTrack}
-        onRatingChange={handleTrackRatingChange}
-        onRename={handleTrackRename}
-      />
-    {/if}
-
     {#if trackItems.length === 0 && subLibraryCards.length === 0}
       <StatePlaceholder icon={Music} title="No tracks yet" description="Tracks and nested libraries will appear here." />
     {/if}
@@ -372,11 +339,4 @@
 
 <style>
   .detail-page { display: grid; gap: 1.25rem; padding: 0; max-width: none; margin: 0; }
-  :global(.meta-item) { white-space: nowrap; font-size: 0.82rem; }
-  :global(.meta-item.is-studio) { color: var(--color-text-accent, #c7c9cc); text-decoration: none; transition: opacity 0.15s; }
-  :global(.meta-item.is-studio:hover) { opacity: 0.8; }
-  :global(.meta-sep) { display: inline-block; width: 3px; height: 3px; margin: 0 0.5rem; background: var(--color-text-muted, #8a93a6); opacity: 0.5; }
-
-
-
 </style>

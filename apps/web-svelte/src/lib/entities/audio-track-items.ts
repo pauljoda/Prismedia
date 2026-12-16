@@ -155,7 +155,7 @@ export function entityCardToAudioTrackListItem(detail: EntityCard): AudioTrackLi
     organized: flags?.isOrganized === true,
     isNsfw: flags?.isNsfw === true,
     isWanted: flags?.isWanted === true,
-    hasSourceMedia: files?.items.some((file) => file.role === ENTITY_FILE_ROLE.source) === true,
+    hasSourceMedia: detail.hasSourceMedia ?? (files?.items.some((file) => file.role === ENTITY_FILE_ROLE.source) === true),
     wantedStatus: null,
     latestAcquisitionStatus: null,
     duration: parseDurationString(technical?.duration) ?? null,

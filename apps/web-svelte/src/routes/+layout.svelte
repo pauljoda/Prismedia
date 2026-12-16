@@ -3,7 +3,7 @@
 
   import { afterNavigate, beforeNavigate, goto, onNavigate } from "$app/navigation";
   import { page } from "$app/state";
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import type { Snapshot } from "@sveltejs/kit";
   import { cn } from "@prismedia/ui-svelte";
   import { EntityArtworkTransition, provideEntityArtworkTransition } from "$lib/motion/entity-artwork-transition";
@@ -133,7 +133,9 @@
       queueTrackIds: playback.queue.map((track) => track.id),
       order: playback.order,
       position: playback.position,
-      currentTime: playback.currentTime,
+      // The clock has its own progress checkpoint. Its ticks must not continually
+      // restart the debounce that persists a queue edit while audio is playing.
+      currentTime: untrack(() => playback.currentTime),
       playing: playback.playIntent,
       shuffle: playback.shuffle,
       repeat: playback.repeat,

@@ -3,15 +3,17 @@
   import { page } from "$app/state";
   import { homePlaybackId } from "$lib/entities/home-resume";
   import { getConsumptionState } from "$lib/entities/video-capabilities";
-  import { CloudDownload, Info, Play, SlidersHorizontal } from "@lucide/svelte";
+  import { CloudDownload, Info, ListMusic, SlidersHorizontal } from "@lucide/svelte";
+  import AudioTrackList from "$lib/components/AudioTrackList.svelte";
+  import MusicPlaybackActions from "$lib/components/MusicPlaybackActions.svelte";
+  import { trackPlaybackQueue } from "$lib/entities/audio-track-collections";
+  import { formatDuration } from "$lib/utils/format";
   import EntityDetailPageState from "$lib/components/entities/EntityDetailPageState.svelte";
   import EntityDetailHeroDates from "$lib/components/entities/EntityDetailHeroDates.svelte";
   import { useEntityDetailPage } from "$lib/components/entities/entity-detail-page-controller.svelte";
-  import { fetchEntity, type EntityCardFull } from "$lib/api/entities";
-  import { getCapability, isWanted } from "$lib/api/capabilities";
+  import { fetchEntity, fetchEntityWithChildren, type EntityCardFull } from "$lib/api/entities";
   import { refreshAfterManagedFileRevert } from "$lib/entities/entity-file-management";
   import EntityDetail, {
-    type EntityDetailActionButton,
     type EntityDetailSection,
     type EntityDetailTab,
   } from "$lib/components/entities/EntityDetail.svelte";
@@ -26,6 +28,7 @@
 
   const playback = useAudioPlayback()!;
 
+  let album = $state.raw<EntityCardFull | null>(null);
   let relationshipCredits = $state<EntityDetailCredit[]>([]);
   let relationshipStudio = $state<EntityDetailCredit | null>(null);
   let relationshipTags = $state<EntityDetailTag[]>([]);
@@ -34,8 +37,16 @@
     loadKey: () => page.params.id ?? "",
     load: async ({ signal }) => {
       const nextTrack = await fetchEntity(page.params.id ?? "", { signal });
-      const relationships = await hydrateStandardRelationshipCards(nextTrack, { signal });
+      const [relationships, parent] = await Promise.all([
+        hydrateStandardRelationshipCards(nextTrack, { signal }),
+        nextTrack.parentEntityId
+          ? fetchEntityWithChildren(nextTrack.parentEntityId, { signal }).catch(() => null)
+          : null,
+      ]);
       signal.throwIfAborted();
+
+      // A parent may be unavailable to this account. A directly accessible track still plays.
+      album = parent?.kind === ENTITY_KIND.audioLibrary ? parent : null;
 
       relationshipCredits = relationships.credits;
       relationshipStudio = relationships.studio;
@@ -43,7 +54,8 @@
       return nextTrack;
     },
     breadcrumbs: (nextTrack) => [
-      { label: "Audio", href: "/audio" },
+      { label: "Tracks", href: "/tracks" },
+      ...(album ? [{ label: album.title, href: resolveEntityHref(ENTITY_KIND.audioLibrary, album.id) }] : []),
       { label: nextTrack.title },
     ],
   });
@@ -52,8 +64,14 @@
 
   const card = $derived.by((): EntityDetailCardFull | null => {
     if (!track) return null;
+    const trackCard = entityCardToDetailCard(track);
+    const albumCard = album && !trackCard.posterCard?.cover ? entityCardToDetailCard(album) : null;
     return {
-      ...entityCardToDetailCard(track),
+      ...trackCard,
+      poster: trackCard.poster ?? albumCard?.poster ?? null,
+      posterCard: trackCard.posterCard && albumCard?.posterCard?.cover
+        ? { ...trackCard.posterCard, cover: albumCard.posterCard.cover }
+        : trackCard.posterCard,
       tags: relationshipTags,
       credits: relationshipCredits,
       studio: relationshipStudio,
@@ -65,20 +83,12 @@
   const dates = $derived(card?.dates ?? []);
 
   const trackItem = $derived(track ? entityCardToAudioTrackListItem(track) : null);
-  const wanted = $derived(track ? isWanted(track.capabilities) : false);
-  const coverUrl = $derived(card?.posterCard?.cover?.src ?? card?.poster?.src ?? null);
-
-  const heroActions = $derived.by((): EntityDetailActionButton[] => {
-    if (!trackItem || wanted) return [];
-    const isCurrent = playback.isCurrent(trackItem.id);
-    return [{
-      id: "play",
-      label: isCurrent && playback.playing ? "Pause" : "Play",
-      icon: Play,
-      iconFill: "currentColor",
-      variant: "primary",
-      onClick: () => playTrack(),
-    }];
+  const albumTracks = $derived(trackItem ? trackPlaybackQueue(trackItem, album) : []);
+  const context = $derived({
+    albumId: album?.id,
+    albumTitle: album?.title ?? trackItem?.embeddedAlbum,
+    artistName: trackItem?.embeddedArtist,
+    coverUrl: card?.posterCard?.cover?.src ?? card?.poster?.src ?? null,
   });
   const acq = useEntityAcquisition({
     entityId: () => track?.id,
@@ -91,9 +101,11 @@
     onReverted: () => refreshAfterManagedFileRevert(acq, () => detail.reload({ showLoading: false })),
   };
   const detailSections = $derived.by((): EntityDetailSection[] => [
+    { id: "tracks", hidden: albumTracks.length < 2 },
     { id: "acquisition" },
   ]);
   const detailTabs = $derived.by((): EntityDetailTab[] => [
+    { id: "tracks", label: "Album tracks", count: albumTracks.length, icon: ListMusic, sections: ["tracks"], readOnly: true },
     {
       id: "details",
       label: "Details",
@@ -118,23 +130,18 @@
     homeResume = null;
     if (playback.isCurrent(track.id) && playback.playing) return;
     const saved = getConsumptionState(track.capabilities);
-    playTrack(saved && !saved.completedAt ? saved.resumeSeconds : undefined);
+    playTrack(track.id, saved && !saved.completedAt ? saved.resumeSeconds : undefined);
   });
 
-  function playTrack(startSeconds?: number) {
-    if (!trackItem || wanted) return;
-    if (playback.isCurrent(trackItem.id)) {
+  function playTrack(trackId: string, startSeconds?: number) {
+    if (!albumTracks.some((item) => item.id === trackId)) return;
+    if (playback.isCurrent(trackId)) {
       if (startSeconds) playback.seek(startSeconds);
       playback.toggle();
       return;
     }
-    playback.play([trackItem], trackItem.id, {
-      albumTitle: trackItem.embeddedAlbum,
-      artistName: trackItem.embeddedArtist,
-      coverUrl,
-    }, { startSeconds });
+    playback.play(albumTracks, trackId, context, { startSeconds, shuffle: false });
   }
-
 </script>
 
 <svelte:head>
@@ -147,6 +154,7 @@
     errorMessage={detail.errorMessage}
     fallbackError="Failed to load audio track."
     onRetry={detail.retry}
+    posterAspect="1 / 1"
   >
   {#if card && track && trackItem}
     <EntityDetail
@@ -159,19 +167,45 @@
       peopleLabel="Performers"
       defaultCreditRole={CREDIT_ROLE.artist}
       posterSize="large"
-      actionButtons={heroActions}
+      groupHeroControls
       tabs={detailTabs}
       sections={detailSections}
     >
+      {#snippet heroPrimary()}
+        <MusicPlaybackActions tracks={albumTracks} {context} startTrackId={track.id} />
+      {/snippet}
       {#snippet heroMeta()}
-        {#if studio}
+        {#if context.artistName}
+          <span class="meta-item">{context.artistName}</span>
+        {:else if studio}
           <a href={resolveEntityHref(ENTITY_KIND.studio, studio.id)} class="meta-item is-studio">{studio.title}</a>
         {/if}
-        <EntityDetailHeroDates {dates} leadingSeparator={Boolean(studio)} />
+        {#if context.albumTitle}
+          {#if context.artistName || studio}<span class="meta-sep"></span>{/if}
+          {#if album}
+            <a href={resolveEntityHref(ENTITY_KIND.audioLibrary, album.id)} class="meta-item is-studio">{album.title}</a>
+          {:else}
+            <span class="meta-item">{context.albumTitle}</span>
+          {/if}
+        {/if}
+        {#if trackItem.duration}
+          {#if context.artistName || studio || context.albumTitle}<span class="meta-sep"></span>{/if}
+          <span class="meta-item">{formatDuration(trackItem.duration)}</span>
+        {/if}
+        <EntityDetailHeroDates {dates} leadingSeparator={Boolean(context.artistName || studio || context.albumTitle || trackItem.duration)} />
       {/snippet}
 
       {#snippet sectionContent(section)}
-        {#if section.id === "acquisition"}
+        {#if section.id === "tracks"}
+          <AudioTrackList
+            tracks={albumTracks}
+            activeTrackId={playback.currentTrack?.id ?? null}
+            isPlaying={playback.playing}
+            onPlay={playTrack}
+            selectable={false}
+            showTrackContext={false}
+          />
+        {:else if section.id === "acquisition"}
           <EntityAcquisitionCard {acq} entity={track} {fileManagement} />
         {/if}
       {/snippet}
@@ -182,8 +216,4 @@
 
 <style>
   .detail-page { display: grid; gap: 1.25rem; padding: 0; max-width: none; margin: 0; }
-  :global(.meta-item) { white-space: nowrap; font-size: 0.82rem; }
-  :global(.meta-item.is-studio) { color: var(--color-text-accent, #c7c9cc); text-decoration: none; transition: opacity 0.15s; }
-  :global(.meta-item.is-studio:hover) { opacity: 0.8; }
-  :global(.meta-sep) { display: inline-block; width: 3px; height: 3px; margin: 0 0.5rem; background: var(--color-text-muted, #8a93a6); opacity: 0.5; }
 </style>

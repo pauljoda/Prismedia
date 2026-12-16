@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { activeNavigationPath } from "$lib/app-routes";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { cn, prefersReducedMotion } from "@prismedia/ui-svelte";
@@ -11,7 +12,7 @@
   const favorites = $derived(nav.resolvedFavorites);
   const favoriteHrefs = $derived(new Set(favorites.map((tab) => tab.href)));
 
-  const pathname = $derived(page.url.pathname);
+  const pathname = $derived(activeNavigationPath(page.url.pathname));
 
   function isActive(href: string): boolean {
     return pathname === href || (href !== "/" && pathname.startsWith(href + "/"));

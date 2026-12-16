@@ -113,8 +113,16 @@ export async function collectLibraryTrackGroups(
   const roots = libraryIds
     .map((id) => hydrator.getThumbnail(id))
     .filter((library): library is EntityThumbnail => Boolean(library));
-  await hydrator.hydrateLibraries(roots);
+  return collectAlbumTracks(roots, options);
+}
 
+/** A detail page already has album thumbnails. Only fetch descendants, batched per level. */
+export async function collectAlbumTracks(
+  roots: EntityThumbnail[],
+  options: CollectOptions = {},
+): Promise<AudioTrackCollectionResult> {
+  const hydrator = new AudioTrackHydrator(options.signal, roots);
+  await hydrator.hydrateLibraries(roots);
   return collectLibraryForestTracks(roots, hydrator, options.groupByAlbum === true);
 }
 
@@ -128,8 +136,7 @@ export async function collectArtistTracks(
 
   await hydrator.resolveChildren([artistId]);
   const albums = sortedArtistAlbums(hydrator.childrenOf(artistId));
-  await hydrator.hydrateLibraries(albums);
-  return collectLibraryForestTracks(albums, hydrator, options.groupByAlbum === true);
+  return collectAlbumTracks(albums, options);
 }
 
 export async function collectCollectionAudioTracks(
@@ -177,7 +184,7 @@ export async function collectCollectionAudioTracks(
     if (!entity) continue;
 
     if (entity.kind === ENTITY_KIND.audioTrack) {
-      if (entity.isWanted === true) continue;
+      if (entity.isWanted === true || entity.hasSourceMedia === false) continue;
       const album = entity.parentEntityId ? hydrator.getThumbnail(entity.parentEntityId) : undefined;
       if (album) albumCoverUrls[album.id] = audioLibraryThumbnailCoverUrl(album);
       tracks.push(entityThumbnailToTrackItem(entity, entity.parentEntityId ?? null, {
@@ -203,12 +210,25 @@ export function tracksFromAudioLibraryDetail(
 ): AudioTrackListItemDto[] {
   const trackGroup = detail.childrenByKind.find((group) => group.kind === ENTITY_KIND.audioTrack);
   return (trackGroup?.entities ?? [])
-    .filter((thumb) => thumb.isWanted !== true)
+    .filter((thumb) => thumb.isWanted !== true && thumb.hasSourceMedia !== false)
     .map((thumb) => entityThumbnailToTrackItem(thumb, detail.id, {
+      embeddedAlbum: groupByAlbum ? detail.title : null,
       sectionLabel: groupByAlbum ? detail.title : undefined,
       sectionKey: groupByAlbum ? albumSectionKey(detail.id) : undefined,
     }))
     .sort((left, right) => left.sortOrder - right.sortOrder);
+}
+
+/** Keep the selected track's full playback metadata when using the album's structural order. */
+export function trackPlaybackQueue(
+  selected: AudioTrackListItemDto,
+  album: EntityCard | null,
+): AudioTrackListItemDto[] {
+  if (selected.isWanted || selected.hasSourceMedia === false) return [];
+  if (!album || album.kind !== ENTITY_KIND.audioLibrary || album.id !== selected.libraryId) return [selected];
+  const siblings = tracksFromAudioLibraryDetail(album, false);
+  if (!siblings.some((item) => item.id === selected.id)) return [selected];
+  return siblings.map((item) => item.id === selected.id ? selected : item);
 }
 
 export function tracksFromAudioLibraryChildren(
@@ -217,8 +237,9 @@ export function tracksFromAudioLibraryChildren(
   groupByAlbum: boolean,
 ): AudioTrackListItemDto[] {
   return children
-    .filter((child) => child.kind === ENTITY_KIND.audioTrack && child.isWanted !== true)
+    .filter((child) => child.kind === ENTITY_KIND.audioTrack && child.isWanted !== true && child.hasSourceMedia !== false)
     .map((child) => entityThumbnailToTrackItem(child, library.id, {
+      embeddedAlbum: groupByAlbum ? library.title : null,
       sectionLabel: groupByAlbum ? library.title : undefined,
       sectionKey: groupByAlbum ? albumSectionKey(library.id) : undefined,
     }))

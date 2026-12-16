@@ -91,6 +91,8 @@ export interface EntityDetailProps {
   heroBadges?: Snippet;
   /** Primary media action and destination shown with the title, ahead of management. */
   heroPrimary?: Snippet;
+  /** Keep rating and management actions together below primary playback. */
+  groupHeroControls?: boolean;
   /** Action buttons rendered in the right-aligned actions group. */
   actionButtons?: EntityDetailActionButton[];
   /** Content rendered between the detail body and the metadata sections (e.g. studio, credits). */

@@ -50,6 +50,25 @@ describe("AudioPlaybackStore", () => {
     expect(upNextIds(store)).toEqual(["t4"]);
   });
 
+  it("shuffles an album from its playing song without losing the transport state", () => {
+    const store = new AudioPlaybackStore();
+    store.play(tracks(5), "t3");
+    store.playing = true;
+    store.currentTime = 42;
+
+    store.play(tracks(5), "t3", null, { shuffle: true });
+
+    expect(store.playing).toBe(true);
+    expect(store.currentTime).toBe(42);
+    expect(store.matchesQueue(tracks(5))).toBe(true);
+    expect(store.matchesQueue(tracks(5).reverse())).toBe(false);
+    expect(store.currentTrack?.id).toBe("t3");
+    expect(upNextIds(store).sort()).toEqual(["t1", "t2", "t4", "t5"]);
+    store.play(tracks(5), "t4", null, { shuffle: false });
+    expect(store.playing).toBe(false);
+    expect(store.currentTime).toBe(0);
+  });
+
   it("passes a newly-started current track to the mounted controller", () => {
     const store = new AudioPlaybackStore();
     const played: string[] = [];

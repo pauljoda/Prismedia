@@ -8,6 +8,7 @@ import { fetchEntityChildren, fetchEntityThumbnails } from "$lib/api/entities";
 import {
   collectCollectionAudioTracks,
   collectLibraryTrackGroups,
+  trackPlaybackQueue,
   tracksFromAudioLibraryChildren,
   tracksFromAudioLibraryDetail,
 } from "$lib/entities/audio-track-collections";
@@ -36,6 +37,7 @@ function track(id: string, isWanted = false): EntityThumbnail {
     isNsfw: false,
     isOrganized: false,
     isWanted,
+    hasSourceMedia: !isWanted,
   };
 }
 
@@ -74,6 +76,28 @@ describe("audio track collections", () => {
 
     expect(tracksFromAudioLibraryDetail(detail, false).map((item) => item.id))
       .toEqual(["playable"]);
+  });
+
+  it("queues the selected song in its own album, skipping unavailable siblings", () => {
+    const album = {
+      id: "album-1",
+      kind: ENTITY_KIND.audioLibrary,
+      title: "Album",
+      childrenByKind: [{
+        kind: ENTITY_KIND.audioTrack,
+        entities: [
+          { ...track("end"), sortOrder: 3 }, track("selected"), track("wanted", true),
+          { ...track("missing"), hasSourceMedia: false }, { ...track("first"), sortOrder: 0 },
+        ],
+      }],
+    } as EntityCard;
+    const selected = { ...tracksFromAudioLibraryDetail(album, false)[1]!, duration: 180 };
+    const queue = trackPlaybackQueue(selected, album);
+    expect(queue.map((item) => item.id)).toEqual(["first", "selected", "end"]);
+    expect(queue[1]).toBe(selected);
+    expect(trackPlaybackQueue(selected, { ...album, id: "unrelated" })).toEqual([selected]);
+    expect(trackPlaybackQueue(selected, null)).toEqual([selected]);
+    expect(trackPlaybackQueue({ ...selected, hasSourceMedia: false }, album)).toEqual([]);
   });
 
   it("keeps directly collected wanted tracks out of playback queues", async () => {

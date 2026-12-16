@@ -112,6 +112,7 @@
     heroMeta,
     heroBadges,
     heroPrimary,
+    groupHeroControls = false,
     actionButtons = [],
     afterBody,
     extraSections,
@@ -607,6 +608,7 @@
 <article
   class="entity-detail"
   class:has-primary={Boolean(heroPrimary)}
+  class:grouped-controls={groupHeroControls}
   data-poster-size={effectivePosterSize}
   data-hero-mode={heroMode}
   style:--detail-accent={activePalette.primary}
@@ -663,6 +665,7 @@
             {editActionLabel}
             editing={isEditingActiveTab}
             {heroBadges}
+            {groupHeroControls}
             {wantedStatus}
             {isFavorite}
             {isNsfw}
@@ -1018,6 +1021,15 @@
   .has-primary .hero-text :global(.action-group) { justify-content: flex-start; }
   @media (max-width: 767px) {
     .has-primary .hero-content { row-gap: .45rem; }
+    .grouped-controls .hero-content .poster-frame { grid-row: 1 / span 2; }
+    .grouped-controls .hero-primary {
+      grid-row: 3;
+      margin-block: var(--spacing-control-pad-lg) var(--spacing-detail-gap);
+    }
+    .grouped-controls .hero-text :global(.position-badges) { grid-column: 1 / -1; }
+    .grouped-controls.has-primary .hero-text :global(.action-row) { grid-row: 5; }
+    .grouped-controls .hero-content { row-gap: 0; }
+    .grouped-controls .hero-content .meta-row { margin-top: var(--spacing-control-gap-sm); }
     .has-primary .hero-title { align-self: end; }
     .hero-primary { grid-column: 1 / -1; grid-row: 5; }
     .has-primary .hero-text :global(.action-row) {

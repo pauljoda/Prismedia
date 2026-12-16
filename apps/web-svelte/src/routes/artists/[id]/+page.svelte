@@ -2,9 +2,10 @@
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { CloudDownload, Disc3, Info, Play, Shuffle, SlidersHorizontal, Users } from "@lucide/svelte";
+  import { CloudDownload, Disc3, Info, ListMusic, SlidersHorizontal, Users } from "@lucide/svelte";
   import EntityDetailPageState from "$lib/components/entities/EntityDetailPageState.svelte";
-  import EntityGridSection from "$lib/components/entities/EntityGridSection.svelte";
+  import MusicPlaybackActions from "$lib/components/MusicPlaybackActions.svelte";
+  import AudioTrackList from "$lib/components/AudioTrackList.svelte";
   import { useEntityDetailPage } from "$lib/components/entities/entity-detail-page-controller.svelte";
   import { fetchEntityWithChildren, type EntityCardFull } from "$lib/api/entities";
   import { assetUrl } from "$lib/api/orval-fetch";
@@ -14,15 +15,13 @@
   import { CAPABILITY_KIND, CREDIT_ROLE, ENTITY_KIND } from "$lib/entities/entity-codes";
   import { resolveEntityHref } from "$lib/entities/entity-routes";
   import {
-    fetchOrderedEntityThumbnails,
     hydrateStandardRelationshipCards,
     thumbnailsToCards,
   } from "$lib/entities/entity-relationship-thumbnails";
-  import { collectLibraryTrackGroups } from "$lib/entities/audio-track-collections";
+  import { collectAlbumTracks, tracksFromAudioLibraryDetail, type AudioTrackCollectionResult } from "$lib/entities/audio-track-collections";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
   import { useAudioPlayback, type PlaybackContext } from "$lib/stores/audio-playback.svelte";
   import EntityDetail, {
-    type EntityDetailActionButton,
     type EntityDetailSection,
     type EntityDetailTab,
   } from "$lib/components/entities/EntityDetail.svelte";
@@ -36,22 +35,23 @@
   let albumCards = $state<EntityThumbnailCard[]>([]);
   let relationshipCredits = $state<EntityDetailCredit[]>([]);
   let relationshipTags = $state<EntityDetailTag[]>([]);
-  let queueBusy = $state(false);
+  let queue = $state.raw<AudioTrackCollectionResult>({ tracks: [], albumCoverUrls: {} });
 
   const detail = useEntityDetailPage<EntityCardFull>({
     loadKey: () => page.params.id ?? "",
     load: async ({ signal }) => {
       const nextArtist = await fetchEntityWithChildren(page.params.id ?? "", { signal });
-      const albumGroup = nextArtist.childrenByKind.find(
-        (group) => group.kind === ENTITY_KIND.audioLibrary,
-      );
-      const albumIds = albumGroup?.entities.map((entity) => entity.id) ?? [];
-      const [albums, relationships] = await Promise.all([
-        fetchOrderedEntityThumbnails(albumIds),
-        hydrateStandardRelationshipCards(nextArtist),
+      const albums = nextArtist.childrenByKind.find((group) => group.kind === ENTITY_KIND.audioLibrary)?.entities ?? [];
+      const [discography, relationships] = await Promise.all([
+        collectAlbumTracks(albums, { signal, groupByAlbum: true }),
+        hydrateStandardRelationshipCards(nextArtist, { signal }),
       ]);
       signal.throwIfAborted();
 
+      queue = {
+        tracks: [...tracksFromAudioLibraryDetail(nextArtist, false), ...discography.tracks],
+        albumCoverUrls: discography.albumCoverUrls,
+      };
       albumCards = thumbnailsToCards(albums, {
         hrefFor: (thumbnail) => resolveEntityHref(ENTITY_KIND.audioLibrary, thumbnail.id),
       });
@@ -100,40 +100,18 @@
     onReverted: () => refreshAfterManagedFileRevert(acq, () => detail.reload({ showLoading: false })),
   };
 
-  const heroActions = $derived.by((): EntityDetailActionButton[] => {
-    const actions: EntityDetailActionButton[] = [];
-    if (albumCards.length > 0) {
-      actions.push(
-        {
-          id: "play-all",
-          label: queueBusy ? "Loading…" : "Play All",
-          icon: Play,
-          iconFill: "currentColor",
-          variant: "primary",
-          disabled: queueBusy,
-          onClick: () => void playArtist(false),
-        },
-        {
-          id: "shuffle",
-          label: "Shuffle",
-          icon: Shuffle,
-          disabled: queueBusy,
-          onClick: () => void playArtist(true),
-        },
-      );
-    }
-    if (identifyAction.action) actions.push(identifyAction.action);
-    return actions;
-  });
-
   // Keep description + band members on the main "Details" tab; tuck the metadata cards into a
   // separate "Metadata" tab. Built-in sections come from EntityDetail's core catalog; only
   // the credits label override is declared here.
   const detailSections = $derived.by((): EntityDetailSection[] => [
+    { id: "albums", hidden: albumCards.length === 0 },
+    { id: "tracks", hidden: queue.tracks.length === 0 },
     { id: "credits", label: "Members", icon: Users },
     { id: "acquisition" },
   ]);
   const detailTabs = $derived.by((): EntityDetailTab[] => [
+    { id: "albums", label: "Albums", icon: Disc3, count: albumCards.length, sections: ["albums"], readOnly: true },
+    { id: "tracks", label: "Tracks", icon: ListMusic, count: queue.tracks.length, sections: ["tracks"], readOnly: true },
     { id: "details", label: "Details", icon: Info, sections: ["description", "tags", "credits"] },
     { id: "metadata", label: "Metadata", icon: SlidersHorizontal, sections: ["stats", "dates", "classification", "links"], layout: "grid" },
     ...(acq.visible
@@ -147,25 +125,14 @@
       artistName: artist?.title ?? null,
       albumTitle: null,
       coverUrl: artistCoverUrl ?? null,
-      albumCoverUrls: Object.fromEntries(
-        albumCards.map((card) => [card.entity.id, card.cover?.src ?? null]),
-      ),
+      albumCoverUrls: queue.albumCoverUrls,
     };
   }
 
-  async function playArtist(shuffle: boolean) {
-    if (queueBusy || albumCards.length === 0) return;
-    queueBusy = true;
-    try {
-      const albumIds = albumCards.map((c) => c.entity.id);
-      const tracks = (await collectLibraryTrackGroups(albumIds)).tracks;
-      if (tracks.length === 0) return;
-      playback.play(tracks, shuffle ? undefined : tracks[0].id, artistContext(), { shuffle });
-    } finally {
-      queueBusy = false;
-    }
+  function playTrack(trackId: string) {
+    if (playback.isCurrent(trackId)) playback.toggle();
+    else playback.play(queue.tracks, trackId, artistContext(), { shuffle: false });
   }
-
 </script>
 
 <svelte:head>
@@ -191,18 +158,45 @@
       peopleLabel="Members"
       defaultCreditRole={CREDIT_ROLE.artist}
       posterSize="large"
-      actionButtons={heroActions}
+      groupHeroControls
+      actionButtons={identifyAction.action ? [identifyAction.action] : []}
       tabs={detailTabs}
       sections={detailSections}
     >
+      {#snippet heroPrimary()}
+        <MusicPlaybackActions tracks={queue.tracks} context={artistContext()} />
+      {/snippet}
       {#snippet heroMeta()}
         {#if albumCards.length > 0}
           <span class="meta-item">{albumCards.length} {albumCards.length === 1 ? "album" : "albums"}</span>
         {/if}
+        {#if queue.tracks.length > 0}
+          {#if albumCards.length > 0}<span class="meta-sep"></span>{/if}
+          <span class="meta-item">{queue.tracks.length} {queue.tracks.length === 1 ? "track" : "tracks"}</span>
+        {/if}
       {/snippet}
 
       {#snippet sectionContent(section)}
-        {#if section.id === "acquisition"}
+        {#if section.id === "albums"}
+          <EntityGrid
+            dockControls={false}
+            entityKind={ENTITY_KIND.audioLibrary}
+            cards={albumCards}
+            prefsKey={`artist-${artist.id}-albums`}
+            emptyTitle="No albums"
+            emptyMessage="No albums for this artist."
+          />
+        {:else if section.id === "tracks"}
+          <AudioTrackList
+            tracks={queue.tracks}
+            artworkUrls={queue.albumCoverUrls}
+            activeTrackId={playback.currentTrack?.id ?? null}
+            isPlaying={playback.playing}
+            onPlay={playTrack}
+            selectable={false}
+            groupBySection={false}
+          />
+        {:else if section.id === "acquisition"}
           <EntityAcquisitionCard
             {acq}
             entity={artist}
@@ -213,21 +207,7 @@
       {/snippet}
     </EntityDetail>
 
-    {#if albumCards.length > 0}
-      <EntityGridSection
-        title="Albums"
-        count={albumCards.length}
-        icon={Disc3}
-        prefsKey={`artist-${artist.id}-albums-section`}
-      >
-        <EntityGrid
-          cards={albumCards}
-          prefsKey={`artist-${artist.id}-albums`}
-          emptyTitle="No albums"
-          emptyMessage="No albums for this artist."
-        />
-      </EntityGridSection>
-    {:else}
+    {#if albumCards.length === 0 && queue.tracks.length === 0}
       <StatePlaceholder icon={Disc3} title="No albums yet" description="Albums linked to this artist will appear here." />
     {/if}
     {/if}
@@ -236,8 +216,4 @@
 
 <style>
   .detail-page { display: grid; gap: 1.25rem; padding: 0; max-width: none; margin: 0; }
-
-  :global(.meta-item) { white-space: nowrap; font-size: 0.82rem; }
-
-
 </style>

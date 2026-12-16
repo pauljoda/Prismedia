@@ -119,6 +119,16 @@ describe("TrackListRow", () => {
     expect(onPlay).toHaveBeenCalledExactlyOnceWith("track-present");
   });
 
+  it("keeps a keyboard-accessible Pause action on the playing row", async () => {
+    const onPlay = vi.fn();
+    render(TrackListRow, {
+      track: track("track-1", "Prelude"), index: 0, isActive: true, isPlaying: true, onPlay,
+    });
+
+    await fireEvent.click(screen.getByRole("button", { name: "Pause Prelude" }));
+    expect(onPlay).toHaveBeenCalledExactlyOnceWith("track-1");
+  });
+
   it("opens a row actions flyout and renames a track without starting playback", async () => {
     const onPlay = vi.fn();
     const onRename = vi.fn().mockResolvedValue(undefined);

@@ -153,6 +153,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Artists open on their albums, albums open on their tracks, and every music page has Play and Shuffle. Start with a chosen track and shuffle the rest of its album, or search Tracks to play just the matches.
+
 - Movie details put Play, Resume and Start over beside the poster. The player opens in place when you start watching.
 
 - TV series and seasons open on their contents. Play or resume the next available episode from the series, season or episode page, with watched counts separate from playback time.
@@ -284,6 +286,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Audio-track detail and saved-queue payloads no longer duplicate embedded artist and album fields outside the Entity's `embedded-audio-metadata` capability.
 
 ### Fixed
+
+- Shuffling during playback now keeps the current song’s position and saves the new queue. Music queues skip missing files and include tracks in nested albums.
 
 - Comics with readable pages keep their Read and Resume actions even when the library has no cached page count.
 - Home now opens when Continue includes a comic chapter inside a volume, and the card takes you to that chapter.

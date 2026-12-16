@@ -19,6 +19,7 @@
     editActionLabel: string;
     editing: boolean;
     heroBadges?: Snippet;
+    groupHeroControls?: boolean;
     isFavorite: boolean;
     isNsfw: boolean;
     isOrganized: boolean;
@@ -41,6 +42,7 @@
     editActionLabel,
     editing,
     heroBadges,
+    groupHeroControls = false,
     isFavorite,
     isNsfw,
     isOrganized,
@@ -69,11 +71,15 @@
 
 </script>
 
-{#if card.rating}
-  <div class="rating-row" role="group" aria-label="Rating">
-    <StarRatingPicker size="detail-icon" value={card.rating.value} max={card.rating.max} disabled={ratingBusy || !onRatingChange} onChange={onRatingChange} ariaLabelPrefix="Rate" compactLabels />
-  </div>
-{/if}
+{#snippet rating()}
+  {#if card.rating}
+    <div class="rating-row" role="group" aria-label="Rating">
+      <StarRatingPicker size={groupHeroControls ? "default" : "detail-icon"} value={card.rating.value} max={card.rating.max} disabled={ratingBusy || !onRatingChange} onChange={onRatingChange} ariaLabelPrefix="Rate" compactLabels />
+    </div>
+  {/if}
+{/snippet}
+
+{#if !groupHeroControls}{@render rating()}{/if}
 
 {#if wanted || card.providerIdentity || heroBadges}
   <div class="position-badges">
@@ -113,8 +119,9 @@
   </div>
 {/if}
 
-{#if showFlagActions || canEdit || actionButtons.length > 0}
-  <div class="action-row">
+{#if showFlagActions || canEdit || actionButtons.length > 0 || (groupHeroControls && card.rating)}
+  <div class="action-row" class:grouped={groupHeroControls}>
+    {#if groupHeroControls}{@render rating()}{/if}
     <div class="action-badges">
       {#if showFlagActions}
         <ToggleButton variant="outline" size="detail-icon" class="data-[state=on]:text-error-text" bind:pressed={() => isFavorite, () => onFavoriteToggle?.()} disabled={!onFavoriteToggle} aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
@@ -228,6 +235,11 @@
     justify-content: space-between;
     gap: var(--spacing-detail-gap);
     width: 100%;
+  }
+
+  .action-row.grouped {
+    justify-content: flex-start;
+    align-items: center;
   }
 
   .action-badges {

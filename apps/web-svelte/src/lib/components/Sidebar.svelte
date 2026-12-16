@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { activeNavigationPath } from "$lib/app-routes";
   import {
     BookOpen,
     Check,
@@ -51,7 +52,7 @@
     if (!channel || channel === "release") return null;
     return channel;
   });
-  const pathname = $derived(page.url.pathname);
+  const pathname = $derived(activeNavigationPath(page.url.pathname));
   const docsHref = "https://pauljoda.github.io/Prismedia/";
 
   // --- Drag-and-drop edit state ---------------------------------------------

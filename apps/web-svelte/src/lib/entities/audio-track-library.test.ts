@@ -94,7 +94,7 @@ describe("loadAudioTrackLibrary", () => {
     expect(result.tracks.map((item) => item.id)).toEqual(["track-1"]);
   });
 
-  it("excludes wanted placeholders from playable track hydration", async () => {
+  it("excludes wanted placeholders and unavailable files from playable track hydration", async () => {
     const playable = thumbnail("track-playable", EntityKind["audio-track"], "Playable", null);
     const wanted = {
       ...thumbnail("track-wanted", EntityKind["audio-track"], "Wanted", null),
@@ -104,7 +104,7 @@ describe("loadAudioTrackLibrary", () => {
     const result = await loadAudioTrackLibrary(
       { hideNsfw: false },
       {
-        listPage: async () => ({ items: [playable, wanted], nextCursor: null, totalCount: 2 }),
+        listPage: async () => ({ items: [playable, wanted, { ...playable, id: "missing", hasSourceMedia: false }], nextCursor: null, totalCount: 3 }),
         fetchThumbnails: async () => [],
       },
     );

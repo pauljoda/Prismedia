@@ -243,6 +243,12 @@ export class AudioPlaybackStore {
     return this.currentTrack?.id === trackId;
   }
 
+  /** Compare the source list, independent of the active shuffle order. */
+  matchesQueue(tracks: readonly AudioTrackListItemDto[]): boolean {
+    return this.queue.length === tracks.length &&
+      (this.queue === tracks || tracks.every((track, index) => this.queue[index]?.id === track.id));
+  }
+
   /** Where `track` begins when Previous steps back into it: its last chapter when it plays as chapters. */
   steppingBackStart(track: AudioTrackListItemDto | null | undefined): number {
     return this.playsChapters ? lastAudioChapterStart(track) : 0;
@@ -282,12 +288,12 @@ export class AudioPlaybackStore {
     options?: PlayOptions,
   ) {
     if (tracks.length === 0) return;
+    const previousTrack = this.currentTrack;
     this.queue = tracks;
     this.context = context ?? null;
     if (this.context?.preservesQueueOrder) this.shuffle = false;
     else if (options?.shuffle !== undefined) this.shuffle = options.shuffle;
     this.playIntent = true;
-    this.playing = false;
 
     const startIndex = startTrackId ? tracks.findIndex((track) => track.id === startTrackId) : -1;
     if (this.shuffle) {
@@ -306,7 +312,11 @@ export class AudioPlaybackStore {
 
     const currentQueueIndex = this.order[this.position] ?? -1;
     const currentTrack = this.queue[currentQueueIndex];
-    const requestedStart = Number(options?.startSeconds ?? 0);
+    // Shuffling from the playing song replaces its queue, not its audio element.
+    // The element keeps its time and does not emit another playing event.
+    const sameSource = previousTrack != null && previousTrack.id === currentTrack?.id;
+    if (!sameSource) this.playing = false;
+    const requestedStart = Number(options?.startSeconds ?? (sameSource ? this.currentTime : 0));
     const maxDuration = currentTrack?.duration ?? Number.POSITIVE_INFINITY;
     this.currentTime = Number.isFinite(requestedStart)
       ? Math.max(0, Math.min(requestedStart, maxDuration || Number.POSITIVE_INFINITY))

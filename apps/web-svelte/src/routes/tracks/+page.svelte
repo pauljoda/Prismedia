@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { ListMusic, LoaderCircle, Play, Search, Shuffle } from "@lucide/svelte";
+  import { ListMusic, LoaderCircle, Search } from "@lucide/svelte";
   import { Alert, Badge, Button, Empty, SearchInput } from "@prismedia/ui-svelte";
   import AudioTrackList from "$lib/components/AudioTrackList.svelte";
-  import EntityActionButton from "$lib/components/entities/EntityActionButton.svelte";
+  import MusicPlaybackActions from "$lib/components/MusicPlaybackActions.svelte";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
   import { entityAccentForKind } from "$lib/entities/entity-accent";
   import { loadAudioTrackLibrary } from "$lib/entities/audio-track-library";
@@ -60,23 +60,12 @@
     }
   }
 
-  function playAll() {
-    const firstTrack = tracks[0];
-    if (!firstTrack) return;
-    playback.play(tracks, firstTrack.id, playbackContext(), { shuffle: false });
-  }
-
-  function shuffleAll() {
-    if (tracks.length === 0) return;
-    playback.play(tracks, undefined, playbackContext(), { shuffle: true });
-  }
-
   function playTrack(trackId: string) {
-    if (playback.isCurrent(trackId)) {
+    if (playback.isCurrent(trackId) && (playback.playing || playback.matchesQueue(visibleTracks))) {
       playback.toggle();
       return;
     }
-    playback.play(tracks, trackId, playbackContext(), { shuffle: false });
+    playback.play(visibleTracks, trackId, playbackContext(), { shuffle: false });
   }
 
   $effect(() => {
@@ -102,25 +91,19 @@
         <ListMusic class="h-5 w-5 text-text-muted" />
         Tracks
         {#if !loading && !errorMessage}
-          <Badge>{tracks.length}</Badge>
+          <Badge>{visibleTracks.length}</Badge>
         {/if}
       </h1>
     </div>
 
-    {#if tracks.length > 0}
-      <div class="flex items-center gap-2">
-        <EntityActionButton
-          label="Play All"
-          icon={Play}
-          iconFill="currentColor"
-          variant="primary"
-          onClick={playAll}
+    {#if !loading && !errorMessage && tracks.length > 0}
+      <div class="track-tools">
+        <SearchInput
+          placeholder="Search tracks, artists, or albums"
+          ariaLabel="Search tracks"
+          bind:value={query}
         />
-        <EntityActionButton
-          label="Shuffle All"
-          icon={Shuffle}
-          onClick={shuffleAll}
-        />
+        <MusicPlaybackActions tracks={visibleTracks} context={playbackContext()} />
       </div>
     {/if}
   </header>
@@ -146,13 +129,6 @@
       </Empty.Header>
     </Empty.Root>
   {:else}
-    <SearchInput
-      class="max-w-xl"
-      placeholder="Search tracks, artists, or albums"
-      ariaLabel="Search tracks"
-      bind:value={query}
-    />
-
     {#if visibleTracks.length > 0}
       <AudioTrackList
         tracks={visibleTracks}
@@ -182,7 +158,7 @@
   .tracks-page-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
     padding-bottom: 0.5rem;
@@ -207,9 +183,14 @@
     line-height: 1.05;
   }
 
+  .track-tools {
+    flex: 1 1 30rem;
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-detail-gap);
+  }
+  .track-tools > :global(:first-child) { flex: 1; min-width: 0; }
   @media (max-width: 640px) {
-    .tracks-page-head {
-      align-items: center;
-    }
+    .track-tools { display: grid; grid-template-columns: minmax(0, 1fr); }
   }
 </style>

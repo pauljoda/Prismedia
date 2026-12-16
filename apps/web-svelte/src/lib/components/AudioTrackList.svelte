@@ -22,6 +22,8 @@
     selectable?: boolean;
     /** Keep album disc sections by default; disable for a cross-album library or search. */
     groupBySection?: boolean;
+    /** Hide the repeated album and artist when the header already identifies them. */
+    showTrackContext?: boolean;
     class?: string;
   }
 
@@ -38,6 +40,7 @@
     artworkUrls = {},
     selectable = true,
     groupBySection = true,
+    showTrackContext = true,
     class: className = "",
   }: Props = $props();
 
@@ -132,14 +135,13 @@
   }
 </script>
 
-<div class={cn("surface-panel border border-border-subtle overflow-hidden", className)}>
-  <div
-    class={cn(
-      "track-header hidden items-center gap-3 border-b border-border-subtle px-4 py-2 sm:grid",
-      selectable && "has-selection",
-      hasArtwork && "has-artwork",
-    )}
-  >
+<div class={cn(
+  "track-list surface-panel border border-border-subtle overflow-hidden",
+  selectable && "has-selection",
+  hasArtwork && "has-artwork",
+  className,
+)}>
+  <div class="track-header items-center gap-3 border-b border-border-subtle px-4 py-2">
     {#if selectable}
       <span></span>
     {/if}
@@ -199,6 +201,7 @@
         track={row.track}
         artworkUrl={row.track.libraryId ? artworkUrls[row.track.libraryId] : null}
         showArtwork={hasArtwork}
+        {showTrackContext}
         index={row.globalIndex}
         displayNumber={!groupBySection ? row.globalIndex + 1 : hasSections ? row.numberInSection : undefined}
         isActive={row.track.id === activeTrackId}
@@ -234,20 +237,30 @@
 </div>
 
 <style>
-  .track-header {
-    grid-template-columns: 4.5rem minmax(0, 1fr) auto 3rem 2rem;
+  .track-list {
+    container: track-list / inline-size;
+    --track-columns: 4.5rem minmax(0, 1fr) auto 3.5rem 2rem;
+    --track-areas: "index title rating time actions";
   }
 
-  .track-header.has-selection {
-    grid-template-columns: 1.35rem 4.5rem minmax(0, 1fr) auto 3rem 2rem;
+  .track-list.has-selection {
+    --track-columns: 1.35rem 4.5rem minmax(0, 1fr) auto 3.5rem 2rem;
+    --track-areas: "select index title rating time actions";
   }
 
-  .track-header.has-artwork {
-    grid-template-columns: 4.5rem 2.75rem minmax(0, 1fr) auto 3rem 2rem;
+  .track-list.has-artwork {
+    --track-columns: 4.5rem 2.75rem minmax(0, 1fr) auto 3.5rem 2rem;
+    --track-areas: "index artwork title rating time actions";
   }
 
-  .track-header.has-selection.has-artwork {
-    grid-template-columns: 1.35rem 4.5rem 2.75rem minmax(0, 1fr) auto 3rem 2rem;
+  .track-list.has-selection.has-artwork {
+    --track-columns: 1.35rem 4.5rem 2.75rem minmax(0, 1fr) auto 3.5rem 2rem;
+    --track-areas: "select index artwork title rating time actions";
+  }
+
+  .track-header { display: none; grid-template-columns: var(--track-columns); }
+  @container track-list (min-width: 36rem) {
+    .track-header { display: grid; }
   }
 
   .track-select-row {

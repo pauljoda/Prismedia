@@ -3,6 +3,7 @@
     Check,
     EllipsisVertical,
     Music2,
+    Pause,
     Pencil,
     Play,
     Trash2,
@@ -10,12 +11,14 @@
   } from "@lucide/svelte";
   import { Button, buttonVariants, Checkbox, cn, DropdownMenu, TextInput } from "@prismedia/ui-svelte";
   import type { AudioTrackListItemDto } from "$lib/entities/media-view-models";
+  import { formatDuration } from "$lib/utils/format";
   import StarRatingPicker from "./StarRatingPicker.svelte";
 
   interface Props {
     track: AudioTrackListItemDto;
     artworkUrl?: string | null;
     showArtwork?: boolean;
+    showTrackContext?: boolean;
     index: number;
     isActive: boolean;
     isPlaying: boolean;
@@ -36,6 +39,7 @@
     track,
     artworkUrl = null,
     showArtwork = false,
+    showTrackContext = true,
     index,
     isActive,
     isPlaying,
@@ -60,18 +64,6 @@
 
   const displayTrackNumber = $derived(displayNumber ?? (track.trackNumber ?? index) + 1);
   const isMissing = $derived(track.hasSourceMedia === false || track.isWanted === true);
-
-  function formatDuration(sec: number | null | undefined) {
-    if (!sec) return null;
-    const total = Math.floor(sec);
-    const m = Math.floor(total / 60);
-    const s = total % 60;
-    const h = Math.floor(m / 60);
-    if (h > 0) {
-      return `${h}:${String(m % 60).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    }
-    return `${m}:${String(s).padStart(2, "0")}`;
-  }
 
   function beginRename() {
     renaming = true;
@@ -120,6 +112,7 @@
     "before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:transition-all before:duration-normal",
     selectable && "has-selection",
     showArtwork && "has-artwork",
+    onRatingChange && "has-editable-rating",
     isMissing ? "is-missing cursor-default" : "cursor-pointer",
     isActive
       ? "bg-surface-2 before:bg-[var(--entity-accent,var(--color-accent-500))]"
@@ -156,32 +149,24 @@
     </div>
   {/if}
 
-  <div class="index-cell flex h-8 w-18 items-center justify-end gap-1">
-    {#if !isMissing && isActive && isPlaying}
-      <span
-        class="flex h-4 items-end gap-[2px]"
-        aria-label="Now playing"
+  <div class="index-cell flex items-center justify-end gap-1">
+    <span class="track-number text-right font-mono text-[0.72rem] tabular-nums text-muted-foreground">
+      {displayTrackNumber}
+    </span>
+    {#if !isMissing}
+      <Button variant="ghost" size="icon"
+        type="button"
+        onclick={() => onPlay(track.id)}
+        aria-label={isPlaying ? `Pause ${track.title}` : isActive ? `Resume ${track.title}` : `Play ${track.title}`}
       >
-        <span class="w-[2px] bg-accent-400 animate-[bar-bounce_0.9s_ease-in-out_infinite]" style="height:55%; animation-delay:0ms"></span>
-        <span class="w-[2px] bg-accent-400 animate-[bar-bounce_0.9s_ease-in-out_infinite]" style="height:100%; animation-delay:150ms"></span>
-        <span class="w-[2px] bg-accent-400 animate-[bar-bounce_0.9s_ease-in-out_infinite]" style="height:40%; animation-delay:300ms"></span>
-        <span class="w-[2px] bg-accent-400 animate-[bar-bounce_0.9s_ease-in-out_infinite]" style="height:75%; animation-delay:450ms"></span>
-      </span>
-    {:else}
-      <span class="min-w-6 text-right font-mono text-[0.72rem] tabular-nums text-muted-foreground">
-        {displayTrackNumber}
-      </span>
-      {#if !isMissing}
-        <Button variant="ghost" size="icon-sm"
-          type="button"
-          onclick={() => onPlay(track.id)}
-          aria-label={isActive ? "Resume" : `Play ${track.title}`}
-        >
+        {#if isPlaying}
+          <Pause fill="currentColor" />
+        {:else}
           <Play fill="currentColor" />
-        </Button>
-      {:else}
-        <span class="size-8" aria-hidden="true"></span>
-      {/if}
+        {/if}
+      </Button>
+    {:else}
+      <span class="size-control" aria-hidden="true"></span>
     {/if}
   </div>
 
@@ -250,7 +235,7 @@
         Missing · not playable
       </p>
     {/if}
-    {#if !renaming && (track.embeddedArtist || track.embeddedAlbum)}
+    {#if !renaming && showTrackContext && (track.embeddedArtist || track.embeddedAlbum)}
       <p class="track-subtitle mt-0.5 text-[0.72rem] text-text-muted">
         {track.embeddedArtist ?? ""}
         {#if track.embeddedArtist && track.embeddedAlbum} <span class="text-text-disabled">·</span> {/if}
@@ -289,8 +274,8 @@
     <span>{formatDuration(track.duration) ?? "—"}</span>
   </div>
 
-  <div class="actions-cell relative">
-    {#if onRename || onDelete}
+  {#if onRename || onDelete}
+    <div class="actions-cell relative">
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
           bind:ref={menuTrigger}
@@ -318,33 +303,23 @@
           </DropdownMenu.Group>
         </DropdownMenu.Content>
       </DropdownMenu.Root>
-    {/if}
-
-    {#if onDelete}
-      <Button variant="ghost" size="sm"
-        type="button"
-        onclick={() => onDelete!(track)}
-        aria-label={`Delete ${track.title}`}
-        class="hidden"
-      >
-        <Trash2 class="h-3.5 w-3.5" />
-      </Button>
-    {/if}
-  </div>
+    </div>
+  {/if}
 </div>
 
 <style>
   .track-row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "index title  title  actions"
-      "rating rating time time";
+    grid-template-areas: "index title time actions";
     align-items: center;
-    column-gap: 0.75rem;
-    row-gap: 0.45rem;
-    min-height: 4.75rem;
-    padding: 0.75rem;
+    column-gap: var(--spacing-detail-gap);
+    min-height: 3.5rem;
+    padding: .5rem .75rem;
+  }
+
+  :global(.track-row) + .track-row {
+    border-top: 1px solid var(--color-border-subtle);
   }
 
   .track-row.is-missing {
@@ -353,30 +328,30 @@
 
   .track-row.has-selection {
     grid-template-columns: auto auto minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "select index title  title  actions"
-      "rating rating rating time time";
+    grid-template-areas: "select index title time actions";
   }
 
   .track-row.has-artwork {
-    grid-template-columns: auto 2.75rem minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "index artwork title  title  actions"
-      "rating rating rating time time";
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "index artwork title time actions";
   }
 
   .track-row.has-selection.has-artwork {
-    grid-template-columns: auto auto 2.75rem minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "select index artwork title  title  actions"
-      "rating rating rating rating time time";
+    grid-template-columns: auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "select index artwork title time actions";
   }
 
-  .selection-cell { grid-area: select; justify-self: start; align-self: start; padding-top: 0.35rem; }
-  .index-cell { grid-area: index; justify-self: start; align-self: start; }
+  .selection-cell { grid-area: select; justify-self: center; }
+  .index-cell { grid-area: index; }
+  .track-number { display: none; }
   .artwork-cell { grid-area: artwork; }
   .title-cell { grid-area: title; }
-  .rating-cell { grid-area: rating; justify-self: start; }
+  .rating-cell { display: none; }
+  .has-editable-rating .rating-cell {
+    display: flex;
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
   .time-cell { grid-area: time; justify-self: end; }
   .actions-cell { grid-area: actions; justify-self: end; }
 
@@ -405,72 +380,30 @@
     color: var(--color-text-disabled);
   }
 
-  .track-title {
+  .track-title,
+  .track-subtitle {
     white-space: normal;
     overflow-wrap: anywhere;
-    display: -webkit-box;
-    line-clamp: 2;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
   }
 
-  .track-subtitle {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  @media (min-width: 640px) {
-    .track-row {
-      grid-template-columns: 4.5rem minmax(0, 1fr) auto 3rem 2rem;
-      grid-template-areas: "index title rating time actions";
-      min-height: 2.75rem;
-      padding: 0.375rem 1rem;
-      row-gap: 0;
-    }
-
-    .track-row.has-selection {
-      grid-template-columns: 1.35rem 4.5rem minmax(0, 1fr) auto 3rem 2rem;
-      grid-template-areas: "select index title rating time actions";
-    }
-
-    .track-row.has-artwork {
-      grid-template-columns: 4.5rem 2.75rem minmax(0, 1fr) auto 3rem 2rem;
-      grid-template-areas: "index artwork title rating time actions";
-      min-height: 3.5rem;
-    }
-
+  @container track-list (min-width: 36rem) {
+    .track-row,
+    .track-row.has-selection,
+    .track-row.has-artwork,
     .track-row.has-selection.has-artwork {
-      grid-template-columns: 1.35rem 4.5rem 2.75rem minmax(0, 1fr) auto 3rem 2rem;
-      grid-template-areas: "select index artwork title rating time actions";
+      grid-template-columns: var(--track-columns);
+      grid-template-areas: var(--track-areas);
+      column-gap: .75rem;
+      padding: .375rem 1rem;
+      min-height: 3rem;
     }
 
-    .selection-cell,
-    .index-cell,
+    .track-number { display: inline; }
     .rating-cell,
-    .time-cell,
-    .actions-cell {
+    .has-editable-rating .rating-cell {
+      display: flex;
+      grid-area: rating;
       justify-self: end;
-    }
-
-    .index-cell {
-      justify-self: center;
-      align-self: center;
-    }
-
-    .selection-cell {
-      justify-self: center;
-      align-self: center;
-      padding-top: 0;
-    }
-
-    .track-title,
-    .track-subtitle {
-      display: block;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
   }
 </style>

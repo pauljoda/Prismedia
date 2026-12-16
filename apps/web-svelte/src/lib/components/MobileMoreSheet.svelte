@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { activeNavigationPath } from "$lib/app-routes";
   import {
     BookOpen,
     Check,
@@ -46,7 +47,7 @@
 
   const nav = useNavCustomization();
   const session = useSession();
-  const pathname = $derived(page.url.pathname);
+  const pathname = $derived(activeNavigationPath(page.url.pathname));
   const sections = $derived(nav.resolvedSections);
   const favorites = $derived(nav.resolvedFavorites);
 
