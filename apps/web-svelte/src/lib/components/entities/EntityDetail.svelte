@@ -111,6 +111,7 @@
     sections = [],
     heroMeta,
     heroBadges,
+    heroPrimary,
     actionButtons = [],
     afterBody,
     extraSections,
@@ -274,7 +275,7 @@
     { role: ENTITY_FILE_ROLE.backdrop, label: "Header", hasAsset: headerHasAsset },
   ].filter(asset => artwork.supports(asset.role)));
   const canEdit = $derived(Boolean(onMetadataSave));
-  const canEditActiveTab = $derived(canEdit && !isExternalLibraryTab);
+  const canEditActiveTab = $derived(canEdit && !isExternalLibraryTab && !activeTab?.readOnly);
   const editActionLabel = $derived(activeTab ? `Edit ${activeTab.label}` : "Edit details");
   const cancelEditActionLabel = $derived(activeTab ? `Cancel ${activeTab.label}` : "Cancel editing");
   const standaloneSections = $derived.by(() => {
@@ -605,6 +606,7 @@
 
 <article
   class="entity-detail"
+  class:has-primary={Boolean(heroPrimary)}
   data-poster-size={effectivePosterSize}
   data-hero-mode={heroMode}
   style:--detail-accent={activePalette.primary}
@@ -650,6 +652,9 @@
             </div>
           {/if}
 
+          {#if heroPrimary}
+            <div class="hero-primary">{@render heroPrimary()}</div>
+          {/if}
           <EntityDetailHeroControls
             actionButtons={visibleActionButtons}
             canEdit={canEditActiveTab}
@@ -994,6 +999,34 @@
     /* The lower hero overlaps the banner; add that overlap back so the poster
        keeps the same visible breathing room above and below. */
     padding-top: calc(1.5rem - var(--hero-lower-overlap));
+  }
+
+  .has-primary .hero-content {
+    gap: clamp(1rem, 2.4vw, 2.25rem);
+    padding: clamp(1rem, 2.4vw, 2.25rem);
+  }
+  .has-primary .hero-text { align-self: center; gap: .5rem; }
+  .has-primary .hero-title {
+    font-size: clamp(1.55rem, 3.2vw, 3rem);
+    letter-spacing: -.035em;
+    text-wrap: balance;
+  }
+  .has-primary .hero-content .poster-frame { max-width: clamp(10rem, 15vw, 14rem); }
+  .hero-primary { min-width: 0; margin-block: .5rem; }
+  .hero-primary:empty { display: none; }
+  .has-primary .hero-text :global(.position-badges:empty) { display: none; }
+  .has-primary .hero-text :global(.action-group) { justify-content: flex-start; }
+  @media (max-width: 767px) {
+    .has-primary .hero-content { row-gap: .45rem; }
+    .has-primary .hero-title { align-self: end; }
+    .hero-primary { grid-column: 1 / -1; grid-row: 5; }
+    .has-primary .hero-text :global(.action-row) {
+      grid-row: 6;
+      flex-direction: row;
+      align-items: center;
+      margin-top: 0;
+    }
+    .has-primary .hero-text :global(.action-group) { display: flex; width: auto; }
   }
 
   /* ── Poster / cover ────────────────────────────────────── */

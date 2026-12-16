@@ -7,6 +7,8 @@
   interface Props {
     /** Whether this panel tracks watching, reading, or listening. Drives labels only. */
     kind: ProgressKind;
+    /** Place the controls directly against the detail artwork. */
+    inline?: boolean;
     /** Whether the item is marked watched/read. */
     completed: boolean;
     /** A saved position can exist before coverage reaches the first whole unit. */
@@ -35,6 +37,7 @@
 
   let {
     kind,
+    inline = false,
     completed,
     started = false,
     percent,
@@ -69,12 +72,13 @@
   }
 </script>
 
-<section class="progress-panel">
-  <div class="head">
-    <span class="kicker">{copy.kicker}</span>
-    <span class="status" class:complete={completed}>{statusLabel}</span>
-  </div>
-
+<section class="progress-panel" class:inline>
+  {#if !inline}
+    <div class="head">
+      <span class="kicker">{copy.kicker}</span>
+      <span class="status" class:complete={completed}>{statusLabel}</span>
+    </div>
+  {/if}
   {#if positionLabel || showMeter || countLabel}
     <div class="lines">
       {#if positionLabel}
@@ -97,7 +101,7 @@
     <div class="buttons">
       {#if canResume && onResume}
         <Button
-          variant="primary" size="sm"
+          variant="primary" size={inline ? "lg" : "sm"}
           onclick={onResume}
           disabled={busy}
         >
@@ -110,7 +114,7 @@
         </Button>
       {/if}
       {#if canStartOver && onStartOver}
-        <Button variant="outline" size="sm" onclick={onStartOver} disabled={busy}>
+        <Button variant={inline ? "ghost" : "outline"} size="sm" onclick={onStartOver} disabled={busy}>
           <RotateCcw class="h-3.5 w-3.5" />
           <span class:entity-action-button-label={kind !== "read"}>Start over</span>
         </Button>
@@ -143,6 +147,25 @@
     border: 1px solid var(--color-border-default, rgba(164, 172, 185, 0.12));
     border-radius: var(--radius-md, 10px);
     background: var(--color-surface-2, #11161d);
+  }
+
+  .progress-panel.inline {
+    padding: 0;
+    border: none;
+    background: none;
+    max-width: 32rem;
+    gap: .8rem;
+  }
+  .inline .lines { font: 500 1rem/1.4 var(--font-body); color: var(--color-text-primary); }
+  .inline .position { flex: 1; text-wrap: balance; overflow-wrap: anywhere; }
+  .inline .percent { margin-inline-start: auto; font: .85rem var(--font-mono); }
+  .inline .footer { justify-content: flex-start; gap: .6rem; }
+  .inline .buttons { align-items: center; }
+  .inline .buttons :global(button:first-child) { min-width: 8rem; }
+  @media (max-width: 370px) {
+    .inline .buttons, .inline .footer { gap: .25rem; }
+    .inline .buttons :global(button) { padding-inline: .4rem; }
+    .inline .buttons :global(button:first-child) { min-width: 0; padding-inline: .65rem; }
   }
 
   .head {

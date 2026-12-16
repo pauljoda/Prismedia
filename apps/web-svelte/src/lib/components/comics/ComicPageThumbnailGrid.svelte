@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Bookmark } from "@lucide/svelte";
   import type { EntityReaderManifestPage } from "$lib/api/generated/model";
   import { entityReaderPageUrl } from "$lib/api/entity-reader";
 
@@ -7,9 +8,10 @@
     entityTitle: string;
     pages: EntityReaderManifestPage[];
     returnHref: string;
+    bookmarkedPage?: number;
   }
 
-  let { entityId, entityTitle, pages, returnHref }: Props = $props();
+  let { entityId, entityTitle, pages, returnHref, bookmarkedPage }: Props = $props();
 
   function ordinalOf(page: EntityReaderManifestPage): number {
     return Number(page.ordinal);
@@ -40,6 +42,7 @@
     {@const typeLabel = pageTypeLabel(manifestPage.pageType)}
     <a
       class="comic-page-card"
+      aria-current={ordinal === bookmarkedPage ? "page" : undefined}
       href={readerHref(manifestPage)}
       aria-label={`Open page ${ordinal + 1} of ${entityTitle}`}
     >
@@ -50,7 +53,12 @@
           loading="lazy"
           decoding="async"
         />
-        <span class="page-number">{ordinal + 1}</span>
+        <span class="page-number">
+          {#if ordinal === bookmarkedPage}
+            <Bookmark size={11} fill="currentColor" aria-hidden="true" />
+          {/if}
+          {ordinal + 1}
+        </span>
         {#if typeLabel}
           <span class="page-type">{typeLabel}</span>
         {/if}
@@ -82,6 +90,11 @@
     background: var(--color-surface-1);
     box-shadow: var(--shadow-sm);
     transition: border-color 150ms ease, transform 150ms ease;
+  }
+
+  .comic-page-card[aria-current="page"] .page-artwork {
+    outline: 2px solid var(--color-text-primary);
+    outline-offset: 1px;
   }
 
   .comic-page-card:hover .page-artwork,
@@ -116,6 +129,9 @@
   }
 
   .page-number {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
     left: 0.4rem;
   }
 

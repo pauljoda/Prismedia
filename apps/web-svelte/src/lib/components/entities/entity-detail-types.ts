@@ -17,6 +17,8 @@ export interface EntityDetailTab {
   count?: number;
   icon?: LucideIcon;
   sections: string[];
+  /** Browsing-only tabs leave editing to the metadata and details tabs. */
+  readOnly?: boolean;
   layout?: "stack" | "grid";
 }
 
@@ -87,6 +89,8 @@ export interface EntityDetailProps {
   heroMeta?: Snippet;
   /** Badge row rendered below the rating stars (e.g. Season 1, Episode 2). */
   heroBadges?: Snippet;
+  /** Primary media action and destination shown with the title, ahead of management. */
+  heroPrimary?: Snippet;
   /** Action buttons rendered in the right-aligned actions group. */
   actionButtons?: EntityDetailActionButton[];
   /** Content rendered between the detail body and the metadata sections (e.g. studio, credits). */

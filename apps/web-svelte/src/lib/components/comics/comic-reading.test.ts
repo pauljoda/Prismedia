@@ -34,6 +34,15 @@ describe("comic reading actions", () => {
     expect(comicReadingAction("one", [], saved)).toMatchObject({ target: "one", label: "Read" });
   });
 
+  it("uses local chapter progress when a parent bookmark is stale and skips finished chapters", () => {
+    const finished = { id: "one", progress: 1 };
+    const second = { id: "next", progress: "0.4" };
+    expect(comicReadingAction(null, [finished, second], saved)).toMatchObject({
+      label: "Resume", target: second.id, first: finished.id,
+    });
+    expect(comicReadingAction(null, [finished, { id: "next" }])).toMatchObject({ label: "Read", target: "next" });
+  });
+
   it("re-reads from the beginning even when the saved chapter is last", () => {
     const done = { ...saved, completedAt: "2026-08-13T12:00:00Z" };
     expect(comicReadingAction(null, chapters, done)).toMatchObject({ target: "one", label: "Re-read", reset: true });

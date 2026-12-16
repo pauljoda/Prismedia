@@ -59,7 +59,8 @@ export async function resolveOrderedEntitySequence(
   return { root, items };
 }
 
-function compareSequenceItems(
+/** The same semantic order drives parent reading actions and the reader's Next Chapter. */
+export function compareSequenceItems(
   left: Pick<EntityThumbnail, "id" | "sortOrder" | "title">,
   right: Pick<EntityThumbnail, "id" | "sortOrder" | "title">,
 ): number {

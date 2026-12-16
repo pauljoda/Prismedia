@@ -4,7 +4,6 @@
   import { homePlaybackId, resumeComicFromHome } from "$lib/entities/home-resume";
   import {
     BookOpen,
-    BookOpenText,
     CloudDownload,
     Images,
     Info,
@@ -21,7 +20,7 @@
     type EntityDetailTab,
   } from "$lib/components/entities/EntityDetail.svelte";
   import EntityGrid from "$lib/components/entities/EntityGrid.svelte";
-  import EntityGridSection from "$lib/components/entities/EntityGridSection.svelte";
+  import { compareSequenceItems } from "$lib/entities/ordered-entity-sequence";
   import MediaProgressPanel from "$lib/components/MediaProgressPanel.svelte";
   import ComicPageThumbnailGrid from "$lib/components/comics/ComicPageThumbnailGrid.svelte";
   import EntityAcquisitionCard from "$lib/components/acquisitions/EntityAcquisitionCard.svelte";
@@ -73,6 +72,7 @@
   let volumeCards = $state<EntityThumbnailCard[]>([]);
   let installmentCards = $state<EntityThumbnailCard[]>([]);
   let chapters = $state.raw<EntityThumbnail[]>([]);
+  let savedChapter = $state.raw<EntityCardFull | null>(null);
   let pageManifest = $state.raw<EntityReaderManifestResponse | null>(null);
   let relationshipCredits = $state<EntityDetailCredit[]>([]);
   let relationshipStudio = $state<EntityDetailCredit | null>(null);
@@ -129,23 +129,33 @@
     entity && pageManifest?.pages.length ? entity.id : null, chapters, progress,
   ));
   const completed = $derived(Boolean(progress?.completedAt));
-  const progressIndex = $derived(numberValue(progress?.index) ?? 0);
-  const progressTotal = $derived(
-    pageSequence ? numberValue(pageSequence.pageCount) ?? 0 : chapters.length,
-  );
+  const seriesSummary = $derived([
+    volumeCards.length ? `${volumeCards.length} volume${volumeCards.length === 1 ? "" : "s"}` : null,
+    chapters.length ? `${chapters.length} chapter${chapters.length === 1 ? "" : "s"}` : null,
+  ].filter(Boolean).join(" · "));
+  const pageCount = $derived(pageManifest?.pages.length ?? 0);
+  const progressTotal = $derived(pageSequence ? pageCount : chapters.length);
+  const progressIndex = $derived(Math.max(0, numberValue(progress?.index) ?? 0));
+  const bookmarkedPage = $derived(reading?.resuming && pageCount
+    ? Math.min(progressIndex, pageCount - 1)
+    : undefined);
   const progressPositionLabel = $derived.by(() => {
-    if (completed) return null;
-    if (pageSequence) return progressTotal > 0 ? `Page ${Math.min(progressIndex + 1, progressTotal)} of ${progressTotal}` : null;
+    if (!reading) return null;
+    if (pageCount) return `Page ${(bookmarkedPage ?? 0) + 1} of ${pageCount}`;
     const chapter = chapters.find(item => item.id === reading?.target);
     if (!chapter) return null;
     const volume = volumeCards.find(item => item.entity.id === chapter.parentEntityId);
-    return volume ? `${volume.entity.title} · ${chapter.title}` : chapter.title;
+    const parts = [volume?.entity.title, chapter.title];
+    if (savedChapter?.id === chapter.id && reading.resuming) {
+      const cursor = getCapability(savedChapter.capabilities, CAPABILITY_KIND.progress);
+      const pages = getCapability(savedChapter.capabilities, CAPABILITY_KIND.pageSequence);
+      const total = numberValue(pages?.pageCount) ?? 0;
+      if (cursor?.currentEntityId === chapter.id && !cursor.completedAt && total > 0) {
+        parts.push(`Page ${Math.min(Number(cursor.index) + 1, total)} of ${total}`);
+      }
+    }
+    return parts.filter(Boolean).join(" · ");
   });
-  const progressCountLabel = $derived(
-    pageSequence
-      ? installmentKindLabel(installmentMetadata?.installmentKind)
-      : `${chapters.length} release${chapters.length === 1 ? "" : "s"}`,
-  );
 
   // Volume and series entries use the same validated descendant as the
   // detail's Read button. Ignore stale progress pointing outside this scope.
@@ -161,20 +171,7 @@
   }
 
   const identifyAction = useIdentifyDetailAction(() => entity);
-  const heroActions = $derived.by((): EntityDetailActionButton[] => {
-    const actions: EntityDetailActionButton[] = [];
-    if (reading) {
-      actions.push({
-        id: "read",
-        label: reading.label,
-        icon: BookOpenText,
-        variant: "primary",
-        onClick: readComic,
-      });
-    }
-    if (identifyAction.action) actions.push(identifyAction.action);
-    return actions;
-  });
+  const heroActions = $derived<EntityDetailActionButton[]>(identifyAction.action ? [identifyAction.action] : []);
 
   const acq = useEntityAcquisition({
     entityId: () => entity?.id,
@@ -192,11 +189,23 @@
     onReverted: () => refreshAfterManagedFileRevert(acq, refreshEntity),
   };
 
+  const contents = $derived.by((): EntityDetailTab[] => {
+    const tabs: EntityDetailTab[] = [];
+    if (pageManifest?.pages.length) tabs.push({ id: "pages", label: "Pages", count: pageManifest.pages.length, icon: Images, sections: ["pages"], readOnly: true });
+    if (volumeCards.length) tabs.push({ id: "volumes", label: "Volumes", count: volumeCards.length, icon: LibraryBig, sections: ["volumes"], readOnly: true });
+    if (installmentCards.length) tabs.push({
+      id: "installments", label: volumeCards.length ? "Uncollected" : "Chapters",
+      count: installmentCards.length, icon: BookOpen, sections: ["installments"], readOnly: true,
+    });
+    return tabs;
+  });
   const detailSections = $derived.by((): EntityDetailSection[] => [
+    ...contents.map(({ id }) => ({ id })),
     { id: "credits", label: "Creators", icon: Users },
     { id: "acquisition" },
   ]);
   const detailTabs = $derived.by((): EntityDetailTab[] => [
+    ...contents,
     {
       id: "details",
       label: "Details",
@@ -227,7 +236,7 @@
       ? await fetchEntity(nextEntity.parentEntityId, { signal })
       : nextEntity.kind === ENTITY_KIND.comicVolume ? nextEntity : null;
 
-    const volumes = nextEntity.childrenByKind.find(group => group.kind === ENTITY_KIND.comicVolume)?.entities ?? [];
+    const volumes = [...(nextEntity.childrenByKind.find(group => group.kind === ENTITY_KIND.comicVolume)?.entities ?? [])].sort(compareSequenceItems);
     const directInstallments = nextEntity.childrenByKind.find(group => group.kind === ENTITY_KIND.comicInstallment)?.entities ?? [];
     const [nestedGroups, relationships, nextPageManifest] = await Promise.all([
       fetchEntityChildren(volumes.map(volume => volume.id), { signal }),
@@ -237,7 +246,17 @@
         : Promise.resolve(null),
     ]);
     signal.throwIfAborted();
-    chapters = readableChapters([...directInstallments, ...nestedGroups.flatMap(group => group.items)]);
+    const groups = new Map(nestedGroups.map(group => [group.parentId, group.items]));
+    const ordered = [directInstallments, ...volumes.map(volume => groups.get(volume.id) ?? [])];
+    const available = ordered.flatMap(items => readableChapters(items).sort(compareSequenceItems));
+    const action = comicReadingAction(null, available, getCapability(nextEntity.capabilities, CAPABILITY_KIND.progress));
+    // Load only the selected chapter for the page label. The reader checks its live bookmark again.
+    const bookmark = action?.resuming
+      ? await fetchEntity(action.target, { signal }).catch(() => null)
+      : null;
+    signal.throwIfAborted();
+    chapters = available;
+    savedChapter = bookmark;
 
     parentSeries = nextSeries;
     parentVolume = nextVolume;
@@ -331,7 +350,30 @@
         peopleLabel="Creators"
         defaultCreditRole={CREDIT_ROLE.writer}
       >
+        {#snippet heroPrimary()}
+          {#if reading}
+            <MediaProgressPanel
+              inline
+              kind="read"
+              {completed}
+              percent={reading.coverage}
+              positionLabel={progressPositionLabel}
+              canResume
+              started={reading.resuming}
+              canStartOver={reading.resuming}
+              busy={progressBusy}
+              resumeLabel={reading.label}
+              onToggleCompleted={toggleCompleted}
+              onResume={readComic}
+              onStartOver={startOver}
+            />
+          {/if}
+        {/snippet}
+
         {#snippet heroMeta()}
+          {#if entity.kind === ENTITY_KIND.comicSeries && seriesSummary}
+            <span class="meta-item">{seriesSummary}</span>
+          {/if}
           {#if entity.kind !== ENTITY_KIND.comicSeries && parentSeries}
             <span class="meta-item is-parent">{parentSeries.title}</span>
           {/if}
@@ -341,7 +383,7 @@
           {/if}
           <EntityDetailHeroDates
             {dates}
-            leadingSeparator={entity.kind !== ENTITY_KIND.comicSeries && Boolean(parentSeries)}
+            leadingSeparator={entity.kind === ENTITY_KIND.comicSeries ? Boolean(seriesSummary) : Boolean(parentSeries)}
           />
         {/snippet}
 
@@ -352,13 +394,28 @@
           {#if seriesMetadata?.status}
             <UiBadge variant="outline">{seriesMetadata.status}</UiBadge>
           {/if}
-          {#if pageSequence}
-            <UiBadge variant="outline">{numberValue(pageSequence.pageCount) ?? 0} pages</UiBadge>
-          {/if}
         {/snippet}
 
         {#snippet sectionContent(section)}
-          {#if section.id === "acquisition"}
+          {#if section.id === "pages" && pageManifest}
+            <ComicPageThumbnailGrid
+              entityId={entity.id}
+              entityTitle={entity.title}
+              pages={pageManifest.pages}
+              {bookmarkedPage}
+              returnHref={comicReturnHref()}
+            />
+          {:else if section.id === "volumes" || section.id === "installments"}
+            {@const volumes = section.id === "volumes"}
+            <EntityGrid
+              cards={volumes ? volumeCards : installmentCards}
+              prefsKey={`comic-${entity.id}-${section.id}`}
+              dockControls={false}
+              initialSortBy="position"
+              emptyTitle={volumes ? "No volumes" : "No chapters"}
+              emptyMessage="No matches in this comic."
+            />
+          {:else if section.id === "acquisition"}
             <EntityAcquisitionCard
               {acq}
               {entity}
@@ -369,76 +426,6 @@
           {/if}
         {/snippet}
       </EntityDetail>
-
-      {#if reading}
-        <section class="progress-section">
-          <MediaProgressPanel
-            kind="read"
-            {completed}
-            percent={reading.coverage}
-            positionLabel={progressPositionLabel}
-            countLabel={progressCountLabel}
-            canResume
-            started={reading.resuming}
-            canStartOver={reading.resuming}
-            busy={progressBusy}
-            resumeLabel={reading.label}
-            onToggleCompleted={toggleCompleted}
-            onResume={readComic}
-            onStartOver={startOver}
-          />
-        </section>
-      {/if}
-
-      {#if pageManifest && pageManifest.pages.length > 0}
-        <EntityGridSection
-          title="Pages"
-          count={pageManifest.pages.length}
-          icon={Images}
-          prefsKey={`comic-${entity.id}-pages-section`}
-        >
-          <ComicPageThumbnailGrid
-            entityId={entity.id}
-            entityTitle={entity.title}
-            pages={pageManifest.pages}
-            returnHref={comicReturnHref()}
-          />
-        </EntityGridSection>
-      {/if}
-
-      {#if volumeCards.length > 0}
-        <EntityGridSection
-          title="Volumes"
-          count={volumeCards.length}
-          icon={LibraryBig}
-          prefsKey={`comic-${entity.id}-volumes-section`}
-        >
-          <EntityGrid
-            cards={volumeCards}
-            prefsKey={`comic-${entity.id}-volumes`}
-            initialSortBy="position"
-            emptyTitle="No volumes"
-            emptyMessage="This comic has no collected volumes."
-          />
-        </EntityGridSection>
-      {/if}
-
-      {#if installmentCards.length > 0}
-        <EntityGridSection
-          title={volumeCards.length > 0 ? "Uncollected releases" : "Releases"}
-          count={installmentCards.length}
-          icon={BookOpen}
-          prefsKey={`comic-${entity.id}-installments-section`}
-        >
-          <EntityGrid
-            cards={installmentCards}
-            prefsKey={`comic-${entity.id}-installments`}
-            initialSortBy="position"
-            emptyTitle="No releases"
-            emptyMessage="No released installments are available yet."
-          />
-        </EntityGridSection>
-      {/if}
 
       {#if entity.kind !== ENTITY_KIND.comicInstallment && volumeCards.length === 0 && installmentCards.length === 0}
         <div class="empty-children">
@@ -475,9 +462,13 @@
     opacity: 0.5;
   }
 
-  .progress-section {
-    max-width: 40rem;
+  .comic-detail-page :global(.entity-detail > .detail-tabs),
+  .comic-detail-page :global(.detail-content-card--tabbed) {
+    background: #000;
+    border: none;
   }
+  .comic-detail-page :global(.detail-tab-sections) { padding: 1rem 0; }
+  .comic-detail-page :global(.entity-detail > .hero + .detail-tabs) { margin-top: 0; padding-top: .5rem; background: #000; }
 
   .empty-children {
     display: grid;
