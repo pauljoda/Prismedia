@@ -300,7 +300,7 @@ describe("EntityDetail", () => {
     });
 
     const action = screen.getByRole("button", { name: "Play All" });
-    expect(action).toHaveClass("h-control-lg", "gap-control-gap", "px-control-pad-lg");
+    expect(action).toHaveClass("h-detail-action", "gap-detail-gap", "px-detail-pad");
     await fireEvent.click(action);
 
     expect(onClick).toHaveBeenCalledOnce();
@@ -336,7 +336,7 @@ describe("EntityDetail", () => {
     );
     expect(chip.textContent?.trim()).toBe("metadata-router");
     expect(chip).not.toHaveTextContent("Show:AbC:01:5");
-    expect(chip).toHaveClass("h-control", "border-border");
+    expect(chip).toHaveClass("h-detail-action", "border-border");
     expect(screen.getByText("Wanted")).toBeInTheDocument();
     expect(container.querySelector(".position-badges")?.children).toHaveLength(2);
   });

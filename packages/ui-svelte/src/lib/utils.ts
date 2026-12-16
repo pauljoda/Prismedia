@@ -9,6 +9,7 @@ const twMerge = extendTailwindMerge({
       spacing: [
         "control-xs", "control-sm", "control", "control-lg",
         "control-gap", "control-gap-sm", "control-pad", "control-pad-lg",
+        "detail-action", "detail-icon", "detail-gap", "detail-pad",
         "icon-sm", "icon", "icon-lg", "badge",
       ],
     },

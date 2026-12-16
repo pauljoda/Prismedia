@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Button, Progress, ToggleButton } from "@prismedia/ui-svelte";
-  import { BookOpenText, Play, RotateCcw, Eye, Glasses, Headphones } from "@lucide/svelte";
+  import { BookOpenText, Pause, Play, RotateCcw, Eye, Glasses, Headphones, CheckCheck } from "@lucide/svelte";
 
   type ProgressKind = "watch" | "read" | "listen";
 
@@ -9,6 +9,7 @@
     kind: ProgressKind;
     /** Place the controls directly against the detail artwork. */
     inline?: boolean;
+    playing?: boolean;
     /** Whether the item is marked watched/read. */
     completed: boolean;
     /** A saved position can exist before coverage reaches the first whole unit. */
@@ -26,7 +27,7 @@
     /** Disables actions while a mutation is in flight. */
     busy?: boolean;
     /** Toggles the watched/read state. Independent of position by design. */
-    onToggleCompleted: (next: boolean) => void;
+    onToggleCompleted?: (next: boolean) => void;
     /** Resumes from the saved position. */
     onResume?: () => void;
     /** Action copy for the saved target. Containers use Continue; time/page media use Resume. */
@@ -38,6 +39,7 @@
   let {
     kind,
     inline = false,
+    playing = false,
     completed,
     started = false,
     percent,
@@ -68,7 +70,7 @@
   const showMeter = $derived(!completed && clampedPercent > 0);
 
   function toggle() {
-    onToggleCompleted(!completed);
+    onToggleCompleted?.(!completed);
   }
 </script>
 
@@ -101,41 +103,47 @@
     <div class="buttons">
       {#if canResume && onResume}
         <Button
-          variant="primary" size={inline ? "lg" : "sm"}
+          variant="primary" size={inline ? "detail" : "sm"}
           onclick={onResume}
           disabled={busy}
         >
           {#if kind === "read"}
-            <BookOpenText class="h-3.5 w-3.5" />
+            <BookOpenText />
+          {:else if inline && kind === "listen"}
+            {#if playing}<Pause />{:else}<Headphones />{/if}
           {:else}
-            <Play class="h-3.5 w-3.5" />
+            <Play />
           {/if}
-          <span class:entity-action-button-label={kind !== "read"}>{resumeLabel}</span>
+          <span class:entity-action-button-label={!inline && kind !== "read"}>{resumeLabel}</span>
         </Button>
       {/if}
       {#if canStartOver && onStartOver}
-        <Button variant={inline ? "ghost" : "outline"} size="sm" onclick={onStartOver} disabled={busy}>
-          <RotateCcw class="h-3.5 w-3.5" />
-          <span class:entity-action-button-label={kind !== "read"}>Start over</span>
+        <Button variant="outline" size={inline ? "detail" : "sm"} onclick={onStartOver} disabled={busy}>
+          <RotateCcw />
+          <span class:entity-action-button-label={!inline && kind !== "read"}>Start over</span>
         </Button>
       {/if}
     </div>
 
-    <ToggleButton
-      variant="outline" size="sm"
-      bind:pressed={() => completed, () => toggle()}
-      title={toggleTitle}
-      aria-label={toggleTitle}
-      disabled={busy}
-    >
-      {#if kind === "listen"}
-        <Headphones class="h-4 w-4" />
-      {:else if kind === "watch"}
-        <Eye class="h-4 w-4" />
-      {:else}
-        <Glasses class="h-4 w-4" />
-      {/if}
-    </ToggleButton>
+    {#if onToggleCompleted}
+      <ToggleButton
+        variant="outline" size={inline ? "detail-icon" : "sm"}
+        bind:pressed={() => completed, () => toggle()}
+        title={toggleTitle}
+        aria-label={toggleTitle}
+        disabled={busy}
+      >
+        {#if inline}
+          <CheckCheck />
+        {:else if kind === "listen"}
+          <Headphones />
+        {:else if kind === "watch"}
+          <Eye />
+        {:else}
+          <Glasses />
+        {/if}
+      </ToggleButton>
+    {/if}
   </div>
 </section>
 
@@ -159,13 +167,12 @@
   .inline .lines { font: 500 1rem/1.4 var(--font-body); color: var(--color-text-primary); }
   .inline .position { flex: 1; text-wrap: balance; overflow-wrap: anywhere; }
   .inline .percent { margin-inline-start: auto; font: .85rem var(--font-mono); }
-  .inline .footer { justify-content: flex-start; gap: .6rem; }
-  .inline .buttons { align-items: center; }
-  .inline .buttons :global(button:first-child) { min-width: 8rem; }
-  @media (max-width: 370px) {
-    .inline .buttons, .inline .footer { gap: .25rem; }
-    .inline .buttons :global(button) { padding-inline: .4rem; }
-    .inline .buttons :global(button:first-child) { min-width: 0; padding-inline: .65rem; }
+  .inline .footer { justify-content: flex-start; gap: var(--spacing-detail-gap); }
+  .inline .buttons { align-items: center; gap: var(--spacing-detail-gap); }
+
+  @media (max-width: 480px) {
+    .inline .buttons { flex: 1; }
+    .inline .buttons :global(button) { flex: 1 1 auto; }
   }
 
   .head {

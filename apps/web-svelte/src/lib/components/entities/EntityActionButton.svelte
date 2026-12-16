@@ -39,7 +39,7 @@
   }: Props = $props();
 
   const classes = $derived(cn(
-    buttonVariants({ variant: variant === "primary" ? "primary" : variant === "danger" ? "danger" : "outline", size: "lg" }),
+    buttonVariants({ variant: variant === "primary" ? "primary" : variant === "danger" ? "danger" : "outline", size: "detail" }),
     "entity-detail-action",
     active && "bg-accent text-foreground",
     muted && "text-muted-foreground",
@@ -66,7 +66,7 @@
     <span class="truncate">{label}</span>
   </a>
 {:else}
-  <Button variant={variant === "primary" ? "primary" : variant === "danger" ? "danger" : "outline"} size="lg"
+  <Button variant={variant === "primary" ? "primary" : variant === "danger" ? "danger" : "outline"} size="detail"
     type="button"
     class={classes}
     disabled={disabled}

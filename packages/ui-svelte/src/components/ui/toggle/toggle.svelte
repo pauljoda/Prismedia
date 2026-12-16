@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { detailIcon } from "../../../lib/detail-action";
 	import { type VariantProps, cva } from "class-variance-authority";
 
 	export const toggleVariants = cva(
@@ -9,6 +10,7 @@
 				outline: "border border-input bg-card hover:bg-accent",
 			},
 			size: {
+				"detail-icon": detailIcon,
 				default: "h-control min-w-control px-control-pad has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
 				sm: "h-control-sm min-w-control-sm rounded-xs px-control-pad text-label has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-icon-sm",
 				lg: "h-control-lg min-w-control-lg px-control-pad-lg has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",

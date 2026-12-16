@@ -42,6 +42,11 @@
   --spacing-icon-sm: 0.875rem;
   --spacing-icon: 1rem;
   --spacing-icon-lg: 1.125rem;
+  /* One geometry for detail actions, regardless of emphasis or label. */
+  --spacing-detail-action: max(44px, var(--spacing-control-lg));
+  --spacing-detail-icon: var(--spacing-icon-lg);
+  --spacing-detail-gap: var(--spacing-control-gap);
+  --spacing-detail-pad: var(--spacing-control-pad);
   --spacing-badge: 1.5rem;
   --spacing-badge-compact: 1.25rem;
   /* Captioned grids may reduce column count before sacrificing metadata legibility. */

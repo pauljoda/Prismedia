@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { detailAction, detailIcon } from "../../../lib/detail-action";
 	import { type VariantProps, cva } from "class-variance-authority";
 	import { cn, type WithElementRef } from "../../../lib/utils";
 	import type { HTMLButtonAttributes } from "svelte/elements";
@@ -14,6 +15,8 @@
 				link: "text-primary underline-offset-4 hover:underline",
 			},
 			size: {
+				detail: detailAction,
+				"detail-icon": detailIcon,
 				default: "h-control gap-control-gap px-control-pad has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
 				xs: "h-control-xs gap-control-gap-sm rounded-xs px-2 text-caption in-data-[slot=button-group]:rounded-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-icon-sm",
 				sm: "h-control-sm gap-control-gap-sm rounded-sm px-control-pad text-label in-data-[slot=button-group]:rounded-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-icon-sm",

@@ -8,7 +8,7 @@
     disabled?: boolean;
     compactLabels?: boolean;
     /** Compact rows opt into the smaller shared control size. */
-    size?: "sm" | "default";
+    size?: "sm" | "default" | "detail-icon";
     onChange?: (value: number | null) => void;
     readOnly?: boolean;
     ariaLabelPrefix?: string;
@@ -46,7 +46,7 @@
     {#each Array.from({ length: max }) as _, i (i)}
       {@const starIdx = i + 1}
       {@const active = hovered > 0 ? starIdx <= hovered : starIdx <= stars}
-      <ToggleButton variant="default" {size} class={cn(size === "sm" ? "size-control-sm" : "size-control", "p-0 data-[state=on]:bg-transparent")} {disabled}
+      <ToggleButton variant="default" {size} class={cn(size === "detail-icon" ? null : size === "sm" ? "size-control-sm" : "size-control", "p-0 data-[state=on]:bg-transparent")} {disabled}
         onmouseenter={() => (hovered = starIdx)}
         bind:pressed={() => starIdx <= stars, () => {
           const newVal = starIdx === stars ? null : starIdx;
@@ -56,7 +56,7 @@
       >
         <Star
           class={cn(
-            "size-icon transition-colors duration-fast",
+            size === "detail-icon" ? "size-detail-icon" : "size-icon", "transition-colors duration-fast",
             active ? "fill-current text-[var(--detail-accent,var(--color-primary))]" : "text-muted-foreground",
           )}
         />

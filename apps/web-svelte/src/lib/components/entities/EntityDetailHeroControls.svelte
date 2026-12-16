@@ -71,7 +71,7 @@
 
 {#if card.rating}
   <div class="rating-row" role="group" aria-label="Rating">
-    <StarRatingPicker value={card.rating.value} max={card.rating.max} disabled={ratingBusy || !onRatingChange} onChange={onRatingChange} ariaLabelPrefix="Rate" compactLabels />
+    <StarRatingPicker size="detail-icon" value={card.rating.value} max={card.rating.max} disabled={ratingBusy || !onRatingChange} onChange={onRatingChange} ariaLabelPrefix="Rate" compactLabels />
   </div>
 {/if}
 
@@ -90,7 +90,7 @@
           href={card.providerIdentity.url}
           target="_blank"
           rel="noopener noreferrer"
-          class={cn(buttonVariants({ variant: "outline", size: "default" }), "min-w-0 max-w-full")}
+          class={cn(buttonVariants({ variant: "outline", size: "detail" }), "min-w-0 max-w-full")}
           title={providerIdentityTitle}
           aria-label={`${providerIdentityTitle}. Opens provider in a new tab.`}
         >
@@ -117,9 +117,9 @@
   <div class="action-row">
     <div class="action-badges">
       {#if showFlagActions}
-        <ToggleButton variant="outline" class="size-control p-0 data-[state=on]:text-error-text" bind:pressed={() => isFavorite, () => onFavoriteToggle?.()} disabled={!onFavoriteToggle} aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+        <ToggleButton variant="outline" size="detail-icon" class="data-[state=on]:text-error-text" bind:pressed={() => isFavorite, () => onFavoriteToggle?.()} disabled={!onFavoriteToggle} aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
         >
-          <Heart class="h-4 w-4" />
+          <Heart class="size-detail-icon" />
         </ToggleButton>
 
         {#if isNsfw}
@@ -128,9 +128,9 @@
           </Badge>
         {/if}
 
-        <ToggleButton variant="outline" class="size-control p-0 data-[state=on]:text-success-text" bind:pressed={() => isOrganized, () => onOrganizedToggle?.()} disabled={!onOrganizedToggle} aria-label={isOrganized ? "Mark as unorganized" : "Mark as organized"}
+        <ToggleButton variant="outline" size="detail-icon" class="data-[state=on]:text-success-text" bind:pressed={() => isOrganized, () => onOrganizedToggle?.()} disabled={!onOrganizedToggle} aria-label={isOrganized ? "Mark as unorganized" : "Mark as organized"}
         >
-          <CheckCircle class="h-4 w-4" />
+          <CheckCircle class="size-detail-icon" />
         </ToggleButton>
       {/if}
     </div>
@@ -217,7 +217,7 @@
   .position-badges {
     display: flex;
     align-items: center;
-    gap: var(--spacing-control-gap);
+    gap: var(--spacing-detail-gap);
     flex-wrap: wrap;
   }
 
@@ -226,14 +226,14 @@
     flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
-    gap: var(--spacing-control-gap);
+    gap: var(--spacing-detail-gap);
     width: 100%;
   }
 
   .action-badges {
     display: flex;
     align-items: center;
-    gap: var(--spacing-control-gap);
+    gap: var(--spacing-detail-gap);
   }
 
   .action-group {
@@ -243,7 +243,7 @@
     min-width: 0;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--spacing-control-gap);
+    gap: var(--spacing-detail-gap);
     margin-left: auto;
   }
 
@@ -261,14 +261,14 @@
       grid-row: 5;
       flex-direction: column;
       align-items: stretch;
-      gap: var(--spacing-control-gap);
-      margin-top: var(--spacing-control-gap);
+      gap: var(--spacing-detail-gap);
+      margin-top: var(--spacing-detail-gap);
     }
     .action-badges { justify-self: start; }
     .action-group {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--spacing-control-gap);
+      gap: var(--spacing-detail-gap);
       width: 100%;
       margin-left: 0;
     }
@@ -276,7 +276,7 @@
     .action-group :global(.entity-action-flyout-host) { width: 100%; min-width: 0; }
     .action-group > :global(:last-child:nth-child(odd)) { grid-column: 1 / -1; }
   }
-  @media (max-width: 400px) {
+  @media (max-width: 480px) {
     .rating-row, .position-badges { grid-column: 1 / -1; }
   }
 </style>
