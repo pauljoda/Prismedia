@@ -55,8 +55,8 @@ describe("BookChapterList", () => {
     const onCombined = vi.fn();
     render(BookChapterList, { rows: [row], onRead, onListen, onCombined });
 
-    await fireEvent.click(screen.getByRole("button", { name: "Read Chapter One" }));
-    await fireEvent.click(screen.getByRole("button", { name: "Listen to Chapter One" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Resume reading Chapter One" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Resume listening Chapter One" }));
     await fireEvent.click(screen.getByRole("button", { name: "Read and listen to Chapter One" }));
 
     expect(onRead).toHaveBeenCalledWith(row);
@@ -88,9 +88,9 @@ describe("BookChapterList", () => {
       onCombined: vi.fn(),
     });
 
-    expect(screen.queryByRole("button", { name: "Read Chapter One" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resume reading Chapter One" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Read and listen to Chapter One" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Listen to Chapter One" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resume listening Chapter One" })).toBeInTheDocument();
   });
 
   it("offers combined mode for a matched page-based chapter", () => {

@@ -54,6 +54,7 @@
   let epubInitialFraction = $state.raw<number | null>(null);
   let epubFlow = $state.raw<ReaderFlow>("paginated");
   let epubSaveLocation: string | null = null;
+  let epubPositionReady = false;
   let epubSaveFraction = 0;
   let epubFlowMode: ReaderFlow = "paginated";
   let pdfInitialPage = $state(0);
@@ -74,6 +75,12 @@
       playback.currentTrack,
     ),
   );
+
+  $effect(() => {
+    if (loadState !== "ready" || surface !== "epub" || !combinedAudiobookActive) return;
+    playback.companionOwnerId = bookId;
+    return () => { playback.companionOwnerId = null; };
+  });
 
   onMount(() => {
     const startReader = async () => {
@@ -186,6 +193,7 @@
   }
 
   function handleEpubLocation(location: { cfi: string | null; fraction: number; label: string | null }) {
+    epubPositionReady = true;
     epubSaveLocation = location.cfi;
     epubSaveFraction = location.fraction;
     void queueEpubSave().catch(() => undefined);
@@ -200,7 +208,7 @@
     completed = false,
     activitySeconds = readerActivityClock.take(),
   ) {
-    if (!book || readablePositionTotal <= 0) return;
+    if (!book || !epubPositionReady || readablePositionTotal <= 0) return;
     const index = Math.max(
       0,
       Math.min(readablePositionTotal, Math.round(epubSaveFraction * readablePositionTotal)),

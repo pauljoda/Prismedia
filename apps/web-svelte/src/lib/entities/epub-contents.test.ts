@@ -3,6 +3,7 @@ import {
   addEpubChapterRanges,
   exactWebEpubResumeLocation,
   flattenEpubToc,
+  resolveEpubLaunchHref,
   resolveCurrentEpubChapter,
   resolveEpubChapterByFraction,
   webEpubLaunchLocation,
@@ -119,6 +120,15 @@ describe("EPUB contents", () => {
     expect(exactWebEpubResumeLocation("epubcfi(/6/14!/4/2)")).toBe("epubcfi(/6/14!/4/2)");
     expect(exactWebEpubResumeLocation("Text/chapter.xhtml#prismedia-progress=0.75")).toBeNull();
     expect(exactWebEpubResumeLocation('{"href":"Text/chapter.xhtml","locations":{"progression":0.75}}')).toBeNull();
+  });
+
+  it("resolves package-relative chapter links without guessing between duplicate filenames", () => {
+    const first = { label: "Chapter", href: "OEBPS/Text/ch.xhtml#start" };
+    const second = { label: "Appendix", href: "Notes/Text/ch.xhtml#start" };
+    const relative = "Text/ch.xhtml#start";
+    expect(resolveEpubLaunchHref(relative, [first])).toBe(first.href);
+    expect(resolveEpubLaunchHref(relative, [first, second])).toBe(relative);
+    expect(resolveEpubLaunchHref(relative, [first, { label: "Root", href: relative }])).toBe(relative);
   });
 
   it("keeps Foliate chapter links but rejects native one-launch locators", () => {

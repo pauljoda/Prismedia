@@ -150,6 +150,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Changed
 
 - Detail pages use consistent sizing for playback, ratings, favorites and management actions.
+- Books put reading and listening controls beside the cover. Resume either format or both together from the title or the current chapter.
 - Comic series, volumes and chapters put Read or Resume beside the cover, show where you’ll land and open on the contents. A bookmark marks your saved page in the chapter grid.
 - Library shortcuts in Search open a tab with media when available and remember the tab you choose for the session. Switch between related libraries above the grid, see more titles at a glance, and change sorting or layout from a compact toolbar.
 - Search brings discovery shortcuts, library menus, and recently added media together. Sidebar colors carry through to Browse, and smaller groups of matches fit side by side on wider screens.

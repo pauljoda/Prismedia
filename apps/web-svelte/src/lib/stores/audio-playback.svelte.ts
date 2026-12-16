@@ -48,6 +48,7 @@ export interface PlaybackContext {
 /** Element-level controls the global player registers so any component can drive playback. */
 export interface PlaybackController {
   toggle: () => void;
+  pauseForReading?: () => Promise<void>;
   seek: (seconds: number) => void;
   playTrack: (track: AudioTrackListItemDto) => void;
 }
@@ -128,6 +129,17 @@ export function resolveAudioArtist(
  * `duration`) here so other surfaces (track rows, the queue flyout) can reflect and drive playback.
  */
 export class AudioPlaybackStore {
+  /** A settled audiobook write invalidates the matching book's cross-format targets. */
+  savedCheckpoint = $state.raw<{ ownerId: string } | null>(null);
+
+  /** Pause narration and let the server place the reading cursor before opening the reader. */
+  async pauseForReading() {
+    await this.#controller?.pauseForReading?.();
+  }
+
+  /** The reader supplies its own transport while the companion audiobook is visible. */
+  companionOwnerId = $state<string | null>(null);
+
   /** The loaded source tracks. */
   queue = $state.raw<AudioTrackListItemDto[]>([]);
   /** Indices into {@link queue} defining play order (sequential or shuffled). */

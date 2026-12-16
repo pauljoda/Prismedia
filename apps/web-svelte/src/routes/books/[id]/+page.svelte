@@ -1,17 +1,16 @@
 <script lang="ts">
-  import { Badge as UiBadge } from "@prismedia/ui-svelte";
+  import { Button } from "@prismedia/ui-svelte";
   import {
     ALIGNMENT_BASIS,
     BOOK_RENDITION,
     CAPABILITY_KIND,
     CONSUMPTION_MODALITY,
     PROGRESS_UNIT,
-    READER_MODE,
     type BookRenditionCode,
   } from "$lib/api/generated/codes";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { BookOpen, CloudDownload, Headphones, Info, ListOrdered, Play, SlidersHorizontal, Users } from "@lucide/svelte";
+  import { BookOpen, CloudDownload, Info, ListOrdered, SlidersHorizontal, Users } from "@lucide/svelte";
   import EntityDetailPageState from "$lib/components/entities/EntityDetailPageState.svelte";
   import { useEntityDetailPage } from "$lib/components/entities/entity-detail-page-controller.svelte";
   import MediaProgressPanel from "$lib/components/MediaProgressPanel.svelte";
@@ -51,12 +50,11 @@
     orderedBookChildren,
     persistedPageCount,
     singleFileBookProgressDisplay,
-    type BookEntityProgressDisplay,
     type BookReaderChapter,
   } from "$lib/entities/book-entity-reader";
   import { homeBookUsesAudio, homePlaybackId, resumeBookFromHome } from "$lib/entities/home-resume";
   import { bookReaderHref } from "$lib/entities/book-reader-route";
-  import { audiobookTrackItems, withAudiobookChapters } from "$lib/entities/audiobook-playback";
+  import { audiobookAbsoluteTime, audiobookDuration, audiobookTrackItems, withAudiobookChapters } from "$lib/entities/audiobook-playback";
   import {
     fetchOrderedEntityThumbnails,
     hydrateStandardRelationshipCards,
@@ -71,7 +69,6 @@
     type EntityDetailTab,
   } from "$lib/components/entities/EntityDetail.svelte";
   import EntityGrid from "$lib/components/entities/EntityGrid.svelte";
-  import EntityGridSection from "$lib/components/entities/EntityGridSection.svelte";
   import BookCombinedProgressCard from "$lib/components/books/BookCombinedProgressCard.svelte";
   import BookChapterList from "$lib/components/books/BookChapterList.svelte";
   import BookChapterMappingEditor from "$lib/components/books/BookChapterMappingEditor.svelte";
@@ -144,7 +141,7 @@
   });
   const book = $derived(detail.entity);
   const bookMetadata = $derived(book ? getBookMetadataCapability(book.capabilities) : undefined);
-  const bookType = $derived(bookMetadata?.bookType ?? null);
+  const bookFormat = $derived(bookMetadata?.format?.toUpperCase());
   // A wanted placeholder has metadata but no file yet; reading is offered only once the file lands.
   // Its acquisition/monitoring surface is the Acquisition detail tab.
   const entityWanted = $derived(!!book && isWanted(book.capabilities));
@@ -173,15 +170,29 @@
   const audioPlayback = $derived(
     book ? getCapability(book.capabilities, CAPABILITY_KIND.playableAudio) : undefined,
   );
-  const isCurrentAudiobook = $derived(
-    playback.context?.playbackOwnerEntityId === book?.id,
-  );
+  const isCurrentAudiobook = $derived(Boolean(book && playback.context?.playbackOwnerEntityId === book.id));
+  const isPlaying = $derived(isCurrentAudiobook && playback.playing);
+  // A queue restored on app launch can lag behind a different device. Only a player used
+  // on this visit takes precedence over the server checkpoint.
+  let activeQueue = $state.raw<typeof playback.queue | null>(null);
+  $effect(() => {
+    if (isPlaying) activeQueue = playback.queue;
+  });
+  const usePlayer = $derived(isCurrentAudiobook && (isPlaying || activeQueue === playback.queue));
+  const hasAudio = $derived(Boolean(audioPlayback && audiobookTracks.length));
+  const duration = $derived(audiobookDuration(audiobookTracks));
+  const livePercent = $derived(usePlayer && playback.currentTrack && duration
+    ? 100 * audiobookAbsoluteTime(audiobookTracks, playback.currentTrack.id, playback.currentTime) / duration
+    : null);
   // Alignment, pairing, and every resume destination are server-owned. The page only presents them
   // and opens the targets they name.
   const resume = $derived(alignment?.resume ?? null);
   // A Separate Book (no exact chapter link between its formats) shows two progresses and never
   // offers to switch between them; a Linked Book keeps one progress and the switching actions.
-  const separateProgress = $derived(bookSeparateProgress(alignment));
+  const separateProgress = $derived.by(() => {
+    const separate = bookSeparateProgress(alignment);
+    return separate && livePercent != null ? { ...separate, listeningPercent: Math.round(livePercent) } : separate;
+  });
   const readableChapters = $derived(readableChaptersFromAlignment(alignment));
   // Reading and listening of a Linked Book move one shared position, so each format continues from
   // the newer of the two whenever it maps chapter to chapter; the server resolves both targets.
@@ -194,18 +205,35 @@
     audioTracks: audiobookTracks,
     readingRowId,
     listeningRowId,
-    playingTrackId: isCurrentAudiobook ? playback.currentTrack?.id ?? null : null,
-    playingSeconds: isCurrentAudiobook ? playback.currentTime : null,
+    playingTrackId: usePlayer ? playback.currentTrack?.id ?? null : null,
+    playingSeconds: usePlayer ? playback.currentTime : null,
   }));
   const savedAudiobookResume = $derived(continueListeningTarget?.listening ?? null);
-  const currentAudiobookTrackId = $derived(
-    isCurrentAudiobook
-      ? playback.currentTrack?.id ?? savedAudiobookResume?.trackEntityId ?? null
-      : savedAudiobookResume?.trackEntityId ?? null,
-  );
-  const canonicalCompleted = $derived(Boolean(bookProgress?.completedAt));
+  const canonicalCompleted = $derived(Boolean(resume?.completedAt ?? bookProgress?.completedAt));
+  const currentAudioRow = $derived(chapterRows.find(row => row.isCurrentAudio));
+  const currentReadRow = $derived(chapterRows.find(row => row.isCurrentReading));
+  const audioPosition = $derived(usePlayer ? playback.currentTime : numberValue(savedAudiobookResume?.offsetSeconds));
+  const chapterElapsed = $derived(audioPosition == null ? null
+    : formatDuration(Math.max(0, audioPosition - (currentAudioRow?.audioStartSeconds ?? 0))) ?? "0:00");
+  const audioLabel = $derived([
+    currentAudioRow?.title ?? (usePlayer ? playback.currentTrack?.title : null),
+    chapterElapsed,
+  ].filter(Boolean).join(" · "));
+  const readingLabel = $derived(currentReadRow?.title ?? progressDisplay?.chapterLabel
+    ?? (pageCount ? singleFileProgressDisplay?.positionLabel : null));
   const canonicalPercent = $derived.by(() => {
     if (canonicalCompleted) return 100;
+    if (livePercent != null) return livePercent;
+    // Closing the mini-player must not revert the meter to the initial page load.
+    if (duration && savedAudiobookResume && resume?.lastModality === CONSUMPTION_MODALITY.listening) {
+      return 100 * audiobookAbsoluteTime(audiobookTracks, savedAudiobookResume.trackEntityId,
+        Number(savedAudiobookResume.offsetSeconds)) / duration;
+    }
+    const reading = continueReadingTarget?.reading;
+    if (reading && reading.positionEntityId === book?.id && resume?.lastModality === CONSUMPTION_MODALITY.reading
+      && Number(reading.total) > 0 && reading.pageIndex == null) {
+      return 100 * Number(reading.index) / Number(reading.total);
+    }
     if (singleFileProgressDisplay) return singleFileProgressDisplay.percent;
     if (progressDisplay) return progressDisplay.percent;
     const consumedPercent = numberValue(bookProgress?.consumedPercent);
@@ -214,34 +242,31 @@
     const index = numberValue(bookProgress?.index) ?? 0;
     return total > 0 ? Math.max(0, Math.min(100, Math.round((index / total) * 100))) : 0;
   });
-  const canonicalPositionLabel = $derived(
-    singleFileProgressDisplay?.positionLabel
-      ?? progressDisplay?.workPageLabel
-      ?? progressDisplay?.chapterPageLabel
-      ?? progressDisplay?.pageLabel
-      ?? (savedAudiobookResume ? `${canonicalPercent}% of book` : null),
-  );
+  const canonicalPositionLabel = $derived(usePlayer || resume?.lastModality === CONSUMPTION_MODALITY.listening
+    ? audioLabel || readingLabel : readingLabel || audioLabel);
   const bookActivitySeconds = $derived(numberValue(bookConsumption?.activeSeconds) ?? 0);
   const bookActivityLabel = $derived(
     bookActivitySeconds > 0 ? `${formatActiveDuration(bookActivitySeconds)} read or listened` : null,
   );
   const readAction = $derived.by(() => {
     const target = continueReadingTarget;
-    if (!target) return { label: canonicalCompleted ? "Read again" : "Start reading", hint: null };
+    if (!target) return { label: canonicalCompleted ? "Re-read" : "Read", hint: null };
     return target.basis === ALIGNMENT_BASIS.exact
-      ? { label: "Continue reading", hint: null }
+      ? { label: "Resume reading", hint: null }
       : {
-          label: target.approximate ? "Continue reading ≈" : "Continue reading",
+          label: target.approximate ? "Resume reading ≈" : "Resume reading",
           hint: "Reading estimated from where you stopped listening.",
         };
   });
   const listenAction = $derived.by(() => {
+    if (isPlaying) return { label: "Pause", hint: null };
+    if (usePlayer && !canonicalCompleted) return { label: "Resume listening", hint: null };
     const target = continueListeningTarget;
-    if (!target) return { label: canonicalCompleted ? "Listen again" : "Start listening", hint: null };
+    if (!target) return { label: canonicalCompleted ? "Listen again" : "Listen", hint: null };
     return target.basis === ALIGNMENT_BASIS.exact
-      ? { label: "Continue listening", hint: null }
+      ? { label: "Resume listening", hint: null }
       : {
-          label: target.approximate ? "Continue listening ≈" : "Continue listening",
+          label: target.approximate ? "Resume listening ≈" : "Resume listening",
           hint: "Listening estimated from where you stopped reading.",
         };
   });
@@ -251,10 +276,10 @@
       return { label: "Read & listen", disabled: true, explanation: combined ? alignmentGapExplanation(combined) : null };
     }
     if (combined.basis === ALIGNMENT_BASIS.freshStart) {
-      return { label: "Start both", disabled: false, explanation: null };
+      return { label: "Read & listen", disabled: false, explanation: null };
     }
     return {
-      label: combined.approximate ? "Continue both ≈" : "Continue both",
+      label: combined.approximate ? "Resume both ≈" : "Resume both",
       disabled: false,
       explanation: null,
     };
@@ -267,14 +292,9 @@
     const target = fromListening ? resume.switchToReading : resume.switchToListening;
     return target.gap ? alignmentGapExplanation(target) : null;
   });
-  const hasCombinedContent = $derived(
-    separateProgress !== null || chapterRows.some((row) => row.readTarget && row.audioTrack),
-  );
-  const listeningStarted = $derived(
-    separateProgress ? separateProgress.listeningPercent > 0 || savedAudiobookResume !== null : canonicalPercent > 0,
-  );
+  const hasCombinedContent = $derived(hasAudio && isSingleFileBook);
+  const listeningStarted = $derived(usePlayer || savedAudiobookResume != null);
   const canMapBookChapters = $derived(readableChapters.length > 0 && audiobookTracks.length > 0);
-  const audioPartCount = $derived(Number(alignment?.coverage.audioWindowCount ?? 0) || audiobookTracks.length);
   const fallbackBookPalette = entityAccentForKind(ENTITY_KIND.book);
   const chapterPalette = $derived(artworkPalette ?? {
     primary: fallbackBookPalette.primary,
@@ -282,11 +302,6 @@
     background: "#000000",
   });
   const chapterReadingProgressLabel = $derived(readingPositionLabel(continueReadingTarget?.reading ?? null));
-  const chapterListeningProgressLabel = $derived(
-    savedAudiobookResume
-      ? `at ${formatDuration(Number(savedAudiobookResume.offsetSeconds)) ?? "0:00"}`
-      : currentAudiobookTrackId ? "Current part" : null,
-  );
   const hasReadableContent = $derived(isSingleFileBook);
   const card = $derived.by((): EntityDetailCardFull | null => {
     if (!book) return null;
@@ -318,45 +333,25 @@
     ),
   };
 
-  const heroActions = $derived.by((): EntityDetailActionButton[] => {
-    const actions: EntityDetailActionButton[] = [];
-    if (identifyAction.action) actions.push(identifyAction.action);
-    if (entityWanted) {
-      // No file yet — the Acquisition tab owns the actionable state (search for release,
-      // release picker, live download, monitoring, cancel).
-      return actions;
-    }
-    if (isSingleFileBook) {
-      actions.push({
-        id: "read-book",
-        label: canonicalCompleted ? "Re-read" : canonicalPercent > 0 ? "Resume" : "Read",
-        icon: Play,
-        iconFill: "currentColor",
-        variant: "primary",
-        onClick: continueReading,
-      });
-    }
-    if (audiobookTracks.length > 0) {
-      actions.push({
-        id: "listen-book",
-        label: isCurrentAudiobook && playback.playing
-          ? "Pause"
-          : listeningStarted && !canonicalCompleted
-            ? "Continue listening"
-            : canonicalCompleted
-              ? "Listen again"
-              : "Listen",
-        icon: Headphones,
-        variant: hasReadableContent ? "default" : "primary",
-        onClick: listenToBook,
-      });
-    }
-    return actions;
+  const heroActions = $derived<EntityDetailActionButton[]>(identifyAction.action ? [identifyAction.action] : []);
+  const contents = $derived.by((): EntityDetailTab[] => {
+    const tabs: EntityDetailTab[] = [];
+    if (childBookCards.length) tabs.push({
+      id: "books", label: "Books", count: childBookCards.length, icon: BookOpen, sections: ["books"], readOnly: true,
+    });
+    if (volumeCards.length) tabs.push({
+      id: "volumes", label: "Volumes", count: volumeCards.length, icon: BookOpen, sections: ["volumes"], readOnly: true,
+    });
+    if (chapterRows.length) tabs.push({
+      id: "chapters", label: "Chapters", count: chapterRows.length, icon: ListOrdered, sections: ["chapters"], readOnly: true,
+    });
+    return tabs;
   });
 
   // Built-in sections come from EntityDetail's core catalog; only label overrides
   // are declared here.
   const detailSections = $derived.by((): EntityDetailSection[] => [
+    ...contents.map(({ id }) => ({ id })),
     {
       id: "credits",
       label: peopleLabel,
@@ -374,6 +369,7 @@
   const detailTabs = $derived.by((): EntityDetailTab[] => {
     if (!card) return [];
     const tabs: EntityDetailTab[] = [
+      ...contents,
       {
         id: "details",
         label: "Details",
@@ -682,15 +678,22 @@
 
   function playAudiobookTrack(trackId: string, startSeconds: number) {
     const context = audiobookPlaybackContext();
-    if (!context) return;
+    if (!context || !audiobookTracks.some(track => track.id === trackId)) return;
     playback.play(withAudiobookChapters(audiobookTracks, alignment), trackId, context, {
       shuffle: false,
       startSeconds,
     });
   }
 
-  function openChapterRow(row: BookChapterRow) {
+  async function openChapterRow(row: BookChapterRow) {
     if (!book || !row.readTarget) return;
+    if (row.isCurrentReading && continueReadingTarget) {
+      continueReading();
+      return;
+    }
+    const ownerId = book.id;
+    if (isPlaying) await playback.pauseForReading();
+    if (book?.id !== ownerId) return;
     const target = row.readTarget;
     if (target.kind === "epub") {
       void goto(bookReaderHref({
@@ -771,7 +774,7 @@
   function listenToChapter(row: BookChapterRow) {
     const track = row.audioTrack;
     if (!track) return;
-    if (isCurrentAudiobook && playback.currentTrack?.id === track.id) {
+    if (usePlayer && playback.currentTrack?.id === track.id) {
       if (bookChapterRowOwnsAudioTime(row, track.id, playback.currentTime)) {
         playback.toggle();
         return;
@@ -815,7 +818,28 @@
         }));
   }
 
-  function continueReading() {
+  // A pause can change both the reading target and the chapter pairing for Resume both.
+  let refreshing: Promise<void> | undefined;
+  $effect(() => {
+    const checkpoint = playback.savedCheckpoint;
+    if (!checkpoint || checkpoint.ownerId !== book?.id || isPlaying) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    refreshing = fetchBookAlignment(checkpoint.ownerId, { signal })
+      .then(next => { if (!signal.aborted) alignment = next; })
+      .catch(() => { /* Keep the last known alignment when offline. */ });
+    return () => controller.abort();
+  });
+
+  async function continueReading() {
+    const ownerId = book?.id;
+    if (isPlaying) await playback.pauseForReading();
+    await refreshing;
+    if (book?.id !== ownerId) return;
+    if (canonicalCompleted && singleFileProgressDisplay) {
+      void startSingleFileOver();
+      return;
+    }
     const target = continueReadingTarget;
     if (target?.reading) {
       openReadingTarget(target.reading, { exact: target.basis === ALIGNMENT_BASIS.exact });
@@ -826,7 +850,11 @@
     }
   }
 
-  function continueCombined() {
+  async function continueCombined() {
+    const ownerId = book?.id;
+    if (isPlaying) await playback.pauseForReading();
+    await refreshing;
+    if (book?.id !== ownerId) return;
     const combined = alignedSide(resume?.combined);
     if (!combined?.reading || !combined.listening) return;
     playListeningTarget(combined.listening);
@@ -847,12 +875,13 @@
   });
 
   function listenToBook(options: { startOver?: boolean } = {}) {
-    if (!book || audiobookTracks.length === 0) return;
-    // Only a playing audiobook is paused in place. A loaded but paused player (including one restored
-    // after a reload) may be behind a newer position recorded on another device, so resume from the
-    // server's exact listening checkpoint instead.
-    if (!options.startOver && isCurrentAudiobook && playback.playing && !canonicalCompleted) {
+    if (!book || !hasAudio || !alignment) return;
+    if (!options.startOver && usePlayer && !canonicalCompleted) {
       playback.toggle();
+      return;
+    }
+    if (!options.startOver && canonicalCompleted) {
+      void startListeningOver();
       return;
     }
 
@@ -868,13 +897,18 @@
   /** Marks the audiobook listened or not; the exact listening position rides along unchanged. */
   async function handleToggleListened(listened: boolean) {
     const firstTrack = audiobookTracks[0];
-    const position = savedAudiobookResume ?? (firstTrack
+    const position = usePlayer && playback.currentTrack
+      ? { trackEntityId: playback.currentTrack.id, markerId: null, offsetSeconds: playback.currentTime }
+      : savedAudiobookResume ?? (firstTrack
       ? { trackEntityId: firstTrack.id, markerId: null, offsetSeconds: 0 }
       : null);
     if (!book || !position || listeningBusy) return;
     listeningBusy = true;
     try {
-      await updateEntityProgress(book.id, {
+      const ownerId = book.id;
+      if (isPlaying) await playback.pauseForReading();
+      if (book?.id !== ownerId) return;
+      await updateEntityProgress(ownerId, {
         modality: CONSUMPTION_MODALITY.listening,
         listening: {
           trackEntityId: position.trackEntityId,
@@ -895,7 +929,10 @@
     if (!book || !firstTrack || listeningBusy) return;
     listeningBusy = true;
     try {
-      await updateEntityProgress(book.id, {
+      const ownerId = book.id;
+      if (isPlaying) await playback.pauseForReading();
+      if (book?.id !== ownerId) return;
+      await updateEntityProgress(ownerId, {
         modality: CONSUMPTION_MODALITY.listening,
         listening: { trackEntityId: firstTrack.id, markerId: null, offsetSeconds: 0 },
         reset: true,
@@ -905,73 +942,6 @@
     } finally {
       listeningBusy = false;
     }
-  }
-
-  function resumeProgress() {
-    if (!book || !progressDisplay) return;
-    void goto(bookReaderHref({
-      bookId: book.id,
-      kind: "book",
-      id: book.id,
-      returnId: book.id,
-      command: "resume",
-    }));
-  }
-
-  /** Marks the book read or unread without moving the reading position. Independent of the cursor. */
-  async function handleToggleRead(read: boolean) {
-    if (!book || !progressDisplay || progressBusy) return;
-    progressBusy = true;
-    try {
-      await updateEntityProgress(book.id, {
-        modality: CONSUMPTION_MODALITY.reading,
-        currentEntityId: progressDisplay.chapterId,
-        unit: PROGRESS_UNIT.page,
-        index: Math.max(0, progressDisplay.currentPage - 1),
-        total: progressDisplay.pageCount,
-        mode: progressDisplay.readerMode,
-        completed: read,
-      });
-      await detail.reload({ showLoading: false });
-    } catch {
-      // best-effort; the panel reflects the last known state on failure
-    } finally {
-      progressBusy = false;
-    }
-  }
-
-  /** Resets reading progress to the first page and clears completion (bypasses the forward-only guard). */
-  async function startProgressOver() {
-    const firstChapter = chapterSummaries[0];
-    if (!book || !firstChapter || progressBusy) return;
-    progressBusy = true;
-    try {
-      await updateEntityProgress(book.id, {
-        modality: CONSUMPTION_MODALITY.reading,
-        currentEntityId: firstChapter.id,
-        unit: PROGRESS_UNIT.page,
-        index: 0,
-        total: firstChapter.pageCount,
-        mode: progressDisplay?.readerMode ?? READER_MODE.paged,
-        reset: true,
-      });
-      await detail.reload({ showLoading: false });
-    } catch {
-      // best-effort
-    } finally {
-      progressBusy = false;
-    }
-  }
-
-  function resumeSingleFile() {
-    if (!book) return;
-    void goto(bookReaderHref({
-      bookId: book.id,
-      kind: "book",
-      id: book.id,
-      returnId: book.id,
-      command: "resume",
-    }));
   }
 
   /** Marks a single-file book read or unread without moving the saved reading position. */
@@ -1012,7 +982,9 @@
         location: null,
         reset: true,
       });
-      await detail.reload({ showLoading: false });
+      void goto(bookReaderHref({
+        bookId: book.id, kind: "book", id: book.id, returnId: book.id, command: "start-over",
+      }));
     } catch {
       // best-effort
     } finally {
@@ -1052,40 +1024,102 @@
       {defaultCreditRole}
     >
       {#snippet heroMeta()}
-        {#if bookType}
-          <span class="meta-item">{bookType}</span>
-        {/if}
-        {#if chapterDetails.length > 0}
-          <span class="meta-sep"></span>
-          <span class="meta-item">
-            {chapterDetails.length} chapter{chapterDetails.length === 1 ? "" : "s"}
-          </span>
-        {/if}
-        {#if pageCount > 0}
-          <span class="meta-sep"></span>
-          <span class="meta-item">{pageCount} page{pageCount === 1 ? "" : "s"}</span>
-        {/if}
+        {@const metadata = [
+          authorLink?.title,
+          isSingleFileBook ? bookFormat : null,
+          hasAudio ? "Audiobook" : null,
+          duration > 0 ? formatDuration(duration) : null,
+          pageCount > 0 ? `${pageCount} pages` : null,
+        ].filter(Boolean)}
+        {#each metadata as item, index}
+          {#if index}<span class="meta-sep"></span>{/if}
+          <span class="meta-item">{item}</span>
+        {/each}
         {#if bookActivityLabel}
           <span class="meta-sep"></span>
           <span class="meta-item">{bookActivityLabel}</span>
         {/if}
       {/snippet}
 
-      {#snippet heroBadges()}
-        {#if separateProgress}
-          {#if separateProgress.readingPercent > 0}
-            <UiBadge variant="outline">Read {separateProgress.readingPercent}%</UiBadge>
+      {#snippet heroPrimary()}
+        {#if !entityWanted && (hasAudio || isSingleFileBook)}
+          {#if chapterMappingLoadError}
+            <Button size="detail" variant="outline" onclick={detail.retry}>Retry loading progress</Button>
+          {:else if hasCombinedContent}
+            <BookCombinedProgressCard
+              separate={separateProgress}
+              progressPercent={canonicalPercent}
+              progressLabel={canonicalPositionLabel}
+              readLabel={readAction.label}
+              readHint={readAction.hint}
+              listenLabel={listenAction.label}
+              listenHint={listenAction.hint}
+              playing={isPlaying}
+              combinedLabel={combinedAction.label}
+              combinedDisabled={combinedAction.disabled}
+              explanation={combinedAction.explanation}
+              switchNote={continueNote}
+              onRead={continueReading}
+              onListen={() => listenToBook()}
+              onCombined={continueCombined}
+            />
+          {:else if hasAudio}
+            <MediaProgressPanel
+              inline kind="listen"
+              completed={canonicalCompleted}
+              percent={canonicalPercent}
+              positionLabel={audioLabel || chapterRows[0]?.title}
+              canResume
+              resumeLabel={isPlaying ? "Pause" : canonicalCompleted ? "Listen again" : listeningStarted ? "Resume" : "Listen"}
+              playing={isPlaying}
+              canStartOver={!canonicalCompleted && listeningStarted}
+              busy={listeningBusy}
+              onToggleCompleted={handleToggleListened}
+              onResume={() => listenToBook()}
+              onStartOver={startListeningOver}
+            />
+          {:else}
+            <MediaProgressPanel
+              inline kind="read"
+              completed={canonicalCompleted}
+              percent={canonicalPercent}
+              positionLabel={readingLabel ?? (!singleFileInProgress ? chapterRows[0]?.title : null)}
+              canResume
+              resumeLabel={canonicalCompleted ? "Re-read" : continueReadingTarget || singleFileInProgress ? "Resume" : "Read"}
+              canStartOver={!canonicalCompleted && Boolean(singleFileProgressDisplay)}
+              busy={progressBusy}
+              onToggleCompleted={singleFileProgressDisplay ? handleToggleSingleFileRead : undefined}
+              onResume={continueReading}
+              onStartOver={startSingleFileOver}
+            />
           {/if}
-          {#if separateProgress.listeningPercent > 0}
-            <UiBadge variant="outline">Listened {separateProgress.listeningPercent}%</UiBadge>
-          {/if}
-        {:else if canonicalPercent > 0}
-          <UiBadge variant="outline">Progress {canonicalPercent}%</UiBadge>
         {/if}
       {/snippet}
 
       {#snippet sectionContent(section)}
-        {#if section.id === "chapter-mapping"}
+        {#if section.id === "chapters"}
+          <BookChapterList
+            rows={chapterRows}
+            primaryColor={chapterPalette.primary}
+            secondaryColor={chapterPalette.secondary}
+            readingProgressLabel={chapterReadingProgressLabel}
+            listeningProgressLabel={chapterElapsed}
+            playing={isPlaying}
+            onRead={openChapterRow}
+            onListen={listenToChapter}
+            onCombined={separateProgress ? undefined : openCombinedChapter}
+          />
+        {:else if section.id === "volumes" || section.id === "books"}
+          {@const volumes = section.id === "volumes"}
+          <EntityGrid
+            cards={volumes ? volumeCards : childBookCards}
+            prefsKey={`book-${book.id}-${section.id}`}
+            initialSortBy="position"
+            dockControls={false}
+            emptyTitle={volumes ? "No volumes" : "No books"}
+            emptyMessage="No matches in this book."
+          />
+        {:else if section.id === "chapter-mapping"}
           {#key book.id}
             <BookChapterMappingEditor
               resetKey={book.id}
@@ -1137,126 +1171,6 @@
       {/snippet}
       </EntityDetail>
 
-    {#if hasCombinedContent}
-      <BookCombinedProgressCard
-        separate={separateProgress}
-        progressPercent={canonicalPercent}
-        progressLabel={canonicalPositionLabel}
-        activityLabel={bookActivityLabel}
-        primaryColor={chapterPalette.primary}
-        secondaryColor={chapterPalette.secondary}
-        readLabel={readAction.label}
-        readHint={readAction.hint}
-        listenLabel={listenAction.label}
-        listenHint={listenAction.hint}
-        combinedLabel={combinedAction.label}
-        combinedDisabled={combinedAction.disabled}
-        explanation={combinedAction.explanation}
-        switchNote={continueNote}
-        onRead={continueReading}
-        onListen={() => listenToBook()}
-        onCombined={continueCombined}
-      />
-    {/if}
-
-    {#if !hasCombinedContent && progressDisplay}
-      <section class="progress-section">
-        <MediaProgressPanel
-          kind="read"
-          completed={progressDisplay.isComplete}
-          percent={progressDisplay.percent}
-          positionLabel={progressDisplay.workPageLabel ?? progressDisplay.chapterPageLabel ?? progressDisplay.pageLabel}
-          countLabel={progressDisplay.chapterLabel}
-          canResume={!progressDisplay.isComplete}
-          canStartOver
-          busy={progressBusy}
-          onToggleCompleted={handleToggleRead}
-          onResume={resumeProgress}
-          onStartOver={startProgressOver}
-        />
-      </section>
-    {:else if !hasCombinedContent && singleFileProgressDisplay}
-      <section class="progress-section">
-        <MediaProgressPanel
-          kind="read"
-          completed={singleFileProgressDisplay.isComplete}
-          percent={singleFileProgressDisplay.percent}
-          positionLabel={singleFileProgressDisplay.positionLabel}
-          canResume={!singleFileProgressDisplay.isComplete}
-          canStartOver
-          busy={progressBusy}
-          onToggleCompleted={handleToggleSingleFileRead}
-          onResume={resumeSingleFile}
-          onStartOver={startSingleFileOver}
-        />
-      </section>
-    {/if}
-
-    {#if audiobookTracks.length > 0 && !hasReadableContent}
-      <section class="progress-section">
-        <MediaProgressPanel
-          kind="listen"
-          completed={canonicalCompleted}
-          percent={canonicalPercent}
-          positionLabel={canonicalPositionLabel}
-          countLabel={`${audioPartCount} part${audioPartCount === 1 ? "" : "s"}`}
-          canResume={!canonicalCompleted && canonicalPercent > 0}
-          canStartOver={canonicalCompleted || canonicalPercent > 0}
-          busy={listeningBusy}
-          onToggleCompleted={handleToggleListened}
-          onResume={() => listenToBook()}
-          onStartOver={startListeningOver}
-        />
-      </section>
-    {/if}
-
-    {#if chapterRows.length > 0}
-      <BookChapterList
-        rows={chapterRows}
-        primaryColor={chapterPalette.primary}
-        secondaryColor={chapterPalette.secondary}
-        readingProgressLabel={chapterReadingProgressLabel}
-        listeningProgressLabel={chapterListeningProgressLabel}
-        onRead={openChapterRow}
-        onListen={listenToChapter}
-        onCombined={separateProgress ? undefined : openCombinedChapter}
-      />
-    {/if}
-
-    {#if childBookCards.length > 0}
-      <EntityGridSection
-        title="Books"
-        count={childBookCards.length}
-        icon={BookOpen}
-        prefsKey={`book-${book.id}-books-section`}
-      >
-        <EntityGrid
-          cards={childBookCards}
-          prefsKey={`book-${book.id}-books`}
-          initialSortBy="position"
-          emptyTitle="No books"
-          emptyMessage="No books found for this series."
-        />
-      </EntityGridSection>
-    {/if}
-
-    {#if volumeCards.length > 0}
-      <EntityGridSection
-        title="Volumes"
-        count={volumeCards.length}
-        icon={BookOpen}
-        prefsKey={`book-${book.id}-volumes-section`}
-      >
-        <EntityGrid
-          cards={volumeCards}
-          prefsKey={`book-${book.id}-volumes`}
-          initialSortBy="position"
-          emptyTitle="No volumes"
-          emptyMessage="No volumes found for this book."
-        />
-      </EntityGridSection>
-    {/if}
-
     {/if}
   </EntityDetailPageState>
 </div>
@@ -1284,11 +1198,11 @@
     opacity: 0.5;
   }
 
-  /* The shared MediaProgressPanel provides its own card surface; this wrapper only
-     participates in the page's section gap. */
-  .progress-section {
-    display: block;
-    min-width: 0;
+  .book-detail-page :global(.entity-detail > .detail-tabs),
+  .book-detail-page :global(.detail-content-card--tabbed) {
+    background: #000;
+    border: none;
   }
-
+  .book-detail-page :global(.detail-tab-sections) { padding: .5rem 0; }
+  .book-detail-page :global(.entity-detail > .hero + .detail-tabs) { margin-top: 0; padding-top: .5rem; }
 </style>

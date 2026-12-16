@@ -192,3 +192,14 @@ export function resolveCurrentContentsEntry(
     : null;
   return current ?? resolveEpubChapterByFraction(entries, currentFraction);
 }
+
+/** The server stores package-relative links. Foliate resolves from the archive root.
+ * Only use a suffix when one TOC destination (including its fragment) matches. */
+export function resolveEpubLaunchHref(location: string, toc: unknown): string {
+  if (exactWebEpubResumeLocation(location)) return location;
+  const relative = location.replace(/^(?:\.\/)+/, "");
+  const entries = flattenEpubToc(toc);
+  if (entries.some(entry => entry.location === relative)) return relative;
+  const matches = entries.filter(entry => entry.location.endsWith(`/${relative}`));
+  return matches.length === 1 ? matches[0]!.location : location;
+}

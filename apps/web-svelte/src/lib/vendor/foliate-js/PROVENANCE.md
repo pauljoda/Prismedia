@@ -15,6 +15,9 @@ images server-side and shown in the comic reader, so foliate never opens a PDF.
 
 Local modifications (re-apply when updating the pinned commit):
 
+- `paginator.js` loads the local chapter markup into a sandboxed inline frame.
+  This avoids stalled blob navigations in embedded browsers. Keep scripts disabled
+  and resource loads restricted to embedded book assets.
 - `pdf.js` is **stubbed** — it throws instead of rendering. foliate's PDF path pulled in a
   large vendored pdfjs build (and a top-level `await` our build target rejects); since we
   don't use it, `vendor/pdfjs/` was removed and `pdf.js` reduced to a stub that keeps

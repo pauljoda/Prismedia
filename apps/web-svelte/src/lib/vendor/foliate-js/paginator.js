@@ -239,9 +239,7 @@ class View {
             display: 'none',
             width: '100%', height: '100%',
         })
-        // `allow-scripts` is needed for events because of WebKit bug
-        // https://bugs.webkit.org/show_bug.cgi?id=218086
-        this.#iframe.setAttribute('sandbox', 'allow-same-origin allow-scripts')
+        this.#iframe.setAttribute('sandbox', 'allow-same-origin')
         this.#iframe.setAttribute('scrolling', 'no')
     }
     get element() {
@@ -251,7 +249,12 @@ class View {
         return this.#iframe.contentDocument
     }
     async load(src, afterLoad, beforeRender) {
-        if (typeof src !== 'string') throw new Error(`${src} is not string`)
+        // Some embedded browsers never fire load for a blob: iframe navigation.
+        // Foliate has already resolved archive resources into local blob URLs.
+        if (typeof src !== 'string' || !src.startsWith('blob:')) throw new Error('Expected a local chapter')
+        const response = await fetch(src)
+        if (!response.ok) throw new Error('Could not load this chapter')
+        const markup = await response.text()
         return new Promise(resolve => {
             this.#iframe.addEventListener('load', () => {
                 const doc = this.document
@@ -279,7 +282,8 @@ class View {
 
                 resolve()
             }, { once: true })
-            this.#iframe.src = src
+            const policy = "default-src 'none'; img-src blob: data:; style-src 'unsafe-inline' blob: data:; font-src blob: data:; media-src blob: data:; base-uri 'none'"
+            this.#iframe.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy}">${markup}`
         })
     }
     render(layout) {

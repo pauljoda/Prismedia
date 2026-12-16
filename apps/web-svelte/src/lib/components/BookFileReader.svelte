@@ -2,6 +2,7 @@
   import { Button } from "@prismedia/ui-svelte";
   import ReaderContentsSheet from "./reader/ReaderContentsSheet.svelte";
   import type { Snippet } from "svelte";
+  import { resolveEpubLaunchHref } from "$lib/entities/epub-contents";
   import { onMount, untrack } from "svelte";
   import {
     AlertTriangle,
@@ -301,7 +302,11 @@
         const boundedInitialFraction = typeof initialFraction === "number" && Number.isFinite(initialFraction)
           ? Math.max(0, Math.min(1, initialFraction))
           : null;
-        const initialTarget = initialLocation ?? (boundedInitialFraction !== null
+        const href = initialLocation ? resolveEpubLaunchHref(initialLocation, view.book?.toc) : null;
+        if (href && !view.resolveNavigation(href)) {
+          throw new Error("This book no longer contains the selected location.");
+        }
+        const initialTarget = href ?? (boundedInitialFraction !== null
           ? { fraction: boundedInitialFraction }
           : undefined);
         await view.init({

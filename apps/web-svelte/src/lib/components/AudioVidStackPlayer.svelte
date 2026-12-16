@@ -17,7 +17,8 @@
   } from "@lucide/svelte";
   import { Button, Popover, buttonVariants,  cn  } from "@prismedia/ui-svelte";
   import { formatDuration } from "$lib/utils/format";
-  import { recordEntityConsumptionEvent, updateEntityProgress } from "$lib/api/consumption";
+  import { ListeningCheckpoint } from "$lib/player/listening-checkpoint";
+  import { recordEntityConsumptionEvent } from "$lib/api/consumption";
   import { sendAudioPlaybackDiagnostic } from "$lib/api/audio-playback-diagnostics";
   import { apiAssetUrl, assetUrl } from "$lib/api/orval-fetch";
   import { paletteFromImage, type ArtworkPalette } from "$lib/entities/artwork-palette";
@@ -90,7 +91,7 @@
   let currentTrackRequestedAtMs: number | null = null;
   let lastMappedProgressSeconds: number | null = null;
   let lastMappedItemId: string | null = null;
-  let mappedProgressSave = Promise.resolve();
+  const checkpoint = new ListeningCheckpoint();
   const mappedProgressActivityClock = new ConsumptionActivityClock();
   let mappedProgressAccessOwnerId: string | null = null;
   const musicConsumption = new MusicConsumptionReporter(() => ({
@@ -416,6 +417,8 @@
 
   function handleSeek(time: number) {
     if (!audioEl) return;
+    // A chapter selection during startup supersedes the queue's original resume point.
+    if (pendingInitialSeekSeconds !== null || !audioEl.readyState) pendingInitialSeekSeconds = time;
     audioEl.currentTime = time;
     playback.currentTime = time;
     if (!timelineDraggingRef) saveMappedProgress({ completed: false });
@@ -609,25 +612,8 @@
       : playing
         ? mappedProgressActivityClock.take()
         : null;
-    // Every heartbeat reports the exact physical position, paired chapter or not; the server keeps
-    // the listening checkpoint and places the owner's shared cursor from it.
-    const update = {
-      modality: CONSUMPTION_MODALITY.listening,
-      listening: {
-        trackEntityId: track.id,
-        markerId: null,
-        offsetSeconds: Math.max(0, positionSeconds),
-      },
-      completed: options.completed ? true : null,
-      activitySeconds,
-    };
-    // Preserve seek/pause/part-transition ordering. Parallel writes can resolve backwards and move
-    // the owner cursor to an older position even though the browser emitted events in the right order.
-    mappedProgressSave = mappedProgressSave
-      .catch(() => undefined)
-      .then(() => updateEntityProgress(ownerId, update))
-      .then(() => undefined)
-      .catch(() => undefined);
+    checkpoint.save(ownerId, track.id, positionSeconds, activitySeconds, options.completed,
+      options.periodic ? undefined : () => { playback.savedCheckpoint = { ownerId }; });
   }
 
   // Switch audio source when the current track changes.
@@ -890,6 +876,17 @@
     audio.muted = playback.muted;
     const detachController = playback.attachController({
       toggle: togglePlay,
+      pauseForReading: async () => {
+        const audio = audioEl;
+        if (audio && !audio.paused) {
+          // The normal pause handler queues the final position before this listener runs.
+          await new Promise<void>(resolve => {
+            audio.addEventListener("pause", () => resolve(), { once: true });
+            pauseAudio(AUDIO_PLAYBACK_PAUSE_SOURCE.userControl);
+          });
+        }
+        await checkpoint.settled;
+      },
       seek: handleSeek,
       playTrack: playTrackNow,
     });
@@ -981,7 +978,7 @@
 <!-- Hidden audio element -->
 <audio bind:this={audioEl} preload="auto"></audio>
 
-{#if activeTrack}
+{#if activeTrack && !(playback.companionOwnerId && playback.companionOwnerId === ctx?.playbackOwnerEntityId)}
 {#if collapsed}
   <!-- Collapsed: just the artwork with animated notes; tap to expand. -->
   <Button variant="ghost" size="icon-sm"
