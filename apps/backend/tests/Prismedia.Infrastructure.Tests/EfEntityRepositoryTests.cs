@@ -69,8 +69,11 @@ public sealed class EfEntityRepositoryTests {
             repository.RequireAsync<ComicInstallment>(installmentId, CancellationToken.None));
     }
 
-    [Fact]
-    public async Task PageManifestHydrationAddsTheGenericPageSequenceCapability() {
+    [Theory]
+    [InlineData(2)]
+    [InlineData(null)]
+    [InlineData(0)]
+    public async Task PageManifestHydrationFallsBackToEntriesWhenTheCachedCountIsUnavailable(int? cachedCount) {
         await using var db = CreateContext();
         var seriesId = Guid.NewGuid();
         var installmentId = Guid.NewGuid();
@@ -111,12 +114,14 @@ public sealed class EfEntityRepositoryTests {
                 MimeType = "image/jpeg",
                 PageType = PageType.Story
             });
-        db.EntityStats.Add(new EntityStatRow {
-            EntityId = installmentId,
-            Code = EntityStatCodes.Pages,
-            Value = 2,
-            UpdatedAt = IdentityCreatedAt
-        });
+        if (cachedCount is { } count) {
+            db.EntityStats.Add(new EntityStatRow {
+                EntityId = installmentId,
+                Code = EntityStatCodes.Pages,
+                Value = count,
+                UpdatedAt = IdentityCreatedAt
+            });
+        }
         await db.SaveChangesAsync();
 
         var repository = new EfEntityRepository(
@@ -138,7 +143,7 @@ public sealed class EfEntityRepositoryTests {
     }
 
     [Fact]
-    public async Task PageManifestHydrationRequiresTheCachedPageCountStatistic() {
+    public async Task PageManifestHydrationDoesNotExposeAReaderForAnEmptyManifest() {
         await using var db = CreateContext();
         var seriesId = Guid.NewGuid();
         var installmentId = Guid.NewGuid();
@@ -162,13 +167,6 @@ public sealed class EfEntityRepositoryTests {
             DefaultMode = ReaderMode.Paged,
             SourceSignature = "source:v1",
             UpdatedAt = IdentityCreatedAt
-        });
-        db.EntityPageEntries.Add(new EntityPageEntryRow {
-            EntityId = installmentId,
-            Ordinal = 0,
-            ArchiveMember = "001.jpg",
-            MimeType = "image/jpeg",
-            PageType = PageType.Story
         });
         await db.SaveChangesAsync();
         var repository = new EfEntityRepository(

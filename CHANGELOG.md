@@ -274,6 +274,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Comics with readable pages keep their Read and Resume actions even when the library has no cached page count.
 - Home now opens when Continue includes a comic chapter inside a volume, and the card takes you to that chapter.
 
 - Older comic bookmarks with a saved page but no reading count now contribute to volume and series progress meters.
