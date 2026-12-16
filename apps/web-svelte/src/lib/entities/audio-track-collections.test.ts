@@ -8,6 +8,7 @@ import { fetchEntityChildren, fetchEntityThumbnails } from "$lib/api/entities";
 import {
   collectCollectionAudioTracks,
   collectLibraryTrackGroups,
+  collectMusicPageTracks,
   trackPlaybackQueue,
   tracksFromAudioLibraryChildren,
   tracksFromAudioLibraryDetail,
@@ -120,6 +121,38 @@ describe("audio track collections", () => {
 
     expect(result.map((item) => item.id)).toEqual(["earlier", "later"]);
     expect(result.every((item) => item.sectionLabel === "Album")).toBe(true);
+  });
+
+  it("plays a filtered music page in grid order, batching children at each depth", async () => {
+    const first = { ...library("record-a"), parentEntityId: "artist-a", coverUrl: "/cover.jpg" };
+    const second = { ...library("record-b"), parentEntityId: "artist-b" };
+    const groups = new Map([
+      ["artist-a", [first]],
+      ["artist-b", [second, track("single")]],
+      ["record-a", [track("a"), { ...track("missing"), hasSourceMedia: false }]],
+      ["record-b", [track("b"), track("wanted", true)]],
+    ]);
+    vi.mocked(fetchEntityChildren).mockImplementation(async (ids) =>
+      ids.map((parentId) => ({ parentId, items: groups.get(parentId) ?? [] })).reverse(),
+    );
+    vi.mocked(fetchEntityThumbnails).mockImplementation(async (ids) => ids.map(artist));
+
+    const artists = await collectMusicPageTracks([artist("artist-b"), artist("artist-a")], { hideNsfw: true });
+    expect(artists.tracks.map((item) => [item.id, item.embeddedArtist])).toEqual([
+      ["single", "artist-b"], ["b", "artist-b"], ["a", "artist-a"],
+    ]);
+    expect(fetchEntityChildren).toHaveBeenCalledTimes(2);
+    expect(fetchEntityChildren).toHaveBeenNthCalledWith(1, ["artist-b", "artist-a"], { hideNsfw: true });
+    expect(fetchEntityChildren).toHaveBeenNthCalledWith(2, ["record-b", "record-a"], { hideNsfw: true });
+    expect(fetchEntityThumbnails).not.toHaveBeenCalled();
+
+    const albums = await collectMusicPageTracks([first, second], { hideNsfw: true });
+    expect(albums.tracks.map((item) => [item.id, item.embeddedArtist])).toEqual([
+      ["a", "artist-a"], ["b", "artist-b"],
+    ]);
+    expect(albums.albumCoverUrls[first.id]).toContain("/cover.jpg");
+    expect(fetchEntityChildren).toHaveBeenCalledTimes(3);
+    expect(fetchEntityThumbnails).toHaveBeenCalledWith(["artist-a", "artist-b"], { hideNsfw: true });
   });
 
   it("hydrates mixed collection audio roots per level without changing duplicate depth-first queue order", async () => {

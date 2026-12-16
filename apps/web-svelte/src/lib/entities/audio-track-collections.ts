@@ -29,6 +29,7 @@ class AudioTrackHydrator {
   constructor(
     private readonly signal?: AbortSignal,
     thumbnails: EntityThumbnail[] = [],
+    private readonly hideNsfw?: boolean,
   ) {
     this.rememberThumbnails(thumbnails);
   }
@@ -43,7 +44,7 @@ class AudioTrackHydrator {
 
     this.signal?.throwIfAborted();
     try {
-      const thumbnails = await fetchEntityThumbnails(missingIds, { signal: this.signal });
+      const thumbnails = await fetchEntityThumbnails(missingIds, { signal: this.signal, hideNsfw: this.hideNsfw });
       this.rememberThumbnails(thumbnails);
       for (const id of missingIds) {
         if (!this.thumbnails.has(id)) this.missingThumbnailIds.add(id);
@@ -60,7 +61,7 @@ class AudioTrackHydrator {
     if (missingParentIds.length === 0) return;
 
     this.signal?.throwIfAborted();
-    const groups = await fetchEntityChildren(missingParentIds, { signal: this.signal });
+    const groups = await fetchEntityChildren(missingParentIds, { signal: this.signal, hideNsfw: this.hideNsfw });
     for (const id of missingParentIds) this.childrenByParentId.set(id, []);
     for (const group of groups) {
       this.childrenByParentId.set(group.parentId, group.items);
@@ -73,7 +74,7 @@ class AudioTrackHydrator {
   }
 
   /** Hydrates every depth of a library forest one level at a time. */
-  async hydrateLibraries(roots: EntityThumbnail[]): Promise<void> {
+  async hydrateLibraries(roots: Pick<EntityThumbnail, "id">[]): Promise<void> {
     let level = roots;
     while (level.length > 0) {
       await this.resolveChildren(level.map((library) => library.id));
@@ -124,6 +125,45 @@ export async function collectAlbumTracks(
   const hydrator = new AudioTrackHydrator(options.signal, roots);
   await hydrator.hydrateLibraries(roots);
   return collectLibraryForestTracks(roots, hydrator, options.groupByAlbum === true);
+}
+
+type LibrarySummary = Pick<EntityThumbnail, "id" | "title" | "coverUrl" | "coverThumbUrl">;
+
+/** Expand the current ordered artist or album page, fetching children in batches by depth. */
+export async function collectMusicPageTracks(
+  roots: (LibrarySummary & Pick<EntityThumbnail, "kind" | "parentEntityId">)[],
+  options: { signal?: AbortSignal; hideNsfw: boolean },
+): Promise<AudioTrackCollectionResult> {
+  const hydrator = new AudioTrackHydrator(options.signal, [], options.hideNsfw);
+  const artistIds = roots.flatMap((root) =>
+    root.kind === ENTITY_KIND.audioLibrary && root.parentEntityId ? [root.parentEntityId] : [],
+  );
+  await Promise.all([
+    hydrator.resolveThumbnails(artistIds, true),
+    hydrator.resolveChildren(roots.map((root) => root.id)),
+  ]);
+  const groups = roots.map((root) => ({
+    root,
+    albums: root.kind === ENTITY_KIND.musicArtist ? sortedArtistAlbums(hydrator.childrenOf(root.id)) : [root],
+  }));
+  await hydrator.hydrateLibraries(groups.flatMap((group) => group.albums));
+
+  const { tracks, albumCoverUrls } = emptyAudioTrackCollection();
+  for (const { root, albums } of groups) {
+    options.signal?.throwIfAborted();
+    const first = tracks.length;
+    const isArtist = root.kind === ENTITY_KIND.musicArtist;
+    if (isArtist) {
+      tracks.push(...tracksFromAudioLibraryChildren(root, hydrator.childrenOf(root.id), false));
+      albumCoverUrls[root.id] = audioLibraryThumbnailCoverUrl(root);
+    }
+    for (const album of albums) appendLibraryTracks(album, hydrator, true, tracks, albumCoverUrls);
+    const artistName = isArtist ? root.title : root.parentEntityId && hydrator.getThumbnail(root.parentEntityId)?.title;
+    if (artistName) {
+      for (const track of tracks.slice(first)) track.embeddedArtist ??= artistName;
+    }
+  }
+  return { tracks, albumCoverUrls };
 }
 
 export async function collectArtistTracks(
@@ -258,7 +298,7 @@ function collectLibraryForestTracks(
 }
 
 function appendLibraryTracks(
-  library: EntityThumbnail,
+  library: LibrarySummary,
   hydrator: AudioTrackHydrator,
   groupByAlbum: boolean,
   tracks: AudioTrackListItemDto[],
@@ -284,7 +324,7 @@ function emptyAudioTrackCollection(): AudioTrackCollectionResult {
   return { tracks: [], albumCoverUrls: {} };
 }
 
-function audioLibraryThumbnailCoverUrl(thumbnail: EntityThumbnail): string | null {
+function audioLibraryThumbnailCoverUrl(thumbnail: LibrarySummary): string | null {
   return assetUrl(thumbnail.coverUrl ?? thumbnail.coverThumbUrl) || null;
 }
 

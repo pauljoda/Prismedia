@@ -61,6 +61,7 @@
   }
 
   :global(.library-index) .page-head {
+    flex-wrap: wrap;
     align-items: center;
     padding: 0;
     border: none;

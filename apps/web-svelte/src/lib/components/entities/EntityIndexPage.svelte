@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Alert, Button, buttonVariants } from "@prismedia/ui-svelte";
-  import type { Component } from "svelte";
+  import type { Component, Snippet } from "svelte";
   import { onMount, untrack } from "svelte";
   import { Plus } from "@lucide/svelte";
   import { goto } from "$app/navigation";
@@ -36,6 +36,7 @@
   import { entityAccentForKind } from "$lib/entities/entity-accent";
 
   interface Props {
+    pageActions?: Snippet<[EntityThumbnailCard[]]>;
     actionHref?: string;
     actionIcon?: Component;
     actionLabel?: string;
@@ -69,6 +70,7 @@
   }
 
   let {
+    pageActions,
     actionHref,
     actionIcon: ActionIcon,
     actionLabel,
@@ -216,7 +218,9 @@
   style:--entity-accent-secondary={pageAccent.secondary}
 >
   <PageHeader icon={Icon} {title} count={page.loadState === "ready" ? remoteTotalCount : undefined}>
-    {#if actionHref && actionLabel}
+    {#if pageActions && grid}
+      {@render pageActions(grid.getPageCards())}
+    {:else if actionHref && actionLabel}
       <a
         href={actionHref}
         class={buttonVariants({ variant: "outline", size: "sm" })}

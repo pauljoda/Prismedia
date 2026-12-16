@@ -581,6 +581,11 @@
     onSelectionChange?.(selectedIds);
   }
 
+  /** Header actions follow the same filter, sort and page as the visible grid. */
+  export function getPageCards() {
+    return loading || selectionActive ? [] : pagedCards;
+  }
+
   /** A batch refresh starts from the first server page with fresh flags and the same filters. */
   export function resetAfterBulkEdit() {
     pagination.resetPage();
