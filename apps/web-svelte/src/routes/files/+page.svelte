@@ -161,26 +161,43 @@
     }
   }
 
+  // A library root's details list every entity below it and can take several seconds, so a
+  // slow, older request can finish after a newer one. Only the latest request may update the pane.
+  let detailRequestId = 0;
+
   async function loadDetail(meta: FileTreeNodeMeta): Promise<void> {
+    const requestId = ++detailRequestId;
     loadingDetail = true;
     error = null;
     try {
-      detail = await fetchFileDetail(meta.rootId, meta.path);
+      const result = await fetchFileDetail(meta.rootId, meta.path);
+      if (requestId !== detailRequestId) return;
+      detail = result;
     } catch (loadError) {
+      if (requestId !== detailRequestId) return;
       detail = null;
       error = loadError instanceof Error ? loadError.message : "Failed to load file details";
     } finally {
-      loadingDetail = false;
+      if (requestId === detailRequestId) loadingDetail = false;
     }
   }
 
   async function selectTreePath(treePath: string, options: { replaceUrl?: boolean; showDetail?: boolean } = {}): Promise<void> {
     const meta = registry.get(treePath);
     if (!meta) return;
+    // One click reports the selection twice (the tree's selection event and the row-click
+    // bridge). Don't reload a folder that is already selected.
+    if (treePath === selectedTreePath) {
+      if (meta.kind === "file" && (options.showDetail ?? true)) mobileDetail = true;
+      return;
+    }
     selectedTreePath = treePath;
 
     const params = new URLSearchParams({ rootId: meta.rootId });
     if (meta.path) params.set("path", meta.path);
+    // This selection already matches the address it is about to set, so the address watcher
+    // below doesn't need to select (and reload) the same folder a second time.
+    syncedQueryKey = `${meta.rootId}:${meta.path}`;
     await goto(`/files?${params.toString()}`, { replaceState: options.replaceUrl ?? false, noScroll: true, keepFocus: true });
 
     if (meta.kind === "file" && (options.showDetail ?? true)) mobileDetail = true;
