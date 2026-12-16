@@ -185,6 +185,12 @@
   async function selectTreePath(treePath: string, options: { replaceUrl?: boolean; showDetail?: boolean } = {}): Promise<void> {
     const meta = registry.get(treePath);
     if (!meta) return;
+    // One click reports the selection twice (the tree's selection event and the row-click
+    // bridge). Don't reload a folder that is already selected.
+    if (treePath === selectedTreePath) {
+      if (meta.kind === "file" && (options.showDetail ?? true)) mobileDetail = true;
+      return;
+    }
     selectedTreePath = treePath;
 
     const params = new URLSearchParams({ rootId: meta.rootId });
