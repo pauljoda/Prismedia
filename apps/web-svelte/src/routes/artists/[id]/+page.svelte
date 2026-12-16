@@ -188,6 +188,7 @@
           />
         {:else if section.id === "tracks"}
           <AudioTrackList
+            queueContext={artistContext()}
             tracks={queue.tracks}
             artworkUrls={queue.albumCoverUrls}
             activeTrackId={playback.currentTrack?.id ?? null}

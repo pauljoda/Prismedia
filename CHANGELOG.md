@@ -153,6 +153,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Choose Play next or Add to queue on music pages and track menus while browsing the web library. Queue a song, album or filtered selection without interrupting playback.
+
 - Artists open on their albums, albums open on their tracks, and every music page has Play and Shuffle. Play the current page of Artists or Albums in your chosen order, search Tracks to play just the matches, or start with a song and shuffle the rest of its album.
 
 - Movie details put Play, Resume and Start over beside the poster. The player opens in place when you start watching.

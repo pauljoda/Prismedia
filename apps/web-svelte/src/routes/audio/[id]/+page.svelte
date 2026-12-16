@@ -295,6 +295,7 @@
       {#snippet sectionContent(section)}
         {#if section.id === "tracks"}
           <AudioTrackList
+            queueContext={albumContext()}
             tracks={trackItems}
             activeTrackId={playback.currentTrack?.id ?? null}
             isPlaying={playback.playing}

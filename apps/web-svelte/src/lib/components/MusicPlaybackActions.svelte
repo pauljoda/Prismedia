@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import type { AudioTrackCollectionResult } from "$lib/entities/audio-track-collections";
-  import { Pause, Play, Shuffle } from "@lucide/svelte";
+  import { DropdownMenu, buttonVariants } from "@prismedia/ui-svelte";
+  import MusicQueueItems from "./MusicQueueItems.svelte";
+  import { Ellipsis, Pause, Play, Shuffle } from "@lucide/svelte";
   import EntityActionButton from "./entities/EntityActionButton.svelte";
   import type { AudioTrackListItemDto } from "$lib/entities/media-view-models";
   import { useAudioPlayback, type PlaybackContext } from "$lib/stores/audio-playback.svelte";
@@ -27,12 +29,8 @@
     : Boolean(playback.currentTrack) && playback.matchesQueue(queue));
   const playing = $derived(current && playback.playing);
 
-  async function play(shuffle: boolean) {
+  async function prepare(action: (tracks: AudioTrackListItemDto[], source: PlaybackContext) => void) {
     if (loading) return;
-    if (!shuffle && current && (playing || playback.matchesQueue(queue))) {
-      playback.toggle();
-      return;
-    }
     if (loadQueue && !loaded) {
       loading = true;
       message = "";
@@ -44,8 +42,6 @@
           return;
         }
         loaded = result;
-        // A fresh page may resolve to the queue already playing. Keep the current song going.
-        if (!shuffle && playback.playing && playback.matchesQueue(result.tracks)) return;
       } catch {
         if (!controller.signal.aborted) message = "Couldn’t load tracks. Try again.";
         return;
@@ -53,12 +49,31 @@
         loading = false;
       }
     }
-    playback.play(queue, startTrackId, loaded ? { albumCoverUrls: loaded.albumCoverUrls } : context, { shuffle });
+    action(queue, loaded ? { albumCoverUrls: loaded.albumCoverUrls } : context);
+  }
+
+  function enqueue(next: boolean) {
+    void prepare((tracks, source) => {
+      const additions = startTrackId ? tracks.filter((track) => track.id === startTrackId) : tracks;
+      playback.enqueue(additions, next, source);
+    });
+  }
+
+  function play(shuffle: boolean) {
+    if (!shuffle && current && (playing || playback.matchesQueue(queue))) {
+      playback.toggle();
+      return;
+    }
+    void prepare((tracks, source) => {
+      // A lazily resolved page may already be playing. A specific song in it still needs selecting.
+      if (loadQueue && !startTrackId && !shuffle && playback.playing && playback.matchesQueue(tracks)) return;
+      playback.play(tracks, startTrackId, source, { shuffle });
+    });
   }
 </script>
 
 {#if loadQueue || tracks.length > 0}
-  <div class="music-controls">
+  <div class="music-controls" class:can-queue={playback.canEditQueue}>
     <EntityActionButton
       disabled={loading}
       title={loadQueue && !playing ? "Play tracks on this page" : undefined}
@@ -75,6 +90,21 @@
       title={loadQueue ? "Shuffle tracks on this page" : startTrackId && tracks.length > 1 ? "Play this track first, then shuffle the album" : "Shuffle tracks"}
       onClick={() => play(true)}
     />
+    {#if playback.canEditQueue}
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger
+          aria-label="Queue options"
+          title="Queue options"
+          disabled={loading}
+          class={buttonVariants({ variant: "outline", size: "detail-icon" })}
+        >
+          <Ellipsis />
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end">
+          <MusicQueueItems onQueue={enqueue} />
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    {/if}
     {#if loading || message}
       <span class="col-span-full text-sm text-text-muted" role="status">{loading ? "Loading tracks…" : message}</span>
     {/if}
@@ -87,6 +117,10 @@
     grid-template-columns: repeat(2, minmax(max-content, 1fr));
     width: fit-content;
     gap: var(--spacing-detail-gap);
+  }
+
+  .music-controls.can-queue {
+    grid-template-columns: repeat(2, minmax(max-content, 1fr)) auto;
   }
 
   .music-controls :global(.entity-detail-action) {

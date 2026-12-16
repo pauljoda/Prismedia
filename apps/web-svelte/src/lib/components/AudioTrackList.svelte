@@ -6,6 +6,7 @@
   import type { EntityGridBulkAction } from "$lib/entities/entity-grid";
   import type { AudioTrackListItemDto } from "$lib/entities/media-view-models";
   import BulkSelectionBar from "./entities/BulkSelectionBar.svelte";
+  import { useAudioPlayback, type PlaybackContext } from "$lib/stores/audio-playback.svelte";
   import TrackListRow from "./TrackListRow.svelte";
 
   interface Props {
@@ -18,6 +19,7 @@
     onRename?: (track: AudioTrackListItemDto, title: string) => void | Promise<void>;
     onDelete?: (track: AudioTrackListItemDto) => void;
     onSelectionChange?: (selectedIds: string[]) => void;
+    queueContext?: PlaybackContext;
     artworkUrls?: Record<string, string | null | undefined>;
     selectable?: boolean;
     /** Keep album disc sections by default; disable for a cross-album library or search. */
@@ -38,12 +40,14 @@
     onDelete,
     onSelectionChange,
     artworkUrls = {},
+    queueContext,
     selectable = true,
     groupBySection = true,
     showTrackContext = true,
     class: className = "",
   }: Props = $props();
 
+  const playback = useAudioPlayback();
   let selectedIds = $state<string[]>([]);
 
   function formatTotalDuration(seconds: number): string {
@@ -196,7 +200,7 @@
         {section.label}
       </div>
     {/if}
-    {#each section.rows as row (row.track.id)}
+    {#each section.rows as row (`${row.globalIndex}:${row.track.id}`)}
       <TrackListRow
         track={row.track}
         artworkUrl={row.track.libraryId ? artworkUrls[row.track.libraryId] : null}
@@ -207,6 +211,9 @@
         isActive={row.track.id === activeTrackId}
         isPlaying={row.track.id === activeTrackId && isPlaying}
         {onPlay}
+        onQueue={playback?.canEditQueue
+          ? (next) => playback.enqueue([row.track], next, queueContext ?? { albumCoverUrls: artworkUrls })
+          : undefined}
         {onRatingChange}
         {onRename}
         {onDelete}

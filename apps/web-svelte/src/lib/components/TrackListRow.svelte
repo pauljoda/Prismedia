@@ -12,6 +12,7 @@
   import { Button, buttonVariants, Checkbox, cn, DropdownMenu, TextInput } from "@prismedia/ui-svelte";
   import type { AudioTrackListItemDto } from "$lib/entities/media-view-models";
   import { formatDuration } from "$lib/utils/format";
+  import MusicQueueItems from "./MusicQueueItems.svelte";
   import StarRatingPicker from "./StarRatingPicker.svelte";
 
   interface Props {
@@ -23,6 +24,7 @@
     isActive: boolean;
     isPlaying: boolean;
     onPlay: (trackId: string) => void;
+    onQueue?: (next: boolean) => void;
     onRatingChange?: (trackId: string, value: number | null) => void;
     onRename?: (track: AudioTrackListItemDto, title: string) => void | Promise<void>;
     onDelete?: (track: AudioTrackListItemDto) => void;
@@ -44,6 +46,7 @@
     isActive,
     isPlaying,
     onPlay,
+    onQueue,
     onRatingChange,
     onRename,
     onDelete,
@@ -274,7 +277,7 @@
     <span>{formatDuration(track.duration) ?? "—"}</span>
   </div>
 
-  {#if onRename || onDelete}
+  {#if onRename || onDelete || (onQueue && !isMissing)}
     <div class="actions-cell relative">
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
@@ -294,6 +297,10 @@
           }}
         >
           <DropdownMenu.Group>
+            {#if onQueue && !isMissing}
+              <MusicQueueItems {onQueue} />
+              {#if onRename || onDelete}<DropdownMenu.Separator />{/if}
+            {/if}
             {#if onRename}
               <DropdownMenu.Item onSelect={beginRename}><Pencil />Rename</DropdownMenu.Item>
             {/if}

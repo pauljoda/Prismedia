@@ -50,6 +50,70 @@ describe("AudioPlaybackStore", () => {
     expect(upNextIds(store)).toEqual(["t4"]);
   });
 
+  it("inserts mixed-album duplicates without changing the current audio or earlier entries", () => {
+    const store = new AudioPlaybackStore();
+    const album = tracks(3).map((track) => ({ ...track, libraryId: "a" }));
+    store.play(album, "t2", { artistName: "Artist A", albumTitle: "Album A", coverUrl: "a.jpg" });
+    store.playing = true;
+    store.currentTime = 39;
+    const other = { ...album[2]!, id: "other", libraryId: "b" };
+    store.enqueue([other, { ...other, isWanted: true }, { ...other, hasSourceMedia: false }], true,
+      { artistName: "Artist B", albumTitle: "Album B", coverUrl: "b.jpg" });
+    store.enqueue([album[1]!], false);
+    expect(ids(store)).toEqual(["t1", "t2", "other", "t3", "t2"]);
+    expect(store.currentTrack?.embeddedArtist).toBe("Artist A");
+    expect(store.upNext[0]?.embeddedAlbum).toBe("Album B");
+    expect(resolveAudioArtwork(store.currentTrack, store.context)).toBe("a.jpg");
+    expect(resolveAudioArtwork(store.upNext[0], store.context)).toBe("b.jpg");
+    store.moveUpcoming(4, 2);
+    expect(upNextIds(store)).toEqual(["t2", "other", "t3"]);
+    store.removeUpcoming(2);
+    store.removeUpcoming(1);
+    store.moveUpcoming(2, 0);
+    expect(ids(store)).toEqual(["t1", "t2", "other", "t3"]);
+    store.clearUpcoming();
+    expect(ids(store)).toEqual(["t1", "t2"]);
+    expect(store.currentTrack?.id).toBe("t2");
+    expect(store.playing).toBe(true);
+    expect(store.currentTime).toBe(39);
+  });
+
+  it("edits exact occurrences in shuffled order and retains a valid source permutation", () => {
+    const store = new AudioPlaybackStore();
+    store.play(tracks(4), "t4");
+    store.order = [2, 3, 1, 0];
+    store.shuffle = true;
+    store.position = 1;
+    store.enqueue([tracks(1)[0]!], true);
+    expect(ids(store)).toEqual(["t3", "t4", "t1", "t2", "t1"]);
+    store.moveUpcoming(3, 2);
+    store.removeUpcoming(4);
+    expect(ids(store)).toEqual(["t3", "t4", "t2", "t1"]);
+    expect([...store.order].sort()).toEqual([0, 1, 2, 3]);
+    expect(store.shuffle).toBe(true);
+    store.clearUpcoming();
+    expect(ids(store)).toEqual(["t3", "t4"]);
+    expect(store.currentTrack?.id).toBe("t4");
+    store.toggleShuffle();
+    expect(store.currentTrack?.id).toBe("t4");
+    expect(store.hasNext).toBe(false);
+  });
+
+  it("stages an empty queue paused and never edits ordered narration", () => {
+    const store = new AudioPlaybackStore();
+    store.enqueue(tracks(2), false);
+    expect(store.currentTrack?.id).toBe("t1");
+    expect(store.playIntent).toBe(false);
+    expect(store.duration).toBe(100);
+    store.play(tracks(3), null, audiobook);
+    store.enqueue(tracks(2), true);
+    store.moveUpcoming(2, 1);
+    store.removeUpcoming(1);
+    store.clearUpcoming();
+    expect(ids(store)).toEqual(["t1", "t2", "t3"]);
+    expect(store.context).toBe(audiobook);
+  });
+
   it("shuffles an album from its playing song without losing the transport state", () => {
     const store = new AudioPlaybackStore();
     store.play(tracks(5), "t3");

@@ -140,6 +140,9 @@ export class AudioPlaybackStore {
   /** The reader supplies its own transport while the companion audiobook is visible. */
   companionOwnerId = $state<string | null>(null);
 
+  /** Feedback for a queue edit made outside the player. */
+  queueNotice = $state.raw<{ message: string } | null>(null);
+
   /** The loaded source tracks. */
   queue = $state.raw<AudioTrackListItemDto[]>([]);
   /** Indices into {@link queue} defining play order (sequential or shuffled). */
@@ -180,6 +183,9 @@ export class AudioPlaybackStore {
    * carries meaning (audiobooks) split their files; music plays every file whole.
    */
   readonly playsChapters = $derived(this.context?.preservesQueueOrder === true);
+
+  /** Ordered narration must never inherit music edits or lose its progress owner. */
+  readonly canEditQueue = $derived(!this.playsChapters && !this.context?.progressModality);
 
   /** Embedded chapter spans of the current file, measured against its loaded duration. */
   readonly currentChapters = $derived(
@@ -289,6 +295,7 @@ export class AudioPlaybackStore {
   ) {
     if (tracks.length === 0) return;
     const previousTrack = this.currentTrack;
+    this.queueNotice = null;
     this.queue = tracks;
     this.context = context ?? null;
     if (this.context?.preservesQueueOrder) this.shuffle = false;
@@ -327,6 +334,87 @@ export class AudioPlaybackStore {
     // An explicit start is a destination. A track that is already loaded keeps its element time
     // unless the player is told to move, so seek there too.
     if (options?.startSeconds !== undefined) this.#controller?.seek(this.currentTime);
+  }
+
+  /**
+   * Insert music immediately after the current occurrence or at the tail. Queue edits never call
+   * the transport. With no active queue, the first addition is ready to play, initially paused.
+   */
+  enqueue(tracks: AudioTrackListItemDto[], next: boolean, context?: PlaybackContext | null): void {
+    if (!this.canEditQueue || context?.preservesQueueOrder || context?.progressModality) return;
+    const additions = tracks.filter((track) => !track.isWanted && track.hasSourceMedia !== false);
+    if (!additions.length) return;
+
+    // A mixed queue must not inherit one album's artwork, title or artist for unrelated songs.
+    const covers = { ...this.context?.albumCoverUrls };
+    const materialize = (track: AudioTrackListItemDto, source?: PlaybackContext | null) => {
+      const id = track.libraryId;
+      if (id) {
+        const artwork = source?.albumCoverUrls?.[id] || source?.coverUrl;
+        if (artwork) covers[id] = artwork;
+      }
+      if (!source?.artistName && !source?.albumTitle) return track;
+      return {
+        ...track,
+        embeddedArtist: resolveAudioArtist(track, source).name,
+        embeddedAlbum: track.embeddedAlbum ?? source.albumTitle ?? null,
+      };
+    };
+    const queue = this.queue.map((track) => materialize(track, this.context));
+    const sourceIndex = next ? (this.order[this.position] ?? -1) + 1 : queue.length;
+    const inserts = additions.map((track) => materialize(track, context));
+    this.queue = [...queue.slice(0, sourceIndex), ...inserts, ...queue.slice(sourceIndex)];
+    const remapped = this.order.map((index) => index >= sourceIndex ? index + inserts.length : index);
+    const target = next ? this.position + 1 : remapped.length;
+    this.order = [
+      ...remapped.slice(0, target),
+      ...inserts.map((_, index) => sourceIndex + index),
+      ...remapped.slice(target),
+    ];
+    this.context = { albumCoverUrls: covers };
+    if (this.position < 0) {
+      this.position = 0;
+      this.duration = inserts[0]?.duration ?? 0;
+      this.collapsed = false;
+    }
+    const label = additions.length === 1 ? additions[0]!.title : `${additions.length} tracks`;
+    this.queueNotice = { message: next && queue.length ? `Playing next · ${label}` : `Added to queue · ${label}` };
+  }
+
+  /** Reorder one upcoming occurrence without changing the song, history or shuffle setting. */
+  moveUpcoming(from: number, to: number): void {
+    if (!this.canEditQueue || from === to ||
+        ![from, to].every((index) => Number.isInteger(index) && index > this.position && index < this.order.length)) return;
+    const order = this.order.slice();
+    order.splice(to, 0, ...order.splice(from, 1));
+    if (this.shuffle) this.order = order;
+    else {
+      this.queue = order.map((index) => this.queue[index]!);
+      this.order = order.map((_, index) => index);
+    }
+  }
+
+  /** Remove by play-order position, even when another copy of this song is playing. */
+  removeUpcoming(index: number): void {
+    if (!Number.isInteger(index) || index <= this.position || index >= this.order.length) return;
+    this.#removeUpcoming(index, 1);
+  }
+
+  /** Clear only upcoming entries, retaining the current track and earlier queue. */
+  clearUpcoming(): void {
+    this.#removeUpcoming(this.position + 1, this.order.length - this.position - 1);
+  }
+
+  #removeUpcoming(start: number, count: number): void {
+    if (!this.canEditQueue || count < 1) return;
+    const removed = new Set(this.order.slice(start, start + count));
+    const remap = new Map<number, number>();
+    this.queue = this.queue.filter((_, index) => {
+      if (removed.has(index)) return false;
+      remap.set(index, remap.size);
+      return true;
+    });
+    this.order = this.order.filter((index) => !removed.has(index)).map((index) => remap.get(index)!);
   }
 
   /**
@@ -398,6 +486,7 @@ export class AudioPlaybackStore {
 
   /** Fully clears playback: empties the queue, resets transport, and drops shuffle/repeat. */
   clear() {
+    this.queueNotice = null;
     this.queue = [];
     this.order = [];
     this.position = -1;

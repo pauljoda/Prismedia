@@ -456,6 +456,7 @@
 
         {#if audioTrackItems.length > 0}
           <AudioTrackList
+            queueContext={collectionPlaybackContext()}
             bulkActions={itemBulkActions}
             tracks={audioTrackItems}
             activeTrackId={playback.currentTrack?.id ?? null}
