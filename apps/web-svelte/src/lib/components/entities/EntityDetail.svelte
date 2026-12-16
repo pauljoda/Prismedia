@@ -879,7 +879,7 @@
     width: 100%;
     height: auto;
     display: block;
-    max-height: var(--hero-banner-max-height);
+    max-height: min(var(--hero-banner-max-height), var(--detail-banner-limit, var(--hero-banner-max-height)));
     object-fit: cover;
     filter: brightness(0.85) saturate(0.9);
   }
@@ -1027,6 +1027,15 @@
       margin-top: 0;
     }
     .has-primary .hero-text :global(.action-group) { display: flex; width: auto; }
+    /* Keep named icon actions aligned with the flag buttons below primary playback. */
+    .has-primary .hero-text :global(.action-group .entity-detail-action:has(svg)),
+    .has-primary .hero-text :global(.action-group .entity-action-flyout-host:has(svg)) {
+      width: var(--spacing-detail-action);
+      padding-inline: 0;
+    }
+    .has-primary .hero-text :global(.action-group .entity-detail-action:has(svg) > .truncate) {
+      display: none;
+    }
   }
 
   /* ── Poster / cover ────────────────────────────────────── */

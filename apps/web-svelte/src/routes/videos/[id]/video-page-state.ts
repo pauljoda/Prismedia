@@ -1,3 +1,4 @@
+import type { ConsumptionState } from "$lib/entities/video-capabilities";
 import type { LibrarySettings } from "$lib/api/settings";
 import type {
   SubtitleAppearance,
@@ -29,6 +30,17 @@ export function formatVideoTimestamp(seconds: number): string {
     return `${hours}:${String(minutes).padStart(2, "0")}:${String(wholeSeconds).padStart(2, "0")}`;
   }
   return `${minutes}:${String(wholeSeconds).padStart(2, "0")}`;
+}
+
+/** Summarizes watch history independently of the current playback position. */
+export function formatViewingHistory(state: Pick<ConsumptionState, "accessCount" | "completionCount" | "activeSeconds"> | null): string | null {
+  if (!state) return null;
+  const { accessCount, completionCount, activeSeconds } = state;
+  const parts: string[] = [];
+  if (accessCount > 0) parts.push(accessCount === 1 ? "Opened once" : `Opened ${accessCount} times`);
+  if (completionCount > 0) parts.push(`${completionCount} completed`);
+  if (activeSeconds > 0) parts.push(`${formatVideoTimestamp(activeSeconds)} active`);
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 export function buildSubtitleDefaults(

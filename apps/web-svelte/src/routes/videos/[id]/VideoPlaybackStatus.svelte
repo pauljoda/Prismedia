@@ -1,6 +1,6 @@
 <script lang="ts">
   import MediaProgressPanel from "$lib/components/MediaProgressPanel.svelte";
-  import { formatVideoTimestamp } from "./video-page-state";
+  import { formatVideoTimestamp, formatViewingHistory } from "./video-page-state";
 
   interface Props {
     /** Number of times the video was opened for playback. */
@@ -54,13 +54,7 @@
       ? `${formatVideoTimestamp(watched ? durationSeconds : position)} / ${formatVideoTimestamp(durationSeconds)}`
       : null,
   );
-  const countLabel = $derived.by(() => {
-    const parts: string[] = [];
-    if (accessCount > 0) parts.push(accessCount === 1 ? "Opened once" : `Opened ${accessCount} times`);
-    if (completionCount > 0) parts.push(`${completionCount} completed`);
-    if (activeSeconds > 0) parts.push(`${formatVideoTimestamp(activeSeconds)} active`);
-    return parts.length > 0 ? parts.join(" · ") : null;
-  });
+  const countLabel = $derived(formatViewingHistory({ accessCount, completionCount, activeSeconds }));
 </script>
 
 <MediaProgressPanel

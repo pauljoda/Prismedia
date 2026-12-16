@@ -151,6 +151,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Movie details put Play, Resume and Start over beside the poster. The player opens in place when you start watching.
+
 - TV series and seasons open on their contents. Play or resume the next available episode from the series, season or episode page, with watched counts separate from playback time.
 
 - Detail pages use consistent sizing for playback, ratings, favorites and management actions.

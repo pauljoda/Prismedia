@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { page } from "$app/state";
   import { homePlaybackId } from "$lib/entities/home-resume";
   import {
     Captions,
     CloudDownload,
+    History,
     Info,
     MapPin,
-    Play,
     SlidersHorizontal,
     Users,
   } from "@lucide/svelte";
@@ -27,9 +27,13 @@
     loadPlaybackPlan as loadPlaybackPlanRequest,
     negotiateForceTranscodeSrc,
   } from "$lib/player/playback-negotiation";
-  import { durationToSeconds } from "$lib/utils/format";
+  import { summarizeEntityDates } from "$lib/entities/entity-date-summary";
+  import { moviePlaybackSource } from "$lib/entities/movie-playback";
+  import { normalizeInitialPlaybackTime } from "$lib/player/video-player-load";
+  import MediaProgressPanel from "$lib/components/MediaProgressPanel.svelte";
+  import { durationToSeconds, formatDuration } from "$lib/utils/format";
   import { settingKeys, valuesToLibrarySettings } from "$lib/settings/app-settings";
-  import { getCapability, isPlayableVideo } from "$lib/api/capabilities";
+  import { getCapability } from "$lib/api/capabilities";
   import { refreshAfterManagedFileRevert } from "$lib/entities/entity-file-management";
   import { useIdentifyDetailAction } from "$lib/components/identify/use-identify-detail-action.svelte";
   import type { EntityDetailCredit, EntityDetailTag } from "$lib/entities/entity-detail";
@@ -55,6 +59,7 @@
   import VideoTranscriptPanel from "$lib/components/VideoTranscriptPanel.svelte";
   import {
     buildSubtitleDefaults,
+    formatViewingHistory,
     clampTranscriptDockPercent,
     readTranscriptDockPreferences,
     writeTranscriptDockPreference,
@@ -65,14 +70,23 @@
     loadKey: () => page.params.id ?? "",
     load: async ({ signal }) => {
       const nextMovie = await fetchEntity(page.params.id ?? "", { signal });
-      const nextVideo = isPlayableVideo(nextMovie.capabilities) ? nextMovie : null;
+      const nextVideo = await moviePlaybackSource(nextMovie, signal);
+      const sameSource = nextVideo?.id === video?.id;
       const [nextPlaybackPlan, relationships] = await Promise.all([
         nextVideo
-          ? loadPlaybackPlan(nextVideo.id, playbackPlan?.sessionId, selectedAudioStreamIndex)
+          ? loadPlaybackPlan(nextVideo.id, sameSource ? playbackPlan?.sessionId : null, sameSource ? selectedAudioStreamIndex : null)
           : null,
         hydrateMovieRelationships(nextMovie, signal),
       ]);
       signal.throwIfAborted();
+      if (!sameSource) {
+        resetPlayer();
+        if (nextVideo && resumeId === nextMovie.id) {
+          const saved = getConsumptionState(nextVideo.capabilities);
+          openPlayer(saved?.completedAt ? 0 : saved?.resumeSeconds ?? 0, true);
+          resumeId = null;
+        }
+      }
       video = nextVideo;
       playbackPlan = nextPlaybackPlan;
       relationshipCredits = relationships.credits;
@@ -102,7 +116,11 @@
   let selectedAudioStreamIndex = $state<number | null>(null);
   let subtitleChoiceLocked = $state(false);
   let playTracked = false;
-  let resumeApplied = false;
+  let playerVisible = $state(false);
+  let playbackActive = $state(false);
+  let autoPlay = $state(false);
+  let ended = $state(false);
+  let pendingPosition = $state<number | null>(null);
   let resumeId = $state(homePlaybackId());
   let playbackUpdateTimer: ReturnType<typeof setInterval> | null = null;
   let lastReportedTime = 0;
@@ -153,16 +171,34 @@
     return extractVideoPlayerProps(video.id, video.capabilities, playbackPlan, selectedAudioStreamIndex);
   });
 
+  const durationSeconds = $derived.by(() => {
+    if (!video) return 0;
+    return durationToSeconds(getCapability(video.capabilities, CAPABILITY_KIND.technical)?.duration ?? null) ?? 0;
+  });
   const primaryStudio = $derived(relationshipStudio);
+  const release = $derived(summarizeEntityDates(card?.dates ?? [])[0]);
+  const formats = $derived([
+    release?.value.match(/^\d{4}/)?.[0] ?? release?.display,
+    formatDuration(durationSeconds),
+    playerProps?.resolutionLabel,
+    playerProps?.audioFormatLabel,
+  ].filter(Boolean));
+
+  const playbackState = $derived.by(() => {
+    if (!video) return null;
+    return getConsumptionState(video.capabilities);
+  });
+
+  const viewingHistory = $derived(formatViewingHistory(playbackState));
 
   // Built-in sections come from EntityDetail's core catalog; only route-specific
   // sections and label overrides are declared here.
   const detailSections = $derived.by((): EntityDetailSection[] => [
     {
       id: "playback",
-      label: "Playback",
-      icon: Play,
-      hidden: !playbackState,
+      label: "Viewing history",
+      icon: History,
+      hidden: !viewingHistory,
     },
     {
       id: "credits",
@@ -189,13 +225,13 @@
         id: "details",
         label: "Details",
         icon: Info,
-        sections: ["description", "playback", "tags", "studio", "credits"],
+        sections: ["description", "tags", "studio", "credits"],
       },
       {
         id: "metadata",
         label: "Metadata",
         icon: SlidersHorizontal,
-        sections: ["stats", "dates", "classification", "technical", "source", "links"],
+        sections: ["playback", "stats", "dates", "classification", "technical", "source", "links"],
         layout: "grid",
       },
       {
@@ -247,29 +283,37 @@
     return cap?.isNsfw === true;
   });
 
-  const playbackState = $derived.by(() => {
-    if (!video) return null;
-    return getConsumptionState(video.capabilities);
-  });
-
-  const durationSeconds = $derived.by(() => {
-    if (!video) return 0;
-    return durationToSeconds(getCapability(video.capabilities, CAPABILITY_KIND.technical)?.duration ?? null) ?? 0;
-  });
-  const initialPlaybackTime = $derived(
-    playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 5
-      ? playbackState.resumeSeconds
-      : 0,
-  );
-
+  const savedTime = $derived(playbackState?.completedAt ? 0 :
+    normalizeInitialPlaybackTime(playbackState?.resumeSeconds ?? 0, durationSeconds));
+  const position = $derived(playerVisible ? displayTime : savedTime);
+  const watched = $derived(ended || (!playerVisible && Boolean(playbackState?.completedAt)));
   let playbackBusy = $state(false);
 
-  /** Resumes inline playback from the stored position and brings the player into view. */
+  /** Keep the film artwork in place until playback or a specific marker is requested. */
+  function openPlayer(time: number, play: boolean) {
+    pendingPosition = displayTime = currentTime = time;
+    autoPlay = play;
+    playerVisible = true;
+    void tick().then(revealPlayer);
+  }
+
+  function revealPlayer() {
+    videoWrapperEl?.scrollIntoView({ block: "nearest" });
+  }
+
+  /** Apply the launch bookmark just once, after a cold stream becomes seekable. */
+  function applyPosition() {
+    if (pendingPosition === null || !playerHandle) return;
+    const target = pendingPosition;
+    pendingPosition = null;
+    if (target > 0) playerHandle.seekTo(target);
+  }
+
   function handleResume() {
-    if (!playbackState) return;
-    resumeApplied = true;
-    playerHandle?.seekTo(playbackState.resumeSeconds);
-    videoWrapperEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!playerVisible) return openPlayer(savedTime, true);
+    if (!playbackActive) revealPlayer();
+    if (ended) playerHandle?.seekTo(0);
+    playerHandle?.togglePlay();
   }
 
   /** Marks the movie watched or unwatched via the shared playback capability, then refreshes. */
@@ -278,6 +322,7 @@
     playbackBusy = true;
     try {
       await updateEntityConsumption(video.id, { completed: watched });
+      ended = watched && !playbackActive;
       await refreshMovie();
     } catch {
       // best-effort; the card reflects the last known state on failure
@@ -294,9 +339,13 @@
     playbackBusy = true;
     try {
       await updateEntityConsumption(video.id, { positionSeconds: 0 });
-      resumeApplied = true;
-      playerHandle?.seekTo(0);
-      await refreshMovie();
+      if (!playerVisible) {
+        openPlayer(0, true);
+      } else {
+        pendingPosition = null;
+        playerHandle?.seekTo(0);
+        if (!playbackActive) handleResume();
+      }
     } catch {
       // best-effort
     } finally {
@@ -306,9 +355,9 @@
 
   const hasSubtitles = $derived((playerProps?.subtitleTracks.length ?? 0) > 0);
   const subtitlesEnabled = $derived(activeSubtitleId != null);
-  const isTranscriptDockActive = $derived(userWantsDock && hasSubtitles && subtitlesEnabled);
+  const isTranscriptDockActive = $derived(playerVisible && userWantsDock && hasSubtitles && subtitlesEnabled);
   const isTranscriptDocked = $derived(
-    userWantsDock && hasSubtitles && subtitlesEnabled && isDesktopViewport,
+    isTranscriptDockActive && isDesktopViewport,
   );
   const isTranscriptInlineDocked = $derived(
     isTranscriptDockActive && !isDesktopViewport,
@@ -362,10 +411,12 @@
     };
   });
 
-  // Reset play tracking when video ID changes.
-  $effect(() => {
+  // Refreshing metadata for the same movie must not restart the player or erase its position.
+  function resetPlayer() {
     playTracked = false;
-    resumeApplied = false;
+    playerVisible = playbackActive = autoPlay = ended = false;
+    pendingPosition = null;
+    displayTime = currentTime = 0;
     selectedAudioStreamIndex = null;
     lastReportedTime = 0;
     hydratedSubtitlePrefsKey = "";
@@ -373,8 +424,7 @@
       clearInterval(playbackUpdateTimer);
       playbackUpdateTimer = null;
     }
-    video?.id;
-  });
+  }
 
   // Hydrate subtitle preference from localStorage.
   $effect(() => {
@@ -455,23 +505,13 @@
   // ── Player event handlers ──────────────────────────────────────────
 
   function handleTimeUpdate(t: number) {
-    currentTime = t;
-    displayTime = t;
-
-    if (
-      !resumeApplied &&
-      video &&
-      playbackState &&
-      !playbackState.completedAt &&
-      playbackState.resumeSeconds > 5
-    ) {
-      resumeApplied = true;
-      playerHandle?.seekTo(playbackState.resumeSeconds);
-    }
+    if (pendingPosition !== null) return;
+    displayTime = currentTime = t;
   }
 
   function flushPlaybackPosition() {
-    if (!playTracked || !video || !playerProps || currentTime <= 0) return;
+    if (ended || !playTracked || !video || !playerProps || currentTime <= 0) return;
+    playTracked = false;
     const activitySeconds = viewingActivityClock.stop();
     void reportVideoPlayback("stop", {
       entityId: video.id,
@@ -482,31 +522,21 @@
     }).catch(() => {});
   }
 
-  async function handlePlayStarted() {
+  function handlePlayStarted() {
     if (playTracked || !video || !playerProps) return;
-    if (resumeId === video.id) {
-      resumeId = null;
-      if (!resumeApplied && playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 0) {
-        handleResume();
-      }
-    }
     playTracked = true;
 
-    try {
-      await reportVideoPlayback("start", {
-        entityId: video.id,
-        sessionId: playerProps.sessionId,
-        positionSeconds: currentTime,
-        durationSeconds: playerProps.duration,
-      });
-    } catch {
-      // best-effort
-    }
+    void reportVideoPlayback("start", {
+      entityId: video.id,
+      sessionId: playerProps.sessionId,
+      positionSeconds: currentTime,
+      durationSeconds: playerProps.duration,
+    }).catch(() => {});
 
     if (!playbackUpdateTimer) {
       const videoId = video.id;
       playbackUpdateTimer = setInterval(() => {
-        if (currentTime > 0 && Math.abs(currentTime - lastReportedTime) > 3) {
+        if (playTracked && playerProps && currentTime > 0 && Math.abs(currentTime - lastReportedTime) > 3) {
           lastReportedTime = currentTime;
           const activitySeconds = viewingActivityClock.take();
           void reportVideoPlayback("progress", {
@@ -522,10 +552,15 @@
   }
 
   function handlePlaybackActive() {
+    autoPlay = false;
+    playbackActive = true;
+    ended = false;
     viewingActivityClock.start();
+    void handlePlayStarted();
   }
 
   function handlePlaybackPaused() {
+    playbackActive = false;
     if (!playTracked || !video || !playerProps) return;
     const activitySeconds = viewingActivityClock.stop();
     if (!activitySeconds) return;
@@ -539,6 +574,9 @@
   }
 
   async function handleVideoEnded() {
+    playbackActive = false;
+    ended = true;
+    playTracked = false;
     if (!video || !playerProps) return;
     if (playbackUpdateTimer) {
       clearInterval(playbackUpdateTimer);
@@ -574,7 +612,10 @@
   }
 
   function handleSeek(time: number) {
+    if (!playerVisible) return openPlayer(time, true);
+    pendingPosition = null;
     playerHandle?.seekTo(time);
+    revealPlayer();
   }
 
   function detailCardForSection(section: EntityDetailSection): EntityDetailCardFull {
@@ -586,7 +627,8 @@
   // ── Transcript dock ────────────────────────────────────────────────
 
   function toggleTranscriptDock() {
-    userWantsDock = !userWantsDock;
+    userWantsDock = !isTranscriptDockActive;
+    if (userWantsDock && !playerVisible) openPlayer(savedTime, false);
     if (typeof window !== "undefined") {
       writeTranscriptDockPreference(window.localStorage, userWantsDock);
     }
@@ -639,55 +681,91 @@
     tabCount={4}
   >
   {#if card && videoCard && video && playerProps}
-    <NsfwBlur isNsfw={flagsNsfw}>
-      <div class={cn(isTranscriptDocked && "lg:flex lg:items-start lg:gap-0")}>
-        <div
-          bind:this={videoWrapperEl}
-          class={cn("player-surface", isTranscriptDocked && "lg:min-w-0")}
-          style={isTranscriptDocked ? `flex: 0 0 ${dockVideoPercent}%` : undefined}
-        >
-          <VideoPlayer
-            bind:handle={playerHandle}
-            src={playerProps.src}
-            directSrc={playerProps.directSrc}
-            codec={playerProps.codec}
-            sourceWidth={playerProps.sourceWidth}
-            sourceHeight={playerProps.sourceHeight}
-            colorPipelineLabel={playerProps.colorPipelineLabel}
-            resolutionLabel={playerProps.resolutionLabel}
-            dynamicRangeLabel={playerProps.dynamicRangeLabel}
-            videoCodecLabel={playerProps.videoCodecLabel}
-            audioFormatLabel={playerProps.audioFormatLabel}
-            streamMethod={playerProps.streamMethod}
-            qualityRungs={playerProps.qualityRungs}
-            poster={playerProps.poster}
-            mediaTitle={video?.title}
-            mediaArtist={primaryStudio?.title}
-            markers={playerProps.markers}
-            duration={playerProps.duration || undefined}
-            initialTime={initialPlaybackTime}
-            autoPlay={resumeId === video.id}
-            onPlayStarted={handlePlayStarted}
-            onPlaybackActive={handlePlaybackActive}
-            onPlaybackPaused={handlePlaybackPaused}
-            onTimeUpdate={handleTimeUpdate}
-            trickplayPlaylist={playerProps.trickplayPlaylist}
-            subtitleTracks={playerProps.subtitleTracks}
-            audioTrackOptions={playerProps.audioTracks}
-            onAudioTrackChange={handleAudioTrackChange}
-            activeSubtitleTrackId={activeSubtitleId}
-            onActiveSubtitleTrackIdChange={handleActiveSubtitleChange}
-            {subtitleChoiceLocked}
-            {subtitleDefaults}
-            isTranscriptSidecarOpen={userWantsDock && hasSubtitles}
-            onTranscriptSidecarToggle={toggleTranscriptDock}
-            {defaultPlaybackMode}
-            onForceTranscode={forceTranscodeFallback}
-            {showCastControls}
-            onEnded={handleVideoEnded}
-          />
-          {#if isTranscriptInlineDocked}
-            <div class="mt-2 lg:hidden">
+    {#if playerVisible}
+      <NsfwBlur isNsfw={flagsNsfw}>
+        <div class={cn(isTranscriptDocked && "lg:flex lg:items-start lg:gap-0")}>
+          <div
+            bind:this={videoWrapperEl}
+            class={cn("player-surface", isTranscriptDocked && "lg:min-w-0")}
+            style={isTranscriptDocked ? `flex: 0 0 ${dockVideoPercent}%` : undefined}
+          >
+            <VideoPlayer
+              bind:handle={playerHandle}
+              src={playerProps.src}
+              directSrc={playerProps.directSrc}
+              codec={playerProps.codec}
+              sourceWidth={playerProps.sourceWidth}
+              sourceHeight={playerProps.sourceHeight}
+              colorPipelineLabel={playerProps.colorPipelineLabel}
+              resolutionLabel={playerProps.resolutionLabel}
+              dynamicRangeLabel={playerProps.dynamicRangeLabel}
+              videoCodecLabel={playerProps.videoCodecLabel}
+              audioFormatLabel={playerProps.audioFormatLabel}
+              streamMethod={playerProps.streamMethod}
+              qualityRungs={playerProps.qualityRungs}
+              poster={playerProps.poster}
+              mediaTitle={card.entity.title}
+              mediaArtist={primaryStudio?.title}
+              markers={playerProps.markers}
+              duration={playerProps.duration || undefined}
+              initialTime={pendingPosition ?? 0}
+              onCanPlay={applyPosition}
+              {autoPlay}
+              onPlaybackActive={handlePlaybackActive}
+              onPlaybackPaused={handlePlaybackPaused}
+              onTimeUpdate={handleTimeUpdate}
+              trickplayPlaylist={playerProps.trickplayPlaylist}
+              subtitleTracks={playerProps.subtitleTracks}
+              audioTrackOptions={playerProps.audioTracks}
+              onAudioTrackChange={handleAudioTrackChange}
+              activeSubtitleTrackId={activeSubtitleId}
+              onActiveSubtitleTrackIdChange={handleActiveSubtitleChange}
+              {subtitleChoiceLocked}
+              {subtitleDefaults}
+              isTranscriptSidecarOpen={userWantsDock && hasSubtitles}
+              onTranscriptSidecarToggle={toggleTranscriptDock}
+              {defaultPlaybackMode}
+              onForceTranscode={forceTranscodeFallback}
+              {showCastControls}
+              onEnded={handleVideoEnded}
+            />
+            {#if isTranscriptInlineDocked}
+              <div class="mt-2 lg:hidden">
+                <VideoTranscriptPanel
+                  videoId={video.id}
+                  tracks={playerProps.subtitleTracks}
+                  activeTrackId={activeSubtitleId}
+                  onActiveTrackIdChange={handleActiveSubtitleChange}
+                  currentTime={displayTime}
+                  onSeek={handleSeek}
+                  onTracksChanged={refreshMovie}
+                  variant="compact"
+                  isDocked
+                  onDockToggle={toggleTranscriptDock}
+                />
+              </div>
+            {/if}
+          </div>
+          {#if isTranscriptDocked}
+            <div
+              role="separator"
+              aria-label="Resize transcript panel"
+              aria-orientation="vertical"
+              onpointerdown={handleResizeStart}
+              onpointermove={handleResizeMove}
+              onpointerup={handleResizeEnd}
+              onpointercancel={handleResizeEnd}
+              class="hidden lg:flex w-2 shrink-0 cursor-col-resize items-center justify-center bg-surface-3 hover:bg-accent-950 active:bg-accent-950 transition-colors group"
+              style={`touch-action: none; ${videoWrapperHeight != null ? `height: ${videoWrapperHeight}px;` : ""}`}
+            >
+              <span
+                class="h-8 w-[2px] bg-border-default group-hover:bg-border-accent group-active:bg-border-accent transition-colors"
+              ></span>
+            </div>
+            <div
+              class="hidden lg:flex lg:flex-col lg:flex-1 lg:min-w-0 lg:overflow-hidden"
+              style={videoWrapperHeight != null ? `height: ${videoWrapperHeight}px` : undefined}
+            >
               <VideoTranscriptPanel
                 videoId={video.id}
                 tracks={playerProps.subtitleTracks}
@@ -696,49 +774,15 @@
                 currentTime={displayTime}
                 onSeek={handleSeek}
                 onTracksChanged={refreshMovie}
-                variant="compact"
+                variant="list-only"
                 isDocked
                 onDockToggle={toggleTranscriptDock}
               />
             </div>
           {/if}
         </div>
-        {#if isTranscriptDocked}
-          <div
-            role="separator"
-            aria-label="Resize transcript panel"
-            aria-orientation="vertical"
-            onpointerdown={handleResizeStart}
-            onpointermove={handleResizeMove}
-            onpointerup={handleResizeEnd}
-            onpointercancel={handleResizeEnd}
-            class="hidden lg:flex w-2 shrink-0 cursor-col-resize items-center justify-center bg-surface-3 hover:bg-accent-950 active:bg-accent-950 transition-colors group"
-            style={`touch-action: none; ${videoWrapperHeight != null ? `height: ${videoWrapperHeight}px;` : ""}`}
-          >
-            <span
-              class="h-8 w-[2px] bg-border-default group-hover:bg-border-accent group-active:bg-border-accent transition-colors"
-            ></span>
-          </div>
-          <div
-            class="hidden lg:flex lg:flex-col lg:flex-1 lg:min-w-0 lg:overflow-hidden"
-            style={videoWrapperHeight != null ? `height: ${videoWrapperHeight}px` : undefined}
-          >
-            <VideoTranscriptPanel
-              videoId={video.id}
-              tracks={playerProps.subtitleTracks}
-              activeTrackId={activeSubtitleId}
-              onActiveTrackIdChange={handleActiveSubtitleChange}
-              currentTime={displayTime}
-              onSeek={handleSeek}
-              onTracksChanged={refreshMovie}
-              variant="list-only"
-              isDocked
-              onDockToggle={toggleTranscriptDock}
-            />
-          </div>
-        {/if}
-      </div>
-    </NsfwBlur>
+      </NsfwBlur>
+    {/if}
 
     <EntityDetail
       {card}
@@ -748,8 +792,8 @@
       onOrganizedToggle={detail.toggleOrganized}
       onMetadataSave={detail.saveMetadata}
       ratingBusy={detail.ratingBusy}
-      showHero
-      posterSize="large"
+      showHero={!playerVisible}
+      posterSize={playerVisible ? "none" : "large"}
       tabs={detailTabs}
       sections={detailSections}
       actionButtons={heroActions}
@@ -759,12 +803,26 @@
         {#if primaryStudio}
           <a href={resolveEntityHref(primaryStudio.kind as EntityKindCode, primaryStudio.id)} class="meta-item is-studio">{primaryStudio.title}</a>
         {/if}
-        <EntityDetailHeroDates {dates} leadingSeparator={Boolean(primaryStudio)} />
+        {#each formats as format, i}
+          <span class="meta-item">{#if primaryStudio || i > 0}<span class="meta-sep"></span>{/if}{format}</span>
+        {/each}
       {/snippet}
 
+      {#snippet heroPrimary()}
+        <MediaProgressPanel inline kind="watch" completed={watched} playing={playbackActive}
+          percent={durationSeconds ? position / durationSeconds * 100 : 0}
+          positionLabel={watched ? "Watched" : position > 0
+            ? [formatDuration(position), formatDuration(durationSeconds)].filter(Boolean).join(" / ") : null}
+          canResume canStartOver={!watched && position > 0}
+          resumeLabel={playbackActive ? "Pause" : watched ? "Play again" : position ? "Resume" : "Play"}
+          busy={playbackBusy} onResume={handleResume} onStartOver={handleStartOver}
+          onToggleCompleted={playbackState ? handleToggleWatched : undefined} />
+      {/snippet}
 
       {#snippet sectionContent(section)}
-        {#if section.id === "acquisition"}
+        {#if section.id === "playback"}
+          <p>{viewingHistory}</p>
+        {:else if section.id === "acquisition"}
           <EntityAcquisitionCard
             {acq}
             entity={movie}
@@ -841,6 +899,7 @@
 
 <style>
   .detail-page {
+    --detail-banner-limit: clamp(12rem, 36svh, 24rem);
     display: grid;
     gap: 1.25rem;
     padding: 0;
@@ -858,28 +917,9 @@
     background: #050508;
   }
 
-  :global(.meta-item) {
-    white-space: nowrap;
-    font-size: 0.82rem;
-  }
-
-  :global(.meta-item.is-studio) {
-    color: var(--color-text-accent, #c7c9cc);
-    text-decoration: none;
-    transition: opacity 0.15s;
-  }
-
-  :global(.meta-item.is-studio:hover) {
-    opacity: 0.8;
-  }
-
-  :global(.meta-sep) {
-    display: inline-block;
-    width: 3px;
-    height: 3px;
-    margin: 0 0.5rem;
-    background: var(--color-text-muted, #8a93a6);
-    opacity: 0.5;
+  @media (max-width: 767px) {
+    .detail-page :global(.meta-row) { column-gap: .65rem; }
+    .detail-page :global(.meta-row .meta-sep) { display: none; }
   }
 
   @keyframes pulse {
