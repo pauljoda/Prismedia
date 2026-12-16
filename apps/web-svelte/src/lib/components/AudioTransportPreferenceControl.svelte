@@ -46,7 +46,7 @@
     <Button variant="ghost" size="icon-sm" type="button" onclick={onMute} aria-label={muted ? "Unmute" : "Mute"}>
       <VolumeIcon class="h-3 w-3" />
     </Button>
-    <div class="w-16">
+    <div class="player-volume-slider w-16">
       <Slider type="single" min={0} max={1} step={0.01} value={muted ? 0 : volume} onValueChange={onVolume} thumbLabel="Volume" />
     </div>
   {/if}

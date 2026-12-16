@@ -15,8 +15,9 @@
     SkipForward,
     X,
   } from "@lucide/svelte";
-  import { Button, Popover, buttonVariants,  cn  } from "@prismedia/ui-svelte";
-  import { formatDuration } from "$lib/utils/format";
+  import { Button, DialogBase, buttonVariants, cn } from "@prismedia/ui-svelte";
+  import AudioTimeline from "./AudioTimeline.svelte";
+  import ConfirmDialog from "./entities/ConfirmDialog.svelte";
   import { ListeningCheckpoint } from "$lib/player/listening-checkpoint";
   import { recordEntityConsumptionEvent } from "$lib/api/consumption";
   import { sendAudioPlaybackDiagnostic } from "$lib/api/audio-playback-diagnostics";
@@ -76,11 +77,10 @@
   let audioEl: HTMLAudioElement | null = $state(null);
   let rootEl: HTMLElement | null = $state(null);
   let waveformData = $state<number[] | null>(null);
-  let timelineDragging = $state(false);
+  let confirmClose = $state(false);
   let queueOpen = $state(false);
   let playbackRate = $state(1);
   let artworkPaletteState = $state<{ coverUrl: string; palette: ArtworkPalette } | null>(null);
-  let timelineDraggingRef = false;
   let currentSrcTrackId: string | null = null;
   let audioStartedInThisSession = false;
   let currentTrackHasPlayed = false;
@@ -108,8 +108,6 @@
   const activeTrack = $derived(playback.currentTrack);
   const ctx = $derived(playback.context);
   const duration = $derived(playback.duration);
-  // The transport presents the entry playing: an embedded chapter of the file, or the whole file.
-  const entryDuration = $derived(playback.entryDuration);
   const playing = $derived(playback.playing);
   const volume = $derived(playback.volume);
   const muted = $derived(playback.muted);
@@ -123,9 +121,6 @@
     ctx?.playbackOwnerEntityId && ctx.playbackOwnerEntityKind
       ? resolveEntityHref(ctx.playbackOwnerEntityKind, ctx.playbackOwnerEntityId)
       : undefined,
-  );
-  const progress = $derived(
-    entryDuration > 0 ? Math.max(0, Math.min(100, (playback.entryTime / entryDuration) * 100)) : 0,
   );
   const artist = $derived(resolveAudioArtist(activeTrack, ctx));
   const artistName = $derived(artist.name);
@@ -146,6 +141,16 @@
       ? playback.entryTitle
       : ctx?.albumTitle ?? activeTrack?.embeddedAlbum ?? null,
   );
+
+  const trackHref = $derived(activeTrack && playback.canEditQueue
+    ? resolveEntityHref(ENTITY_KIND.audioTrack, activeTrack.id)
+    : playbackOwnerHref);
+
+  $effect(() => {
+    if (!playback.queueNotice) return;
+    const timeout = window.setTimeout(() => playback.queueNotice = null, 3000);
+    return () => window.clearTimeout(timeout);
+  });
 
   // Publish now-playing metadata to the OS media controls (lock screen, media keys, Bluetooth).
   $effect(() => {
@@ -185,6 +190,7 @@
   }
 
   function dismiss() {
+    queueOpen = false;
     saveMappedProgress({ completed: false });
     pauseAudio(AUDIO_PLAYBACK_PAUSE_SOURCE.dismiss);
     tabCoordinator?.releasePlayback();
@@ -421,7 +427,7 @@
     if (pendingInitialSeekSeconds !== null || !audioEl.readyState) pendingInitialSeekSeconds = time;
     audioEl.currentTime = time;
     playback.currentTime = time;
-    if (!timelineDraggingRef) saveMappedProgress({ completed: false });
+    saveMappedProgress({ completed: false });
     window.dispatchEvent(new Event(AUDIO_PLAYBACK_SAVE_EVENT));
   }
 
@@ -491,6 +497,7 @@
     resetPlaybackPosition(playback.currentTrack?.duration ?? 0);
     // The source effect loads the new file at the store's position.
     if (entry.chapter) playback.currentTime = entry.chapter.startSeconds;
+    if (playback.canEditQueue && playback.currentTrack) playTrackNow(playback.currentTrack);
     window.dispatchEvent(new Event(AUDIO_PLAYBACK_SAVE_EVENT));
   }
 
@@ -542,6 +549,8 @@
     }
     if (playback.next()) {
       resetPlaybackPosition(playback.currentTrack?.duration ?? 0);
+      // Adjacent duplicate songs (or a repeat-all singleton) keep the same element source.
+      if (currentSrcTrackId === playback.currentTrack?.id) requestPlay();
       window.dispatchEvent(new Event(AUDIO_PLAYBACK_SAVE_EVENT));
       return;
     }
@@ -782,9 +791,9 @@
     tabCoordinator = coordinator;
 
     const handleTimeUpdate = () => {
-      const replayFrom = audio.paused || timelineDraggingRef ? null : playback.repeatedChapterStart(audio.currentTime);
+      const replayFrom = audio.paused ? null : playback.repeatedChapterStart(audio.currentTime);
       if (replayFrom !== null) audio.currentTime = replayFrom;
-      if (!timelineDraggingRef) playback.currentTime = audio.currentTime;
+      playback.currentTime = audio.currentTime;
       // Only playback advances the listening checkpoint. Loading or restoring a paused player seeks
       // to its saved spot and fires timeupdate; saving then would overwrite newer progress recorded
       // on another device. Seeks and pauses save explicitly.
@@ -929,7 +938,8 @@
   });
 
   function handleKeydown(event: KeyboardEvent) {
-    if (isKeyboardShortcutSuppressed(event.target)) return;
+    if (event.defaultPrevented || isKeyboardShortcutSuppressed(event.target)) return;
+    if (event.target instanceof Element && event.target.closest('[role="slider"], [role="menu"], button, a')) return;
     if (!activeTrack) return;
 
     const seekBy = (delta: number) => {
@@ -974,6 +984,83 @@
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
+
+{#snippet preferences()}
+    <AudioTransportPreferenceControl
+      accentColor={playerPalette.primary}
+      {muted}
+      {playbackRate}
+      {supportsPlaybackRate}
+      {volume}
+      onMute={toggleMute}
+      onPlaybackRate={(rate) => (playbackRate = rate)}
+      onVolume={handleVolumeChange}
+    />
+{/snippet}
+
+{#snippet transport()}
+  <div class="transport flex items-center gap-0.5">
+    <Button variant="ghost" size="icon"
+      type="button"
+      onclick={() => playback.toggleShuffle()}
+      aria-label="Shuffle"
+      aria-pressed={playback.shuffle}
+      disabled={preservesQueueOrder}
+      title={preservesQueueOrder ? "This queue plays in source order" : playback.shuffle ? "Shuffle: on" : "Shuffle: off"}
+      class={cn("p-1.5 transition-colors", playback.shuffle && "bg-accent text-accent-foreground")}
+    >
+      <Shuffle class="h-3 w-3" />
+    </Button>
+
+    <Button variant="ghost" size="icon"
+      type="button"
+      onclick={handlePrev}
+      aria-label="Previous track"
+      disabled={!activeTrack}
+      class="p-1.5 transition-colors disabled:text-text-disabled"
+    >
+      <SkipBack fill="currentColor" class="h-3.5 w-3.5" />
+    </Button>
+
+    <Button variant="ghost" size="icon"
+      type="button"
+      onclick={togglePlay}
+      aria-label={playing ? "Pause" : "Play"}
+      class="play-toggle mx-1 rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
+      data-playing={playing}
+    >
+      {#if playing}
+        <Pause fill="currentColor" class="h-4 w-4" />
+      {:else}
+        <Play fill="currentColor" class="ml-0.5 h-4 w-4" />
+      {/if}
+    </Button>
+
+    <Button variant="ghost" size="icon"
+      type="button"
+      onclick={handleNext}
+      aria-label="Next track"
+      disabled={!activeTrack || !playback.hasNext}
+      class="p-1.5 transition-colors disabled:text-text-disabled"
+    >
+      <SkipForward fill="currentColor" class="h-3.5 w-3.5" />
+    </Button>
+
+    <Button variant="ghost" size="icon"
+      type="button"
+      onclick={() => playback.cycleRepeat()}
+      aria-label="Repeat mode"
+      title={playback.repeat === MUSIC_PLAYER_REPEAT_MODE.off ? "Repeat: off" : playback.repeat === MUSIC_PLAYER_REPEAT_MODE.all ? "Repeat: all" : "Repeat: one"}
+      class={cn("p-1.5 transition-colors", playback.repeat !== MUSIC_PLAYER_REPEAT_MODE.off && "bg-accent text-accent-foreground")}
+    >
+      {#if playback.repeat === MUSIC_PLAYER_REPEAT_MODE.one}
+        <Repeat1 class="h-3 w-3" />
+      {:else}
+        <Repeat class="h-3 w-3" />
+      {/if}
+    </Button>
+  </div>
+{/snippet}
 
 <!-- Hidden audio element -->
 <audio bind:this={audioEl} preload="auto"></audio>
@@ -1028,125 +1115,85 @@
 {:else}
 <div
   bind:this={rootEl}
-  class={cn(
-    "audio-player fixed bottom-[calc(3.65rem+max(1.25rem,env(safe-area-inset-bottom,0px))+1.1rem)] left-3 right-3 z-[55] mx-auto max-w-3xl rounded-xl border shadow-[0_18px_56px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.07)] md:bottom-4 md:left-64 md:right-4",
-  )}
+  class="audio-player fixed bottom-[calc(3.65rem+max(1.25rem,env(safe-area-inset-bottom,0px))+1.1rem)] left-3 right-3 z-[55] rounded-xl border shadow-elevated md:bottom-4 md:left-64 md:right-4"
+  class:invisible={queueOpen || confirmClose}
   style:--player-accent={playerPalette.primary}
   style:--player-secondary={playerPalette.secondary}
 >
-  <!-- Now-playing + progress -->
-  <div class="flex items-center gap-2.5 px-3 pt-2.5 pb-1">
-    <Button variant="ghost" size="icon-sm"
-      type="button"
-      onclick={collapse}
-      title="Minimize player"
-      aria-label="Minimize player"
-      class="player-artwork relative h-9 w-9 shrink-0 overflow-hidden rounded-md transition-opacity hover:opacity-80"
-    >
-      {#if coverUrl}
+  {#if playback.queueNotice}
+    <div role="status" class="queue-notice">{playback.queueNotice.message}</div>
+  {/if}
+  <div class="dock">
+    <div class="song">
+      <Button variant="ghost" size="detail-icon" type="button"
+        onclick={() => queueOpen = true}
+        title="Now playing" aria-label="Now playing"
+        class="overflow-hidden rounded-sm">
         {#key coverUrl}
-          <img
-            src={coverUrl}
-            data-artwork-url={coverUrl}
-            alt=""
-            class="h-full w-full object-cover"
-            decoding="async"
-            onload={handleArtworkLoad}
-          />
+          <img src={coverUrl} data-artwork-url={coverUrl} alt="" class="h-full w-full object-cover"
+            decoding="async" onload={handleArtworkLoad} />
         {/key}
-      {:else}
-        <div class="flex h-full w-full items-center justify-center bg-black/20 text-accent-500/80">
-          <Music class="h-4 w-4" />
-        </div>
-      {/if}
-    </Button>
-
-    <div class="min-w-0 flex-1">
-      {#if activeTrack}
-        <p class="truncate text-[0.8rem] font-medium leading-tight text-text-primary">
-          {#if playbackOwnerHref}
-            <a href={playbackOwnerHref} class="player-link transition-colors">{displayTitle}</a>
+      </Button>
+      <div class="min-w-0 flex-1">
+        <p class="track-name">
+          {#if trackHref}
+            <a href={trackHref} class="player-link transition-colors">{displayTitle}</a>
           {:else}
             {displayTitle}
           {/if}
         </p>
-        <p class="truncate text-[0.68rem] leading-tight text-text-muted">
+        <p class="subtitle">
           {#if artistName && artistHref}
             <a href={artistHref} class="player-link transition-colors">{artistName}</a>
           {:else if artistName}
             {artistName}
-          {:else}
-            Unknown artist
           {/if}
           {#if albumLabel}
-            <span class="text-text-disabled"> · {albumLabel}</span>
+            {#if artistName} · {/if}{albumLabel}
           {/if}
         </p>
-      {:else}
-        <p class="text-[0.8rem] text-text-muted">No track playing</p>
-      {/if}
-    </div>
-
-    <span class="shrink-0 font-mono tabular-nums text-[0.65rem] text-text-disabled">
-      {#if activeTrack}
-        {formatDuration(playback.entryTime) ?? "0:00"} / {formatDuration(entryDuration) ?? "0:00"}
-      {:else}
-        --:--
-      {/if}
-    </span>
-
-    <Button variant="ghost" size="icon-sm"
-      type="button"
-      onclick={dismiss}
-      title="Close player"
-      aria-label="Close player and clear queue"
-      class="-mr-1 shrink-0 rounded-full p-1 transition-colors hover:bg-white/5"
-    >
-      <X class="h-3.5 w-3.5" />
-    </Button>
-  </div>
-
-  <!-- Progress scrubber -->
-  {#if activeTrack && entryDuration > 0}
-    <div class="mb-1 px-3">
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div
-        class="video-progress-track group/track overflow-hidden"
-        data-dragging={timelineDragging}
-        onpointerdown={(event) => {
-          if (entryDuration <= 0) return;
-          timelineDraggingRef = true;
-          timelineDragging = true;
-          (event.currentTarget as HTMLDivElement).setPointerCapture(event.pointerId);
-          const rect = (event.currentTarget as HTMLDivElement).getBoundingClientRect();
-          const nextPercent = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-          handleSeek(playback.entryStart + nextPercent * entryDuration);
-        }}
-        onpointermove={(event) => {
-          if (!timelineDraggingRef || entryDuration <= 0) return;
-          const rect = (event.currentTarget as HTMLDivElement).getBoundingClientRect();
-          const nextPercent = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-          handleSeek(playback.entryStart + nextPercent * entryDuration);
-        }}
-        onpointerup={(event) => {
-          (event.currentTarget as HTMLDivElement).releasePointerCapture(event.pointerId);
-          timelineDraggingRef = false;
-          timelineDragging = false;
-          saveMappedProgress({ completed: false });
-        }}
-        onpointercancel={() => {
-          timelineDraggingRef = false;
-          timelineDragging = false;
-        }}
-      >
-        <div class="video-progress-fill audio-progress-fill" style={`width: ${progress}%`}></div>
       </div>
     </div>
-  {/if}
-
+    <div class="seek">
+      {#key playback.position}<AudioTimeline />{/key}
+    </div>
+    <div class="preferences">
+      {@render preferences()}
+    </div>
+    <div class="controls">{@render transport()}</div>
+    <div class="queue-button">
+      <DialogBase.Root bind:open={queueOpen}>
+        <DialogBase.Trigger aria-label="Queue" title="Queue" class={buttonVariants({ variant: "ghost", size: "icon" })}>
+          <ListMusic />
+        </DialogBase.Trigger>
+        {#if queueOpen}
+          <PlaybackQueueFlyout
+            onClose={() => queueOpen = false}
+            onJumpTo={jumpToQueuedEntry}
+            {transport}
+            {preferences}
+            accent={playerPalette.primary}
+            title={displayTitle ?? activeTrack.title}
+            subtitle={[artistName, albumLabel].filter(Boolean).join(" · ")}
+          />
+        {/if}
+      </DialogBase.Root>
+    </div>
+    <div class="window-actions">
+      <Button variant="ghost" size="icon" type="button" onclick={collapse}
+        title="Minimize player" aria-label="Minimize player">
+        <Minimize2 />
+      </Button>
+      <Button variant="ghost" size="icon" type="button"
+        onclick={() => playback.order.length > 1 && playback.canEditQueue ? confirmClose = true : dismiss()}
+        title="Close player" aria-label="Close player and clear queue">
+        <X />
+      </Button>
+    </div>
+  </div>
   <!-- Waveform (only when data available) -->
   {#if activeTrack && ctx?.supportsPlaybackRate !== true && !playback.currentChapter && waveformData && duration > 0}
-    <div class="waveform-shell overflow-hidden border-t">
+    <div class="waveform-shell overflow-hidden border-t border-border-subtle">
       <AudioWaveformFilmstrip
         peaks={waveformData}
         {duration}
@@ -1158,146 +1205,83 @@
     </div>
   {/if}
 
-  <!-- Transport controls -->
-  <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 px-2 py-1.5">
-    <AudioTransportPreferenceControl
-      accentColor={playerPalette.primary}
-      {muted}
-      {playbackRate}
-      {supportsPlaybackRate}
-      {volume}
-      onMute={toggleMute}
-      onPlaybackRate={(rate) => (playbackRate = rate)}
-      onVolume={handleVolumeChange}
-    />
-
-    <div class="flex items-center gap-0.5">
-      <Button variant="ghost" size="icon-sm"
-        type="button"
-        onclick={() => playback.toggleShuffle()}
-        aria-label="Shuffle"
-        aria-pressed={playback.shuffle}
-        disabled={preservesQueueOrder}
-        title={preservesQueueOrder ? "This queue plays in source order" : playback.shuffle ? "Shuffle: on" : "Shuffle: off"}
-        class={cn("p-1.5 transition-colors", playback.shuffle && "bg-accent text-accent-foreground")}
-      >
-        <Shuffle class="h-3 w-3" />
-      </Button>
-
-      <Button variant="ghost" size="icon-sm"
-        type="button"
-        onclick={handlePrev}
-        aria-label="Previous track"
-        disabled={!activeTrack}
-        class="p-1.5 transition-colors disabled:text-text-disabled"
-      >
-        <SkipBack class="h-3.5 w-3.5" />
-      </Button>
-
-      <Button variant="ghost" size="icon-sm"
-        type="button"
-        onclick={togglePlay}
-        aria-label={playing ? "Pause" : "Play"}
-        class="mx-0.5 rounded-full bg-primary text-primary-foreground"
-        data-playing={playing}
-      >
-        {#if playing}
-          <Pause class="h-4 w-4" />
-        {:else}
-          <Play class="ml-0.5 h-4 w-4" />
-        {/if}
-      </Button>
-
-      <Button variant="ghost" size="icon-sm"
-        type="button"
-        onclick={handleNext}
-        aria-label="Next track"
-        disabled={!activeTrack || !playback.hasNext}
-        class="p-1.5 transition-colors disabled:text-text-disabled"
-      >
-        <SkipForward class="h-3.5 w-3.5" />
-      </Button>
-
-      <Button variant="ghost" size="icon-sm"
-        type="button"
-        onclick={() => playback.cycleRepeat()}
-        aria-label="Repeat mode"
-        title={playback.repeat === MUSIC_PLAYER_REPEAT_MODE.off ? "Repeat: off" : playback.repeat === MUSIC_PLAYER_REPEAT_MODE.all ? "Repeat: all" : "Repeat: one"}
-        class={cn("p-1.5 transition-colors", playback.repeat !== MUSIC_PLAYER_REPEAT_MODE.off && "bg-accent text-accent-foreground")}
-      >
-        {#if playback.repeat === MUSIC_PLAYER_REPEAT_MODE.one}
-          <Repeat1 class="h-3 w-3" />
-        {:else}
-          <Repeat class="h-3 w-3" />
-        {/if}
-      </Button>
-    </div>
-
-    <div class="flex min-w-0 items-center justify-end gap-0.5">
-      <Button variant="ghost" size="icon-sm"
-        type="button"
-        onclick={collapse}
-        title="Minimize player"
-        aria-label="Minimize player"
-        class="p-1.5 transition-colors"
-      >
-        <Minimize2 class="h-3.5 w-3.5" />
-      </Button>
-      <Popover.Root bind:open={queueOpen}>
-        <Popover.Trigger aria-label="Queue" title="Queue" class={cn(buttonVariants({ variant: "ghost", size: "icon" }), queueOpen && "bg-accent text-accent-foreground")}>
-          <ListMusic class="h-3.5 w-3.5" />
-        </Popover.Trigger>
-        <PlaybackQueueFlyout onClose={() => (queueOpen = false)} onJumpTo={jumpToQueuedEntry} />
-      </Popover.Root>
-    </div>
-  </div>
 </div>
+<ConfirmDialog open={confirmClose} title="Close player and clear queue?"
+  message="Playback will stop and all tracks will leave the queue."
+  confirmLabel="Close player" onConfirm={dismiss} onClose={() => confirmClose = false} />
 {/if}
 {/if}
 
 <style>
-  .audio-mini {
-    border-color: color-mix(in srgb, var(--player-accent) 34%, rgba(255, 255, 255, 0.08));
-  }
-
-  .audio-player {
+  :global(.audio-mini), .audio-player {
     border-color: color-mix(in srgb, var(--player-accent) 26%, rgba(255, 255, 255, 0.08));
-    background: var(--color-surface-1);
+  }
+  .audio-player {
+    container: player / inline-size;
+    background: linear-gradient(115deg, color-mix(in srgb, var(--player-accent) 12%, #101012), #101012 64%);
     transition: border-color 180ms var(--ease-default);
   }
-
-  .player-link:hover {
-    color: var(--player-accent);
+  .queue-notice {
+    position: absolute;
+    bottom: calc(100% + .5rem);
+    right: 0;
+    width: fit-content;
+    max-width: 100%;
+    padding: .5rem .85rem;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-2);
+    font-size: .8rem;
+    overflow-wrap: anywhere;
+    box-shadow: var(--shadow-elevated);
   }
-
-  .audio-progress-fill {
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--player-secondary) 72%, var(--player-accent)),
-      var(--player-accent),
-      color-mix(in srgb, var(--player-accent) 76%, white 20%)
-    );
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.34),
-      0 0 12px color-mix(in srgb, var(--player-accent) 50%, transparent);
+  .player-link:hover { text-decoration: underline; }
+  .dock {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas:
+      "song song actions"
+      "seek seek seek"
+      "pref controls queue";
+    align-items: center;
+    padding: .75rem .75rem .5rem;
   }
-
-  .audio-player .video-progress-track {
-    background: rgba(255, 255, 255, 0.15);
+  .song {
+    grid-area: song;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
   }
-
-  .audio-progress-fill::after {
-    background: color-mix(in srgb, var(--player-accent) 78%, white 18%);
-    box-shadow:
-      0 0 10px color-mix(in srgb, var(--player-accent) 72%, transparent),
-      0 2px 4px rgba(0, 0, 0, 0.5);
+  .track-name, .subtitle { overflow-wrap: anywhere; }
+  .song > div { max-height: 18dvh; overflow-y: auto; }
+  .track-name { font: 600 .9rem/1.25 var(--font-heading); }
+  .subtitle { font-size: .75rem; color: var(--color-text-muted); margin-top: .15rem; }
+  .seek { grid-area: seek; min-width: 0; }
+  .window-actions { grid-area: actions; justify-self: end; display: flex; }
+  .preferences { grid-area: pref; }
+  .controls { grid-area: controls; justify-self: center; }
+  .queue-button { grid-area: queue; justify-self: end; }
+  .waveform-shell { border-radius: 0 0 var(--radius-xl) var(--radius-xl); }
+  @container player (max-width: 30rem) {
+    .preferences :global(.player-volume-slider) { display: none; }
   }
-
-  .waveform-shell {
-    border-color: color-mix(in srgb, var(--player-accent) 16%, transparent);
-    background: var(--color-bg);
+  @container player (max-width: 21rem) {
+    .dock { padding-inline: .4rem; }
+    .controls :global(.transport button) { width: 2rem; height: 2rem; }
   }
-
+  @container player (min-width: 47rem) {
+    .dock {
+      grid-template-columns: minmax(0, 1fr) minmax(16rem, 1.3fr) minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "song controls pref queue actions"
+        "song seek pref queue actions";
+      column-gap: .75rem;
+      padding: .5rem 1rem;
+    }
+    .preferences { justify-self: end; }
+    .song :global(button) { width: 3.5rem; height: 3.5rem; }
+  }
   /* Animated notes drifting out of the collapsed artwork while playing. */
   .audio-notes {
     position: absolute;
