@@ -114,6 +114,7 @@
     heroPrimary,
     groupHeroControls = false,
     actionButtons = [],
+    managementMenuLabel,
     afterBody,
     extraSections,
     sectionContent,
@@ -659,6 +660,7 @@
           {/if}
           <EntityDetailHeroControls
             actionButtons={visibleActionButtons}
+            {managementMenuLabel}
             canEdit={canEditActiveTab}
             {cancelEditActionLabel}
             {card}

@@ -42,6 +42,14 @@ const ids = (store: AudioPlaybackStore) => store.order.map((i) => store.queue[i]
 const upNextIds = (store: AudioPlaybackStore) => store.upNext.map((t) => t.id);
 
 describe("AudioPlaybackStore", () => {
+  it("starts the selected occurrence of a song collected both directly and through an album", () => {
+    const store = new AudioPlaybackStore();
+    const [first, second] = tracks(2);
+    store.play([first!, second!, first!], first!.id, null, { startIndex: 2 });
+    expect(store.position).toBe(2);
+    expect(upNextIds(store)).toEqual([]);
+  });
+
   it("plays in list order starting at the chosen track", () => {
     const store = new AudioPlaybackStore();
     store.play(tracks(4), "t3");

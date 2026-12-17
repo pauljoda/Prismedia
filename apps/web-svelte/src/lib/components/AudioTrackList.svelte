@@ -14,7 +14,10 @@
     tracks: AudioTrackListItemDto[];
     activeTrackId: string | null;
     isPlaying: boolean;
-    onPlay: (trackId: string) => void;
+    onPlay: (trackId: string, index: number) => void;
+    activeIndex?: number;
+    onMove?: (index: number, offset: number) => void;
+    onRemove?: (id: string) => void;
     onRatingChange?: (trackId: string, value: number | null) => void;
     onRename?: (track: AudioTrackListItemDto, title: string) => void | Promise<void>;
     onDelete?: (track: AudioTrackListItemDto) => void;
@@ -35,6 +38,9 @@
     activeTrackId,
     isPlaying,
     onPlay,
+    activeIndex,
+    onMove,
+    onRemove,
     onRatingChange,
     onRename,
     onDelete,
@@ -122,7 +128,7 @@
   }
 
   function selectAllTracks() {
-    setSelectedIds(presentTracks.map((track) => track.id));
+    setSelectedIds([...visibleTrackIds]);
   }
 
   function clearSelection() {
@@ -201,6 +207,7 @@
       </div>
     {/if}
     {#each section.rows as row (`${row.globalIndex}:${row.track.id}`)}
+      {@const active = activeIndex === undefined ? row.track.id === activeTrackId : row.globalIndex === activeIndex}
       <TrackListRow
         track={row.track}
         artworkUrl={row.track.libraryId ? artworkUrls[row.track.libraryId] : null}
@@ -208,9 +215,12 @@
         {showTrackContext}
         index={row.globalIndex}
         displayNumber={!groupBySection ? row.globalIndex + 1 : hasSections ? row.numberInSection : undefined}
-        isActive={row.track.id === activeTrackId}
-        isPlaying={row.track.id === activeTrackId && isPlaying}
-        {onPlay}
+        isActive={active}
+        isPlaying={active && isPlaying}
+        onPlay={id => onPlay(id, row.globalIndex)}
+        onMoveUp={onMove && row.globalIndex > 0 ? () => onMove?.(row.globalIndex, -1) : undefined}
+        onMoveDown={onMove && row.globalIndex + 1 < tracks.length ? () => onMove?.(row.globalIndex, 1) : undefined}
+        onRemove={onRemove ? () => onRemove?.(row.track.id) : undefined}
         onQueue={playback?.canEditQueue
           ? (next) => playback.enqueue([row.track], next, queueContext ?? { albumCoverUrls: artworkUrls })
           : undefined}

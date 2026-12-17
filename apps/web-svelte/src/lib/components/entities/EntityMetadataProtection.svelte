@@ -7,7 +7,7 @@
   import { METADATA_PATCH_FIELD, METADATA_VALUE_ORIGIN } from "$lib/api/generated/codes";
   import { unwrapGenerated } from "$lib/api/generated-response";
 
-  let { entityId }: { entityId: string } = $props();
+  let { entityId, showTrigger = true }: { entityId: string; showTrigger?: boolean } = $props();
   let open = $state(false);
   let fields = $state<MetadataFieldResponse[]>([]);
   let loading = $state(false);
@@ -25,7 +25,7 @@
     if (id === entityId) fields = unwrapGenerated(response, "Could not load metadata protection");
   }
 
-  async function show() {
+  export async function show() {
     open = true;
     loading = true;
     error = null;
@@ -61,7 +61,9 @@
   }
 </script>
 
-<EntityActionButton label="Protection" ariaLabel="Metadata protection" icon={Shield} onClick={show} />
+{#if showTrigger}
+  <EntityActionButton label="Protection" ariaLabel="Metadata protection" icon={Shield} onClick={show} />
+{/if}
 <DialogBase.Root bind:open>
   <DialogBase.Content>
     <DialogBase.Header>

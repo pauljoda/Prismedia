@@ -64,6 +64,8 @@ export interface AudioQueueEntry {
 }
 
 export interface PlayOptions {
+  /** Select the exact row when a playlist includes a track directly and through an album. */
+  startIndex?: number;
   shuffle?: boolean;
   /** Local timestamp within the selected concrete track. */
   startSeconds?: number;
@@ -302,7 +304,9 @@ export class AudioPlaybackStore {
     else if (options?.shuffle !== undefined) this.shuffle = options.shuffle;
     this.playIntent = true;
 
-    const startIndex = startTrackId ? tracks.findIndex((track) => track.id === startTrackId) : -1;
+    const startIndex = options?.startIndex !== undefined && tracks[options.startIndex]?.id === startTrackId
+      ? options.startIndex
+      : startTrackId ? tracks.findIndex((track) => track.id === startTrackId) : -1;
     if (this.shuffle) {
       const indices = tracks.map((_, index) => index);
       if (startIndex >= 0) {

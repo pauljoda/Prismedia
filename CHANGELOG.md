@@ -153,6 +153,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Find collections with music in Playlists, play or shuffle their tracks, and save the current song and Up Next as a playlist. Reorder tracks in manual playlists without changing what’s playing.
+
 - Open Now Playing from the web player for larger artwork, playback controls and the queue. Jump to earlier songs, reorder or remove upcoming tracks, or clear what’s next without stopping playback.
 
 - Choose Play next or Add to queue on music pages and track menus while browsing the web library. Queue a song, album or filtered selection without interrupting playback.

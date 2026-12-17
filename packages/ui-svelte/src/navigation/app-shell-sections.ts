@@ -39,6 +39,7 @@ export const appShellSections = [
       { label: "Albums", href: "/audio", icon: "music" },
       { label: "Artists", href: "/artists", icon: "mic-vocal" },
       { label: "Tracks", href: "/tracks", icon: "layout-list" },
+      { label: "Playlists", href: "/playlists", icon: "list-music" },
     ],
   },
   {

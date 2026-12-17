@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { ArrowDown, ArrowUp, Ellipsis, ListStart, Minus, X } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, Ellipsis, ListMusic, ListStart, Minus, X } from "@lucide/svelte";
   import { Button, DialogBase, DropdownMenu, buttonVariants } from "@prismedia/ui-svelte";
   import { resolveAudioArtist, resolveAudioArtwork, useAudioPlayback, type AudioQueueEntry } from "$lib/stores/audio-playback.svelte";
   import { formatDuration } from "$lib/utils/format";
+  import SavePlaylistForm from "./collections/SavePlaylistForm.svelte";
+  import type { AudioTrackListItemDto } from "$lib/entities/media-view-models";
   import AudioTimeline from "./AudioTimeline.svelte";
 
   interface Props {
@@ -27,6 +29,12 @@
   const entries = $derived(showEarlier ? earlier : upcoming);
   const cover = $derived(resolveAudioArtwork(playback.currentTrack, playback.context));
   let confirming = $state(false);
+  let playlist = $state.raw<AudioTrackListItemDto[]>();
+
+  function savePlaylist() {
+    // Snapshot Up Next before the dialog so advancing playback cannot change the membership.
+    playlist = playback.order.slice(playback.position).map(index => playback.queue[index]!);
+  }
 
   // Each row owns a menu. Mount long queues progressively while keeping the entire order editable.
   const pageSize = 50;
@@ -69,6 +77,9 @@
       </div>
     </div>
     <section class="queue" aria-label="Queue">
+      {#if playlist}
+        <SavePlaylistForm tracks={playlist} context={playback.context} onBack={() => playlist = undefined} {onClose} />
+      {:else}
       <div class="queue-head">
         {#if confirming && upcoming.length}
           <span class="text-sm font-medium">Clear {upcoming.length} upcoming {upcoming.length === 1 ? "track" : "tracks"}?</span>
@@ -88,8 +99,15 @@
               </Button>
             {/if}
           </div>
-          {#if !showEarlier && playback.canEditQueue && upcoming.length}
-            <Button variant="ghost" size="sm" class="text-text-muted" onclick={() => confirming = true}>Clear</Button>
+          {#if playback.canEditQueue && !showEarlier}
+            <div class="flex items-center gap-1">
+              <Button variant="ghost" size="icon" aria-label="Save as playlist" title="Save as playlist" onclick={savePlaylist}>
+                <ListMusic />
+              </Button>
+              {#if upcoming.length}
+                <Button variant="ghost" size="sm" class="text-text-muted" onclick={() => confirming = true}>Clear</Button>
+              {/if}
+            </div>
           {/if}
         {/if}
       </div>
@@ -148,6 +166,7 @@
           {/if}
         </ol>
       {/key}
+      {/if}
     </section>
   </div>
 </DialogBase.Content>

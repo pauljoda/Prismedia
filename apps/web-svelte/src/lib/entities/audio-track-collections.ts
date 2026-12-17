@@ -13,6 +13,7 @@ export interface AudioTrackCollectionResult {
 
 interface CollectOptions {
   groupByAlbum?: boolean;
+  hideNsfw?: boolean;
   signal?: AbortSignal;
 }
 
@@ -181,10 +182,10 @@ export async function collectArtistTracks(
 
 export async function collectCollectionAudioTracks(
   items: CollectionItem[],
-  options: Pick<CollectOptions, "signal"> = {},
+  options: Pick<CollectOptions, "signal" | "hideNsfw"> = {},
 ): Promise<AudioTrackCollectionResult> {
   const entities = items.flatMap((item) => item.entity ? [item.entity] : []);
-  const hydrator = new AudioTrackHydrator(options.signal, entities);
+  const hydrator = new AudioTrackHydrator(options.signal, entities, options.hideNsfw);
   const directTrackParentIds = items.flatMap((item) => {
     const entity = item.entity;
     return entity?.kind === ENTITY_KIND.audioTrack && entity.parentEntityId ? [entity.parentEntityId] : [];
@@ -228,6 +229,7 @@ export async function collectCollectionAudioTracks(
       const album = entity.parentEntityId ? hydrator.getThumbnail(entity.parentEntityId) : undefined;
       if (album) albumCoverUrls[album.id] = audioLibraryThumbnailCoverUrl(album);
       tracks.push(entityThumbnailToTrackItem(entity, entity.parentEntityId ?? null, {
+        embeddedAlbum: album?.title ?? null,
         sectionLabel: album?.title ?? null,
         sectionKey: album ? albumSectionKey(album.id) : null,
         libraryId: album?.id ?? entity.parentEntityId ?? null,
@@ -235,9 +237,13 @@ export async function collectCollectionAudioTracks(
     } else if (entity.kind === ENTITY_KIND.audioLibrary) {
       appendLibraryTracks(entity, hydrator, true, tracks, albumCoverUrls);
     } else if (entity.kind === ENTITY_KIND.musicArtist) {
+      const first = tracks.length;
+      tracks.push(...tracksFromAudioLibraryChildren(entity, hydrator.childrenOf(entity.id), false));
+      albumCoverUrls[entity.id] = audioLibraryThumbnailCoverUrl(entity);
       for (const album of artistAlbumsById.get(entity.id) ?? []) {
         appendLibraryTracks(album, hydrator, true, tracks, albumCoverUrls);
       }
+      for (const track of tracks.slice(first)) track.embeddedArtist ??= entity.title;
     }
   }
 

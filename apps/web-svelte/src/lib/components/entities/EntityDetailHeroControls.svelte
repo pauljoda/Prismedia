@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Badge, buttonVariants, cn, ToggleButton } from "@prismedia/ui-svelte";
+  import { Badge, buttonVariants, cn, DropdownMenu, ToggleButton } from "@prismedia/ui-svelte";
   import StarRatingPicker from "../StarRatingPicker.svelte";
-  import { CheckCircle, ExternalLink, Flame, Heart, Pencil, PencilOff } from "@lucide/svelte";
+  import { CheckCircle, ExternalLink, Flame, Heart, Pencil, PencilOff, Settings, Shield } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import type { EntityDetailCard } from "$lib/entities/entity-detail";
   import EntityActionButton from "./EntityActionButton.svelte";
@@ -13,6 +13,7 @@
 
   interface Props {
     actionButtons: EntityDetailActionButton[];
+    managementMenuLabel?: string;
     canEdit: boolean;
     cancelEditActionLabel: string;
     card: EntityDetailCard;
@@ -36,6 +37,7 @@
 
   let {
     actionButtons,
+    managementMenuLabel,
     canEdit,
     cancelEditActionLabel,
     card,
@@ -58,6 +60,8 @@
   }: Props = $props();
 
   const session = useSession();
+  let protection = $state<ReturnType<typeof EntityMetadataProtection>>();
+  const showProtection = $derived(canEdit && !editing && session.isAdmin);
   const providerIdentityLabel = $derived(card.providerIdentity?.pluginId ?? "");
   const wanted = $derived(isWanted(card.entity.capabilities));
   const acquisitionStatus = $derived(acquisitionStatusDisplay(
@@ -163,10 +167,52 @@
             />
           {/if}
         {/if}
-        {#if canEdit && !editing && session.isAdmin}
-          {#key card.entity.id}<EntityMetadataProtection entityId={card.entity.id} />{/key}
+        {#if showProtection}
+          {#key card.entity.id}
+            <EntityMetadataProtection bind:this={protection} entityId={card.entity.id} showTrigger={!managementMenuLabel} />
+          {/key}
         {/if}
-        {#each actionButtons as action (action.id)}
+        {#if managementMenuLabel && (showProtection || actionButtons.length)}
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger
+              title={managementMenuLabel}
+              aria-label={managementMenuLabel}
+              class={buttonVariants({ variant: "outline", size: "detail-icon" })}
+            >
+              <Settings />
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Content align="end">
+              {#if showProtection}
+                <DropdownMenu.Item onSelect={() => void protection?.show()}>
+                  <Shield />Metadata protection
+                </DropdownMenu.Item>
+              {/if}
+              {#each actionButtons as action (action.id)}
+                {@const Icon = action.icon}
+                {#if action.href && !action.disabled}
+                  <DropdownMenu.Item>
+                    {#snippet child({ props })}
+                      <a {...props} href={action.href} aria-label={action.ariaLabel ?? action.label}>
+                        <Icon />{action.label}
+                      </a>
+                    {/snippet}
+                  </DropdownMenu.Item>
+                {:else}
+                  {#if action.variant === "danger"}<DropdownMenu.Separator />{/if}
+                  <DropdownMenu.Item
+                    disabled={action.disabled}
+                    variant={action.variant === "danger" ? "destructive" : "default"}
+                    aria-label={action.ariaLabel ?? action.label}
+                    onSelect={() => void action.onClick?.()}
+                  >
+                    <Icon class={action.iconClass} />{action.label}
+                  </DropdownMenu.Item>
+                {/if}
+              {/each}
+            </DropdownMenu.Content>
+          </DropdownMenu.Root>
+        {/if}
+        {#each managementMenuLabel ? [] : actionButtons as action (action.id)}
           {#if action.href && !action.disabled}
             <EntityActionButton
               label={action.label}

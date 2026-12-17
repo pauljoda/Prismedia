@@ -31,7 +31,7 @@ describe("defaultNavPrefs", () => {
     expect(overview?.items).toEqual(["/", "/search", "/stats"]);
 
     const audio = prefs.sections.find((s) => s.id === "audio");
-    expect(audio?.items).toEqual(["/audio", "/artists", "/tracks"]);
+    expect(audio?.items).toEqual(["/audio", "/artists", "/tracks", "/playlists"]);
 
     const operate = prefs.sections.find((s) => s.id === "operate");
     expect(operate?.items).toContain("/downloads");

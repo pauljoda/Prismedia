@@ -95,6 +95,8 @@ export interface EntityDetailProps {
   groupHeroControls?: boolean;
   /** Action buttons rendered in the right-aligned actions group. */
   actionButtons?: EntityDetailActionButton[];
+  /** Put management actions and metadata protection in a single labelled menu. */
+  managementMenuLabel?: string;
   /** Content rendered between the detail body and the metadata sections (e.g. studio, credits). */
   afterBody?: Snippet;
   /** Extra metadata sections appended inside the lower metadata area. */

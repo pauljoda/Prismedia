@@ -60,6 +60,8 @@
     /** Hide the book type/format filter chips (for routes that already lock those filters). */
     lockBookFilters?: boolean;
     prefsKey: string;
+    /** Refresh the visible library when a persistent player changes its contents. */
+    refreshEvent?: string;
     resolveHref?: (item: EntityCard) => string | undefined;
     title: string;
     /**
@@ -86,6 +88,7 @@
     lockedServerQuery,
     lockBookFilters = false,
     prefsKey,
+    refreshEvent,
     resolveHref,
     title,
     lightboxTitle = title,
@@ -169,6 +172,11 @@
 
   onMount(() => {
     void page.ensureLoaded();
+    const event = refreshEvent;
+    if (!event) return;
+    const reload = () => void page.loadInitial();
+    window.addEventListener(event, reload);
+    return () => window.removeEventListener(event, reload);
   });
 
   $effect(() => {

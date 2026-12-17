@@ -1,5 +1,8 @@
 <script lang="ts">
   import {
+    ArrowDown,
+    ArrowUp,
+    Minus,
     Check,
     EllipsisVertical,
     Music2,
@@ -24,6 +27,9 @@
     isActive: boolean;
     isPlaying: boolean;
     onPlay: (trackId: string) => void;
+    onMoveUp?: () => void;
+    onMoveDown?: () => void;
+    onRemove?: () => void;
     onQueue?: (next: boolean) => void;
     onRatingChange?: (trackId: string, value: number | null) => void;
     onRename?: (track: AudioTrackListItemDto, title: string) => void | Promise<void>;
@@ -46,6 +52,9 @@
     isActive,
     isPlaying,
     onPlay,
+    onMoveUp,
+    onMoveDown,
+    onRemove,
     onQueue,
     onRatingChange,
     onRename,
@@ -277,7 +286,7 @@
     <span>{formatDuration(track.duration) ?? "—"}</span>
   </div>
 
-  {#if onRename || onDelete || (onQueue && !isMissing)}
+  {#if onMoveUp || onMoveDown || onRemove || onRename || onDelete || (onQueue && !isMissing)}
     <div class="actions-cell relative">
       <DropdownMenu.Root>
         <DropdownMenu.Trigger
@@ -289,7 +298,7 @@
         </DropdownMenu.Trigger>
         <DropdownMenu.Content
           align="end"
-          class="w-44"
+          class="min-w-44"
           onCloseAutoFocus={(event) => {
             if (!renaming || !renameInput) return;
             event.preventDefault();
@@ -299,10 +308,17 @@
           <DropdownMenu.Group>
             {#if onQueue && !isMissing}
               <MusicQueueItems {onQueue} />
-              {#if onRename || onDelete}<DropdownMenu.Separator />{/if}
+            {/if}
+            {#if onMoveUp}<DropdownMenu.Item onSelect={onMoveUp}><ArrowUp />Move up</DropdownMenu.Item>{/if}
+            {#if onMoveDown}<DropdownMenu.Item onSelect={onMoveDown}><ArrowDown />Move down</DropdownMenu.Item>{/if}
+            {#if onQueue && !isMissing || onMoveUp || onMoveDown}
+              {#if onRename || onDelete || onRemove}<DropdownMenu.Separator />{/if}
             {/if}
             {#if onRename}
               <DropdownMenu.Item onSelect={beginRename}><Pencil />Rename</DropdownMenu.Item>
+            {/if}
+            {#if onRemove}
+              <DropdownMenu.Item variant="destructive" onSelect={onRemove}><Minus />Remove from playlist</DropdownMenu.Item>
             {/if}
             {#if onDelete}
               <DropdownMenu.Item variant="destructive" onSelect={() => onDelete?.(track)}><Trash2 />Delete</DropdownMenu.Item>

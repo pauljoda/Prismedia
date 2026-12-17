@@ -24,6 +24,7 @@ import type {
   EntityListResponse,
 } from "$lib/api/generated/model";
 import { requestInit, unwrapGenerated, type RequestOptions } from "$lib/api/generated-response";
+import type { EntityVisibilityRequestOptions } from "$lib/api/entities";
 import { ENTITY_KIND } from "$lib/entities/entity-codes";
 import type {
   CollectionAddItemsRequest,
@@ -68,9 +69,9 @@ export async function fetchAddableCollections(
 
 export async function fetchCollectionItems(
   collectionId: string,
-  options?: RequestOptions,
+  options?: EntityVisibilityRequestOptions,
 ): Promise<CollectionItem[]> {
-  const response = await listCollectionItems(collectionId, undefined, requestInit(options));
+  const response = await listCollectionItems(collectionId, { hideNsfw: options?.hideNsfw }, requestInit(options));
   return unwrapGenerated<CollectionItemsResponse>(
     response,
     "Failed to fetch collection items",

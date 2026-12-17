@@ -165,7 +165,7 @@ describe("audio track collections", () => {
     const nestedArtistAlbum = library("nested-artist-album");
     const groupsByParent = new Map<string, EntityThumbnail[]>([
       ["library-root", [track("library-root-late"), { ...track("library-root-early"), sortOrder: 0 }, nestedLibrary]],
-      ["artist-root", [artistAlbumLate, artistAlbumEarly]],
+      ["artist-root", [artistAlbumLate, track("standalone"), artistAlbumEarly]],
       ["artist-album-early", [track("artist-early-track"), nestedArtistAlbum]],
       ["artist-album-late", [track("artist-late-track")]],
       ["nested-library", [track("nested-library-track")]],
@@ -193,6 +193,7 @@ describe("audio track collections", () => {
       "library-root-early",
       "library-root-late",
       "nested-library-track",
+      "standalone",
       "artist-early-track",
       "nested-artist-track",
       "artist-late-track",
