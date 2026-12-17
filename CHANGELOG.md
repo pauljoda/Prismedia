@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Apple TV can browse people, studios and tags linked to available movies, shows, videos, galleries and music.
+
 - Filter watched libraries by name, path or provider and see storage warnings on the affected folders. **Needs attention** separates storage risks, pending reviews and optional cleanup, with shortcuts to inspect failed identifications.
 
 - Preview picture changes across episodes or gallery images, adjust light and color while watching, and switch back to the original picture without changing anyone else’s view.

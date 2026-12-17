@@ -61,6 +61,11 @@ internal static class EntityListEndpoint {
         query = new EntityListQuery();
         var kinds = requiredKind;
         if (kinds is null && !TryGetKinds(request.Kind, out kinds, out error)) return false;
+        if (!TryGetKinds(request.LinkedSourceKinds, out var linkedSourceKinds, out error)) return false;
+        if (request.LinkedSourceKinds is not null && linkedSourceKinds is null) {
+            error = Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, "Specify at least one source kind."));
+            return false;
+        }
         if (!TryGetAcquisitionStatus(request.AcquisitionStatus, out var acquisitionStatus, out error) ||
             !TryGetOptionalCode(request.Sort, "sort", out EntityListSort? sort, out error) ||
             !TryGetOptionalCode(request.SortDirection, "sort direction", out EntitySortDirection? direction, out error)) {
@@ -91,7 +96,7 @@ internal static class EntityListEndpoint {
 
         query = request.ToQuery(
             kinds, NsfwVisibility.ShouldHide(request.HideNsfw, httpContext), sort, direction,
-            acquisitionStatus, status, relationIds);
+            acquisitionStatus, status, relationIds) with { LinkedSourceKinds = linkedSourceKinds };
         return true;
     }
 
@@ -244,6 +249,9 @@ internal sealed record EntityListParameters {
 
     [FromQuery(Name = "durationMaxSeconds")]
     public int? DurationMaxSeconds { get; init; }
+
+    [FromQuery(Name = "linkedSourceKinds")]
+    public string? LinkedSourceKinds { get; init; }
 
     [FromQuery(Name = "relationIds")]
     public string? RelationIds { get; init; }

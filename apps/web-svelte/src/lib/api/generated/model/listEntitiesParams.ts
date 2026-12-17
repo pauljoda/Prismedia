@@ -47,5 +47,6 @@ libraryRootId?: string;
  * @pattern ^-?(?:0|[1-9]\d*)$
  */
 durationMaxSeconds?: number | string;
+linkedSourceKinds?: string;
 relationIds?: string;
 };

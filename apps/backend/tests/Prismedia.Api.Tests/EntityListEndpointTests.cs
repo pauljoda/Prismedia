@@ -16,16 +16,18 @@ public sealed class EntityListEndpointTests {
         using var client = factory.CreateAuthenticatedClient();
         var tag = Guid.NewGuid();
         var person = Guid.NewGuid();
-        var filters = $"?durationMaxSeconds=7200&relationIds={tag},{person},{tag}&status=reading";
+        var filters = $"?durationMaxSeconds=7200&relationIds={tag},{person},{tag}&status=reading&linkedSourceKinds={EntityKind.Movie.ToCode()}";
 
         using var list = await client.GetAsync("/api/entities" + filters);
         Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Equal(EntityKind.Movie.ToCode(), service.LinkedSourceKinds);
         Assert.Equal(7200, service.DurationMaxSeconds);
         Assert.Equal([tag, person], service.RelationIds);
         Assert.Equal(EntityListStatus.InProgress.ToCode(), service.Status);
 
         using var shelf = await client.GetAsync("/api/entities/shelf" + filters);
         Assert.Equal(HttpStatusCode.OK, shelf.StatusCode);
+        Assert.Equal(EntityKind.Movie.ToCode(), service.ShelfQuery?.LinkedSourceKinds);
         Assert.Equal(7200, service.ShelfQuery?.DurationMaxSeconds);
         Assert.Equal([tag, person], service.ShelfQuery?.RelationIds);
         Assert.Equal(EntityListStatus.InProgress.ToCode(), service.ShelfQuery?.Status);
@@ -34,6 +36,8 @@ public sealed class EntityListEndpointTests {
     [Theory]
     [InlineData("durationMaxSeconds=-1")]
     [InlineData("durationMaxSeconds=0")]
+    [InlineData("linkedSourceKinds=")]
+    [InlineData("linkedSourceKinds=unknown")]
     [InlineData("relationIds=")]
     [InlineData("relationIds=00000000-0000-0000-0000-000000000000")]
     [InlineData("relationIds=11111111-1111-1111-1111-111111111111,")]
@@ -189,6 +193,7 @@ public sealed class EntityListEndpointTests {
         public EntityListSort? Sort { get; private set; }
         public EntitySortDirection? SortDirection { get; private set; }
         public bool? Engaged { get; private set; }
+        public string? LinkedSourceKinds { get; private set; }
         public int? DurationMaxSeconds { get; private set; }
         public IReadOnlyCollection<Guid>? RelationIds { get; private set; }
         public string? Status { get; private set; }
@@ -223,7 +228,9 @@ public sealed class EntityListEndpointTests {
             AcquisitionStatus? acquisitionStatus = null,
             Guid? libraryRootId = null,
             int? durationMaxSeconds = null,
-            IReadOnlyCollection<Guid>? relationIds = null) {
+            IReadOnlyCollection<Guid>? relationIds = null,
+            string? linkedSourceKinds = null) {
+            LinkedSourceKinds = linkedSourceKinds;
             DurationMaxSeconds = durationMaxSeconds;
             RelationIds = relationIds;
             Status = status;

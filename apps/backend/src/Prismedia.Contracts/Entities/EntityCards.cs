@@ -104,6 +104,9 @@ public sealed record EntityListQuery {
     /// <summary>Every selected person and tag must be visible and directly linked to the result.</summary>
     public IReadOnlyCollection<Guid>? RelationIds { get; init; }
 
+    /// <summary>Optional comma-separated source kinds. Only targets linked from visible items with media match.</summary>
+    public string? LinkedSourceKinds { get; init; }
+
     /// <summary>Recognizes the canonical progress filters and the reading and playback aliases used by older clients.</summary>
     public static EntityListStatus? ParseStatus(string? value) {
         if (string.IsNullOrWhiteSpace(value)) return null;

@@ -643,7 +643,8 @@ public sealed class CollectionCommandServiceTests {
             AcquisitionStatus? acquisitionStatus = null,
             Guid? libraryRootId = null,
             int? durationMaxSeconds = null,
-            IReadOnlyCollection<Guid>? relationIds = null) =>
+            IReadOnlyCollection<Guid>? relationIds = null,
+            string? linkedSourceKinds = null) =>
             throw new NotSupportedException();
 
         public async Task<EntityCard?> GetAsync(Guid id, bool hideNsfw, CancellationToken cancellationToken) {

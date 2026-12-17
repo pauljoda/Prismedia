@@ -66,6 +66,7 @@ public interface IEntityReadService {
     /// </param>
     /// <param name="durationMaxSeconds">Inclusive maximum known runtime in seconds.</param>
     /// <param name="relationIds">People and tags that must all be linked to each result.</param>
+    /// <param name="linkedSourceKinds">Limit results to targets linked from visible, source-backed items of these kinds.</param>
     Task<EntityListResponse> ListAsync(
         string? kind,
         string? query,
@@ -94,7 +95,8 @@ public interface IEntityReadService {
         AcquisitionStatus? acquisitionStatus = null,
         Guid? libraryRootId = null,
         int? durationMaxSeconds = null,
-        IReadOnlyCollection<Guid>? relationIds = null);
+        IReadOnlyCollection<Guid>? relationIds = null,
+        string? linkedSourceKinds = null);
 
     /// <summary>
     /// Lists active entities using the generated query contract shared by the API and frontend.
@@ -128,7 +130,8 @@ public interface IEntityReadService {
             query.AcquisitionStatus,
             query.LibraryRootId,
             query.DurationMaxSeconds,
-            query.RelationIds);
+            query.RelationIds,
+            query.LinkedSourceKinds);
 
     /// <summary>
     /// Reads one bounded, count-free shelf using the compact thumbnail projection. Dashboard and

@@ -37,7 +37,8 @@ internal abstract class EntityReadServiceStub : IEntityReadService {
         AcquisitionStatus? acquisitionStatus = null,
         Guid? libraryRootId = null,
         int? durationMaxSeconds = null,
-        IReadOnlyCollection<Guid>? relationIds = null) =>
+        IReadOnlyCollection<Guid>? relationIds = null,
+        string? linkedSourceKinds = null) =>
         Task.FromResult(new EntityListResponse([], null, 0));
 
     public virtual Task<EntityShelfResponse> ListShelfAsync(

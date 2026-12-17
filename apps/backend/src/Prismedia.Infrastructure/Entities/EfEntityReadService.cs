@@ -106,7 +106,8 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         AcquisitionStatus? acquisitionStatus = null,
         Guid? libraryRootId = null,
         int? durationMaxSeconds = null,
-        IReadOnlyCollection<Guid>? relationIds = null) {
+        IReadOnlyCollection<Guid>? relationIds = null,
+        string? linkedSourceKinds = null) {
         var page = await ListPageAsync(
             new EntityListQuery {
                 Kind = kind,
@@ -136,6 +137,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                 LibraryRootId = libraryRootId,
                 DurationMaxSeconds = durationMaxSeconds,
                 RelationIds = relationIds,
+                LinkedSourceKinds = linkedSourceKinds,
             },
             includeTotalCount: true,
             ThumbnailProjectionMode.Full,
@@ -177,6 +179,22 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         var (entityQuery, enforceLibraryVisibility) = await FilterEntitiesAsync(
             activityShelfStatus is null ? request : request with { Status = null },
             cancellationToken);
+
+        if (request.LinkedSourceKinds is { } sourceKinds) {
+            // Use the same visibility and availability rules as the related grid. A semi-join
+            // keeps multiple roles on one title from duplicating targets or distorting paging.
+            var sources = await FilterEntitiesAsync(new EntityListQuery {
+                Kind = sourceKinds,
+                HideNsfw = hideNsfw,
+                HasFile = true,
+                Wanted = false
+            }, cancellationToken);
+            var sourceIds = sources.Query.Select(entity => entity.Id);
+            var targets = _db.EntityRelationshipLinks
+                .Where(link => sourceIds.Contains(link.EntityId))
+                .Select(link => link.TargetEntityId);
+            entityQuery = entityQuery.Where(entity => targets.Contains(entity.Id));
+        }
 
         // Rank within the same visible catalog used for counting and paging. With no search
         // text, related results keep the discovery scope and fall back to alphabetical order.

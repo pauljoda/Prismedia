@@ -17,6 +17,46 @@ public sealed class EfEntityReadServiceTests {
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task LinkedSourcesFilterVisiblePlayableCreditsBeforeCountingAndPaging(bool postgres) {
+        await using var database = postgres ? await PostgresTestDatabase.CreateAsync() : null;
+        await using var db = database?.CreateContext() ?? CreateContext();
+        var service = CreateService(db);
+        var now = DateTimeOffset.UtcNow;
+
+        void Credit(string name, EntityKind kind, bool hidden = false, bool hasSource = true) {
+            var target = new EntityRow { Id = Guid.NewGuid(), KindCode = EntityKind.Person.ToCode(), Title = name };
+            var source = new EntityRow { Id = Guid.NewGuid(), KindCode = kind.ToCode(), Title = name, IsNsfw = hidden };
+            db.Entities.AddRange(source, target);
+            if (hasSource) db.EntityFiles.Add(File(source.Id, EntityFileRole.Source, $"/media/{source.Id}.mp4", now));
+            foreach (var role in new[] { RelationshipKind.Cast, RelationshipKind.Related }) {
+                db.EntityRelationshipLinks.Add(new EntityRelationshipLinkRow {
+                    EntityId = source.Id, TargetEntityId = target.Id, TargetKindCode = target.KindCode,
+                    RelationshipCode = role.ToCode()
+                });
+            }
+        }
+
+        Credit("A", EntityKind.Movie, hidden: true);
+        Credit("B", EntityKind.Movie, hasSource: false);
+        Credit("C", EntityKind.Image);
+        Credit("D", EntityKind.Movie);
+        Credit("E", EntityKind.Movie);
+        await db.SaveChangesAsync();
+        var query = new EntityListQuery {
+            Kind = EntityKind.Person.ToCode(), LinkedSourceKinds = EntityKind.Movie.ToCode(),
+            Limit = 1, HideNsfw = true
+        };
+        var page = await ((IEntityReadService)service).ListAsync(query, default);
+        Assert.Equal(2, page.TotalCount);
+        var first = Assert.Single(page.Items).Title;
+        var next = await service.ListShelfAsync(query with { Cursor = page.NextCursor }, default);
+        Assert.Equal(new[] { "D", "E" }, new[] { first, Assert.Single(next.Items).Title }.Order());
+        Assert.Null(next.NextCursor);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task DiscoveryRequiresEveryVisibleRelationAndAKnownRuntimeBeforePaging(bool postgres) {
         await using var database = postgres ? await PostgresTestDatabase.CreateAsync() : null;
         await using var db = database?.CreateContext() ?? CreateContext();
