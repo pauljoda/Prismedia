@@ -1,9 +1,8 @@
 <script lang="ts">
+  import { reviewProtection } from "./identify-protection.svelte";
   import { Progress, Button } from "@prismedia/ui-svelte";
   import {
     Check,
-    ChevronDown,
-    ChevronUp,
     FolderPlus,
     Layers,
     Loader2,
@@ -36,7 +35,7 @@
   } from "./identify-review-helpers";
   import type { EntityMetadataProposal } from "$lib/api/identify-types";
   import type { EntityCard, EntityDetailCard } from "$lib/api/entities";
-  import { ENTITY_KIND } from "$lib/entities/entity-codes";
+  import { ENTITY_KIND, METADATA_PATCH_FIELD } from "$lib/entities/entity-codes";
   import { aspectRatioForKind } from "$lib/entities/entity-thumbnail";
   import { useIdentifyStore } from "./identify-store.svelte";
 
@@ -51,6 +50,7 @@
   const store = useIdentifyStore();
 
   const DIFF_FIELD_KEYS = $derived(reviewBaseFieldKeys(proposal));
+  const protection = reviewProtection(() => entity.id);
 
   let selectedFields = $state<Record<string, boolean>>({});
   let selectedImages = $state<Record<string, string | null>>({});
@@ -64,7 +64,10 @@
   const tags = $derived([...new Set(proposal.patch?.tags ?? [])]);
   const selectedTagCount = $derived(Object.values(selectedTags).filter(Boolean).length);
   const selectedRelationshipCount = $derived(
-    relationships.filter((relationship) => store.isReviewProposalSelected(relationship.proposalId)).length,
+    relationships.filter((relationship) =>
+      !(relationship.targetKind === ENTITY_KIND.person && protection.locked.has(METADATA_PATCH_FIELD.credits)) &&
+      store.isReviewProposalSelected(relationship.proposalId)
+    ).length,
   );
   const selectedChildCount = $derived(
     children.filter((child) => store.isReviewProposalSelected(child.proposalId)).length,
@@ -96,9 +99,6 @@
       : `${matchedRemainingCount} of ${remainingChildEntities.length} matched`,
   );
   const nextQueueItem = $derived(store.nextQueueItem(entity.id));
-  const queueIndex = $derived(store.queue.findIndex((item) => item.entityId === entity.id));
-  const prevQueueNavItem = $derived(queueIndex > 0 ? store.queue[queueIndex - 1] : null);
-  const nextQueueNavItem = $derived(queueIndex >= 0 && queueIndex < store.queue.length - 1 ? store.queue[queueIndex + 1] : null);
   const contextTitle = $derived(proposal.patch?.title?.trim() || entity.title);
   const showEntitySubtitle = $derived(
     entity.title.trim().localeCompare(contextTitle, undefined, { sensitivity: "accent" }) !== 0,
@@ -163,6 +163,13 @@
     if (relationship) store.setReviewProposalSelected(relationship.proposalId, selected);
   }
 
+  $effect(() => {
+    const locked = [...protection.locked].filter(field => selectedFields[field]);
+    if (!locked.length) return;
+    selectedFields = { ...selectedFields, ...Object.fromEntries(locked.map(field => [field, false])) };
+    store.setReviewFieldSelections(proposal.proposalId, selectedFields);
+  });
+
   function setFieldSelected(field: string, selected: boolean) {
     selectedFields = { ...selectedFields, [field]: selected };
     store.setReviewFieldSelected(proposal.proposalId, field, selected);
@@ -171,7 +178,7 @@
   function setAllFields(selected: boolean) {
     selectedFields = {
       ...selectedFields,
-      ...Object.fromEntries(DIFF_FIELD_KEYS.map((k) => [k, selected ? proposalHasField(proposal, k) : false])),
+      ...Object.fromEntries(DIFF_FIELD_KEYS.map((k) => [k, selected && !protection.locked.has(k) && proposalHasField(proposal, k)])),
     };
     store.setReviewFieldSelections(proposal.proposalId, selectedFields);
   }
@@ -272,9 +279,9 @@
 {/snippet}
 
 {#snippet decision()}
-  <section class="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)] p-3" aria-label="Decision">
+  <section class="@container flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)] p-3" aria-label="Decision">
     {@render applyProgress()}
-    <div class="flex flex-col gap-2" data-testid="identify-proposal-actions">
+    <div class="grid gap-2 @min-[20rem]:grid-cols-2" data-testid="identify-proposal-actions">
       <Button
         variant="primary"
         class="w-full gap-2"
@@ -295,7 +302,7 @@
           Accept and next
         </Button>
       {/if}
-      <IdentifyRejectQueueActions entityId={entity.id} showNext={Boolean(nextQueueItem)} disabled={store.applying} fill />
+      <IdentifyRejectQueueActions entityId={entity.id} showNext={Boolean(nextQueueItem)} disabled={store.applying} fill class="contents" />
     </div>
     {#if cascadeRunning}
       <p class="flex items-center gap-1.5 font-mono text-[0.68rem] text-text-muted" aria-live="polite">
@@ -305,7 +312,7 @@
     {/if}
     <dl class="grid grid-cols-5 gap-1 border-t border-[var(--color-border-subtle)] pt-3 text-center">
       {#each [
-        { label: "Fields", value: Object.values(selectedFields).filter(Boolean).length },
+        { label: "Fields", value: DIFF_FIELD_KEYS.filter(key => selectedFields[key] && !protection.locked.has(key)).length },
         { label: "Art", value: Object.values(selectedImages).filter(Boolean).length },
         { label: "Links", value: selectedRelationshipCount },
         { label: "Tags", value: selectedTagCount },
@@ -317,22 +324,12 @@
         </div>
       {/each}
     </dl>
-    {#if store.queue.length > 1 && queueIndex >= 0}
-      <div class="flex items-center justify-between gap-2 border-t border-[var(--color-border-subtle)] pt-2">
-        <Button variant="ghost" size="icon-sm" disabled={!prevQueueNavItem} aria-label="Previous queue item"
-          onclick={() => prevQueueNavItem && store.reviewQueueItem(prevQueueNavItem)}>
-          <ChevronUp aria-hidden="true" />
-        </Button>
-        <span class="font-mono text-[0.7rem] text-text-muted">{queueIndex + 1}/{store.queue.length}</span>
-        <Button variant="ghost" size="icon-sm" disabled={!nextQueueNavItem} aria-label="Next queue item"
-          onclick={() => nextQueueNavItem && store.reviewQueueItem(nextQueueNavItem)}>
-          <ChevronDown aria-hidden="true" />
-        </Button>
-      </div>
-    {/if}
   </section>
 {/snippet}
 
+  {#if protection.unavailable}
+    <p role="status" class="text-caption text-text-muted">Couldn’t check field protection. The server will keep locked values.</p>
+  {/if}
   <ProposalReviewLayout
     {proposal}
     title={contextTitle}
@@ -342,6 +339,7 @@
     imageShape={coverIsSquare ? "square" : contextImageWide ? "wide" : "portrait"}
     {detail}
     {selectedFields}
+    lockedFields={protection.locked}
     {selectedImages}
     {selectedTags}
     currentValue={(field) => currentFieldValueForReview(entity, detail, field)}
@@ -354,6 +352,7 @@
     imageSelectionsForProposal={(proposalId) => store.getReviewImageSelections(proposalId)}
     onActivate={walkChild}
     structure={newContainers.length > 0 || remainingChildEntities.length > 0 ? childSections : undefined}
+    mobileDecision
     sidebar={decision}
   />
 

@@ -1,17 +1,17 @@
 <script lang="ts">
   import { Info } from "@lucide/svelte";
-  import { Button, Checkbox } from "@prismedia/ui-svelte";
+  import { Button } from "@prismedia/ui-svelte";
   import type { EntityMetadataProposal } from "$lib/api/identify-types";
   import {
-    proposalFieldValue,
     proposalHasField,
     reviewBaseFieldKeys,
-    reviewFieldLabels,
   } from "$lib/components/identify-review";
+  import ReviewFieldTable from "./ReviewFieldTable.svelte";
   import ReviewSection from "./ReviewSection.svelte";
 
   interface Props {
     proposal: EntityMetadataProposal;
+    lockedFields?: ReadonlySet<string>;
     selectedFields?: Record<string, boolean>;
     onFieldChange?: (field: string, selected: boolean) => void;
     onAllFields?: (selected: boolean) => void;
@@ -24,6 +24,7 @@
   let {
     proposal,
     selectedFields = {},
+    lockedFields = new Set<string>(),
     onFieldChange = () => undefined,
     onAllFields = () => undefined,
     currentValue = () => "",
@@ -33,7 +34,7 @@
   }: Props = $props();
 
   const fields = $derived(reviewBaseFieldKeys(proposal).filter((field) => proposalHasField(proposal, field)));
-  const selectedCount = $derived(fields.filter((field) => selectedFields[field]).length);
+  const selectedCount = $derived(fields.filter((field) => selectedFields[field] && !lockedFields.has(field)).length);
 </script>
 
 <ReviewSection
@@ -55,48 +56,14 @@
     {/if}
   {/snippet}
 
-  <div
-    class={variant === "summary"
-      ? "hidden grid-cols-[110px_1fr] items-center gap-3 border-b border-border-default bg-surface-2 px-3.5 py-1.5 md:grid"
-      : "hidden grid-cols-[auto_110px_1fr_1fr] items-center gap-3 border-b border-border-default bg-surface-2 px-3.5 py-1.5 md:grid"}
-  >
-    {#if variant === "compare"}<span class="w-5"></span>{/if}
-    <span class="text-kicker">Field</span>
-    {#if variant === "compare"}<span class="text-kicker">Current</span>{/if}
-    <span class="text-kicker text-text-accent">Proposed</span>
-  </div>
-
-  {#each fields as field (field)}
-    <div
-      class={variant === "summary"
-        ? "grid grid-cols-[minmax(0,1fr)] items-start gap-3 border-b border-border-subtle px-3.5 py-3 last:border-b-0 md:grid-cols-[110px_1fr]"
-        : "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-b border-border-subtle px-3.5 py-3 last:border-b-0 md:grid-cols-[auto_110px_1fr_1fr]"}
-    >
-      {#if variant === "compare"}
-        <label class="flex items-center">
-          <Checkbox
-            size="md"
-            checked={selectedFields[field] ?? false}
-            disabled={!selectable}
-            aria-label={`Accept ${reviewFieldLabels[field] ?? field}`}
-            onchange={(event) => onFieldChange(field, event)}
-          />
-        </label>
-      {/if}
-      <div class="md:contents">
-        <div>
-          <span class="font-heading text-[0.76rem] font-semibold text-text-secondary">
-            {reviewFieldLabels[field] ?? field}
-          </span>
-          <span class="ml-2 font-mono text-[0.62rem] text-text-disabled md:ml-0 md:block">{field}</span>
-        </div>
-        {#if variant === "compare"}
-          <div class="hidden text-[0.76rem] leading-snug text-text-muted md:block">{currentValue(field) || "—"}</div>
-        {/if}
-        <div class="mt-1 text-[0.82rem] leading-snug text-text-primary md:mt-0">
-          {proposalFieldValue(proposal, field)}
-        </div>
-      </div>
-    </div>
-  {/each}
+  <ReviewFieldTable
+    {proposal}
+    rows={fields.map(field => ({ field, current: currentValue(field) }))}
+    {selectedFields}
+    {lockedFields}
+    {onFieldChange}
+    {selectable}
+    compare={variant === "compare"}
+    showCheckbox={variant === "compare"}
+  />
 </ReviewSection>

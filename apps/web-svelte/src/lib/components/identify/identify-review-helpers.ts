@@ -15,7 +15,6 @@ import { aspectRatioForKind, iconForKind } from "$lib/entities/entity-thumbnail"
 import {
   reviewableImages,
   reviewImagePreviewUrl,
-  isNewRelationshipTitle,
   relationshipTitlesForDetail,
   relationshipProposals,
   scopedCreditForProposal,
@@ -132,7 +131,10 @@ export function relationshipStatusLabel(
   existingTitles: string[],
 ): string {
   if (result.targetEntityId) return "Merge";
-  return isNewRelationshipTitle(proposalTitle(result), existingTitles) ? "New" : "Merge";
+  const title = proposalTitle(result);
+  const matches = existingTitles.filter(existing => existing.localeCompare(title, undefined, { sensitivity: "accent" }) === 0);
+  if (matches.length > 1) return `${matches.length} matches`;
+  return matches.length === 1 ? "Merge" : "New";
 }
 
 export function proposalStatusCustom(

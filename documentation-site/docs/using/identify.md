@@ -10,6 +10,14 @@ Identify is Prismedia's metadata workflow. It is queue-based, durable, and desig
 
 <DocScreenshot src="/img/screenshots/identify.webp" alt="A provider review comparing current and proposed metadata before accepting changes." width={2430} height={1920} />
 
+## Finding a match
+
+Search the Identify queue by library title, suggested match or provider. Use the status filter to focus on items ready to review or find searches that need attention. When you narrow the queue, items hidden by the filter leave your selection.
+
+Open a match to compare current and proposed values. Leave a field unchecked to keep your version. A protected field keeps its saved value even if you accept the rest of the proposal. Review the artwork and people before accepting.
+
+On iPhone and iPad, open **Identify** in **Manage** or follow the queue link from **Needs Attention**. Use **Find Items** to start a new search by media type.
+
 ## Providers
 
 All providers are plugins and appear together in the Identify provider picker:
@@ -58,7 +66,7 @@ You can walk into child and relationship proposals, disable individual cast/stud
 ## Field sources and protection
 
 Administrators can open **Protection** on an editable detail page to view the source and lock state of
-the title, description, and classification. Accepted provider values record the exact plugin identity,
+the title, description, classification, and credits. Accepted provider values record the exact plugin identity,
 time, and confidence when supplied. Existing values without recorded evidence show **Source unknown**.
 
 Manual changes to these fields, including clearing a description or classification, automatically lock
@@ -67,8 +75,7 @@ Locks also apply when a parent proposal updates its children. Unlocking permits 
 it does not change the current value or its source. Content-safety classification rules still apply.
 
 These locks govern metadata provider application, not file scanning or other library operations.
-Artwork, dates, identifiers, and lists do not yet have field protection. A list needs evidence for each
-entry before Prismedia can accurately attribute its merged contents to providers.
+Credit protection covers the whole group of people credited on a title. Artwork, dates, identifiers, and tags do not have individual locks.
 
 ## Bulk identify
 

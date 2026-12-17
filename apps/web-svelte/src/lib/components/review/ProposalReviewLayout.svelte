@@ -34,7 +34,7 @@
     relationshipCard,
     tagRelationshipForTitle,
   } from "$lib/components/identify/identify-review-helpers";
-  import { ENTITY_KIND, MEDIA_IMAGE_KIND, labelForEntityKind } from "$lib/entities/entity-codes";
+  import { ENTITY_KIND, MEDIA_IMAGE_KIND, METADATA_PATCH_FIELD, labelForEntityKind } from "$lib/entities/entity-codes";
   import { bandGradient, mediaFamilyForKind } from "$lib/entities/media-families";
   import ReviewDetailsList from "./ReviewDetailsList.svelte";
 
@@ -50,6 +50,7 @@
     selectedFields: Record<string, boolean>;
     selectedImages: Record<string, string | null>;
     selectedTags: Record<string, boolean>;
+    lockedFields?: ReadonlySet<string>;
     currentValue?: (field: string) => string;
     isProposalSelected: (proposalId: string) => boolean;
     imageSelectionsForProposal?: (proposalId: string) => Record<string, string | null> | null | undefined;
@@ -64,6 +65,8 @@
     structure?: Snippet;
     /** The decision beside the preview: Accept and Reject, or the request options. */
     sidebar?: Snippet;
+    /** On narrow screens, let the reviewer inspect details before reaching the decision. */
+    mobileDecision?: boolean;
     disabled?: boolean;
   }
 
@@ -78,7 +81,8 @@
     selectedFields,
     selectedImages,
     selectedTags,
-    currentValue = () => "",
+    currentValue,
+    lockedFields,
     isProposalSelected,
     imageSelectionsForProposal = () => null,
     onFieldChange,
@@ -90,6 +94,7 @@
     statusLabel = () => null,
     structure,
     sidebar,
+    mobileDecision = false,
     disabled = false,
   }: Props = $props();
 
@@ -131,10 +136,12 @@
   /** The preview follows the artwork picked below, so the choice is visible where the decision is made. */
   const previewUrl = $derived.by(() => {
     for (const group of imageGroups) {
-      if (!PORTRAIT_ART.has(group.kind)) continue;
+      if (!(imageShape === "wide" ? WIDE_ART : PORTRAIT_ART).has(group.kind)) continue;
       const picked = group.images.find((image) => image.url === selectedImages[group.kind]);
       if (picked) return reviewImagePreviewUrl(picked, proposal.targetKind);
     }
+    const relevant = imageGroups.filter(group => (imageShape === "wide" ? WIDE_ART : PORTRAIT_ART).has(group.kind));
+    if (relevant.length && relevant.every(group => selectedImages[group.kind] === null)) return currentPosterUrl;
     return posterUrl;
   });
   const previewAspect = $derived(imageShape === "square" ? "1 / 1" : imageShape === "wide" ? "16 / 9" : "2 / 3");
@@ -165,12 +172,12 @@
   }
 </script>
 
-<div class="grid min-w-0 items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+<div class="grid min-w-0 items-start gap-3 lg:gap-6 lg:grid-cols-[minmax(17rem,0.4fr)_minmax(0,1fr)]">
   <!-- The proposal as it will look, and the decision, kept in view while the details scroll. -->
-  <aside class="flex min-w-0 flex-col gap-4 lg:sticky lg:top-20" aria-label="Proposal">
+  <aside class={cn("flex min-w-0 flex-col gap-4 lg:sticky lg:top-20", mobileDecision && "max-lg:contents")} aria-label="Proposal">
     <div class="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)] shadow-[var(--shadow-card)]">
-      <div class="flex gap-3 p-3 lg:flex-col">
-        <div class="relative w-24 shrink-0 lg:w-full" style:aspect-ratio={previewAspect}>
+      <div class="flex items-start gap-3 p-3">
+        <div class="relative w-20 shrink-0 lg:w-1/3" style:aspect-ratio={previewAspect}>
           {#if previewUrl}
             <img src={previewUrl} alt="" class="size-full rounded-[var(--radius-sm)] object-cover" decoding="async" referrerpolicy="no-referrer" />
           {:else}
@@ -178,10 +185,10 @@
           {/if}
 
         </div>
-        <div class="flex min-w-0 flex-1 flex-col gap-2 lg:pt-2">
+        <div class="flex min-w-0 flex-1 flex-col gap-2 [overflow-wrap:anywhere]">
           <div class="min-w-0">
             <h2 class="font-heading text-lg font-semibold leading-tight text-text-primary">{title}</h2>
-            {#if shownSubtitle}<p class="truncate text-caption text-text-muted">{shownSubtitle}</p>{/if}
+            {#if shownSubtitle}<p class="text-caption text-text-muted">{shownSubtitle}</p>{/if}
           </div>
           <p class="flex items-center gap-2 text-caption text-text-secondary">
             <span class="h-1.5 w-5 rounded-[2px]" style:background={bandGradient(family.accent)} aria-hidden="true"></span>
@@ -209,31 +216,39 @@
       </div>
     </div>
 
-    {#if sidebar}{@render sidebar()}{/if}
+    {#if sidebar}
+      <div id="review-decision-{proposal.proposalId}" class={cn("min-w-0 scroll-mt-20", mobileDecision && "max-lg:order-last")}>
+        {@render sidebar()}
+      </div>
+    {/if}
   </aside>
 
   <fieldset {disabled} class="flex min-w-0 flex-col gap-4 border-0 p-0">
-    {#if sections.length > 1}
-      <nav class="flex gap-1 overflow-x-auto border-b border-[var(--color-border-subtle)] pb-1.5 scrollbar-hidden" aria-label="Review sections">
+    {#if sections.length > 1 || mobileDecision}
+      <nav class="flex flex-wrap gap-1 border-b border-[var(--color-border-subtle)] pb-1.5 scrollbar-hidden" aria-label="Review sections">
         {#each sections as section (section.id)}
           <Button variant="ghost" size="sm" class="shrink-0 text-text-secondary first:-ml-2.5" onclick={() => jump(section.id)}>
             {section.label}
             {#if section.count !== null}<span class="font-mono text-caption text-text-muted">{section.count}</span>{/if}
           </Button>
         {/each}
+        {#if mobileDecision}
+          <Button variant="secondary" size="sm" class="lg:hidden" onclick={() => jump("decision")}>Decision</Button>
+        {/if}
       </nav>
     {/if}
 
     <div id="review-details-{proposal.proposalId}" class="scroll-mt-20">
-      <ReviewDetailsList {proposal} {selectedFields} {currentValue} {onFieldChange} {onAllFields} />
+      <ReviewDetailsList {proposal} {selectedFields} {lockedFields} {currentValue} {onFieldChange} {onAllFields} />
     </div>
 
     {#snippet cardStrip(entries: EntityMetadataProposal[], id: string, label: string)}
+      {@const protectedCredits = id === "people" && lockedFields?.has(METADATA_PATCH_FIELD.credits)}
       <section id="review-{id}-{proposal.proposalId}" class="flex min-w-0 scroll-mt-20 flex-col gap-2" aria-label={label}>
         <h3 class="font-heading text-sm font-semibold text-text-primary">
           {label}
           <span class="ml-1 font-mono text-caption font-normal text-text-muted">
-            {entries.filter((entry) => isProposalSelected(entry.proposalId)).length}/{entries.length}
+            {#if protectedCredits}Protected{:else}{entries.filter((entry) => isProposalSelected(entry.proposalId)).length}/{entries.length}{/if}
           </span>
         </h3>
         <ul class="flex gap-2.5 overflow-x-auto pb-2 scrollbar-hidden">
@@ -247,10 +262,10 @@
               <EntityThumbnail
                 {card}
                 linkable={false}
-                onActivate={onActivate ? () => onActivate?.(entry) : undefined}
-                selectable
-                selectMode
-                selected={isProposalSelected(entry.proposalId)}
+                onActivate={!protectedCredits && onActivate ? () => onActivate?.(entry) : undefined}
+                selectable={!protectedCredits}
+                selectMode={!protectedCredits}
+                selected={!protectedCredits && isProposalSelected(entry.proposalId)}
                 onSelectedChange={(selected) => onProposalSelected(entry, selected)}
               />
               {#if status}
@@ -271,9 +286,16 @@
       <section id="review-artwork-{proposal.proposalId}" class="flex min-w-0 scroll-mt-20 flex-col gap-4" aria-label="Artwork">
         {#each imageGroups as group (group.kind)}
           <div class="flex min-w-0 flex-col gap-2">
-            <h3 class="font-heading text-sm font-semibold text-text-primary">
-              {kindLabel(group.kind)} <span class="ml-1 font-mono text-caption font-normal text-text-muted">{group.images.length}</span>
-            </h3>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-heading text-sm font-semibold text-text-primary">
+                {kindLabel(group.kind)} <span class="ml-1 font-mono text-caption font-normal text-text-muted">{group.images.length}</span>
+              </h3>
+              {#if selectedImages[group.kind]}
+                <Button variant="ghost" size="xs" onclick={() => onImageChange(group.kind, null)}>Clear selection</Button>
+              {:else}
+                <span class="text-caption text-text-muted">No change</span>
+              {/if}
+            </div>
             <ul class="flex gap-2.5 overflow-x-auto pb-2 scrollbar-hidden">
               {#each group.images as image (image.url)}
                 {@const picked = selectedImages[group.kind] === image.url}
@@ -297,6 +319,9 @@
                       </span>
                     {/if}
                   </Button>
+                  {#if image.width && image.height}
+                    <p class="mt-1 text-center font-mono text-caption text-text-muted">{image.width} × {image.height}</p>
+                  {/if}
                 </li>
               {/each}
             </ul>

@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { IDENTIFY_QUEUE_STATE } from "$lib/api/generated/codes";
+import { relationshipTitlesForDetail } from "$lib/components/identify-review";
+import { relationshipStatusLabel } from "./identify-review-helpers";
 import { IdentifyStore } from "./identify-store.svelte";
 import type { EntityMetadataProposal, PluginProvider } from "$lib/api/identify-types";
 import type { EntityCard, EntityDetailCard } from "$lib/api/entities";
@@ -216,6 +219,22 @@ describe("IdentifyStore", () => {
     expect(store.getReviewDetailForProposal("series-1", creditProposal)?.title).toBe(personDetail.title);
   });
 
+  it("never chooses another person’s current metadata by an ambiguous name", () => {
+    const store = new IdentifyStore();
+    const kind = ENTITY_KIND.person;
+    const title = "Robin Gray";
+    const target = proposal("credit", { targetKind: kind, title });
+    const first = entity("first", { kind, title });
+    const second = entity("second", { kind, title });
+    const current = detail("series", { relationships: [
+      { kind, label: "Credits", entities: [first, second, first] },
+    ] });
+    store.queue = [{ ...queueItem("series"), entity: entity("series"), detail: current }];
+    expect(relationshipStatusLabel(target, relationshipTitlesForDetail(current, kind))).toBe("2 matches");
+    expect(store.reviewDetailEntityIdForProposal("series", target)).toBeNull();
+    expect(store.reviewDetailEntityIdForProposal("series", { ...target, targetEntityId: second.id })).toBe(second.id);
+  });
+
   it("requests a main scroll reset when navigating between review views", () => {
     const store = new IdentifyStore();
     const dispatchEvent = vi.spyOn(window, "dispatchEvent");
@@ -242,6 +261,25 @@ describe("IdentifyStore", () => {
     expect(requestIdentifySearch).toHaveBeenCalledWith("video-1", "tmdb", undefined, false);
     expect(queued?.state).toBe("queued");
     expect(store.queue.find((item) => item.entityId === "video-1")?.state).toBe("queued");
+  });
+
+  it("keeps review navigation and ready counts scoped to matching provider proposals", () => {
+    const store = new IdentifyStore();
+    store.providers = [provider("fixture", "Studio Archive")];
+    store.queue = ["1", "2", "3"].map((id) => ({
+      ...queueItem(id, {
+        state: IDENTIFY_QUEUE_STATE.proposal, provider: "fixture",
+        proposal: proposal(id, { title: id === "1" ? "Alpine" : "River" }),
+        cascadeRunning: id === "2",
+      }),
+      entity: entity(id),
+    }));
+    store.queueSearch = "RIVER archive";
+    store.queueScope = "matches";
+    expect(store.queueResults.visible.map(item => item.entityId)).toEqual(["3"]);
+    expect(store.queueResults.options.map(option => option.count)).toEqual([2, 1, 1]);
+    expect(store.nextReview?.entityId).toBe("3");
+    expect(store.nextQueueItem("3")).toBeNull();
   });
 
   it("describes an item's in-flight search from its server state", () => {

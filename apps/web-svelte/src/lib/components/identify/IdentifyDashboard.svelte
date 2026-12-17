@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Check, Loader2, Puzzle, ScanSearch, X } from "@lucide/svelte";
-  import { Button, Checkbox, buttonVariants } from "@prismedia/ui-svelte";
-  import { IDENTIFY_QUEUE_STATE } from "$lib/api/generated/codes";
+  import { Button, Checkbox, ChoiceGroup, SearchInput, buttonVariants } from "@prismedia/ui-svelte";
+  import { canAcceptProposal } from "./identify-queue";
   import type { PluginProvider } from "$lib/api/identify-types";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import { displayNameForEntityKind } from "$lib/entities/entity-codes";
@@ -53,11 +53,20 @@
     return [...grouped.values()].sort((left, right) => mediaFamilyOrder(left.family) - mediaFamilyOrder(right.family));
   });
 
-  const allSelected = $derived(store.queue.length > 0 && selectedIds.size === store.queue.length);
-  const selectedItems = $derived(store.queue.filter((item) => selectedIds.has(item.entityId)));
-  const acceptable = $derived(
-    selectedItems.filter((item) => item.state === IDENTIFY_QUEUE_STATE.proposal && item.proposal),
-  );
+  const visible = $derived(store.queueResults.visible);
+  const selectedItems = $derived(visible.filter((item) => selectedIds.has(item.entityId)));
+  const allSelected = $derived(visible.length > 0 && selectedItems.length === visible.length);
+  const acceptable = $derived(selectedItems.filter(canAcceptProposal));
+
+  // Changing the search or status must never leave invisible selections armed.
+  $effect(() => {
+    if (selectedItems.length !== selectedIds.size) selectedIds = new Set(selectedItems.map(item => item.entityId));
+  });
+
+  function clearFilters() {
+    store.queueSearch = "";
+    store.queueScope = "all";
+  }
 
   function toggle(entityId: string) {
     const next = new Set(selectedIds);
@@ -67,7 +76,7 @@
   }
 
   function toggleAll() {
-    selectedIds = allSelected ? new Set() : new Set(store.queue.map((item) => item.entityId));
+    selectedIds = allSelected ? new Set() : new Set(visible.map((item) => item.entityId));
   }
 
   async function acceptSelected() {
@@ -76,7 +85,7 @@
   }
 
   function rejectSelected() {
-    for (const id of selectedIds) void store.rejectQueueItem(id);
+    for (const item of selectedItems) void store.rejectQueueItem(item.entityId);
     selectedIds = new Set();
   }
 </script>
@@ -86,7 +95,7 @@
     <section class="flex flex-col gap-2" aria-labelledby="identify-queue">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <Checkbox size="sm" checked={allSelected} aria-label="Select all queued items" onchange={toggleAll} />
+          <Checkbox size="sm" checked={allSelected} aria-label="Select visible items" disabled={!visible.length || store.bulkAccepting} onchange={toggleAll} />
           <h2 id="identify-queue" class="font-heading text-base font-semibold text-text-primary">
             Queue <span class="ml-1 font-mono text-caption font-normal text-text-muted">{store.queue.length}</span>
           </h2>
@@ -97,7 +106,7 @@
             </span>
           {/if}
         </div>
-        {#if selectedIds.size > 0}
+        {#if selectedItems.length > 0}
           <div class="flex items-center gap-1.5">
             {#if acceptable.length > 0}
               <Button variant="secondary" size="sm" disabled={store.bulkAccepting} onclick={() => void acceptSelected()}>
@@ -107,15 +116,22 @@
             {/if}
             <Button variant="ghost" size="sm" disabled={store.bulkAccepting} onclick={rejectSelected}>
               <X aria-hidden="true" />
-              Reject {selectedIds.size}
+              Reject {selectedItems.length}
             </Button>
           </div>
         {/if}
       </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="min-w-0 flex-[1_1_16rem]">
+          <SearchInput bind:value={store.queueSearch} ariaLabel="Search queue" placeholder="Search by title, type or provider" />
+        </div>
+        <ChoiceGroup type="single" ariaLabel="Queue status" class="w-auto" size="sm"
+          options={store.queueResults.options} value={store.queueScope} onValueChange={value => store.queueScope = value} />
+      </div>
       <ul
-        class="flex flex-col divide-y divide-[var(--color-border-subtle)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-1)]"
+        class="@container flex flex-col divide-y divide-[var(--color-border-subtle)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-1)]"
       >
-        {#each store.queue as item (item.entityId)}
+        {#each visible as item (item.entityId)}
           <IdentifyQueueRow
             {item}
             provider={item.provider ? (providerById.get(item.provider) ?? null) : null}
@@ -123,6 +139,11 @@
             onToggle={() => toggle(item.entityId)}
             onReview={() => store.reviewQueueItem(item)}
           />
+        {:else}
+          <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-5 text-sm text-text-secondary">
+            No items match these filters.
+            <Button variant="secondary" size="sm" onclick={clearFilters}>Clear filters</Button>
+          </li>
         {/each}
       </ul>
     </section>

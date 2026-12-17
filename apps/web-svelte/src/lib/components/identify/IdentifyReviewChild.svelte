@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ENTITY_KIND, THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
+  import { reviewProtection } from "./identify-protection.svelte";
+  import { ENTITY_KIND, METADATA_PATCH_FIELD, THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
   import {
     Check,
     ChevronLeft,
@@ -74,6 +75,8 @@
   const currentScopeEntityId = $derived(parentProposal.targetEntityId ?? entity.id);
   const currentDetail = $derived(store.getReviewDetailForProposal(currentScopeEntityId, proposal));
   const currentDetailEntityId = $derived(store.reviewDetailEntityIdForProposal(currentScopeEntityId, proposal));
+  const protection = reviewProtection(() => currentDetailEntityId);
+  const creditsProtected = $derived(protection.locked.has(METADATA_PATCH_FIELD.credits));
   const existingTagTitles = $derived(
     relationshipTitlesForDetail(currentDetail, ENTITY_KIND.tag),
   );
@@ -160,6 +163,13 @@
     if (relationship) store.setReviewProposalSelected(relationship.proposalId, selected);
   }
 
+  $effect(() => {
+    const locked = [...protection.locked].filter(field => selectedFields[field]);
+    if (!locked.length) return;
+    selectedFields = { ...selectedFields, ...Object.fromEntries(locked.map(field => [field, false])) };
+    store.setReviewFieldSelections(proposal.proposalId, selectedFields);
+  });
+
   function setFieldSelected(field: string, selected: boolean) {
     selectedFields = { ...selectedFields, [field]: selected };
     store.setReviewFieldSelected(proposal.proposalId, field, selected);
@@ -168,7 +178,7 @@
   function setAllFields(selected: boolean) {
     selectedFields = {
       ...selectedFields,
-      ...Object.fromEntries(DIFF_FIELD_KEYS.map((k) => [k, selected ? proposalHasField(proposal, k) : false])),
+      ...Object.fromEntries(DIFF_FIELD_KEYS.map((k) => [k, selected && !protection.locked.has(k) && proposalHasField(proposal, k)])),
     };
     store.setReviewFieldSelections(proposal.proposalId, selectedFields);
   }
@@ -270,9 +280,13 @@
     imageShape={coverIsSquare ? "square" : "portrait"}
   />
 
+  {#if protection.unavailable}
+    <p role="status" class="text-caption text-text-muted">Couldn’t check field protection. The server will keep locked values.</p>
+  {/if}
   <ProposalFieldReviewSection
     {proposal}
     {selectedFields}
+    lockedFields={protection.locked}
     title={proposal.patch?.title ? `Base fields · ${proposal.patch.title}` : "Base fields"}
     currentValue={(field) => currentFieldValueForReview(currentEntityFallback(), currentDetail, field)}
     onFieldChange={setFieldSelected}
@@ -284,7 +298,7 @@
     <ReviewSection
       panelId={`credits-${proposal.proposalId}`}
       title="Credits"
-      meta={`inherited · ${credits.filter((credit) => store.isReviewProposalSelected(credit.proposalId)).length} of ${credits.length} selected`}
+      meta={creditsProtected ? "Protected" : `inherited · ${credits.filter((credit) => store.isReviewProposalSelected(credit.proposalId)).length} of ${credits.length} selected`}
       lazy
     >
       {#snippet icon()}
@@ -295,10 +309,10 @@
           <EntityThumbnail
             card={creditCard(credit, proposal, relationshipTitlesForDetail(currentDetail, credit.targetKind), selectedImages, proposal.proposalId, store)}
             linkable={false}
-            onActivate={() => goToChild(credit)}
-            selectable
-            selectMode
-            selected={store.isReviewProposalSelected(credit.proposalId)}
+            onActivate={creditsProtected ? undefined : () => goToChild(credit)}
+            selectable={!creditsProtected}
+            selectMode={!creditsProtected}
+            selected={!creditsProtected && store.isReviewProposalSelected(credit.proposalId)}
             onSelectedChange={(selected) => setRelationshipSelected(credit, selected)}
           />
         {/each}

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { ExternalLink } from "@lucide/svelte";
-  import { Button } from "@prismedia/ui-svelte";
   import type { EntityMetadataProposal } from "$lib/api/identify-types";
   import { METADATA_PATCH_FIELD } from "$lib/entities/entity-codes";
   import { proposalFieldValue, readableProviderKey, reviewDateTypeLabel } from "$lib/components/identify-review";
@@ -12,7 +11,6 @@
 
   let { proposal, field }: Props = $props();
 
-  let expanded = $state(false);
   const patch = $derived(proposal.patch);
   const dateFormat = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
   const numberFormat = new Intl.NumberFormat();
@@ -48,14 +46,7 @@
 </script>
 
 {#if field === METADATA_PATCH_FIELD.description}
-  <div class="flex flex-col items-start gap-1">
-    <p class={expanded ? "whitespace-pre-line" : "line-clamp-4 whitespace-pre-line"}>{patch.description}</p>
-    {#if (patch.description?.length ?? 0) > 280}
-      <Button variant="ghost" size="xs" class="-ml-2 text-text-muted" onclick={() => (expanded = !expanded)}>
-        {expanded ? "Less" : "More"}
-      </Button>
-    {/if}
-  </div>
+  <p class="whitespace-pre-line">{patch.description}</p>
 {:else if field === METADATA_PATCH_FIELD.externalIds}
   <ul class="flex flex-wrap gap-1.5">
     {#each Object.entries(patch.externalIds ?? {}) as [namespace, value] (namespace)}

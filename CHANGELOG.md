@@ -24,9 +24,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Search the Identify queue by title, match or provider and filter by status. Review the current and proposed values together and see protected fields before accepting a match.
+
 - People, Studios and Tags now put linked titles up front. Filter by media type across the whole library and find directing, writing and other credits alongside cast appearances.
 
-- Apple TV can browse people, studios and tags linked to available movies, shows, videos, galleries and music.
+- On Apple TV, select a person, studio or tag from a title to browse other linked videos and music.
 
 - Filter watched libraries by name, path or provider and see storage warnings on the affected folders. **Needs attention** separates storage risks, pending reviews and optional cleanup, with shortcuts to inspect failed identifications.
 

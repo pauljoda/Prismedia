@@ -40,9 +40,10 @@
   );
   const providers = $derived(current ? store.providersForKind(current.entityKind) : []);
 
-  const queueIndex = $derived(store.queue.findIndex((item) => item.entityId === entityId));
-  const prevQueueItem = $derived(queueIndex > 0 ? store.queue[queueIndex - 1] : null);
-  const nextQueueItem = $derived(queueIndex >= 0 && queueIndex < store.queue.length - 1 ? store.queue[queueIndex + 1] : null);
+  const reviewQueue = $derived(store.queueResults?.visible ?? store.queue);
+  const queueIndex = $derived(reviewQueue.findIndex((item) => item.entityId === entityId));
+  const prevQueueItem = $derived(queueIndex > 0 ? reviewQueue[queueIndex - 1] : null);
+  const nextQueueItem = $derived(queueIndex >= 0 && queueIndex < reviewQueue.length - 1 ? reviewQueue[queueIndex + 1] : null);
   const nextReviewQueueItem = $derived(current ? store.nextQueueItem(current.entityId) : null);
 
   let selectedProviderId = $state("");
@@ -113,9 +114,9 @@
   </div>
 
   <!-- Controls row -->
-  <div class="flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+  <div class="flex flex-wrap items-center gap-2 md:gap-3">
     <!-- Queue position nav -->
-    {#if store.queue.length > 1 && queueIndex >= 0}
+    {#if reviewQueue.length > 1 && queueIndex >= 0}
       <div class="flex items-center gap-1.5">
         <Button
           type="button"
@@ -129,7 +130,7 @@
           <ChevronUp class="h-3.5 w-3.5" />
         </Button>
         <span class="font-mono text-[0.72rem] text-text-muted">
-          {queueIndex + 1}/{store.queue.length}
+          {queueIndex + 1}/{reviewQueue.length}
         </span>
         <Button
           type="button"
@@ -145,29 +146,7 @@
       </div>
     {/if}
 
-    {#if current && current.state === IDENTIFY_QUEUE_STATE.proposal && activeProvider}
-      <Button
-        type="button"
-        variant="primary"
-        class="h-10 w-full md:hidden"
-        disabled={backToSearchDisabled}
-        onclick={backToSearch}
-      >
-        <Search class="h-3.5 w-3.5" />
-        Back to Search
-      </Button>
-    {/if}
-
-    {#if current && showRouteQueueRejectActions}
-      <IdentifyRejectQueueActions
-        entityId={current.entityId}
-        showNext={Boolean(nextReviewQueueItem)}
-        compact
-        class="md:hidden"
-      />
-    {/if}
-
-    <div class="hidden flex-1 md:block"></div>
+    <div class="flex-1"></div>
 
     {#if current}
       {#if current.state === IDENTIFY_QUEUE_STATE.proposal && activeProvider}
@@ -175,7 +154,7 @@
           type="button"
           variant="secondary"
           size="sm"
-          class="hidden hover:text-text-accent md:inline-flex"
+          class="hover:text-text-accent"
           disabled={backToSearchDisabled}
           onclick={backToSearch}
         >
@@ -188,7 +167,6 @@
           entityId={current.entityId}
           showNext={Boolean(nextReviewQueueItem)}
           compact
-          class="hidden md:flex"
         />
       {/if}
     {/if}

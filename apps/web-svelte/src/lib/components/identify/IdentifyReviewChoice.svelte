@@ -283,34 +283,21 @@
   <!-- Preview of what we are identifying (collapsed by default) -->
   <IdentifyTargetPreview {entity} />
 
-  <!-- Entity context bar -->
-  <div class="grid grid-cols-[auto_1fr_auto_auto] items-center gap-4 rounded-sm border border-border-subtle bg-surface-1 p-3.5 shadow-well">
+  <div class="flex min-w-0 items-center gap-3 rounded-[var(--radius-md)] border border-border-subtle bg-surface-1 p-3">
     {#if entity.coverUrl}
-      <img src={entity.coverUrl} alt="" class="h-16 w-11 rounded-xs object-cover" decoding="async" />
+      <img src={entity.coverUrl} alt="" class="h-16 w-11 shrink-0 rounded-xs object-cover" decoding="async" />
     {:else}
-      <div class="grid h-16 w-11 place-items-center rounded-xs bg-surface-3">
-        <Layers class="h-5 w-5 text-text-disabled" />
+      <div class="grid h-16 w-11 shrink-0 place-items-center rounded-xs bg-surface-3">
+        <Layers class="size-5 text-text-muted" aria-hidden="true" />
       </div>
     {/if}
-    <div class="min-w-0">
-      <div class="flex items-baseline gap-2">
-        <h2 class="truncate">{entity.title}</h2>
-        <span class="rounded-xs border border-phosphor-600/20 bg-surface-3 px-1.5 py-0.5 font-mono text-[0.6rem] text-phosphor-600">
-          {entityTypeLabel}
-        </span>
-      </div>
-      <div class="mt-0.5 truncate font-mono text-[0.7rem] text-text-muted">awaiting match</div>
+    <div class="min-w-0 flex-1 break-words">
+      <p class="text-caption text-text-muted"><span>{entityTypeLabel}</span> · In your library</p>
+      <h2 class="font-heading text-base font-semibold text-text-primary">{entity.title}</h2>
+      <p class="mt-1 text-caption text-text-secondary">
+        {localCandidates.length} {localCandidates.length === 1 ? "match" : "matches"}{activeProvider ? ` · ${activeProvider.name}` : ""}
+      </p>
     </div>
-    <div class="hidden flex-col items-end gap-0.5 md:flex">
-      <span class="text-kicker">Candidates</span>
-      <span class="font-mono font-semibold text-text-accent">{localCandidates.length}</span>
-    </div>
-    {#if activeProvider}
-      <div class="hidden flex-col items-end gap-0.5 md:flex">
-        <span class="text-kicker">Provider</span>
-        <span class="text-[0.82rem] text-text-primary">{activeProvider.name}</span>
-      </div>
-    {/if}
   </div>
 
   <PluginSearchSurface
@@ -322,8 +309,8 @@
     onValuesChange={setSearchValues}
     onSubmit={() => void handleSearch()}
     onClear={() => setSearchValues(Object.fromEntries(activeSearchFields.map((field) => [field.key, ""])))}
-    title="Query"
-    description="refine and re-search"
+    title="Find a match"
+    description="Choose a result to review its metadata before saving."
     searching={surfaceSearching}
     disabled={seeking}
     submitDisabled={!canSubmitSearch}

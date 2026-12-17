@@ -2,9 +2,16 @@ import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntityMetadataPatch, EntityMetadataProposal } from "$lib/api/identify-types";
 import type { EntityCard as EntityDetailCard, EntityThumbnail as EntityCard } from "$lib/api/generated/model";
+import { METADATA_PATCH_FIELD } from "$lib/api/generated/codes";
 import { ENTITY_KIND } from "$lib/entities/entity-codes";
 import IdentifyReviewChild from "./IdentifyReviewChild.svelte";
 import IdentifyReviewParent from "./IdentifyReviewParent.svelte";
+
+const metadataFields = vi.hoisted(() => vi.fn());
+vi.mock("$lib/api/generated/prismedia", async (importOriginal) => ({
+  ...await importOriginal<typeof import("$lib/api/generated/prismedia")>(),
+  getEntityMetadataFields: metadataFields,
+}));
 
 const store = vi.hoisted(() => ({
   applying: false,
@@ -55,6 +62,7 @@ vi.mock("./identify-store.svelte", () => ({
 
 describe("Identify review surfaces", () => {
   beforeEach(() => {
+    metadataFields.mockResolvedValue({ status: 200, data: [] });
     store.applying = false;
     store.applyProgress = null;
     store.queue = [];
@@ -80,6 +88,26 @@ describe("Identify review surfaces", () => {
     store.deleteQueueItem.mockReset();
     store.rejectQueueItem.mockReset();
     store.applyProposal.mockReset();
+  });
+
+  it("compares protected values without accepting them even after selecting all", async () => {
+    metadataFields.mockResolvedValueOnce({
+      status: 200, data: [{ field: METADATA_PATCH_FIELD.title, isLocked: true }],
+    });
+    render(IdentifyReviewParent, {
+      entity: entity({ title: "Red, Blue" }),
+      proposal: proposal("root", { title: "Blue, Red" }),
+    });
+
+    expect(await screen.findByText("Protected")).toBeInTheDocument();
+    const title = screen.getByRole("checkbox", { name: "Accept Title" });
+    expect(title).toBeDisabled();
+    await fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(title).not.toBeChecked();
+    await fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+    const accepted = store.applyProposal.mock.calls[0][2];
+    expect(accepted).not.toContain(METADATA_PATCH_FIELD.title);
+    expect(accepted).toContain(METADATA_PATCH_FIELD.description);
   });
 
   it("keeps the To Identify preview on audio child proposal pages", () => {

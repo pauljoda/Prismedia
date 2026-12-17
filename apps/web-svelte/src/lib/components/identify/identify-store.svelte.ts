@@ -1,3 +1,4 @@
+import { canAcceptProposal, canReviewItem, filterQueue, type QueueScope } from "./identify-queue";
 import { THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
 import { goto } from "$app/navigation";
 import { createContext } from "$lib/utils/context";
@@ -134,6 +135,10 @@ export class IdentifyStore {
   providers = $state<PluginProvider[]>([]);
   defaultProviders = $state<Record<string, string>>({});
   queue = $state<IdentifyQueueItem[]>([]);
+  queueSearch = $state("");
+  queueScope = $state<QueueScope>("all");
+  queueResults = $derived(filterQueue(this.queue, this.providers, this.queueSearch, this.queueScope));
+  nextReview = $derived(this.queueResults.visible.find(canReviewItem));
   loading = $state(true);
   error = $state<string | null>(null);
   message = $state<string | null>(null);
@@ -198,9 +203,7 @@ export class IdentifyStore {
   searchingCount = $derived(this.queue.filter((item) => item.state === IDENTIFY_QUEUE_STATE.searching).length);
 
   /** Items holding a result (candidates or proposal) waiting for the user. */
-  reviewableCount = $derived(this.queue.filter((item) =>
-    (item.state === IDENTIFY_QUEUE_STATE.proposal && Boolean(item.proposal)) ||
-    (item.state === IDENTIFY_QUEUE_STATE.search && item.candidates.length > 0)).length);
+  reviewableCount = $derived(this.queue.filter(canReviewItem).length);
 
   /** Entity id of the review being applied, or null. Poll-driven navigation leaves that review alone. */
   get applyingEntityId(): string | null {
@@ -575,7 +578,7 @@ export class IdentifyStore {
   async acceptQueueProposal(item: IdentifyQueueItem): Promise<boolean> {
     // Skip while the cascade is still streaming children — the proposal is partial until then, and the
     // backend rejects an apply with a live cascade marker. Mirrors the review screen's Accept gate.
-    if (item.state !== "proposal" || !item.proposal || item.cascadeRunning) return false;
+    if (!canAcceptProposal(item) || !item.proposal) return false;
     const payload = buildDefaultApplyPayload(item.proposal);
     const requested = await applyIdentifyQueueItem(
       item.entityId,
@@ -595,7 +598,7 @@ export class IdentifyStore {
    * Items without a ready proposal are ignored so the high-level "accept everything" flow stays safe.
    */
   async acceptQueueProposals(items: IdentifyQueueItem[]) {
-    const acceptable = items.filter((item) => item.state === "proposal" && item.proposal && !item.cascadeRunning);
+    const acceptable = items.filter(canAcceptProposal);
     if (acceptable.length === 0) return;
     this.bulkAccepting = true;
     this.bulkAcceptDone = 0;
@@ -642,7 +645,7 @@ export class IdentifyStore {
   }
 
   resumeNext() {
-    const next = this.queue.find((item) => item.state === "proposal" || item.state === "search" || item.state === "error");
+    const next = this.nextReview;
     if (next) this.reviewQueueItem(next);
   }
 
@@ -778,7 +781,7 @@ export class IdentifyStore {
   }
 
   nextQueueItem(currentEntityId: string): IdentifyQueueItem | null {
-    return this.queue.find((item) =>
+    return this.queueResults.visible.find((item) =>
       item.entityId !== currentEntityId &&
       (item.state === "proposal" || item.state === "search" || item.state === "error"),
     ) ?? null;
@@ -1103,11 +1106,14 @@ function relationshipEntityIdForProposal(
   const title = proposal.patch.title?.trim();
   if (!title) return null;
 
-  return (detail?.relationships ?? [])
+  // One person may appear under multiple roles. Distinct people can also share a
+  // name. Never borrow another entity's values or locks from an ambiguous match.
+  const matches = new Set((detail?.relationships ?? [])
     .filter((group) => relationshipGroupMatchesKind(group.kind, group.code, proposal.targetKind))
     .flatMap((group) => group.entities)
-    .find((entity) => entity.title.localeCompare(title, undefined, { sensitivity: "accent" }) === 0)
-    ?.id ?? null;
+    .filter((entity) => entity.title.trim().localeCompare(title, undefined, { sensitivity: "accent" }) === 0)
+    .map((entity) => entity.id));
+  return matches.size === 1 ? [...matches][0] : null;
 }
 
 function relationshipGroupMatchesKind(kind: string, code: string | null | undefined, targetKind: string): boolean {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ChevronDown } from "@lucide/svelte";
-  import { Button, Checkbox, Collapsible, cn } from "@prismedia/ui-svelte";
+  import { Button, Collapsible, cn } from "@prismedia/ui-svelte";
   import type { EntityMetadataProposal } from "$lib/api/identify-types";
   import {
     proposalFieldValue,
@@ -8,20 +8,20 @@
     reviewBaseFieldKeys,
     readableProviderKey,
     reviewDateTypeLabel,
-    reviewFieldLabels,
   } from "$lib/components/identify-review";
   import { METADATA_PATCH_FIELD } from "$lib/entities/entity-codes";
-  import ReviewFieldValue from "./ReviewFieldValue.svelte";
+  import ReviewFieldTable from "./ReviewFieldTable.svelte";
 
   interface Props {
     proposal: EntityMetadataProposal;
     selectedFields: Record<string, boolean>;
-    currentValue: (field: string) => string;
+    lockedFields?: ReadonlySet<string>;
+    currentValue?: (field: string) => string;
     onFieldChange: (field: string, selected: boolean) => void;
     onAllFields: (selected: boolean) => void;
   }
 
-  let { proposal, selectedFields, currentValue, onFieldChange, onAllFields }: Props = $props();
+  let { proposal, selectedFields, lockedFields = new Set<string>(), currentValue, onFieldChange, onAllFields }: Props = $props();
 
   let showUnchanged = $state(false);
 
@@ -39,6 +39,9 @@
   }
 
   function sameValue(field: string, current: string, proposed: string): boolean {
+    if (field === METADATA_PATCH_FIELD.title || field === METADATA_PATCH_FIELD.description) {
+      return current.trim() === proposed.trim();
+    }
     const left = parts(field, current);
     const right = parts(field, proposed);
     return left.size === right.size && [...left].every((part) => right.has(part));
@@ -65,42 +68,19 @@
     reviewBaseFieldKeys(proposal)
       .filter((field) => proposalHasField(proposal, field))
       .map((field) => {
-        const current = readableCurrent(field, currentValue(field).trim());
+        const current = readableCurrent(field, currentValue?.(field).trim() ?? "");
         const unchanged = current.length > 0 && sameValue(field, current, proposalFieldValue(proposal, field));
         return { field, current, unchanged };
       }),
   );
   const changes = $derived(rows.filter((row) => !row.unchanged));
   const unchanged = $derived(rows.filter((row) => row.unchanged));
-  const selectedCount = $derived(rows.filter((row) => selectedFields[row.field]).length);
+  const selectedCount = $derived(rows.filter((row) => selectedFields[row.field] && !lockedFields.has(row.field)).length);
 </script>
 
-{#snippet row(entry: { field: string; current: string; unchanged: boolean })}
-  {@const label = reviewFieldLabels[entry.field] ?? entry.field}
-  <li class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[auto_8rem_minmax(0,1fr)]">
-    <Checkbox
-      size="md"
-      class="mt-0.5"
-      checked={selectedFields[entry.field] ?? false}
-      aria-label="Accept {label}"
-      onchange={(checked) => onFieldChange(entry.field, checked)}
-    />
-    <span class="pt-0.5 text-caption text-text-muted">{label}</span>
-    <div class={cn("col-start-2 min-w-0 text-sm text-text-primary sm:col-start-3 sm:row-start-1", !selectedFields[entry.field] && "opacity-50")}>
-      <ReviewFieldValue {proposal} field={entry.field} />
-      {#if entry.current && !entry.unchanged}
-        <p class="mt-1.5 line-clamp-2 text-caption text-text-muted">
-          <span class="text-text-disabled">Current:</span>
-          {entry.current}
-        </p>
-      {/if}
-    </div>
-  </li>
-{/snippet}
-
-<section class="min-w-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)]" aria-labelledby="review-details-{proposal.proposalId}">
+<section class="min-w-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)]" aria-labelledby="review-details-heading-{proposal.proposalId}">
   <header class="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-4 py-2.5">
-    <h3 id="review-details-{proposal.proposalId}" class="font-heading text-sm font-semibold text-text-primary">
+    <h3 id="review-details-heading-{proposal.proposalId}" class="font-heading text-sm font-semibold text-text-primary">
       Details <span class="ml-1 font-mono text-caption font-normal text-text-muted">{selectedCount}/{rows.length}</span>
     </h3>
     <div class="flex items-center gap-1">
@@ -108,11 +88,7 @@
       <Button variant="ghost" size="xs" onclick={() => onAllFields(false)}>None</Button>
     </div>
   </header>
-  <ul class="divide-y divide-[var(--color-border-subtle)]">
-    {#each changes as entry (entry.field)}
-      {@render row(entry)}
-    {/each}
-  </ul>
+  <ReviewFieldTable {proposal} rows={changes} {selectedFields} {lockedFields} {onFieldChange} compare={Boolean(currentValue)} />
   {#if unchanged.length > 0}
     <Collapsible.Root bind:open={showUnchanged}>
       <Collapsible.Trigger
@@ -122,11 +98,7 @@
         <ChevronDown class={cn("size-3.5 transition-transform motion-reduce:transition-none", showUnchanged && "rotate-180")} aria-hidden="true" />
       </Collapsible.Trigger>
       <Collapsible.Content>
-        <ul class="divide-y divide-[var(--color-border-subtle)] border-t border-[var(--color-border-subtle)]">
-          {#each unchanged as entry (entry.field)}
-            {@render row(entry)}
-          {/each}
-        </ul>
+        <ReviewFieldTable {proposal} rows={unchanged} {selectedFields} {lockedFields} {onFieldChange} compare={Boolean(currentValue)} />
       </Collapsible.Content>
     </Collapsible.Root>
   {/if}

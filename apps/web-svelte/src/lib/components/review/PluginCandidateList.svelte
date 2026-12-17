@@ -44,6 +44,7 @@
     candidate: EntitySearchCandidate,
     candidateKey: string,
   ) {
+    if (event.target !== event.currentTarget) return;
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
     if (!disabled) onActivate(candidate, candidateKey);
@@ -61,11 +62,12 @@
 </script>
 
 <div class="flex flex-col gap-2.5">
-  {#each candidates as candidate, index (identifyCandidateKey(candidate, index))}
+  {#each candidates as candidate, index (JSON.stringify([identifyCandidateKey(candidate, index), index]))}
     {@const candidateKey = identifyCandidateKey(candidate, index)}
     {@const title = candidateTitle(candidate)}
     {@const hasCover = Boolean(candidate.posterUrl)}
     {@const active = activeCandidateKey === candidateKey}
+    {@const identifiers = Object.entries(candidate.externalIds ?? {}).map(([provider, id]) => `${provider} ${id}`)}
     <div
       class={cn(
         "plugin-candidate-card relative grid items-center gap-3 rounded-sm border border-border-subtle bg-surface-1 p-2.5 text-left shadow-well transition-all hover:border-border-accent hover:bg-surface-2 hover:shadow-[0_0_20px_rgba(199, 201, 204,0.08)] focus-visible:border-border-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent-500/60",
@@ -128,6 +130,12 @@
             </span>
           {/if}
         </div>
+        {#if identifiers.length || candidate.confidence != null || candidate.matchReason}
+          <p class="break-words text-caption text-text-muted">
+            {[candidate.confidence != null ? `${Math.round(candidate.confidence * 100)}% match` : null,
+              candidate.matchReason, ...identifiers].filter(Boolean).join(" · ")}
+          </p>
+        {/if}
         {#if candidate.overview}
           <p class="text-[0.8rem] leading-relaxed text-text-secondary">{candidate.overview}</p>
         {:else}

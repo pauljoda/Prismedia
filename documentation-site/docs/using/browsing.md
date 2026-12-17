@@ -141,7 +141,7 @@ When the list spans multiple media types, choose a type such as **Movies** or **
 
 On the web, cards show how many titles of each type are linked. You can also sort by usage, filter for entries with no links, and create or delete entries.
 
-On Apple TV, open **Search** and choose **People**, **Studios**, or **Tags** above the keyboard. Only profiles linked to media available on Apple TV appear. Select a profile to browse its titles, then press Back to return to the results.
+On Apple TV, open a title and select a linked person, studio, or tag to see other available videos or music. Press Back to return to the title.
 
 <DocScreenshot src="/img/screenshots/people.webp" alt="People in the library, with artwork and linked-media counts." width={2430} height={1920} />
 

@@ -86,7 +86,7 @@
       </span>
     {/snippet}
     {#snippet actions()}
-      <Button variant="secondary" size="sm" disabled={store.reviewableCount === 0} onclick={() => store.resumeNext()}>
+      <Button variant="secondary" size="sm" disabled={!store.nextReview} onclick={() => store.resumeNext()}>
         <Sparkles aria-hidden="true" />
         Review next
       </Button>
