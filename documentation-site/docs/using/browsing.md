@@ -135,7 +135,13 @@ Audio is folder-backed artists, albums, and tracks. Library detail pages show su
 
 ## People, studios, and tags
 
-People, studios, and tags are library entities, not just labels. Their detail pages list associated movies, series, videos, images, galleries, books, and audio from explicit relationships. Library cards carry live **reference-count chips**, and you can create, delete, sort by usage, and filter for orphaned entries from these pages.
+Open **Browse** and choose **People**, **Studios**, or **Tags** to find the titles linked to an entry. A person’s **Credits** include directing, writing, and other roles alongside cast appearances. A title appears once even when someone has several roles.
+
+When the list spans multiple media types, choose a type such as **Movies** or **Series** to narrow it. Select **All** to bring the other types back. The filter applies across the entire list, including titles you haven’t scrolled to yet.
+
+On the web, cards show how many titles of each type are linked. You can also sort by usage, filter for entries with no links, and create or delete entries.
+
+On Apple TV, open **Search** and choose **People**, **Studios**, or **Tags** above the keyboard. Only profiles linked to media available on Apple TV appear. Select a profile to browse its titles, then press Back to return to the results.
 
 <DocScreenshot src="/img/screenshots/people.webp" alt="People in the library, with artwork and linked-media counts." width={2430} height={1920} />
 

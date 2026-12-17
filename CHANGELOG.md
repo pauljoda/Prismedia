@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Docs
 
+- The browsing guide explains how to filter credits and find people, studios and tags on Apple TV.
+
 - The playback guide explains how to preview picture adjustments across episodes and restore inherited settings.
 
 - The operations guide explains the checks in Needs attention and how to review each issue.
