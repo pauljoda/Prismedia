@@ -22,7 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Preview picture changes across episodes or gallery images, adjust light and color while watching, and switch back to the original picture without changing anyone else’s view.
 
-- Shared picture settings follow a series, season or gallery down to individual items. The most specific setting wins, and original files stay untouched.
+- Save picture settings to a movie, even when its video is stored separately, or let a series, season or gallery pass its settings down to individual items. The most specific setting wins, and original files stay untouched.
 
 - Rotate the picture in the web fullscreen player without interrupting playback. Jump to a marker by time, open the transcript, or play and resume a video directly from its title.
 

@@ -696,7 +696,7 @@
             style={isTranscriptDocked ? `flex: 0 0 ${dockVideoPercent}%` : undefined}
           >
             <VideoPlayer
-              filterEntityId={video.id}
+              filterEntityId={card.entity.id}
               hideNsfw={nsfw.mode === "off"}
               bind:handle={playerHandle}
               src={playerProps.src}
