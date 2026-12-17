@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Docs
 
+- The playback guide explains how to preview picture adjustments across episodes and restore inherited settings.
+
 - The operations guide explains the checks in Needs attention and how to review each issue.
 
 - The browsing guide explains how to pin a search, revisit its filters and manage Home shelves.

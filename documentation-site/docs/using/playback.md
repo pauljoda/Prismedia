@@ -28,6 +28,25 @@ Video detail pages include:
 - Dockable transcripts.
 - Metadata, ratings, related entities, files, and provider IDs.
 
+## Picture settings
+
+An administrator can save a picture adjustment for everyone who views an item. The original file stays unchanged. Any viewer can temporarily turn off the adjustment in the player or image viewer.
+
+### Brighten a dark series
+
+1. Open the series or season and choose **Picture settings**. The title at the top is the item you will change.
+2. Choose a preview episode and scrub to a dark scene. Raise **Shadows** to bring out detail in darker areas. Use **Brightness** if the entire frame needs more light.
+3. Switch to another episode to check a brighter scene. The draft stays with the series or season. Preview playback leaves your watch history alone.
+4. Toggle the preview to compare with the original. Select a changed value to reset just that control. Save when the adjustment works for both scenes.
+
+### Change just one item
+
+Open **Picture settings** during playback to edit the current video. An episode uses its own settings first, then its season’s, then its series’. The closest saved set wins in full. For example, saving only a saturation change on an episode also saves the light values shown in its editor.
+
+An individual image works the same way. Set a shared look on the gallery, then open a still in the viewer to adjust just that image.
+
+To keep one item free of a parent adjustment, reset all its controls to zero and save. To follow the parent again, choose the option to restore inherited settings and save. Changes apply in the viewer. Downloads, external playback and Picture in Picture may show the original.
+
 ## Subtitles
 
 Subtitle tracks can come from the video's embedded streams, same-name SRT/VTT/ASS/SSA files beside
