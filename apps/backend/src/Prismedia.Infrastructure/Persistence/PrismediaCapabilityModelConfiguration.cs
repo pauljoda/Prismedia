@@ -9,6 +9,23 @@ internal static partial class PrismediaModelConfiguration {
     #region Actions - Capability Model
 
     private static void ConfigureEntityCapabilities(ModelBuilder modelBuilder) {
+        modelBuilder.Entity<EntityVisualFilterRow>(entity => {
+            entity.ToTable("entity_visual_filters", table => table.HasCheckConstraint(
+                "ck_entity_visual_filter_ranges",
+                "shadows BETWEEN -100 AND 100 AND brightness BETWEEN -100 AND 100 AND contrast BETWEEN -100 AND 100 " +
+                "AND saturation BETWEEN -100 AND 100 AND warmth BETWEEN -100 AND 100 AND hue BETWEEN -180 AND 180"));
+            entity.HasKey(row => row.EntityId);
+            entity.Property(row => row.EntityId).HasColumnName("entity_id");
+            entity.Property(row => row.Shadows).HasColumnName("shadows");
+            entity.Property(row => row.Brightness).HasColumnName("brightness");
+            entity.Property(row => row.Contrast).HasColumnName("contrast");
+            entity.Property(row => row.Saturation).HasColumnName("saturation");
+            entity.Property(row => row.Warmth).HasColumnName("warmth");
+            entity.Property(row => row.Hue).HasColumnName("hue");
+            entity.HasOne<EntityRow>().WithOne().HasForeignKey<EntityVisualFilterRow>(row => row.EntityId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<EntityDescriptionRow>(entity => {
             entity.ToTable("entity_descriptions");
             entity.HasKey(row => row.EntityId);

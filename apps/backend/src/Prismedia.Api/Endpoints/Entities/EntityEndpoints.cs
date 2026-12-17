@@ -8,6 +8,7 @@ public static class EntityEndpoints {
         group.MapEntityListEndpoint();
         group.MapBulkEditEndpoints();
         group.MapEntityDetailEndpoint();
+        group.MapVisualFilterEndpoints();
         group.MapEntityMetadataFieldsEndpoint();
         group.MapEntityThumbnailEndpoint();
         group.MapEntityHoverImagesEndpoint();

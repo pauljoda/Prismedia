@@ -90,6 +90,7 @@ import type {
   DeleteConnectionParams,
   DeleteEntityParams,
   DeleteFileParams,
+  DeleteVisualFiltersParams,
   DescribePhotoSelectionParams,
   DiscoveryPageResponse,
   DownloadClientSaveRequest,
@@ -164,6 +165,7 @@ import type {
   GetSettingValuesParams,
   GetUpdateCheckParams,
   GetVideoPlaybackHlsAssetParams,
+  GetVisualFiltersParams,
   HeadFileContentParams,
   HealthResponse,
   IdentifyApplyProgress,
@@ -239,6 +241,7 @@ import type {
   ListTagsParams,
   ListVideoSeriesParams,
   ListVideosParams,
+  ListVisualFilterSourcesParams,
   LoginRequest,
   LoginResponse,
   ManagedControlActionResponse,
@@ -330,6 +333,7 @@ import type {
   PreviewManagedControlsParams,
   ProblemDetails,
   ProviderLibraryConnection,
+  PutVisualFiltersParams,
   RatingUpdateRequest,
   ReleaseCalendarEvent,
   ReleaseManagedHoldingRequest,
@@ -403,6 +407,9 @@ import type {
   VideoPlaybackPlanRequest,
   VideoPlaybackPlanResponse,
   VideoPlaybackSessionRequest,
+  VisualFilterAdjustments,
+  VisualFilterSourcePage,
+  VisualFilterState,
   WantedPageView,
   WantedRemovalRequest,
   WantedRemovalResponse,
@@ -4293,6 +4300,236 @@ export const undoBulkEdit = async (undoBulkEditRequest: UndoBulkEditRequest,
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       undoBulkEditRequest,)
+  }
+);}
+
+
+
+export type getVisualFiltersResponse200 = {
+  data: VisualFilterState
+  status: 200
+}
+
+export type getVisualFiltersResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type getVisualFiltersResponseSuccess = (getVisualFiltersResponse200) & {
+  headers: Headers;
+};
+export type getVisualFiltersResponseError = (getVisualFiltersResponse404) & {
+  headers: Headers;
+};
+
+export type getVisualFiltersResponse = (getVisualFiltersResponseSuccess | getVisualFiltersResponseError)
+
+export const getGetVisualFiltersUrl = (entityId: string,
+    params?: GetVisualFiltersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/entities/${entityId}/visual-filters?${stringifiedParams}` : `/api/entities/${entityId}/visual-filters`
+}
+
+/**
+ * @summary Get local and inherited picture adjustments for this item.
+ */
+export const getVisualFilters = async (entityId: string,
+    params?: GetVisualFiltersParams, options?: RequestInit): Promise<getVisualFiltersResponse> => {
+
+  return orvalFetch<getVisualFiltersResponse>(getGetVisualFiltersUrl(entityId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putVisualFiltersResponse200 = {
+  data: VisualFilterState
+  status: 200
+}
+
+export type putVisualFiltersResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type putVisualFiltersResponse403 = {
+  data: ApiProblem
+  status: 403
+}
+
+export type putVisualFiltersResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type putVisualFiltersResponseSuccess = (putVisualFiltersResponse200) & {
+  headers: Headers;
+};
+export type putVisualFiltersResponseError = (putVisualFiltersResponse400 | putVisualFiltersResponse403 | putVisualFiltersResponse404) & {
+  headers: Headers;
+};
+
+export type putVisualFiltersResponse = (putVisualFiltersResponseSuccess | putVisualFiltersResponseError)
+
+export const getPutVisualFiltersUrl = (entityId: string,
+    params?: PutVisualFiltersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/entities/${entityId}/visual-filters?${stringifiedParams}` : `/api/entities/${entityId}/visual-filters`
+}
+
+/**
+ * @summary Replace this item's picture adjustments. All zeroes explicitly select the original picture.
+ */
+export const putVisualFilters = async (entityId: string,
+    visualFilterAdjustments: VisualFilterAdjustments,
+    params?: PutVisualFiltersParams, options?: RequestInit): Promise<putVisualFiltersResponse> => {
+
+  return orvalFetch<putVisualFiltersResponse>(getPutVisualFiltersUrl(entityId,params),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      visualFilterAdjustments,)
+  }
+);}
+
+
+
+export type deleteVisualFiltersResponse200 = {
+  data: VisualFilterState
+  status: 200
+}
+
+export type deleteVisualFiltersResponse403 = {
+  data: ApiProblem
+  status: 403
+}
+
+export type deleteVisualFiltersResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type deleteVisualFiltersResponseSuccess = (deleteVisualFiltersResponse200) & {
+  headers: Headers;
+};
+export type deleteVisualFiltersResponseError = (deleteVisualFiltersResponse403 | deleteVisualFiltersResponse404) & {
+  headers: Headers;
+};
+
+export type deleteVisualFiltersResponse = (deleteVisualFiltersResponseSuccess | deleteVisualFiltersResponseError)
+
+export const getDeleteVisualFiltersUrl = (entityId: string,
+    params?: DeleteVisualFiltersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/entities/${entityId}/visual-filters?${stringifiedParams}` : `/api/entities/${entityId}/visual-filters`
+}
+
+/**
+ * @summary Remove only this item's picture settings and restore inheritance.
+ */
+export const deleteVisualFilters = async (entityId: string,
+    params?: DeleteVisualFiltersParams, options?: RequestInit): Promise<deleteVisualFiltersResponse> => {
+
+  return orvalFetch<deleteVisualFiltersResponse>(getDeleteVisualFiltersUrl(entityId,params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listVisualFilterSourcesResponse200 = {
+  data: VisualFilterSourcePage
+  status: 200
+}
+
+export type listVisualFilterSourcesResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type listVisualFilterSourcesResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type listVisualFilterSourcesResponseSuccess = (listVisualFilterSourcesResponse200) & {
+  headers: Headers;
+};
+export type listVisualFilterSourcesResponseError = (listVisualFilterSourcesResponse400 | listVisualFilterSourcesResponse404) & {
+  headers: Headers;
+};
+
+export type listVisualFilterSourcesResponse = (listVisualFilterSourcesResponseSuccess | listVisualFilterSourcesResponseError)
+
+export const getListVisualFilterSourcesUrl = (entityId: string,
+    params?: ListVisualFilterSourcesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/entities/${entityId}/visual-filters/sources?${stringifiedParams}` : `/api/entities/${entityId}/visual-filters/sources`
+}
+
+/**
+ * @summary List visible episodes or images available for previewing a container's adjustments.
+ */
+export const listVisualFilterSources = async (entityId: string,
+    params?: ListVisualFilterSourcesParams, options?: RequestInit): Promise<listVisualFilterSourcesResponse> => {
+
+  return orvalFetch<listVisualFilterSourcesResponse>(getListVisualFilterSourcesUrl(entityId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

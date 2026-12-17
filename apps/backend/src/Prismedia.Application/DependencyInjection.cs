@@ -39,6 +39,7 @@ public static class DependencyInjection {
         services.AddScoped<JobService>();
         services.AddScoped<EntityCapabilityService>();
         services.AddScoped<SearchPinService>();
+        services.AddScoped<VisualFilterService>();
         services.AddScoped<PhotoTagEditor>();
         services.AddScoped<PhotoDetailEditor>();
         services.AddScoped<PlaceNameService>();

@@ -23,6 +23,8 @@ public sealed class PrismediaDbContext : DbContext {
 
     public DbSet<EntityCollectionMemberCountRow> EntityCollectionMemberCounts => Set<EntityCollectionMemberCountRow>();
 
+    public DbSet<EntityVisualFilterRow> EntityVisualFilters => Set<EntityVisualFilterRow>();
+
     public DbSet<EntityDescriptionRow> EntityDescriptions => Set<EntityDescriptionRow>();
     public DbSet<EntityMetadataFieldRow> EntityMetadataFields => Set<EntityMetadataFieldRow>();
 

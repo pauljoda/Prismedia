@@ -2923,6 +2923,44 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.ToTable("entity_urls", (string)null);
                 });
 
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.EntityVisualFilterRow", b =>
+                {
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<int>("Brightness")
+                        .HasColumnType("integer")
+                        .HasColumnName("brightness");
+
+                    b.Property<int>("Contrast")
+                        .HasColumnType("integer")
+                        .HasColumnName("contrast");
+
+                    b.Property<int>("Hue")
+                        .HasColumnType("integer")
+                        .HasColumnName("hue");
+
+                    b.Property<int>("Saturation")
+                        .HasColumnType("integer")
+                        .HasColumnName("saturation");
+
+                    b.Property<int>("Shadows")
+                        .HasColumnType("integer")
+                        .HasColumnName("shadows");
+
+                    b.Property<int>("Warmth")
+                        .HasColumnType("integer")
+                        .HasColumnName("warmth");
+
+                    b.HasKey("EntityId");
+
+                    b.ToTable("entity_visual_filters", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_entity_visual_filter_ranges", "shadows BETWEEN -100 AND 100 AND brightness BETWEEN -100 AND 100 AND contrast BETWEEN -100 AND 100 AND saturation BETWEEN -100 AND 100 AND warmth BETWEEN -100 AND 100 AND hue BETWEEN -180 AND 180");
+                        });
+                });
+
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.ExternalLibraryMountRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6422,6 +6460,15 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.HasOne("Prismedia.Infrastructure.Persistence.Entities.EntityRow", null)
                         .WithMany()
                         .HasForeignKey("EntityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.EntityVisualFilterRow", b =>
+                {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.EntityRow", null)
+                        .WithOne()
+                        .HasForeignKey("Prismedia.Infrastructure.Persistence.Entities.EntityVisualFilterRow", "EntityId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
