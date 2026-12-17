@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { Download, Info, Maximize, Minus, Plus, Volume2, VolumeX, X, ZoomIn } from "@lucide/svelte";
+  import { Download, Ellipsis, Info, Maximize, Minus, Plus, Volume2, VolumeX, X, ZoomIn } from "@lucide/svelte";
   import { Button, Popover, buttonVariants } from "@prismedia/ui-svelte";
+  import PictureFilterMenu from "./PictureFilterMenu.svelte";
+  import type { PictureFilters } from "./picture-filters.svelte";
   import StarRatingPicker from "./StarRatingPicker.svelte";
 
   interface Props {
+    filters: PictureFilters;
     title?: string;
     counterText: string;
     showRatingControls: boolean;
@@ -25,6 +28,7 @@
   }
 
   let {
+    filters,
     title,
     counterText,
     showRatingControls,
@@ -61,6 +65,26 @@
   </div>
 {/snippet}
 
+{#snippet actions()}
+  {#if canOpenDetails && !filters.open}
+    <Button variant={infoOpen ? "secondary" : "ghost"} size="detail-icon"
+      onclick={onToggleInfo} aria-label="Details" aria-pressed={infoOpen} title="Details (I)">
+      <Info />
+    </Button>
+  {/if}
+  {#if downloadHref}
+    <a href={downloadHref} download={title || "media"} class={buttonVariants({ variant: "ghost", size: "detail-icon" })}
+      aria-label="Download" title="Download">
+      <Download />
+    </a>
+  {/if}
+  {#if !infoOpen && !hasVideoPlayback && !filters.open}
+    <Button variant="ghost" size="detail-icon" onclick={onHide} aria-label="Hide controls" title="Hide controls (F)">
+      <Maximize />
+    </Button>
+  {/if}
+{/snippet}
+
 <div class="top-bar">
   <Button variant="ghost" size="detail-icon" onclick={onClose} aria-label="Close" title="Close (Esc)">
     <X />
@@ -77,6 +101,7 @@
     </div>
   {/if}
   {#if !infoOpen}
+    <PictureFilterMenu {filters} compact />
     {#if hasVideoPlayback}
       <Button variant="ghost" size="detail-icon" onclick={onToggleVideoMute}
         aria-label={videoMuted ? "Unmute" : "Mute"} title={videoMuted ? "Unmute" : "Mute"}>
@@ -94,22 +119,19 @@
       </div>
     {/if}
   {/if}
-  {#if canOpenDetails}
-    <Button variant={infoOpen ? "secondary" : "ghost"} size="detail-icon"
-      onclick={onToggleInfo} aria-label="Details" aria-pressed={infoOpen} title="Details (I)">
-      <Info />
-    </Button>
-  {/if}
-  {#if downloadHref}
-    <a href={downloadHref} download={title || "media"} class={buttonVariants({ variant: "ghost", size: "detail-icon" })}
-      aria-label="Download" title="Download">
-      <Download />
-    </a>
-  {/if}
-  {#if !infoOpen && !hasVideoPlayback}
-    <Button variant="ghost" size="detail-icon" onclick={onHide} aria-label="Hide controls" title="Hide controls (F)">
-      <Maximize />
-    </Button>
+  {#if (canOpenDetails && !filters.open) || downloadHref || (!infoOpen && !hasVideoPlayback && !filters.open)}
+    <div class="hidden min-[32rem]:contents">{@render actions()}</div>
+    <div class="min-[32rem]:hidden">
+      <Popover.Root>
+        <Popover.Trigger aria-label="More actions" title="More actions"
+          class={buttonVariants({ variant: "ghost", size: "detail-icon" })}>
+          <Ellipsis />
+        </Popover.Trigger>
+        <Popover.Content align="end" class="w-auto flex-row items-center gap-1 p-1">
+          {@render actions()}
+        </Popover.Content>
+      </Popover.Root>
+    </div>
   {/if}
 </div>
 
@@ -126,7 +148,7 @@
   }
 
   .title-block {
-    min-width: 0;
+    min-width: 4rem;
     flex: 1;
     padding-inline: var(--spacing-control-gap-sm);
   }

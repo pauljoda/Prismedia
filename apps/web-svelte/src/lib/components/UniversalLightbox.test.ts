@@ -123,6 +123,28 @@ describe("UniversalLightbox", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("docks adjustments beside the current image and lets Escape cancel only the draft", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ entityId: still.id, canEdit: true, own: null, inherited: null }),
+      { headers: { "Content-Type": "application/json" } },
+    )));
+    const onClose = vi.fn();
+    render(UniversalLightboxHarness, {
+      props: { entities: [still, second], initialIndex: 0, onClose },
+    });
+    const image = document.querySelector("img.lightbox-image") as HTMLImageElement;
+    const trigger = await screen.findByRole("button", { name: "Picture settings" });
+    await fireEvent.click(trigger);
+    const brightness = screen.getByRole("slider", { name: "Brightness" });
+    await fireEvent.keyDown(brightness, { key: "ArrowRight" });
+    expect(image.style.filter).toContain("brightness(101%)");
+    expect(document.querySelector("img.lightbox-image")).toBe(image);
+    await fireEvent.keyDown(brightness, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(image.style.filter).toBe("");
+  });
+
   it("portals the overlay to the document body so it covers the app shell", () => {
     const { container } = render(UniversalLightboxHarness, {
       props: { entities: [still], initialIndex: 0, onClose: vi.fn() },

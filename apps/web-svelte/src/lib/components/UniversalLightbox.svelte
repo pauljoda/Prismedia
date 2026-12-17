@@ -8,6 +8,10 @@
   import { createNavigationKeyHandler } from "$lib/keyboard/navigation-keyboard";
   import { CAPABILITY_KIND, ENTITY_KIND } from "$lib/entities/entity-codes";
   import { PLAYBACK_MODE } from "$lib/api/generated/codes";
+  import { useNsfw } from "$lib/nsfw/store.svelte";
+  import PictureFilterMenu from "./PictureFilterMenu.svelte";
+  import PictureFilter from "./PictureFilter.svelte";
+  import { PictureFilters } from "./picture-filters.svelte";
   import NsfwBlur from "./nsfw/NsfwBlur.svelte";
   import UniversalLightboxChrome from "./UniversalLightboxChrome.svelte";
   import VideoPlayer, { type VideoPlayerHandle } from "./VideoPlayer.svelte";
@@ -103,6 +107,9 @@
   let suppressStageClick = false;
 
   const current = $derived(entities[index] ?? null);
+  const nsfw = useNsfw();
+  const filters = new PictureFilters(() => current?.id, () => nsfw.mode === "off");
+  let pictureFilter = $state("");
   const currentTechnical = $derived(current ? getCapability(current.capabilities, CAPABILITY_KIND.technical) : null);
   const currentRating = $derived.by(() => {
     if (!current) return null;
@@ -502,7 +509,7 @@
 
   function toggleControls() {
     cancelTap();
-    if (infoOpen || isCurrentVideo) return;
+    if (infoOpen || isCurrentVideo || filters.open) return;
     // Keep focus inside the dialog while the focused toolbar is removed.
     navigationRoot?.focus({ preventScroll: true });
     immersive = !immersive;
@@ -577,9 +584,22 @@
       },
     });
 
-    window.addEventListener("keydown", onKey);
+    const handleViewerKey = (event: KeyboardEvent) => {
+      if (!filters.open) onKey(event);
+    };
+    // Escape dismisses the inspector before the surrounding fullscreen dialog.
+    const closeInspector = (event: KeyboardEvent) => {
+      if (!filters.open || event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.target instanceof Element && event.target.closest("[data-popover-content]")) return;
+      event.stopPropagation();
+      event.preventDefault();
+      filters.setOpen(false);
+    };
+    window.addEventListener("keydown", closeInspector, true);
+    window.addEventListener("keydown", handleViewerKey);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", closeInspector, true);
+      window.removeEventListener("keydown", handleViewerKey);
       cancelTap();
     };
   });
@@ -592,8 +612,9 @@
   {/each}
 </svelte:head>
 
-<Dialog open fullscreen ariaLabel={current?.title ?? "Media viewer"} {onClose}>
+<Dialog open fullscreen dismissible={!filters.open} ariaLabel={current?.title ?? "Media viewer"} {onClose}>
 <div bind:this={navigationRoot} tabindex="-1" class="universal-lightbox outline-none">
+  <PictureFilter settings={filters.settings} bind:filter={pictureFilter} />
   {#if hideControls}
     <Button variant="secondary" size="detail-icon" class="absolute right-3 top-3 z-20 pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
       aria-label="Show controls" title="Show controls (F)" onclick={toggleControls}>
@@ -601,6 +622,7 @@
     </Button>
   {:else}
     <UniversalLightboxChrome
+      {filters}
       title={current?.title}
       {counterText}
       {showRatingControls}
@@ -656,12 +678,13 @@
                   style={`--lightbox-video-aspect-ratio: ${currentVideoFit?.aspectRatio ?? "16 / 9"}; --lightbox-video-width-ratio: ${currentVideoFit?.widthToHeightRatio ?? 1.7777777778};`}
                 >
                   {#if fallbackPoster}
-                    <img class="lightbox-video-poster" src={fallbackPoster} alt="" aria-hidden="true" />
+                    <img class="lightbox-video-poster" style:filter={pictureFilter} src={fallbackPoster} alt="" aria-hidden="true" />
                   {/if}
                   {#key currentMediaKey}
                     <video
                       bind:this={nativeVideoEl}
                       class="lightbox-native-video"
+                      style:filter={pictureFilter}
                       controls
                       autoplay
                       loop
@@ -686,9 +709,10 @@
                   style={`--lightbox-video-aspect-ratio: ${currentVideoFit?.aspectRatio ?? "16 / 9"}; --lightbox-video-width-ratio: ${currentVideoFit?.widthToHeightRatio ?? 1.7777777778};`}
                 >
                   {#if fallbackPoster}
-                    <img class="lightbox-video-poster" src={fallbackPoster} alt="" aria-hidden="true" />
+                    <img class="lightbox-video-poster" style:filter={pictureFilter} src={fallbackPoster} alt="" aria-hidden="true" />
                   {/if}
                   <VideoPlayer
+                    {pictureFilter}
                     bind:handle={videoPlayerHandle}
                     directSrc={primaryVideoSource.src}
                     codec={primaryVideoCodec}
@@ -711,6 +735,7 @@
                   src={fallbackPoster}
                   alt={current.title}
                   class="lightbox-image"
+                  style:filter={pictureFilter}
                   referrerpolicy="no-referrer"
                   style:width={naturalW ? `${naturalW}px` : undefined}
                   style:height={naturalH ? `${naturalH}px` : undefined}
@@ -726,6 +751,7 @@
                   src={currentImageSource.src}
                   alt={current.title}
                   class="lightbox-image"
+                  style:filter={pictureFilter}
                   referrerpolicy="no-referrer"
                   style:width={naturalW ? `${naturalW}px` : undefined}
                   style:height={naturalH ? `${naturalH}px` : undefined}
@@ -741,6 +767,11 @@
         {/if}
 
       </div>
+      {#if filters.open}
+        <div class="picture-dock">
+          <PictureFilterMenu {filters} inspector itemLabel={isCurrentVideo ? "This video" : "This image"} />
+        </div>
+      {/if}
     </div>
   {/if}
 
@@ -798,9 +829,25 @@
 
   .stage-row {
     display: flex;
+    flex-direction: column;
     overflow: hidden;
     min-height: 0;
     flex: 1;
+  }
+
+  .picture-dock {
+    contain: size;
+    flex: 0 0 min(58%, 36rem);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  @media (min-width: 44rem) {
+    .stage-row { flex-direction: row; }
+    .picture-dock {
+      flex-basis: min(40%, 25rem);
+      border-top: 0;
+      border-inline-start: 1px solid var(--color-border-subtle);
+    }
   }
 
   .details-back-page {
@@ -818,6 +865,7 @@
 
   .stage {
     position: relative;
+    min-height: 0;
     min-width: 0;
     flex: 1;
     overflow: hidden;

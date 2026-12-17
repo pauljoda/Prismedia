@@ -11,7 +11,7 @@
   import "vidstack/player";
   import "vidstack/player/ui";
 
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import {
     Cast,
     Loader,
@@ -113,6 +113,9 @@
     type VideoPlayerHandle,
     type VideoPlayerMarker,
   } from "./video-player-types";
+  import PictureFilter from "./PictureFilter.svelte";
+  import PictureFilterMenu from "./PictureFilterMenu.svelte";
+  import { PictureFilters } from "./picture-filters.svelte";
   import FilmStrip from "./FilmStrip.svelte";
   import VideoSettingsMenu from "./VideoSettingsMenu.svelte";
   import VideoStatusBar from "./VideoStatusBar.svelte";
@@ -121,6 +124,11 @@
   import VideoTransportControls from "./VideoTransportControls.svelte";
 
   interface Props {
+    /** Playing entity that owns the in-player editor, including any inherited settings. */
+    filterEntityId?: string;
+    hideNsfw?: boolean;
+    /** External preview from a parent editor or lightbox, with no in-player editing. */
+    pictureFilter?: string;
     src?: string;
     directSrc?: string;
     codec?: string | null;
@@ -179,6 +187,8 @@
      * stream is available. Anything that fails to decode escalates to H.264.
      */
     onForceTranscode?: (atSeconds: number) => Promise<string | null>;
+    /** Keep the timeline and transport visible while editing beside the player. */
+    pinControls?: boolean;
     showCastControls?: boolean;
     chrome?: "full" | "minimal";
     enableKeyboardShortcuts?: boolean;
@@ -190,6 +200,9 @@
   }
 
   let {
+    filterEntityId,
+    hideNsfw = true,
+    pictureFilter,
     src,
     directSrc,
     codec,
@@ -227,6 +240,7 @@
     onTranscriptSidecarToggle,
     defaultPlaybackMode,
     onForceTranscode,
+    pinControls = false,
     showCastControls = true,
     chrome = "full",
     enableKeyboardShortcuts = true,
@@ -236,6 +250,10 @@
     autoRepeat = false,
     handle = $bindable(),
   }: Props = $props();
+
+  const filters = new PictureFilters(() => filterEntityId, () => hideNsfw);
+  let localFilter = $state("");
+  const pinned = $derived(pinControls || filters.open);
 
   let containerEl: HTMLDivElement | undefined = $state();
   let player: MediaPlayerElement | undefined = $state();
@@ -521,12 +539,21 @@
 
   function scheduleControlsHide() {
     clearControlsTimer();
-    if (!playing || settingsMenuRendered || markersOpen) return;
+    if (!playing || settingsMenuRendered || markersOpen || pinned) return;
     controlsTimeout = window.setTimeout(() => {
       if (containerEl?.querySelector(":focus-visible")) return;
       showControls = false;
     }, 2400);
   }
+
+  $effect(() => {
+    if (pinned) {
+      clearControlsTimer();
+      showControls = true;
+    } else {
+      untrack(scheduleControlsHide);
+    }
+  });
 
   function surfaceControls() {
     showControls = true;
@@ -1025,6 +1052,9 @@
     rotation = 0;
     closeMenus();
     surfaceControls();
+    if (!next) {
+      requestAnimationFrame(() => containerEl?.scrollIntoView?.({ block: "nearest" }));
+    }
     if (!next || !containerEl?.contains(document.activeElement)) {
       fullscreenButton?.focus({ preventScroll: true });
     }
@@ -1041,8 +1071,14 @@
   }
 
   function handleFullscreenKey(event: KeyboardEvent) {
-    if (event.defaultPrevented || containerEl?.getAttribute("popover") !== "manual") return;
-    if (event.key === "Escape" && !settingsMenuRendered && !markersOpen) {
+    if (event.defaultPrevented) return;
+    if (event.key === "Escape" && filters.open && !settingsMenuRendered && !markersOpen) {
+      event.preventDefault();
+      filters.setOpen(false);
+      return;
+    }
+    if (containerEl?.getAttribute("popover") !== "manual") return;
+    if (event.key === "Escape" && !settingsMenuRendered && !markersOpen && !filters.open) {
       event.preventDefault();
       leaveFullscreen();
       return;
@@ -1120,7 +1156,7 @@
   function handleFilmStripInteraction(active: boolean) {
     if (active) {
       clearControlsTimer();
-      showControls = false;
+      showControls = pinned;
       closeMenus();
     }
   }
@@ -1473,7 +1509,10 @@
     scheduleInitialMutedSync();
     if (showCastControls && fullChrome) void loadGoogleCastFramework();
 
-    const handleKey = createVideoKeyboardHandler({ togglePlay, seek, toggleMute, toggleFullscreen });
+    const shortcuts = createVideoKeyboardHandler({ togglePlay, seek, toggleMute, toggleFullscreen });
+    const handleKey = (event: KeyboardEvent) => {
+      if (!filters.open) shortcuts(event);
+    };
 
     if (enableKeyboardShortcuts) {
       window.addEventListener("keydown", handleKey);
@@ -1634,11 +1673,14 @@
     class="prismedia-player-surface relative surface-media-well bg-black"
     onmousemove={surfaceControls}
     onclickcapture={handleSurfaceClick}
-    onmouseleave={() => {
-      if (playing && !settingsMenuRendered && !markersOpen && !containerEl?.querySelector(":focus-visible")) showControls = false;
+    onpointerleave={(event) => {
+      if (event.pointerType === "mouse" && playing && !settingsMenuRendered && !markersOpen && !pinned && !containerEl?.querySelector(":focus-visible")) showControls = false;
     }}
     onpointerdowncapture={handleSurfacePointer}
   >
+    <PictureFilter settings={filters.settings} bind:filter={localFilter} />
+    <div class="player-layout" class:editing={filters.open}>
+    <div class="player-viewport" class:pinned>
     {#if playerSrc && mediaMounted}
       <!--
         preferNativeHLS reorders vidstack's loaders so the plain <video> element is tried before
@@ -1656,6 +1698,7 @@
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <media-player
         class="prismedia-media-engine"
+        class:has-picture-tools={filterEntityId && !fullscreen}
         title={mediaTitle || "Prismedia video"}
         artist={mediaArtist || undefined}
         src={playerSrc}
@@ -1684,7 +1727,7 @@
           }
         }}
       >
-        <media-provider>
+        <media-provider style:--picture-filter={pictureFilter || localFilter || "none"}>
           {#if poster}
             <media-poster class="vds-poster" src={poster} alt="Video poster"></media-poster>
           {/if}
@@ -1756,6 +1799,12 @@
           <span class="player-clock text-mono-tabular">{formatTime(currentTime)} / {formatTime(duration)}</span>
 
           <div class="player-tools">
+            <div class="secondary-tools">
+            {#if filterEntityId}
+              <div class="picture-tools">
+                <PictureFilterMenu {filters} />
+              </div>
+            {/if}
             {#if markers.length}
               <Popover.Root open={markersOpen} onOpenChange={next => { markersOpen = next; surfaceControls(); }}>
                 <Popover.Trigger aria-label="Markers" title="Markers" class={buttonVariants({ variant: "ghost", size: "icon-lg" })}>
@@ -1793,6 +1842,7 @@
                 <PanelRightOpen />
               </Button>
             {/if}
+            </div>
             <VideoSettingsMenu
               activeQualityLabel={activeQualityLabel}
               activeSubtitleId={activeSubtitleId}
@@ -1841,6 +1891,13 @@
         </div>
       </div>
     {/if}
+    </div>
+    {#if filters.open}
+      <div class="picture-dock">
+        <PictureFilterMenu {filters} inspector itemLabel="This video" />
+      </div>
+    {/if}
+    </div>
   </div>
 
   {#if fullChrome && hasFilmStrip}
@@ -1863,7 +1920,72 @@
     --player-chrome-inline-padding: 0.75rem;
     --player-button-size: 2.75rem;
     --player-chrome-bottom: 0.375rem;
+    container: player / inline-size;
+    scroll-margin-block-start: var(--prismedia-canvas-header-height, 3.5rem);
+  }
+
+  .player-layout, .player-viewport {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    aspect-ratio: inherit;
+    position: relative;
+  }
+
+  .player-viewport {
     container-type: inline-size;
+  }
+
+  .fullscreen .player-layout, .fullscreen .player-viewport {
+    height: 100%;
+  }
+
+  .fullscreen .player-viewport {
+    container-type: size;
+  }
+
+  .player-layout.editing {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(14rem, min(35rem, 100dvh - 25rem));
+  }
+
+  .fullscreen .player-layout.editing {
+    grid-template-rows: minmax(0, 1fr) min(36rem, 56dvh);
+  }
+
+  .picture-dock {
+    contain: size;
+    border-block-start: 1px solid var(--color-border-subtle);
+  }
+
+  @container player (min-width: 44rem) {
+    .player-layout.editing, .fullscreen .player-layout.editing {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) min(40%, 25rem);
+    }
+
+    .prismedia-player-surface:not(.fullscreen) .player-layout.editing {
+      aspect-ratio: 16 / 9;
+      min-height: min(35rem, 78dvh);
+      max-height: max(35rem, 100dvh - 10rem);
+    }
+
+    .editing .player-viewport {
+      aspect-ratio: auto;
+      container-type: size;
+    }
+
+    .editing .picture-dock {
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--color-border-subtle);
+    }
+
+    .editing .prismedia-media-engine {
+      aspect-ratio: auto;
+      height: 100%;
+      max-width: none;
+    }
   }
 
   .prismedia-media-engine {
@@ -1904,6 +2026,38 @@
     margin-inline-start: auto;
   }
 
+  .secondary-tools { display: contents; }
+
+  .picture-tools {
+    display: flex;
+    align-items: center;
+  }
+
+  @container (width < 50rem) {
+    .picture-tools {
+      position: absolute;
+      inset: env(safe-area-inset-top) var(--player-chrome-inline-padding) auto auto;
+    }
+  }
+
+  @container (width < 40rem) {
+    .player-toolbar:has(.picture-tools :global(button)) .player-clock {
+      top: calc(env(safe-area-inset-top) + var(--player-button-size));
+    }
+  }
+
+  @container (width < 27rem) {
+    .prismedia-media-engine.has-picture-tools {
+      min-height: 15rem;
+    }
+  }
+
+  @container (width < 21.25rem) {
+    .player-toolbar {
+      padding-inline: 0.25rem;
+    }
+  }
+
   .player-toolbar :global(button) {
     width: var(--player-button-size);
     height: var(--player-button-size);
@@ -1936,6 +2090,27 @@
       top: auto;
       bottom: calc(var(--player-chrome-bottom) + var(--player-button-size) + 2.5rem);
       transform: translateX(-50%);
+    }
+  }
+
+  /* Editing needs an unobstructed preview, including while paused. */
+  @container (width < 40rem) {
+    .pinned .player-toolbar {
+      --player-button-size: min(2.75rem, (100cqw - 1.5rem) / 8);
+      padding-inline: 0.5rem;
+    }
+    .pinned .player-toolbar .transport {
+      position: static;
+      transform: none;
+    }
+    .editing .secondary-tools {
+      position: absolute;
+      display: flex;
+      inset: env(safe-area-inset-top) var(--player-chrome-inline-padding) auto auto;
+    }
+    .editing .secondary-tools .picture-tools {
+      position: static;
+      order: 1;
     }
   }
 
@@ -2013,6 +2188,11 @@
     width: 100%;
   }
 
+  .prismedia-media-engine :global(video),
+  .prismedia-media-engine :global(media-poster img) {
+    filter: var(--picture-filter);
+  }
+
   .prismedia-media-engine :global(media-poster img) {
     display: block;
     height: 100%;
@@ -2060,6 +2240,7 @@
 
   /* Only the picture turns. The provider owns both poster and video, and the
      media engine retains its original dimensions, playhead and controls. */
+  .editing .prismedia-media-engine :global(media-poster img),
   .prismedia-player-surface.fullscreen .prismedia-media-engine :global(media-poster img) {
     object-fit: contain;
   }

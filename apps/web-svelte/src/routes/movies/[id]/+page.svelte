@@ -46,6 +46,7 @@
   import { CAPABILITY_KIND, CREDIT_ROLE, type EntityKindCode } from "$lib/entities/entity-codes";
   import { extractVideoPlayerProps, getConsumptionState } from "$lib/entities/video-capabilities";
   import { ConsumptionActivityClock } from "$lib/entities/consumption-activity-clock";
+  import { useNsfw } from "$lib/nsfw/store.svelte";
   import NsfwBlur from "$lib/components/nsfw/NsfwBlur.svelte";
   import EntityDetail, {
     type EntityDetailActionButton,
@@ -66,6 +67,7 @@
     writeTranscriptDockWidth,
   } from "../../videos/[id]/video-page-state";
 
+  const nsfw = useNsfw();
   const detail = useEntityDetailPage<EntityCardFull>({
     loadKey: () => page.params.id ?? "",
     load: async ({ signal }) => {
@@ -694,6 +696,8 @@
             style={isTranscriptDocked ? `flex: 0 0 ${dockVideoPercent}%` : undefined}
           >
             <VideoPlayer
+              filterEntityId={video.id}
+              hideNsfw={nsfw.mode === "off"}
               bind:handle={playerHandle}
               src={playerProps.src}
               directSrc={playerProps.directSrc}

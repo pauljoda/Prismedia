@@ -1,11 +1,23 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import VideoPlayer from "./VideoPlayer.svelte";
+import { ENTITY_KIND } from "$lib/entities/entity-codes";
+import { neutralAdjustments } from "$lib/entities/visual-filters";
 import type {
   SubtitleAppearance,
   SubtitlePreferenceTerm,
   VideoSubtitleTrack,
 } from "$lib/player/subtitle-types";
+
+const filters = vi.hoisted(() => ({
+  getVisualFilters: vi.fn(),
+  putVisualFilters: vi.fn(),
+  deleteVisualFilters: vi.fn(),
+}));
+vi.mock("$lib/entities/visual-filters", () => ({
+  ...filters,
+  neutralAdjustments: () => ({ shadows: 0, brightness: 0, contrast: 0, saturation: 0, warmth: 0, hue: 0 }),
+}));
 
 vi.mock("vidstack/player", () => ({}));
 vi.mock("vidstack/player/layouts", () => ({}));
@@ -511,6 +523,70 @@ describe("VideoPlayer", () => {
 
     expect(onTranscriptSidecarToggle).toHaveBeenCalledOnce();
     expect(onActiveSubtitleTrackIdChange).not.toHaveBeenCalled();
+  });
+
+  it("previews inherited filters in fullscreen, bypasses locally and saves only to this video", async () => {
+    const adjustments = { ...neutralAdjustments(), brightness: 14, shadows: 50 };
+    const inherited = { entityId: "parent", title: "Winter", kind: ENTITY_KIND.videoSeries, adjustments };
+    const state = { entityId: "episode", canEdit: true, own: null, inherited, effective: inherited };
+    const own = { ...inherited, entityId: "episode", adjustments: { ...adjustments, brightness: 15 } };
+    filters.getVisualFilters.mockResolvedValueOnce(state);
+    filters.putVisualFilters.mockResolvedValueOnce({ ...state, own, effective: own });
+    filters.deleteVisualFilters.mockResolvedValueOnce(state);
+    const { container } = render(VideoPlayer, {
+      src: "/first.mp4", duration: 90, initialTime: 45, filterEntityId: "episode",
+    });
+    const surface = container.querySelector(".prismedia-player-surface")!;
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: surface });
+    await fireEvent(document, new Event("fullscreenchange"));
+    const provider = container.querySelector<HTMLElement>("media-provider")!;
+    const picture = () => provider.style.getPropertyValue("--picture-filter");
+    const toggle = await screen.findByRole("button", { name: "Picture filters" });
+    expect(picture()).toContain("brightness(114%)");
+    expect(Number(surface.querySelector("feFuncR")?.getAttribute("exponent"))).toBeCloseTo(Math.SQRT1_2);
+    await fireEvent.click(toggle);
+    expect(picture()).toBe("none");
+    await fireEvent.click(toggle);
+    const edit = screen.getByRole("button", { name: "Picture settings" });
+    await fireEvent.click(edit);
+    const inspector = screen.getByRole("region", { name: "Picture settings" });
+    expect(surface).toContainElement(inspector);
+    expect(inspector).toContainElement(screen.getByText("From Winter"));
+    const brightness = () => screen.getByRole("slider", { name: "Brightness" });
+    await fireEvent.keyDown(brightness(), { key: "ArrowRight" });
+    expect(picture()).toContain("brightness(115%)");
+    Reflect.deleteProperty(document, "fullscreenElement");
+    await fireEvent(document, new Event("fullscreenchange"));
+    expect(screen.getByRole("region", { name: "Picture settings" })).toBe(inspector);
+    expect(picture()).toContain("brightness(115%)");
+    await fireEvent.keyDown(brightness(), { key: "Escape" });
+    expect(inspector).not.toBeInTheDocument();
+    expect(picture()).toContain("brightness(114%)");
+    expect(filters.putVisualFilters).not.toHaveBeenCalled();
+
+    await fireEvent.click(edit);
+    await fireEvent.keyDown(brightness(), { key: "ArrowRight" });
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(filters.putVisualFilters).toHaveBeenCalledWith("episode", own.adjustments, true);
+    await fireEvent.click(edit);
+    await fireEvent.click(screen.getByRole("button", { name: "Restore inherited" }));
+    expect(picture()).toContain("brightness(114%)");
+    expect(filters.deleteVisualFilters).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(filters.deleteVisualFilters).toHaveBeenCalledWith("episode", true);
+    expect(container.querySelector("media-provider")).toBe(provider);
+    expect(screen.getByTestId("video-progress-track")).toHaveStyle("--prismedia-slider-fill: 50%");
+  });
+
+  it("never applies a late filter response over a different video or a parent editor preview", async () => {
+    const pending = Promise.withResolvers<unknown>();
+    filters.getVisualFilters.mockReturnValueOnce(pending.promise);
+    const { container, rerender } = render(VideoPlayer, { src: "/one.mp4", filterEntityId: "one" });
+    await rerender({ src: "/two.mp4", filterEntityId: undefined, pictureFilter: "contrast(110%)" });
+    pending.resolve({ entityId: "one", canEdit: true, effective: { adjustments: { brightness: 7 } } });
+    await pending.promise;
+    expect(container.querySelector("media-provider")).toHaveStyle("--picture-filter: contrast(110%)");
+    expect(screen.queryByRole("button", { name: "Picture settings" })).toBeNull();
   });
 
   it("turns only the active fullscreen picture and resets on Escape or a new video", async () => {

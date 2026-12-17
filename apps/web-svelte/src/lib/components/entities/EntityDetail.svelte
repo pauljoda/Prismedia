@@ -12,7 +12,7 @@
 </script>
 
 <script lang="ts">
-  import { THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
+  import { ENTITY_KIND, THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import {
@@ -32,11 +32,12 @@
     Link,
     ListOrdered,
     MonitorCog,
+    SlidersHorizontal,
     Pencil,
     Play,
     Users,
   } from "@lucide/svelte";
-  import { Button, Tabs, buttonVariants } from "@prismedia/ui-svelte";
+  import { Button, Tabs, buttonVariants, Dialog } from "@prismedia/ui-svelte";
   import EntityDetailEditLayout from "./EntityDetailEditLayout.svelte";
   import EntityDetailArtworkEditor from "./EntityDetailArtworkEditor.svelte";
   import type { EntityDetailCard, EntityDetailCardFull } from "$lib/entities/entity-detail";
@@ -201,7 +202,19 @@
   // label or flags (e.g. credits labeled "Members" on artists) by re-declaring its id.
   const availableSections = $derived([...sections, ...coreSections]);
   const cardFull = $derived(card as EntityDetailCard & Partial<EntityDetailCardFull>);
-  const visibleActionButtons = $derived.by(() => actionButtons.filter((action) => !action.hidden));
+  let pictureTarget = $state<string | null>(null);
+  const canAdjustChildren = $derived(session.isAdmin && (
+    card.entity.kind === ENTITY_KIND.videoSeries || card.entity.kind === ENTITY_KIND.videoSeason ||
+    card.entity.kind === ENTITY_KIND.gallery
+  ));
+  const visibleActionButtons = $derived.by(() => {
+    const actions = actionButtons.filter((action) => !action.hidden);
+    if (canAdjustChildren) actions.unshift({
+      id: "picture-settings", label: "Picture settings", icon: SlidersHorizontal,
+      onClick: () => { pictureTarget = card.entity.id; },
+    });
+    return actions;
+  });
   const routeTabs = $derived.by(() => tabs.filter(tab => tabHasContent(tab)
     && (!externalLibraryProvenance || allowExternalAcquisitionTab || tab.id !== "acquisition")));
   const visibleTabs = $derived.by((): EntityDetailTab[] => {
@@ -825,6 +838,18 @@
 </article>
 
 <UnsavedChangesGuard dirty={edit.dirty} />
+{#if canAdjustChildren && pictureTarget === card.entity.id}
+  {#await import("../PictureEditor.svelte") then editor}
+    <editor.default entityId={card.entity.id} title={card.entity.title} kind={card.entity.kind}
+      onClose={() => pictureTarget = null} />
+  {:catch}
+    <Dialog open onClose={() => pictureTarget = null} ariaLabel="Picture settings">
+      <p class="p-4">Couldn’t open picture settings. Please reload this page.</p>
+      <Button onclick={() => pictureTarget = null}>Close</Button>
+    </Dialog>
+  {/await}
+{/if}
+
 <EntityDetailDirtyTabDialog open={Boolean(pendingTabId)} onStay={stayOnDirtyTab} onDiscard={discardDirtyTab} />
 
 <style>
