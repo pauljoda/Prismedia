@@ -12,9 +12,10 @@
     height: number;
     /** Opens the group. Left out where the photo is part of a larger link. */
     onOpen?: () => void;
+    onArtworkLoad?: (image: HTMLImageElement) => void;
   }
 
-  let { label, photo, width, height, onOpen }: Props = $props();
+  let { label, photo, width, height, onOpen, onArtworkLoad }: Props = $props();
 
   const card = $derived.by(() => {
     if (!photo) return null;
@@ -37,6 +38,7 @@
     interactive={onOpen !== undefined}
     linkable={false}
     mediaOnly
+    {onArtworkLoad}
     onActivate={onOpen}
     showBadges={false}
   />

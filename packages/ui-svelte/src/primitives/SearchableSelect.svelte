@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
   import * as Command from "../components/ui/command";
   import * as Popover from "../components/ui/popover";
@@ -20,6 +21,8 @@
     value?: string;
     label: string;
     searchLabel: string;
+    /** Alternate contents for a toolbar action that opens the searchable list. */
+    triggerContent?: Snippet;
     placeholder?: string;
     emptyText?: string;
     maxResults?: number;
@@ -28,7 +31,7 @@
     onchange: (value: string) => void;
   }
 
-  let { options, value, label, searchLabel, placeholder = "Select…", emptyText = "No matches found",
+  let { options, value, label, searchLabel, triggerContent, placeholder = "Select…", emptyText = "No matches found",
     maxResults = 50, disabled = false, class: className, onchange }: Props = $props();
   let open = $state(false);
   let query = $state("");
@@ -48,15 +51,27 @@
 
 <Popover.Root bind:open onOpenChange={(next) => { if (next) query = ""; }}>
   <Popover.Trigger bind:ref={trigger} disabled={disabled || options.length === 0}
-    aria-label={`${label}: ${selected?.label ?? placeholder}`}
+    aria-label={triggerContent ? label : `${label}: ${selected?.label ?? placeholder}`}
+    title={triggerContent ? label : undefined}
     class={cn(buttonVariants({ variant: "secondary" }), "h-9 w-full min-w-0 justify-between gap-3 px-3", className)}>
-    <span class="flex min-w-0 items-baseline gap-2">
-      <span class="shrink-0 text-xs text-text-muted">{label}</span>
-      <span class="truncate text-sm text-text-primary">{selected?.label ?? placeholder}</span>
-    </span>
-    <ChevronDown class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+    {#if triggerContent}
+      {@render triggerContent()}
+    {:else}
+      <span class="flex min-w-0 items-baseline gap-2">
+        <span class="shrink-0 text-xs text-text-muted">{label}</span>
+        <span class="truncate text-sm text-text-primary">{selected?.label ?? placeholder}</span>
+      </span>
+      <ChevronDown class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+    {/if}
   </Popover.Trigger>
-  <Popover.Content align="start" aria-label={label} class="w-80 gap-0 p-1"
+  <Popover.Content align="start" aria-label={label} class="w-80 max-w-[calc(100vw-1rem)] gap-0 p-1"
+    onCloseAutoFocus={(event) => {
+      // A choice can move the page. Keep keyboard focus without undoing that navigation.
+      if (triggerContent) {
+        event.preventDefault();
+        trigger?.focus({ preventScroll: true });
+      }
+    }}
     onOpenAutoFocus={(event) => { event.preventDefault(); searchInput?.focus(); }}
     portalProps={{ to: trigger?.closest("dialog") ?? undefined }}>
     <Command.Root label={searchLabel} value={value ?? ""} shouldFilter={false}>

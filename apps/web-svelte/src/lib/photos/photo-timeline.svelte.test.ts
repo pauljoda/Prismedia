@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntityCard } from "$lib/api/entities";
 import { fetchPhotos, fetchPhotoTimeline } from "$lib/api/photos";
+import { PhotoSelection } from "./photo-selection.svelte";
 import { PhotoTimelineStore } from "./photo-timeline.svelte";
 
 vi.mock("$lib/api/photos", () => ({
@@ -40,6 +41,29 @@ describe("photo timeline store", () => {
 
     await store.ensurePhotos(440, 900);
     expect(store.photoAt(449)?.id).toBe("photo-449");
+  });
+
+  it("keeps a late day read from reselecting photos and rejects a changed timeline", async () => {
+    library(120);
+    const store = new PhotoTimelineStore(() => ({}));
+    await store.load();
+    const selection = new PhotoSelection();
+    const day = store.days[0];
+    const read = () => store.readDay(day);
+    const pending = selection.setDay(day.date, true, read);
+    selection.close();
+    await pending;
+    expect(selection.active).toBe(false);
+    expect(selection.ids).toHaveLength(0);
+
+    await selection.setDay(day.date, true, read);
+    expect(selection.countOn(day.date)).toBe(120);
+    library(121);
+    await selection.setDay(day.date, false, read);
+    expect(selection.ids).toHaveLength(0);
+    await expect(selection.setDay(day.date, true, read)).rejects.toThrow("timeline changed");
+    expect(selection.loadingDay(day.date)).toBe(false);
+    expect(selection.ids).toHaveLength(0);
   });
 
   it("reloads when the library changed, but not while a photo is open", async () => {

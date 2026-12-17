@@ -6,14 +6,16 @@
   import PageHeader from "$lib/components/PageHeader.svelte";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { photoTrashOf } from "$lib/photos/photo-trash.svelte";
+  import { useNavCustomization } from "$lib/stores/nav-customization.svelte";
   import { useSession } from "$lib/stores/session.svelte";
 
   interface Props {
     /** Photos nobody has sorted yet, or null while they are counted. Left out where the page does not count them itself. */
     newPhotos?: number | null;
+    count?: number;
   }
 
-  let { newPhotos }: Props = $props();
+  let { newPhotos, count }: Props = $props();
 
   const REVIEW = "/photos/review";
   const VIEWS = [
@@ -28,6 +30,7 @@
 
   const nsfw = useNsfw();
   const session = useSession();
+  const navigation = useNavCustomization();
 
   let counted = $state(0);
 
@@ -50,8 +53,8 @@
   });
 </script>
 
-<div>
-  <PageHeader icon={Camera} title="Photos" />
+<div class="photo-header library-index" style:--library-accent={navigation.sectionFor("/photos")?.accent}>
+  <PageHeader icon={Camera} title="Photos" {count} />
   <nav class="photo-views" aria-label="Photo views">
     {#each views as view (view.href)}
       <a href={view.href} aria-current={current === view.href ? "page" : undefined}>
@@ -65,11 +68,18 @@
 </div>
 
 <style>
+  .photo-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem 2rem;
+    container-type: inline-size;
+  }
+
   .photo-views {
     display: flex;
     gap: 0.25rem;
-    overflow-x: auto;
-    scrollbar-width: none;
+    flex-wrap: wrap;
   }
 
   .photo-views a {
@@ -86,8 +96,10 @@
     transition: color var(--duration-fast, 120ms);
   }
 
-  .photo-views a:first-child {
-    margin-left: -0.8rem;
+  @container (max-width: 42rem) {
+    .photo-views { width: 100%; justify-content: space-between; gap: 0; }
+    .photo-views a { padding-inline: 0.15rem; font-size: 0.82rem; gap: 0.2rem; }
+    .photo-views a[aria-current]::after { inset-inline: 0.15rem; }
   }
 
   .photo-views a:hover,
@@ -110,7 +122,7 @@
     inset: auto 0.8rem 0.25rem;
     height: 2px;
     border-radius: 1px;
-    background: var(--entity-accent);
+    background: var(--library-accent, var(--entity-accent));
     content: "";
   }
 </style>

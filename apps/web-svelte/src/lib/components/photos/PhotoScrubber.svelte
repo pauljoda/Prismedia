@@ -111,6 +111,14 @@
     return formatPhotoMonth(marks[markIndex]?.month ?? null, "short");
   }
 
+  /** A toolbar jump goes directly to the month's first row, even when months share the last screen. */
+  export function jumpToMonth(month: number) {
+    const mark = marks[month];
+    if (!mark) return;
+    scroll.scrollTo(mark.top);
+    picked = { position: month, top: scroll.top };
+  }
+
   function moveTo(next: number) {
     const target = Math.min(marks.length, Math.max(0, next));
     if (target === 0) scroll.scrollToStart();
@@ -246,6 +254,8 @@
     flex-basis: 0;
     width: 0;
     margin-top: -0.75rem;
+    /* Move the handle to the screen edge without widening the timeline or clipping the final column. */
+    margin-left: var(--page-padding);
     margin-right: calc(-1 * var(--page-padding));
     transition: opacity var(--duration-fast, 120ms);
   }

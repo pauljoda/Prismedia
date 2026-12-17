@@ -64,6 +64,8 @@
     selectionActions?: { id: string; label: string; run: (photoIds: string[]) => Promise<void> }[];
     /** Controls beside the photos, or above them where there is no room. */
     aside?: Snippet;
+    /** An album header above the sticky controls. */
+    heading?: Snippet;
     /** Content between the toolbar and the photos. */
     lead?: Snippet;
     /** Shown in place of the photos. */
@@ -85,6 +87,7 @@
     revision = 0,
     selectionActions = [],
     aside,
+    heading,
     lead,
     overview,
     empty,
@@ -92,7 +95,7 @@
     onPhotosChanged,
   }: Props = $props();
 
-  const DAY_HEADING_HEIGHT = 31;
+  const DAY_HEADING_HEIGHT = 42;
   const MONTH_HEADING_HEIGHT = 56;
   const MONTH_GAP = 28;
   const MONTH_CELL_GAP = 4;
@@ -119,6 +122,7 @@
   let headerHeight = $state(0);
   let toolbarHeight = $state(0);
   let viewer: PhotoViewer;
+  let scrubber: PhotoScrubber | undefined = $state();
 
   const selection = new PhotoSelection();
   const toolbarSticky = $derived(!compact.current || selection.active || actionError !== null);
@@ -284,7 +288,7 @@
 
   async function selectDay(day: PhotoDay, selected: boolean) {
     try {
-      selection.set(await store.readDay(day), day.date, selected);
+      await selection.setDay(day.date, selected, () => store.readDay(day));
     } catch (error) {
       actionError = messageOf(error);
     }
@@ -401,8 +405,9 @@
   style:--entity-accent={accent.primary}
   style:--entity-accent-secondary={accent.secondary}
 >
-  <div class="photo-page-main space-y-5">
-    <PhotoPageHeader />
+  <div class="photo-page-main space-y-3">
+    <PhotoPageHeader count={showsPhotos && !heading && store.loadState === "ready" ? store.total : undefined} />
+    {@render heading?.()}
 
     <PhotoToolbar
       {bulkActions}
@@ -410,6 +415,8 @@
       editing={edit !== null}
       errorMessage={actionError ?? store.photoError}
       bind:height={toolbarHeight}
+      {marks}
+      onJump={(month) => scrubber?.jumpToMonth(month)}
       onRetry={retry}
       onToggleEditing={() => (edit ? void closeEdit() : (edit = new PhotoEdit(() => selection.ids.length)))}
       onToggleNsfw={(isNsfw) => void changeFlags({ isNsfw })}
@@ -489,7 +496,7 @@
     </div>
   </div>
   {#if hasTrack}
-    <PhotoScrubber compact={compact.current} contentHeight={layoutHeight} {marks} {scroll} top={inset} />
+    <PhotoScrubber bind:this={scrubber} compact={compact.current} contentHeight={layoutHeight} {marks} {scroll} top={inset} />
   {/if}
 </section>
 

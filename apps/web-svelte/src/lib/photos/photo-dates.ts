@@ -9,7 +9,7 @@ export function formatPhotoDay(date: string | null, options: { short?: boolean; 
   return new Intl.DateTimeFormat(undefined, {
     weekday: options.short ? "short" : "long",
     day: "numeric",
-    month: "long",
+    month: options.short ? "short" : "long",
     year: day.getFullYear() === (options.today ?? new Date()).getFullYear() ? undefined : "numeric",
   }).format(day);
 }

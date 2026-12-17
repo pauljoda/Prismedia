@@ -1,14 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { Images, Plus, Smartphone } from "@lucide/svelte";
-  import { Alert, Button } from "@prismedia/ui-svelte";
+  import { Images, Plus, SearchX, Smartphone } from "@lucide/svelte";
+  import { Alert, Button, SearchInput } from "@prismedia/ui-svelte";
   import { refreshCollection } from "$lib/api/collections";
   import { PHOTO_ALBUM_KIND, type PhotoAlbumKindCode } from "$lib/api/generated/codes";
   import { fetchPhotoTrips, makeTripAlbum, renameTrip, setTripDismissed, type PhotoTrip } from "$lib/api/photo-map";
   import { fetchPhotoAlbums, type PhotoAlbum } from "$lib/api/photos";
   import { fetchAccessibleLibraryRoots } from "$lib/api/settings";
   import NameInputDialog from "$lib/components/entities/NameInputDialog.svelte";
+  import ToolbarShell from "$lib/components/entities/ToolbarShell.svelte";
+  import ToolbarPanel from "$lib/components/entities/ToolbarPanel.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import { entityAccentForKind } from "$lib/entities/entity-accent";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
@@ -32,6 +34,7 @@
   let libraries = $state.raw<{ id: string; label: string }[]>([]);
   let error = $state<string | null>(null);
   let attempt = $state(0);
+  let query = $state("");
   let creating = $state(false);
   let showsAllTrips = $state(false);
   let dismissing = $state(false);
@@ -39,9 +42,21 @@
   let named = $state.raw<PhotoTrip | null>(null);
   let renamed = $state.raw<PhotoTrip | null>(null);
 
+  const terms = $derived(query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean));
+  const matchingTrips = $derived(trips.filter((trip) =>
+    matches(trip.name, trip.days.from, trip.days.to, ...trip.stops.map((stop) => stop.name)),
+  ));
   const manual = $derived(ofKind(PHOTO_ALBUM_KIND.album));
   const smart = $derived(ofKind(PHOTO_ALBUM_KIND.smart));
   const devices = $derived(ofKind(PHOTO_ALBUM_KIND.device));
+
+  const matchCount = $derived(manual.length + smart.length + devices.length + matchingTrips.length);
+
+  function matches(...fields: (string | null | undefined)[]): boolean {
+    if (!terms.length) return true;
+    const text = fields.join(" ").toLocaleLowerCase();
+    return terms.every((term) => text.includes(term));
+  }
 
   $effect(() => {
     void attempt;
@@ -96,13 +111,13 @@
 
   // Going back shows the same albums at once, so that the page is tall enough to return to its position.
   const snapshots = usePageSnapshots();
-  onMount(() => snapshots.registerSurface<{ albums: PhotoAlbum[] | null; trips: PhotoTrip[]; showsAllTrips: boolean }>("photo-albums", {
-    capture: () => ({ albums, trips, showsAllTrips }),
-    restore: (saved) => ({ albums, trips, showsAllTrips } = saved),
+  onMount(() => snapshots.registerSurface<{ albums: PhotoAlbum[] | null; trips: PhotoTrip[]; showsAllTrips: boolean; query: string }>("photo-albums", {
+    capture: () => ({ albums, trips, showsAllTrips, query }),
+    restore: (saved) => ({ albums, trips, showsAllTrips, query } = saved),
   }));
 
   function ofKind(kind: PhotoAlbumKindCode): PhotoAlbum[] {
-    return (albums ?? []).filter((album) => album.kind === kind);
+    return (albums ?? []).filter((album) => album.kind === kind && matches(album.title, album.location));
   }
 </script>
 
@@ -111,7 +126,7 @@
 </svelte:head>
 
 <section
-  class="space-y-6"
+  class="space-y-4"
   style:--entity-accent={accent.primary}
   style:--entity-accent-secondary={accent.secondary}
 >
@@ -125,18 +140,50 @@
   {/if}
 
   {#if albums}
-    {#if trips.length > 0}
+    <ToolbarShell>
+      <ToolbarPanel compact>
+        <div class="album-tools">
+          <SearchInput bind:value={query} ariaLabel="Search albums" placeholder="Search albums…" class="min-w-0 flex-[1_1_15rem]" />
+          <div class="create-actions">
+            <Button variant="outline" size="sm" onclick={() => (creating = true)}><Plus class="size-3.5" />New album</Button>
+            <Button variant="outline" size="sm" onclick={() => void goto("/photos/albums/new")}><Plus class="size-3.5" />New smart album</Button>
+          </div>
+        </div>
+      </ToolbarPanel>
+    </ToolbarShell>
+
+    {#if terms.length && !matchCount}
+      <StatePlaceholder icon={SearchX} title="No matching albums">
+        <Button variant="outline" size="sm" onclick={() => (query = "")}>Clear search</Button>
+      </StatePlaceholder>
+    {/if}
+
+    {#if manual.length || (!terms.length && !smart.length && !devices.length)}
+      <section>
+        <header><h2>Albums <span class="trip-count">{manual.length.toLocaleString()}</span></h2></header>
+        {@render grid(manual)}
+      </section>
+    {/if}
+
+    {#if smart.length}
+      <section>
+        <header><h2>Smart albums <span class="trip-count">{smart.length.toLocaleString()}</span></h2></header>
+        {@render grid(smart)}
+      </section>
+    {/if}
+
+    {#if matchingTrips.length > 0}
       <section>
         <header>
-          <h2>Suggested albums</h2>
-          {#if trips.length > MAX_TRIPS}
+          <h2>Suggested albums <span class="trip-count">{matchingTrips.length.toLocaleString()}</span></h2>
+          {#if matchingTrips.length > MAX_TRIPS}
             <Button variant="ghost" size="sm" onclick={() => (showsAllTrips = !showsAllTrips)}>
-              {#if showsAllTrips}Show fewer{:else}Show all<span class="trip-count">{trips.length}</span>{/if}
+              {#if showsAllTrips}Show fewer{:else}Show all{/if}
             </Button>
           {/if}
         </header>
         <div class="trips" class:is-row={!showsAllTrips}>
-          {#each showsAllTrips ? trips : trips.slice(0, MAX_TRIPS) as trip (trip.days.from)}
+          {#each showsAllTrips ? matchingTrips : matchingTrips.slice(0, MAX_TRIPS) as trip (trip.days.from)}
             <PhotoTripCard
               disabled={dismissing}
               onDismiss={() => void dismiss(trip)}
@@ -149,25 +196,9 @@
       </section>
     {/if}
 
-    <section>
-      <header>
-        <h2>Albums</h2>
-        <Button variant="outline" size="sm" onclick={() => (creating = true)}><Plus class="size-3.5" />New album</Button>
-      </header>
-      {@render grid(manual, "No albums")}
-    </section>
-
-    <section>
-      <header>
-        <h2>Smart albums</h2>
-        <Button variant="outline" size="sm" onclick={() => void goto("/photos/albums/new")}><Plus class="size-3.5" />New smart album</Button>
-      </header>
-      {@render grid(smart, "No smart albums")}
-    </section>
-
     {#if devices.length > 0}
       <section>
-        <header><h2>Phones</h2></header>
+        <header><h2>Phones <span class="trip-count">{devices.length.toLocaleString()}</span></h2></header>
         <ul class="devices">
           {#each devices as device (device.id)}
             <li>
@@ -189,9 +220,9 @@
   {/if}
 </section>
 
-{#snippet grid(shown: PhotoAlbum[], none: string)}
+{#snippet grid(shown: PhotoAlbum[])}
   {#if shown.length === 0}
-    <p class="none">{none}</p>
+    <p class="none">Select photos on the Timeline to add them to an album.</p>
   {:else}
     <div class="albums">
       {#each shown as album (album.id)}
@@ -224,6 +255,21 @@
 />
 
 <style>
+  .album-tools, .create-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .create-actions { flex: 0 0 auto; justify-content: end; max-width: 100%; }
+  .album-tools { container-type: inline-size; }
+
+  @container (max-width: 34rem) {
+    .create-actions { width: 100%; }
+    .create-actions :global(button) { flex: 1 1 auto; padding-inline: 0.4rem; }
+  }
+
   header {
     display: flex;
     align-items: center;
@@ -236,13 +282,13 @@
   h2 {
     margin: 0;
     font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 1rem;
+    font-size: 1.15rem;
     font-weight: 600;
   }
 
   .albums {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(9rem, calc(50% - 0.5rem)), 1fr));
     gap: 1.1rem 0.9rem;
   }
 
@@ -253,6 +299,8 @@
   }
 
   .trip-count {
+    margin-left: 0.35rem;
+    font-weight: 400;
     color: var(--color-text-muted);
     font-family: var(--font-mono, "JetBrains Mono", monospace);
     font-size: 0.75rem;
@@ -304,9 +352,7 @@
   }
 
   .device-name > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .device-state {
@@ -338,7 +384,7 @@
 
   @media (min-width: 768px) {
     .albums {
-      grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
     }
   }
 </style>

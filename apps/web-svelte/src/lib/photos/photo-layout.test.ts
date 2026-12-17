@@ -44,6 +44,17 @@ describe("photo day layout", () => {
     expect(height).toBe(sections[1].top + 230);
   });
 
+  it("fits a final photo beside its neighbors without stretching sparse days or crossing day boundaries", () => {
+    const { sections } = layoutPhotoDays(
+      days(["2026-12-12", [100]], ["2026-12-10", [100, 100, 100, 100, 100, 100]], ["2026-12-09", [100, 100, 100, 100]]),
+      options,
+    );
+
+    expect(sections[0].rows[0]).toMatchObject({ height: 200, full: false });
+    expect(sections[1].rows).toEqual([{ top: 30, start: 1, end: 7, height: 163, full: true }]);
+    expect(sections[2].rows).toEqual([{ top: 30, start: 7, end: 11, height: 247, full: true }]);
+  });
+
   it("gives a photo wider than the page a row of its own", () => {
     const { sections } = layoutPhotoDays(days(["2026-12-12", [600, 600, 100]]), options);
     expect(sections[0].rows.map((row) => [row.start, row.end, row.height])).toEqual([[0, 1, 167], [1, 2, 167], [2, 3, 200]]);

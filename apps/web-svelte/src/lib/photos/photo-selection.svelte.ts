@@ -11,6 +11,7 @@ export class PhotoSelection {
   /** Whether a tap picks a photo instead of opening it. */
   active = $state(false);
 
+  private readonly pendingDays = new SvelteMap<string | null, symbol>();
   private readonly selected = new SvelteMap<string, SelectedPhoto>();
   private readonly countByDay = $derived.by(() => {
     const counts = new Map<string | null, number>();
@@ -38,6 +39,31 @@ export class PhotoSelection {
     if (selected) this.active = true;
   }
 
+  loadingDay(date: string | null): boolean {
+    return this.pendingDays.has(date);
+  }
+
+  /** Select a day without letting a late response restore a cleared selection. Deselecting is local. */
+  async setDay(date: string | null, selected: boolean, read: () => Promise<EntityCard[]>): Promise<void> {
+    if (!selected) {
+      this.pendingDays.delete(date);
+      for (const [id, entry] of this.selected) {
+        if (entry.date === date) this.selected.delete(id);
+      }
+      return;
+    }
+    const request = Symbol();
+    this.pendingDays.set(date, request);
+    try {
+      const photos = await read();
+      if (this.pendingDays.get(date) === request) this.set(photos, date, true);
+    } catch (error) {
+      if (this.pendingDays.get(date) === request) throw error;
+    } finally {
+      if (this.pendingDays.get(date) === request) this.pendingDays.delete(date);
+    }
+  }
+
   /** Applies a saved change to the selected photos. */
   update(change: Partial<EntityCard>): void {
     for (const [id, entry] of this.selected) {
@@ -46,6 +72,7 @@ export class PhotoSelection {
   }
 
   clear(): void {
+    this.pendingDays.clear();
     this.selected.clear();
   }
 

@@ -30,19 +30,23 @@
 {#each sections as section (section.day.date)}
   {@const { day } = section}
   {@const picked = selection?.countOn(day.date) ?? 0}
-  <section class="photo-day" class:is-compact={compact} style:top={`${section.top}px`} style:height={`${section.height}px`}>
+  <section class="photo-day" class:is-compact={compact} class:selectable={!!selection} style:top={`${section.top}px`} style:height={`${section.height}px`}>
     <div class="photo-day-head">
-      {#if selection?.active}
-        <Checkbox
-          size="md"
-          checked={picked === day.shapes.length}
-          indeterminate={picked > 0 && picked < day.shapes.length}
-          aria-label={`Select ${formatPhotoDay(day.date)}`}
-          onchange={(checked) => onSelectDay?.(day, checked)}
-        />
+      <h2>{formatPhotoDay(day.date, { short: compact || width < 450 })}</h2>
+      <span class="photo-day-count">{#if picked > 0}{picked.toLocaleString()} / {/if}{day.shapes.length.toLocaleString()}</span>
+      {#if selection && onSelectDay}
+        <div class="day-toggle">
+          <Checkbox
+            class="size-5 border-text-muted/70"
+            size="md"
+            disabled={selection.loadingDay(day.date)}
+            checked={picked === day.shapes.length}
+            indeterminate={picked > 0 && picked < day.shapes.length}
+            aria-label={`Select ${formatPhotoDay(day.date)}`}
+            onchange={(checked) => onSelectDay?.(day, checked)}
+          />
+        </div>
       {/if}
-      <h2>{formatPhotoDay(day.date, { short: compact })}</h2>
-      <span class="photo-day-count">{day.shapes.length}</span>
     </div>
     {#each itemsInRange(section.rows, range.from - section.top, range.to - section.top) as row (row.start)}
       {@const shapes = day.shapes.slice(row.start - day.start, row.end - day.start)}
@@ -86,15 +90,33 @@
     height: 1.5rem;
   }
 
+  .selectable .photo-day-head {
+    height: 2.125rem;
+  }
+
+  .selectable h2 {
+    font-size: 1.1rem;
+    letter-spacing: -0.015em;
+  }
+
+  .day-toggle {
+    display: flex;
+    margin-left: auto;
+  }
+
   .photo-day-head h2 {
     margin: 0;
     font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 1rem;
     font-weight: 600;
-    white-space: nowrap;
+    line-height: 1.05;
   }
 
+  .is-compact .day-toggle { order: -1; margin-left: 0; }
+
+  .is-compact h2 { font-size: 0.96rem; }
+
   .photo-day-count {
+    white-space: nowrap;
     color: var(--color-text-muted);
     font-family: var(--font-mono);
     font-size: 0.8rem;

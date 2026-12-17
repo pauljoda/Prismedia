@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { ListChecks, PencilLine, SlidersHorizontal } from "@lucide/svelte";
-  import { Badge, Button, SearchInput, Select, ToggleGroup } from "@prismedia/ui-svelte";
+  import { CalendarDays, ListChecks, PencilLine, SlidersHorizontal } from "@lucide/svelte";
+  import { Badge, Button, SearchableSelect, SearchInput, Select, ToggleGroup } from "@prismedia/ui-svelte";
   import { CAPABILITY_KIND, ENTITY_KIND } from "$lib/entities/entity-codes";
   import {
     entityGridFilterFromId,
@@ -13,6 +13,8 @@
   import ThumbnailSizeControl from "$lib/components/entities/ThumbnailSizeControl.svelte";
   import ToolbarPanel from "$lib/components/entities/ToolbarPanel.svelte";
   import ToolbarShell from "$lib/components/entities/ToolbarShell.svelte";
+  import { formatPhotoMonth } from "$lib/photos/photo-dates";
+  import type { PhotoMark } from "$lib/photos/photo-layout";
   import type { PhotoControls } from "$lib/photos/photo-controls.svelte";
   import { PHOTO_DENSITY, PHOTO_VIEW, type PhotoView } from "$lib/photos/photo-prefs";
   import type { PhotoSelection } from "$lib/photos/photo-selection.svelte";
@@ -27,6 +29,8 @@
     /** Set when something on the page failed and can be tried again. */
     errorMessage: string | null;
     height: number;
+    marks: readonly PhotoMark[];
+    onJump: (monthIndex: number) => void;
     onRetry: () => void;
     onToggleEditing: () => void;
     onToggleNsfw: (nsfw: boolean) => void;
@@ -45,6 +49,8 @@
     editing,
     errorMessage,
     height = $bindable(),
+    marks,
+    onJump,
     onRetry,
     onToggleEditing,
     onToggleNsfw,
@@ -65,6 +71,17 @@
   let drawerOpen = $state(false);
 
   const prefs = $derived(controls.prefs);
+
+  const monthOptions = $derived(marks.map(({ month, count }) => ({
+    value: month ?? formatPhotoMonth(null),
+    label: formatPhotoMonth(month),
+    description: `${count.toLocaleString()} ${count === 1 ? "photo" : "photos"}`,
+  })));
+
+  function jumpToMonth(value: string) {
+    const index = monthOptions.findIndex((option) => option.value === value);
+    if (index >= 0) onJump(index);
+  }
 
   const activeFilters = $derived(
     prefs.filterIds
@@ -91,46 +108,64 @@
 <ToolbarShell bind:height {sticky}>
   <!-- On phones the selection bar takes the place of the other controls, which leaves more room for photos. -->
   {#if !compact || !selection.active}
-    <ToolbarPanel>
-      <div class="toolbar-row">
-        <SearchInput bind:value={controls.query} ariaLabel="Search photos" placeholder="Search photos…" class="min-w-0 flex-1" onClear={() => (controls.query = "")} />
-        {#if controls.visibleLibraries.length > 1}
-          <Select
-            class="w-auto max-[519px]:max-w-32"
-            ariaLabel="Library"
-            options={libraryOptions}
-            value={prefs.libraryRootId ?? ALL_LIBRARIES}
-            onchange={(value) => (controls.prefs.libraryRootId = value === ALL_LIBRARIES ? null : value)}
-          />
-        {/if}
-        {#if !showsPhotos}{@render filtersButton()}{/if}
-      </div>
-      {#if showsPhotos}
-        <div class="toolbar-row">
-          <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="View" bind:value={() => prefs.view, changeView}>
-            <ToggleGroup.Item value={PHOTO_VIEW.days}>Days</ToggleGroup.Item>
-            <ToggleGroup.Item value={PHOTO_VIEW.months}>Months</ToggleGroup.Item>
-          </ToggleGroup.Root>
-          {#if showSize}
-            <ThumbnailSizeControl
-              label="Photo size"
-              min={PHOTO_DENSITY.min}
-              max={PHOTO_DENSITY.max}
-              value={prefs.density}
-              onChange={(density) => (controls.prefs.density = density)}
+    <ToolbarPanel compact>
+      <div class="photo-tools">
+        <div class="toolbar-row search-row">
+          <SearchInput bind:value={controls.query} ariaLabel="Search photos" placeholder="Search photos…" class="min-w-0 flex-1" onClear={() => (controls.query = "")} />
+          {#if controls.visibleLibraries.length > 1}
+            <Select
+              class="w-auto max-w-[45%]"
+              ariaLabel="Library"
+              options={libraryOptions}
+              value={prefs.libraryRootId ?? ALL_LIBRARIES}
+              onchange={(value) => (controls.prefs.libraryRootId = value === ALL_LIBRARIES ? null : value)}
             />
           {/if}
-          <div class="toolbar-trailing">
-            {#if prefs.view === PHOTO_VIEW.days && !selection.active}
-              <Button variant="ghost" size="sm" aria-label="Select" title="Select photos" onclick={() => (selection.active = true)}>
-                <ListChecks class="size-3.5" />
-                <span class="hidden min-[520px]:inline">Select</span>
-              </Button>
-            {/if}
-            {@render filtersButton()}
-          </div>
+          {#if showsPhotos && marks.length > 1}
+            <SearchableSelect
+              label="Jump to month"
+              searchLabel="Find a month or year"
+              emptyText="No matching months"
+              options={monthOptions}
+              maxResults={monthOptions.length}
+              class="h-control w-auto shrink-0 gap-2 px-2"
+              onchange={jumpToMonth}
+            >
+              {#snippet triggerContent()}
+                <CalendarDays class="size-4" />
+                <span class="jump-label">Jump to month</span>
+              {/snippet}
+            </SearchableSelect>
+          {/if}
+          {#if !showsPhotos}{@render filtersButton()}{/if}
         </div>
-      {/if}
+        {#if showsPhotos}
+          <div class="toolbar-row view-row">
+            <ToggleGroup.Root type="single" variant="outline" size="sm" aria-label="View" bind:value={() => prefs.view, changeView}>
+              <ToggleGroup.Item value={PHOTO_VIEW.days}>Days</ToggleGroup.Item>
+              <ToggleGroup.Item value={PHOTO_VIEW.months}>Months</ToggleGroup.Item>
+            </ToggleGroup.Root>
+            {#if showSize}
+              <ThumbnailSizeControl
+                label="Photo size"
+                min={PHOTO_DENSITY.min}
+                max={PHOTO_DENSITY.max}
+                value={prefs.density}
+                onChange={(density) => (controls.prefs.density = density)}
+              />
+            {/if}
+            <div class="toolbar-trailing">
+              {#if prefs.view === PHOTO_VIEW.days && !selection.active}
+                <Button variant="ghost" size="sm" aria-label="Select" title="Select photos" onclick={() => (selection.active = true)}>
+                  <ListChecks class="size-3.5" />
+                  <span class="hidden min-[520px]:inline">Select</span>
+                </Button>
+              {/if}
+              {@render filtersButton()}
+            </div>
+          </div>
+        {/if}
+      </div>
     </ToolbarPanel>
   {/if}
 
@@ -202,6 +237,18 @@
 {/snippet}
 
 <style>
+  .photo-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    container: grid-tools / inline-size;
+  }
+
+  .search-row {
+    flex: 1 1 24rem;
+  }
+
   .toolbar-row {
     display: flex;
     align-items: center;
@@ -214,6 +261,17 @@
     align-items: center;
     gap: 0.3rem;
     margin-left: auto;
+  }
+
+  @container grid-tools (max-width: 53rem) {
+    .view-row { flex: 1 1 100%; }
+  }
+
+  @container grid-tools (max-width: 30rem) {
+    .jump-label { display: none; }
+    .toolbar-row, .toolbar-trailing { gap: 0.1rem; }
+    .view-row { flex-wrap: wrap; }
+    .toolbar-trailing :global(button span:not([data-slot])) { display: none; }
   }
 
   /* Without the panel above it, the bar closes its own top edge. */

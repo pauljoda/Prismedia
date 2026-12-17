@@ -51,6 +51,11 @@ export function layoutPhotoDays(days: readonly PhotoDay[], options: PhotoDaysOpt
   return { height: Math.max(0, top - options.sectionGap), sections };
 }
 
+// Keep a small overflow with the preceding row, and let a nearly full last row reach the edge.
+// A sparse day or wide panorama should still respect the chosen photo size.
+const MIN_LAST_ROW_SCALE = 0.72;
+const MAX_LAST_ROW_SCALE = 1.45;
+
 function breakIntoRows(day: PhotoDay, { width, rowHeight, gap, headingHeight }: PhotoDaysOptions): PhotoRow[] {
   const rows: PhotoRow[] = [];
   let top = headingHeight;
@@ -85,7 +90,23 @@ function breakIntoRows(day: PhotoDay, { width, rowHeight, gap, headingHeight }: 
     else shapes = shape;
   }
 
-  if (first < day.shapes.length) close(day.shapes.length, rowHeight, false);
+  const end = day.shapes.length;
+  if (first < end) {
+    const previous = rows.at(-1);
+    if (previous && end - first === 1) {
+      const start = previous.start - day.start;
+      const combined = day.shapes.slice(start).reduce((total, shape) => total + shape / 100, 0);
+      const height = (width - gap * (end - start - 1)) / combined;
+      if (height >= rowHeight * MIN_LAST_ROW_SCALE) {
+        previous.end = day.start + end;
+        previous.height = Math.max(1, Math.round(height));
+        return rows;
+      }
+    }
+    const height = (width - gap * (end - first - 1)) / shapes;
+    const full = height <= rowHeight * MAX_LAST_ROW_SCALE;
+    close(end, full ? height : rowHeight, full);
+  }
   return rows;
 }
 

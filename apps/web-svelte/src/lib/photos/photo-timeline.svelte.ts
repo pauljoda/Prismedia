@@ -34,6 +34,7 @@ export class PhotoTimelineStore {
   private covers = $state.raw<ReadonlyMap<string, EntityCard>>(new Map());
   private readonly loadingPages = new Map<number, Promise<void>>();
   private readonly loadingCovers = new Set<string>();
+  private refreshing = false;
   private abort = new AbortController();
   private loadedAt = 0;
   private held = false;
@@ -46,6 +47,7 @@ export class PhotoTimelineStore {
     this.abort.abort();
     const abort = new AbortController();
     this.abort = abort;
+    this.refreshing = true;
     this.loadingPages.clear();
     this.loadingCovers.clear();
     this.loadedAt = Date.now();
@@ -65,6 +67,8 @@ export class PhotoTimelineStore {
       if (abort.signal.aborted) return;
       this.errorMessage = messageOf(error);
       this.loadState = "error";
+    } finally {
+      if (!abort.signal.aborted) this.refreshing = false;
     }
   }
 
@@ -165,10 +169,17 @@ export class PhotoTimelineStore {
   }
 
   private async readPhotos(start: number, end: number): Promise<EntityCard[]> {
+    // Offsets belong to the snapshot that supplied the day headers. A pending filter change
+    // or a changed item count makes those offsets unsafe for a bulk action.
+    if (this.refreshing) throw new Error("Wait for the timeline to finish updating.");
+    const { signal } = this.abort;
     const filters = this.filters();
     const photos: EntityCard[] = [];
     for (let offset = start; offset < end; offset += PHOTO_PAGE_SIZE) {
-      const { items } = await fetchPhotos(filters, offset, Math.min(PHOTO_PAGE_SIZE, end - offset));
+      const limit = Math.min(PHOTO_PAGE_SIZE, end - offset);
+      const { items, total } = await fetchPhotos(filters, offset, limit, { signal });
+      signal.throwIfAborted();
+      if (total !== this.total || items.length !== limit) throw new Error("The timeline changed. Reload it before selecting photos.");
       photos.push(...items);
     }
     return photos;
