@@ -1,7 +1,7 @@
 /**
  * Cross-browser fullscreen helpers. Mobile Safari often ignores
- * `Element.requestFullscreen()` on wrapper divs; iOS uses
- * `HTMLVideoElement.webkitEnterFullscreen()` instead.
+ * `Element.requestFullscreen()` on wrapper divs. Use
+ * the top layer to keep custom controls available on these devices.
  */
 
 type FullscreenElement = Element & {
@@ -31,10 +31,12 @@ function requestFullscreenOn(el: Element): Promise<void> {
   return result ?? Promise.reject(new Error("Fullscreen API not available"));
 }
 
-export function isDocumentFullscreen(): boolean {
+/** With a target, only match the element that owns the fullscreen controls. */
+export function isDocumentFullscreen(target?: Element): boolean {
   if (typeof document === "undefined") return false;
   const doc = document as Document & { webkitFullscreenElement?: Element | null };
-  return Boolean(document.fullscreenElement ?? doc.webkitFullscreenElement);
+  const current = document.fullscreenElement ?? doc.webkitFullscreenElement;
+  return target ? current === target : Boolean(current);
 }
 
 export function exitDocumentFullscreen(): void {
@@ -50,7 +52,9 @@ export function exitDocumentFullscreen(): void {
   );
 }
 
-/** Enter fullscreen: try the container (keeps custom controls on desktop), then the video element, then WebKit native video fullscreen (iOS). */
+/** Keep the video in its existing DOM position and playback session. If wrapper
+ * fullscreen is unavailable, use the top layer to fill the viewport, escaping
+ * transformed ancestors. Older browsers retain the native video fallback. */
 export async function enterMediaFullscreen(
   container: Element,
   video: HTMLVideoElement | null,
@@ -61,7 +65,15 @@ export async function enterMediaFullscreen(
     await requestFullscreenOn(container);
     return true;
   } catch {
-    /* try the video element next */
+    if (container instanceof HTMLElement && typeof container.showPopover === "function") {
+      try {
+        container.setAttribute("popover", "manual");
+        container.showPopover();
+        return true;
+      } catch {
+        container.removeAttribute("popover");
+      }
+    }
   }
 
   if (video) {

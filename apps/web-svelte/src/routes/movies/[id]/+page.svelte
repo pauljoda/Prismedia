@@ -629,6 +629,10 @@
   function toggleTranscriptDock() {
     userWantsDock = !isTranscriptDockActive;
     if (userWantsDock && !playerVisible) openPlayer(savedTime, false);
+    if (userWantsDock && !activeSubtitleId && playerProps?.subtitleTracks.length) {
+      const tracks = playerProps.subtitleTracks;
+      handleActiveSubtitleChange((tracks.find(track => track.isDefault) ?? tracks[0]).id);
+    }
     if (typeof window !== "undefined") {
       writeTranscriptDockPreference(window.localStorage, userWantsDock);
     }
@@ -722,7 +726,7 @@
               onActiveSubtitleTrackIdChange={handleActiveSubtitleChange}
               {subtitleChoiceLocked}
               {subtitleDefaults}
-              isTranscriptSidecarOpen={userWantsDock && hasSubtitles}
+              isTranscriptSidecarOpen={isTranscriptDockActive}
               onTranscriptSidecarToggle={toggleTranscriptDock}
               {defaultPlaybackMode}
               onForceTranscode={forceTranscodeFallback}
@@ -835,9 +839,6 @@
             {section}
             card={detailCardForSection(section)}
             {videoId}
-            {playbackState}
-            {durationSeconds}
-            {playbackBusy}
             {playerProps}
             {isTranscriptDockActive}
             {isTranscriptDocked}
@@ -846,9 +847,6 @@
             {displayTime}
             getCurrentTime={() => currentTime}
             onSeek={handleSeek}
-            onResume={handleResume}
-            onStartOver={handleStartOver}
-            onToggleWatched={handleToggleWatched}
             onRefresh={refreshMovie}
             onActiveSubtitleChange={handleActiveSubtitleChange}
             onTranscriptDockToggle={toggleTranscriptDock}
@@ -914,6 +912,7 @@
   }
 
   .player-surface {
+    scroll-margin-top: var(--prismedia-canvas-header-height, 3.5rem);
     background: #050508;
   }
 

@@ -95,10 +95,10 @@
 </script>
 
 <Popover.Root {open} onOpenChange={next => { if (next) onOpenView("root"); else onClose(); }}>
-  <Popover.Trigger aria-label="Player settings" class={buttonVariants({ variant: "ghost", size: "icon" })}>
+  <Popover.Trigger aria-label="Player settings" title="Player settings" class={buttonVariants({ variant: "ghost", size: "icon-lg" })}>
     <Settings2 />
   </Popover.Trigger>
-  <Popover.Content side="top" align="end" aria-label="Player settings menu" class="w-[28rem] max-h-[min(32rem,var(--bits-popover-content-available-height))] overflow-y-auto p-1"
+  <Popover.Content side="top" align="end" aria-label="Player settings menu" class="w-[23rem] gap-0 max-h-[min(32rem,var(--bits-popover-content-available-height))] overflow-y-auto p-1"
     portalProps={{ to: portalTarget ?? undefined }}>
 
   {#if view !== "root"}

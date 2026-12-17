@@ -12,6 +12,7 @@
     appearance: SubtitleAppearance;
     assTrack?: VideoSubtitleTrack | null;
     showTextCue?: boolean;
+    controlsVisible?: boolean;
     videoEl?: HTMLVideoElement | null;
   }
 
@@ -20,6 +21,7 @@
     appearance,
     assTrack = null,
     showTextCue = false,
+    controlsVisible = false,
     videoEl = null,
   }: Props = $props();
 </script>
@@ -37,7 +39,8 @@
 {#if activeCueText && showTextCue}
   <div
     class="pointer-events-none absolute inset-x-0 flex justify-center px-4"
-    style:top="{appearance.positionPercent}%"
+    class:controls-visible={controlsVisible}
+    style:top="min({appearance.positionPercent}%, calc(100% - var(--caption-clearance, 0px)))"
     style:transform="translateY(-100%)"
     style:opacity={appearance.opacity}
   >
@@ -52,3 +55,17 @@
     </div>
   </div>
 {/if}
+
+
+<style>
+  /* Reserve the timeline and transport rows only while they cover the picture. */
+  .controls-visible {
+    --caption-clearance: calc(var(--player-chrome-bottom) + var(--player-button-size) + 1.75rem);
+  }
+
+  @container (width < 40rem) and (min-height: 24rem) {
+    .controls-visible {
+      --caption-clearance: calc(var(--player-chrome-bottom) + 2 * var(--player-button-size) + 3rem);
+    }
+  }
+</style>

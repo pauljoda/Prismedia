@@ -16,6 +16,9 @@
     Cast,
     Loader,
     Maximize,
+    Minimize,
+    RotateCwSquare,
+    ListVideo,
     Play,
     PanelRightOpen,
     Volume2,
@@ -23,6 +26,8 @@
   } from "@lucide/svelte";
   import {
     Button,
+    Popover,
+    buttonVariants,
     Slider,
     cn,
     findFrameAtTime,
@@ -298,6 +303,11 @@
   } | null>(null);
   let timelineTrickplayFrames = $state<TrickplayFrame[] | null>(null);
   let timelineTrickplayError = $state(false);
+  let fullscreen = $state(false);
+  let fullscreenButton: HTMLButtonElement | null = $state(null);
+  let rotation = $state(0);
+  let markersOpen = $state(false);
+  const orderedMarkers = $derived([...markers].sort((a, b) => a.time - b.time));
   let settingsMenuRendered = $state(false);
   let settingsView = $state<SettingsView>("root");
   let internalSubtitleId = $state<string | null>(null);
@@ -337,6 +347,10 @@
   );
   const hasFilmStrip = $derived(Boolean(trickplayPlaylist && duration > 0));
   const markerChapterCues = $derived(buildTimelineChapterCues(markers, duration));
+  const currentMarker = $derived.by(() => {
+    const marker = orderedMarkers.findLast(item => item.time <= currentTime);
+    return marker && (marker.endTime == null || currentTime < marker.endTime) ? marker : null;
+  });
   const timelinePreviewFrame = $derived.by(() => {
     if (
       timelineTrickplayError ||
@@ -377,8 +391,12 @@
         `Auto${activeQualityResolutionLabel ? ` · ${activeQualityResolutionLabel}` : ""}`,
   );
   const sourceResolutionLabel = $derived(formatDimensions(sourceWidth, sourceHeight));
-  // Prefer the negotiated tier, but stay self-sufficient by deriving it from the raw dimensions.
-  const resolutionBadgeLabel = $derived(resolutionLabel ?? resolutionBadge(sourceWidth, sourceHeight));
+  // Landscape tiers can overstate the resolution of a portrait source.
+  const resolutionBadgeLabel = $derived(
+    sourceResolutionLabel && sourceWidth && sourceHeight && sourceWidth < sourceHeight
+      ? sourceResolutionLabel.replace("x", "×")
+      : resolutionLabel ?? resolutionBadge(sourceWidth, sourceHeight),
+  );
   // Report what the selected player source is actually doing. A direct negotiation that the client
   // routes through an adaptive rendition is transcoding; only a negotiated remux is Direct Stream.
   const playbackMethod = $derived<StreamMethod>(
@@ -489,6 +507,7 @@
   }
 
   function closeMenus() {
+    markersOpen = false;
     closeSettings();
   }
 
@@ -502,10 +521,10 @@
 
   function scheduleControlsHide() {
     clearControlsTimer();
-    if (!playing) return;
+    if (!playing || settingsMenuRendered || markersOpen) return;
     controlsTimeout = window.setTimeout(() => {
+      if (containerEl?.querySelector(":focus-visible")) return;
       showControls = false;
-      closeMenus();
     }, 2400);
   }
 
@@ -652,7 +671,22 @@
     }
   }
 
-  function handleMinimalSurfaceClick(event: MouseEvent) {
+  let revealingControls = false;
+
+  function handleSurfacePointer(event: PointerEvent) {
+    revealingControls = fullChrome && event.pointerType === "touch" && !showControls;
+    surfaceControls();
+  }
+
+  function handleSurfaceClick(event: MouseEvent) {
+    // The first tap after auto-hide reveals the toolbar without pausing the video.
+    if (revealingControls && event.detail > 0) {
+      revealingControls = false;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+
     if (!fullChrome) {
       event.preventDefault();
       event.stopPropagation();
@@ -975,20 +1009,68 @@
   function openSettings(view: SettingsView = "root") {
     settingsView = view;
     settingsMenuRendered = true;
+    surfaceControls();
   }
 
   function closeSettings() {
     settingsMenuRendered = false;
     settingsView = "root";
+    scheduleControlsHide();
+  }
+
+  function syncFullscreen() {
+    const next = Boolean(containerEl && (isDocumentFullscreen(containerEl) || containerEl.getAttribute("popover") === "manual"));
+    if (next === fullscreen) return;
+    fullscreen = next;
+    rotation = 0;
+    closeMenus();
+    surfaceControls();
+    if (!next || !containerEl?.contains(document.activeElement)) {
+      fullscreenButton?.focus({ preventScroll: true });
+    }
+  }
+
+  function leaveFullscreen() {
+    if (containerEl?.getAttribute("popover") === "manual") {
+      containerEl.hidePopover();
+      containerEl.removeAttribute("popover");
+      syncFullscreen();
+    } else {
+      exitDocumentFullscreen();
+    }
+  }
+
+  function handleFullscreenKey(event: KeyboardEvent) {
+    if (event.defaultPrevented || containerEl?.getAttribute("popover") !== "manual") return;
+    if (event.key === "Escape" && !settingsMenuRendered && !markersOpen) {
+      event.preventDefault();
+      leaveFullscreen();
+      return;
+    }
+
+    // A viewport popover stays in the page's tab order. Wrap at the visible
+    // controls so Tab never lands on an obscured detail action or sidebar.
+    if (event.key !== "Tab") return;
+    const controls = Array.from(containerEl.querySelectorAll<HTMLElement>(
+      'button:enabled, [tabindex="0"]',
+    )).filter(el => el.tabIndex >= 0 && el.getClientRects().length > 0);
+    const first = controls.at(0);
+    const last = controls.at(-1);
+    const boundary = event.shiftKey ? first : last;
+    if (document.activeElement === boundary || !containerEl.contains(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus({ preventScroll: true });
+    }
   }
 
   async function toggleFullscreen() {
-    if (isDocumentFullscreen()) {
-      exitDocumentFullscreen();
+    if (fullscreen || isDocumentFullscreen()) {
+      leaveFullscreen();
       return;
     }
     if (!containerEl) return;
-    const entered = await enterMediaFullscreen(containerEl, videoEl);
+    const entered = await enterMediaFullscreen(containerEl, mediaElement());
+    syncFullscreen();
     playerNotice = entered ? null : "Fullscreen is not available for this browser.";
   }
 
@@ -1077,6 +1159,7 @@
     const nextKey = `${src ?? ""}|${directSrc ?? ""}|${defaultPlaybackMode ?? ""}|${directPlayable ? "direct" : "adaptive"}`;
     if (nextKey === lastSourceKey) return;
     lastSourceKey = nextKey;
+    rotation = 0;
     failedDirectSrc = null;
     forcedTranscodeSrc = null;
     forceTranscodeRequested = false;
@@ -1381,6 +1464,9 @@
 
   onMount(() => {
     mediaMounted = true;
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    window.addEventListener("keydown", handleFullscreenKey);
+    document.addEventListener("webkitfullscreenchange", syncFullscreen);
     directCapabilityProbe = document.createElement("video");
     localAppearance = readLocalSubtitleAppearance();
     syncVideoElement();
@@ -1393,6 +1479,9 @@
       window.addEventListener("keydown", handleKey);
     }
     return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreen);
+      window.removeEventListener("keydown", handleFullscreenKey);
+      document.removeEventListener("webkitfullscreenchange", syncFullscreen);
       abortVideoElementLoad(mediaElement());
       clearControlsTimer();
       clearInitialMutedSync();
@@ -1536,13 +1625,19 @@
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
   <div
     bind:this={containerEl}
+    data-rotation={rotation}
+    class:fullscreen
+    class:has-captions={fullChrome && Boolean(activeSubtitleId)}
+    style:--picture-angle="{rotation}deg"
+    onfocusin={surfaceControls}
+    onfocusout={scheduleControlsHide}
     class="prismedia-player-surface relative surface-media-well bg-black"
     onmousemove={surfaceControls}
-    onclickcapture={handleMinimalSurfaceClick}
+    onclickcapture={handleSurfaceClick}
     onmouseleave={() => {
-      if (playing) showControls = false;
+      if (playing && !settingsMenuRendered && !markersOpen && !containerEl?.querySelector(":focus-visible")) showControls = false;
     }}
-    ontouchstart={surfaceControls}
+    onpointerdowncapture={handleSurfacePointer}
   >
     {#if playerSrc && mediaMounted}
       <!--
@@ -1597,7 +1692,6 @@
         <VideoTimeline
           {bufferedProgressPercent}
           {fullChrome}
-          markersCount={markers.length}
           onHover={updateTimelineHover}
           onHoverEnd={() => (timelineHover = null)}
           {playbackProgressPercent}
@@ -1626,13 +1720,15 @@
       {appearance}
       assTrack={assTrackForRender}
       showTextCue={showTextSubtitleCue}
+      controlsVisible={fullChrome && showControls}
       videoEl={videoEl ?? null}
     />
 
     {#if fullChrome}
       <VideoStatusBar
         audioFormatLabel={activeAudioFormatLabel}
-        bufferSeconds={bufferAhead}
+        title={fullscreen ? mediaTitle || "Prismedia video" : null}
+        bufferSeconds={buffering ? bufferAhead : null}
         dynamicRangeLabel={dynamicRangeLabel}
         methodDetail={playbackMethodDetail}
         methodHint={playbackMethodHint}
@@ -1644,152 +1740,106 @@
         videoDetail={videoBadgeDetail}
       />
 
-      <div
-        class={cn(
-          "pointer-events-none absolute inset-0 z-30 flex items-center justify-center transition-opacity duration-normal sm:hidden",
-          showControls ? "opacity-100" : "opacity-0",
-        )}
-      >
-      <VideoTransportControls
-        variant="mobile"
-        {buffering}
-        {playing}
-        onSeek={seek}
-        onTogglePlay={togglePlay}
-      />
-      </div>
-
-      <div
-        class={cn(
-          "player-control-bar pointer-events-none absolute inset-x-0 bottom-0 z-20 pb-5 pt-8 transition-opacity duration-normal sm:pb-4 sm:pt-20",
-          showControls ? "opacity-100" : "opacity-0",
-        )}
-      >
-      <div class="flex flex-col gap-2">
-        {#if markers.length > 0}
-          <div class="pointer-events-auto order-3 hidden flex-wrap gap-1.5 sm:order-1 sm:flex">
-            {#each markers as marker (marker.id)}
-              <Button variant="outline" size="xs"
-                type="button"
-                data-testid="video-marker-chip"
-                onpointerdown={(event) => event.stopPropagation()}
-                onclick={(event) => {
-                  event.stopPropagation();
-                  seekTo(marker.time);
-                  onMarkerClick?.(marker);
-                }}
-                title={`Seek to ${marker.title}`}
-                aria-label={`Seek to ${marker.title}`}
-
-              >
-                {marker.title}
-              </Button>
-            {/each}
+      <div class="player-control-bar" class:concealed={!showControls}>
+        <div class="player-toolbar">
+          <div class="transport">
+            <VideoTransportControls {buffering} {playing} onSeek={seek} onTogglePlay={togglePlay} />
           </div>
-        {/if}
 
-        <div class="pointer-events-auto order-1 flex flex-col gap-2 sm:order-2 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex w-full items-center justify-end gap-2 sm:w-auto sm:justify-start sm:gap-2.5">
-            <VideoTransportControls
-              {buffering}
-              {playing}
-              onSeek={seek}
-              onTogglePlay={togglePlay}
+          <Button variant="ghost" size="icon-lg" type="button" onclick={toggleMute}
+            aria-label={muted ? "Unmute" : "Mute"} title={muted ? "Unmute" : "Mute"}>
+            {#if muted}<VolumeX />{:else}<Volume2 />{/if}
+          </Button>
+          <div class="volume-slider">
+            <Slider type="single" min={0} max={1} step={0.05} value={muted ? 0 : volume} onValueChange={handleVolumeChange} thumbLabel="Volume" class="w-20" />
+          </div>
+          <span class="player-clock text-mono-tabular">{formatTime(currentTime)} / {formatTime(duration)}</span>
+
+          <div class="player-tools">
+            {#if markers.length}
+              <Popover.Root open={markersOpen} onOpenChange={next => { markersOpen = next; surfaceControls(); }}>
+                <Popover.Trigger aria-label="Markers" title="Markers" class={buttonVariants({ variant: "ghost", size: "icon-lg" })}>
+                  <ListVideo />
+                </Popover.Trigger>
+                <Popover.Content side="top" align="end" aria-label="Markers" class="gap-0 p-1"
+                  portalProps={{ to: fullscreen ? containerEl : undefined }}>
+                  {#each orderedMarkers as marker (marker.id)}
+                    <Button variant="ghost" type="button" data-testid="video-marker-chip"
+                      class="h-auto min-h-11 justify-start gap-3 px-3 py-2 text-left whitespace-normal aria-[current=true]:bg-surface-3"
+                      aria-current={currentMarker === marker ? "true" : undefined}
+                      aria-label={`Seek to ${marker.title}`}
+                      onclick={() => {
+                        markersOpen = false;
+                        seekTo(marker.time);
+                        onMarkerClick?.(marker);
+                        surfaceControls();
+                      }}>
+                      <span class="text-mono-tabular text-xs text-text-muted">{formatTime(marker.time)}</span>
+                      <span class="min-w-0 break-words">{marker.title}</span>
+                    </Button>
+                  {/each}
+                </Popover.Content>
+              </Popover.Root>
+            {/if}
+            {#if subtitleTracks.length > 0 && onTranscriptSidecarToggle}
+              <Button variant="ghost" size="icon-lg" type="button"
+                onclick={() => {
+                  if (fullscreen) leaveFullscreen();
+                  onTranscriptSidecarToggle();
+                }}
+                aria-label={isTranscriptSidecarOpen ? "Hide transcript sidecar" : "Show transcript sidecar"}
+                title={fullscreen ? "Return to the page and toggle transcript" : "Toggle transcript"}
+                aria-pressed={isTranscriptSidecarOpen}>
+                <PanelRightOpen />
+              </Button>
+            {/if}
+            <VideoSettingsMenu
+              activeQualityLabel={activeQualityLabel}
+              activeSubtitleId={activeSubtitleId}
+              {activeSubtitleLabel}
+              {appearance}
+              open={settingsMenuRendered}
+              portalTarget={fullscreen ? containerEl : null}
+              {displayedAudioTrackLabel}
+              {displayedAudioTracks}
+              {localAppearance}
+              onAppearanceChange={handleAppearanceChange}
+              onAppearanceReset={handleAppearanceReset}
+              onClose={closeSettings}
+              onOpenView={openSettings}
+              onPlaybackRateChange={applyPlaybackRate}
+              onQualityChange={requestPlaybackMode}
+              onSelectAudioTrack={selectAudioTrack}
+              onSelectSubtitle={selectSubtitle}
+              onViewChange={(view) => (settingsView = view)}
+              {playbackRate}
+              {qualityMode}
+              {qualityOptions}
+              selectedQualityLabel={selectedQualityLabel}
+              {subtitleTracks}
+              view={settingsView}
             />
-
-            <div class="hidden sm:flex items-center gap-2 text-white/80">
-              <Button variant="ghost" size="icon" type="button" onclick={toggleMute} class="transition-colors hover:text-white" aria-label={muted ? "Unmute" : "Mute"}>
-                {#if muted}<VolumeX class="h-4 w-4" />{:else}<Volume2 class="h-4 w-4" />{/if}
+            {#if showCastControls}
+              <Button variant="ghost" size="icon-lg" type="button"
+                onclick={(event) => void requestCast(event)} aria-label="Cast" title="Cast">
+                <Cast />
               </Button>
-              <Slider type="single" min={0} max={1} step={0.05} value={muted ? 0 : volume} onValueChange={handleVolumeChange} thumbLabel="Volume" class="w-20" />
-            </div>
-
-            <span class="shrink-0 whitespace-nowrap text-mono-tabular text-glow-phosphor text-[0.7rem] sm:text-xs">
-              {formatTime(currentTime)} / {formatTime(duration)}
-            </span>
-          </div>
-
-          <div class="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
-            <div class="flex min-w-0 shrink items-center gap-2">
-              {#if subtitleTracks.length > 0 && onTranscriptSidecarToggle}
-                <Button variant="ghost" size="icon"
-                  type="button"
-                  onclick={(event) => {
-                    onTranscriptSidecarToggle();
-                  }}
-                  aria-label={isTranscriptSidecarOpen ? "Hide transcript sidecar" : "Show transcript sidecar"}
-                  title={isTranscriptSidecarOpen ? "Hide transcript sidecar" : "Show transcript sidecar"}
-                  class={cn(
-                    "size-7 sm:size-9",
-                    isTranscriptSidecarOpen
-                      ? "bg-accent text-accent-foreground"
-                      : "text-white/82",
-                  )}
-                >
-                  <PanelRightOpen class="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                </Button>
-              {/if}
-            </div>
-
-            <div class="relative flex min-w-0 items-center justify-end gap-2">
-        <VideoSettingsMenu
-          activeQualityLabel={activeQualityLabel}
-          activeSubtitleId={activeSubtitleId}
-          {activeSubtitleLabel}
-          {appearance}
-          open={settingsMenuRendered}
-          portalTarget={settingsMenuRendered && isDocumentFullscreen() ? containerEl : null}
-          {displayedAudioTrackLabel}
-          {displayedAudioTracks}
-          {localAppearance}
-          onAppearanceChange={handleAppearanceChange}
-          onAppearanceReset={handleAppearanceReset}
-          onClose={closeSettings}
-          onOpenView={openSettings}
-          onPlaybackRateChange={applyPlaybackRate}
-          onQualityChange={requestPlaybackMode}
-          onSelectAudioTrack={selectAudioTrack}
-          onSelectSubtitle={selectSubtitle}
-          onViewChange={(view) => (settingsView = view)}
-          {playbackRate}
-          {qualityMode}
-          {qualityOptions}
-          selectedQualityLabel={selectedQualityLabel}
-          {subtitleTracks}
-          view={settingsView}
-        />
-
-              {#if showCastControls}
-                <Button variant="ghost" size="icon"
-                  type="button"
-                  onclick={(event) => {
-                    void requestCast(event);
-                  }}
-                  class="size-7 sm:size-9"
-                  aria-label="Cast"
-                  title="Cast"
-                >
-                  <Cast class="h-3 w-3 sm:h-4 sm:w-4" />
-                </Button>
-              {/if}
-
-              <Button variant="ghost" size="icon"
-                type="button"
-                onclick={(event) => {
-                  void toggleFullscreen();
-                }}
-                class="size-7 sm:size-9"
-                aria-label="Fullscreen"
-              >
-                <Maximize class="h-3 w-3 sm:h-4 sm:w-4" />
+            {/if}
+            {#if fullscreen}
+              <Button variant="ghost" size="icon-lg" type="button"
+                onclick={() => { rotation = (rotation + 90) % 360; surfaceControls(); }}
+                aria-label="Rotate video clockwise" title="Rotate video clockwise">
+                <RotateCwSquare />
               </Button>
-            </div>
+              <span class="sr-only" aria-live="polite">{rotation}°</span>
+            {/if}
+            <Button bind:ref={fullscreenButton} variant="ghost" size="icon-lg" type="button" onclick={() => void toggleFullscreen()}
+              title={fullscreen ? "Exit fullscreen" : "Fullscreen"} aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}>
+              {#if fullscreen}<Minimize />{:else}<Maximize />{/if}
+            </Button>
           </div>
         </div>
       </div>
-      </div>
-
-
     {/if}
   </div>
 
@@ -1811,6 +1861,8 @@
 <style>
   .prismedia-player-surface {
     --player-chrome-inline-padding: 0.75rem;
+    --player-button-size: 2.75rem;
+    --player-chrome-bottom: 0.375rem;
     container-type: inline-size;
   }
 
@@ -1827,20 +1879,98 @@
   }
 
   .player-control-bar {
-    padding-inline: var(--player-chrome-inline-padding);
-    background:
-      linear-gradient(
-        to top,
-        rgba(7, 8, 11, 0.92) 0%,
-        rgba(7, 8, 11, 0.60) 50%,
-        transparent 100%
-      );
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 20;
+    transition: opacity var(--duration-normal);
+    background: linear-gradient(to top, rgb(0 0 0 / 85%), transparent min(100%, 10rem));
   }
 
-  @media (min-width: 640px) {
-    .prismedia-player-surface {
-      --player-chrome-inline-padding: 1rem;
+  .player-toolbar, .player-tools {
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+  }
+
+  .player-toolbar {
+    width: 100%;
+    padding: 0 var(--player-chrome-inline-padding) var(--player-chrome-bottom);
+  }
+
+  .player-tools {
+    margin-inline-start: auto;
+  }
+
+  .player-toolbar :global(button) {
+    width: var(--player-button-size);
+    height: var(--player-button-size);
+  }
+
+  .player-toolbar :global(button > svg) {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .transport {
+    position: absolute;
+    left: 50%;
+    top: min(47%, calc(50% - 1.5rem));
+    transform: translate(-50%, -50%);
+  }
+
+  @container (width < 40rem) {
+    .has-captions:not(.fullscreen) .prismedia-media-engine {
+      min-height: 16rem;
     }
+
+    .has-captions:not(.fullscreen) .transport {
+      top: 24%;
+    }
+  }
+
+  @container (width < 40rem) and (min-height: 24rem) {
+    .transport {
+      top: auto;
+      bottom: calc(var(--player-chrome-bottom) + var(--player-button-size) + 2.5rem);
+      transform: translateX(-50%);
+    }
+  }
+
+  .player-clock {
+    position: absolute;
+    inset: max(0.75rem, env(safe-area-inset-top)) var(--player-chrome-inline-padding) auto auto;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .volume-slider { display: none; }
+
+  .concealed {
+    opacity: 0;
+  }
+
+  .concealed .player-toolbar, .concealed .player-tools { pointer-events: none; }
+
+  @container (min-width: 40rem) {
+    .transport {
+      position: static;
+      transform: none;
+      margin-right: 0.5rem;
+    }
+    .player-clock {
+      position: static;
+      margin-left: 0.625rem;
+      font-size: 0.75rem;
+      white-space: nowrap;
+    }
+  }
+
+  @container (min-width: 46rem) {
+    .volume-slider { display: flex; margin-inline: 0.375rem; }
+    .player-tools { gap: 0.25rem; }
   }
 
   .prismedia-player-surface,
@@ -1897,8 +2027,19 @@
     visibility: hidden;
   }
 
-  .prismedia-player-surface:fullscreen,
-  .prismedia-player-surface:-webkit-full-screen {
+  :global(html:has(.prismedia-player-surface.fullscreen)) {
+    overflow: hidden;
+  }
+
+  .prismedia-player-surface.fullscreen {
+    padding: 0;
+    margin: 0;
+    color: var(--color-text-primary);
+    --player-chrome-inline-padding: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+    --player-chrome-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    container-type: size;
+    border: 0;
+    border-radius: 0;
     background: #000;
     display: flex;
     align-items: center;
@@ -1909,8 +2050,7 @@
     width: 100vw;
   }
 
-  .prismedia-player-surface:fullscreen .prismedia-media-engine,
-  .prismedia-player-surface:-webkit-full-screen .prismedia-media-engine {
+  .prismedia-player-surface.fullscreen .prismedia-media-engine {
     aspect-ratio: auto;
     height: 100%;
     max-width: none;
@@ -1918,4 +2058,19 @@
     width: 100%;
   }
 
+  /* Only the picture turns. The provider owns both poster and video, and the
+     media engine retains its original dimensions, playhead and controls. */
+  .prismedia-player-surface.fullscreen .prismedia-media-engine :global(media-poster img) {
+    object-fit: contain;
+  }
+
+  .fullscreen .prismedia-media-engine :global(media-provider) {
+    transform: translate(-50%, -50%) rotate(var(--picture-angle));
+    inset: 50% auto auto 50%;
+  }
+
+  .fullscreen:is([data-rotation="90"], [data-rotation="270"]) .prismedia-media-engine :global(media-provider) {
+    width: 100cqh;
+    height: 100cqw;
+  }
 </style>

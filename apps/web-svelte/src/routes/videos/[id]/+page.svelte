@@ -12,7 +12,6 @@
     CloudDownload,
     Info,
     MapPin,
-    Play,
     SlidersHorizontal,
     Users,
   } from "@lucide/svelte";
@@ -60,6 +59,7 @@
   import VideoTranscriptPanel from "$lib/components/VideoTranscriptPanel.svelte";
   import {
     buildSubtitleDefaults,
+    formatViewingHistory,
     clampTranscriptDockPercent,
     readTranscriptDockPreferences,
     writeTranscriptDockPreference,
@@ -187,12 +187,6 @@
   // route-specific sections and label overrides are declared here.
   const detailSections = $derived.by((): EntityDetailSection[] => [
     {
-      id: "playback",
-      label: "Playback",
-      icon: Play,
-      hidden: !playbackState || isEpisode,
-    },
-    {
       // Series back-link rail for episodes; the custom content renders its own labeled row.
       id: "related",
       hidden: !seriesCard,
@@ -222,7 +216,7 @@
         id: "details",
         label: "Details",
         icon: Info,
-        sections: ["description", "playback", "tags", "related", "studio", "credits"],
+        sections: ["description", "tags", "related", "studio", "credits"],
       },
       {
         id: "metadata",
@@ -287,7 +281,7 @@
 
   const durationSeconds = $derived.by(() => {
     if (!video) return 0;
-    return durationToSeconds(getCapability(video.capabilities, CAPABILITY_KIND.technical)?.duration ?? null) ?? 0;
+    return playerProps?.duration || durationToSeconds(getCapability(video.capabilities, CAPABILITY_KIND.technical)?.duration ?? null) || 0;
   });
   const initialPlaybackTime = $derived(
     !fromStart && playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 0
@@ -296,22 +290,22 @@
   );
 
   let playbackBusy = $state(false);
-  const episodeTime = $derived(resumeApplied || displayTime ? displayTime : initialPlaybackTime);
+  const playbackTime = $derived(resumeApplied || displayTime ? displayTime : initialPlaybackTime);
 
-  function toggleEpisode() {
+  function togglePlayback() {
     if (!playbackActive) {
-      if (!resumeApplied && initialPlaybackTime) handleResume();
-      videoWrapperEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (ended) playerHandle?.seekTo(0);
+      else if (!resumeApplied && initialPlaybackTime) handleResume();
+      videoWrapperEl?.scrollIntoView({ block: "nearest" });
     }
     playerHandle?.togglePlay();
   }
 
-  /** Resumes inline playback from the stored position and brings the player into view. */
+  /** Applies the saved position once, without replacing an explicit seek. */
   function handleResume() {
     if (!playbackState) return;
     resumeApplied = true;
     playerHandle?.seekTo(playbackState.resumeSeconds);
-    videoWrapperEl?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /** Marks the video watched or unwatched via the shared playback capability, then refreshes. */
@@ -320,7 +314,7 @@
     playbackBusy = true;
     try {
       await updateEntityConsumption(video.id, { completed: watched });
-      if (isEpisode) ended = watched && !playbackActive;
+      ended = watched && !playbackActive;
       await refreshVideo();
     } catch {
       // best-effort; the card reflects the last known state on failure
@@ -340,7 +334,7 @@
       resumeApplied = true;
       displayTime = currentTime = 0;
       playerHandle?.seekTo(0);
-      if (isEpisode && !playbackActive) toggleEpisode();
+      if (!playbackActive) togglePlayback();
       await refreshVideo();
     } catch {
       // best-effort
@@ -657,13 +651,20 @@
   }
 
   function handleSeek(time: number) {
+    resumeApplied = true;
     playerHandle?.seekTo(time);
+    videoWrapperEl?.scrollIntoView({ block: "nearest" });
   }
 
   // ── Transcript dock ────────────────────────────────────────────────
 
   function toggleTranscriptDock() {
-    userWantsDock = !userWantsDock;
+    // A dock needs a selected track, including when the viewer left captions off.
+    userWantsDock = !isTranscriptDockActive;
+    if (userWantsDock && !activeSubtitleId && playerProps?.subtitleTracks.length) {
+      const tracks = playerProps.subtitleTracks;
+      handleActiveSubtitleChange((tracks.find(track => track.isDefault) ?? tracks[0]).id);
+    }
     if (typeof window !== "undefined") {
       writeTranscriptDockPreference(window.localStorage, userWantsDock);
     }
@@ -757,7 +758,7 @@
             onActiveSubtitleTrackIdChange={handleActiveSubtitleChange}
             {subtitleChoiceLocked}
             {subtitleDefaults}
-            isTranscriptSidecarOpen={userWantsDock && hasSubtitles}
+            isTranscriptSidecarOpen={isTranscriptDockActive}
             onTranscriptSidecarToggle={toggleTranscriptDock}
             {defaultPlaybackMode}
             onForceTranscode={forceTranscodeFallback}
@@ -818,18 +819,19 @@
       </div>
     </NsfwBlur>
 
-    {#snippet episodePrimary()}
+    {#snippet playbackPrimary()}
       {@const watched = ended || (Boolean(playbackState?.completedAt) && !playbackActive && !displayTime)}
       <MediaProgressPanel inline kind="watch" completed={watched} playing={playbackActive}
-        percent={durationSeconds ? episodeTime / durationSeconds * 100 : 0}
-        positionLabel={watched ? "Watched" : [formatDuration(episodeTime), formatDuration(durationSeconds)].filter(Boolean).join(" / ")}
-        canResume canStartOver={!watched && episodeTime > 0}
-        resumeLabel={playbackActive ? "Pause" : watched ? "Play again" : episodeTime ? "Resume" : "Play"}
-        busy={playbackBusy} onResume={toggleEpisode} onStartOver={handleStartOver} onToggleCompleted={handleToggleWatched} />
+        percent={durationSeconds ? playbackTime / durationSeconds * 100 : 0}
+        positionLabel={watched ? "Watched" : [formatDuration(playbackTime), formatDuration(durationSeconds)].filter(Boolean).join(" / ")}
+        countLabel={isEpisode ? null : formatViewingHistory(playbackState)}
+        canResume canStartOver={!watched && playbackTime > 0}
+        resumeLabel={playbackActive ? "Pause" : watched ? "Play again" : playbackTime ? "Resume" : "Play"}
+        busy={playbackBusy} onResume={togglePlayback} onStartOver={handleStartOver} onToggleCompleted={playbackState ? handleToggleWatched : undefined} />
     {/snippet}
 
     <EntityDetail
-      heroPrimary={isEpisode ? episodePrimary : undefined}
+      heroPrimary={playbackPrimary}
       {card}
       wantedStatus={acq.acquisition?.summary.status ?? null}
       onRatingChange={detail.changeRating}
@@ -872,9 +874,6 @@
             {card}
             seriesCards={seriesCard ? [seriesCard] : []}
             {videoId}
-            {playbackState}
-            {durationSeconds}
-            {playbackBusy}
             {playerProps}
             {isTranscriptDockActive}
             {isTranscriptDocked}
@@ -883,9 +882,6 @@
             {displayTime}
             getCurrentTime={() => currentTime}
             onSeek={handleSeek}
-            onResume={handleResume}
-            onStartOver={handleStartOver}
-            onToggleWatched={handleToggleWatched}
             onRefresh={refreshVideo}
             onActiveSubtitleChange={handleActiveSubtitleChange}
             onTranscriptDockToggle={toggleTranscriptDock}
@@ -941,6 +937,7 @@
   }
 
   .player-surface {
+    scroll-margin-top: var(--prismedia-canvas-header-height, 3.5rem);
     background: #050508;
   }
 

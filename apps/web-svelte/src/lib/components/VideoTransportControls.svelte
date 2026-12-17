@@ -5,7 +5,6 @@
   interface Props {
     buffering?: boolean;
     playing?: boolean;
-    variant?: "desktop" | "mobile";
     onSeek: (delta: number) => void;
     onTogglePlay: () => void;
   }
@@ -13,45 +12,27 @@
   let {
     buffering = false,
     playing = false,
-    variant = "desktop",
     onSeek,
     onTogglePlay,
   }: Props = $props();
 
-  const isMobile = $derived(variant === "mobile");
-  const wrapperClass = $derived(isMobile
-    ? "pointer-events-auto flex items-center gap-4"
-    : "hidden items-center gap-2.5 sm:flex");
-  const skipClass = "relative rounded-full";
-  const playClass = $derived(`rounded-full ${isMobile ? "size-11" : "size-10"}`);
-  const skipLabelClass = $derived(`absolute mt-[1px] ${isMobile ? "text-[0.42rem]" : "text-[0.45rem]"} font-bold`);
-
-  function handleSeek(event: MouseEvent, delta: number) {
-    if (isMobile) event.stopPropagation();
-    onSeek(delta);
-  }
-
-  function handleTogglePlay(event: MouseEvent) {
-    if (isMobile) event.stopPropagation();
-    onTogglePlay();
-  }
+  const skipLabelClass = "absolute mt-px text-[0.48rem] font-semibold";
 </script>
 
-<div class={wrapperClass}>
-  <Button variant="outline" size="icon"
+<div class="flex items-center gap-1">
+  <Button variant="ghost" size="icon-lg"
     type="button"
-    onclick={(event) => handleSeek(event, -10)}
-    class={skipClass}
+    onclick={() => onSeek(-10)}
     title="Skip back 10s"
     aria-label="Skip back 10s"
   >
     <RotateCcw class="h-4 w-4" />
     <span class={skipLabelClass}>10</span>
   </Button>
-  <Button variant="default" size="icon"
+  <Button variant="default" size="icon-lg"
     type="button"
-    onclick={handleTogglePlay}
-    class={playClass}
+    onclick={onTogglePlay}
+    class="rounded-full"
     aria-label={playing ? "Pause" : "Play"}
   >
     {#if buffering}
@@ -66,10 +47,9 @@
       <Play class="ml-0.5 size-4" fill="currentColor" />
     {/if}
   </Button>
-  <Button variant="outline" size="icon"
+  <Button variant="ghost" size="icon-lg"
     type="button"
-    onclick={(event) => handleSeek(event, 10)}
-    class={skipClass}
+    onclick={() => onSeek(10)}
     title="Skip forward 10s"
     aria-label="Skip forward 10s"
   >

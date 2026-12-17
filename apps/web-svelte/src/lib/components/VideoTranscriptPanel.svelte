@@ -216,6 +216,28 @@
   }
 </script>
 
+{#snippet transcriptRows()}
+  {#each cues as cue, idx (idx)}
+    {@const isCurrent = idx === currentIndex}
+    {@const isPast = currentIndex >= 0 ? idx < currentIndex : cue.end <= currentTime}
+    <Button variant="ghost" size="sm"
+      type="button"
+      data-cue-index={idx}
+      aria-current={isCurrent ? "true" : undefined}
+      onclick={() => onSeek(cue.start)}
+      class={cn(
+        "grid h-auto min-h-11 w-full grid-cols-[auto_minmax(0,1fr)] items-start justify-start gap-2.5 rounded-none border-l-2 px-3 py-2.5 text-left text-[0.82rem] leading-snug whitespace-normal",
+        isCurrent
+          ? "border-l-accent-500 bg-surface-3 text-text-primary"
+          : isPast ? "text-text-muted" : "text-text-secondary",
+      )}
+    >
+      <span class="text-mono-tabular pt-px text-[0.69rem] text-text-muted">{formatTime(cue.start)}</span>
+      <span class="whitespace-pre-line [overflow-wrap:anywhere]">{cue.text}</span>
+    </Button>
+  {/each}
+{/snippet}
+
 {#if isCompact}
   <div class="surface-card-sharp border-border-default bg-surface-1/90">
     <div class="flex items-center justify-between border-b border-border-default px-3 py-2">
@@ -228,7 +250,7 @@
           title="Move transcript back into the tab"
         >
           <Layout class="h-3 w-3" />
-          Theatre
+          Undock
         </Button>
       {/if}
     </div>
@@ -251,28 +273,7 @@
       {:else if cues.length === 0}
         <div class="px-3 py-4 text-center text-[0.76rem] text-text-muted">No cues in this track.</div>
       {:else}
-        {#each cues as cue, idx (idx)}
-          {@const isCurrent = idx === currentIndex}
-          {@const isPast = currentIndex >= 0 ? idx < currentIndex : cue.end <= currentTime}
-          <Button variant="outline" size="sm"
-            type="button"
-            data-cue-index={idx}
-            onclick={() => onSeek(cue.start)}
-            class={cn(
-              "block w-full border-l-2 px-3 py-1.5 text-left text-[0.78rem] leading-snug transition-colors duration-fast",
-              isCurrent
-                ? "border-accent-500 bg-accent-950/60 text-text-primary text-shadow-cue"
-                : isPast
-                  ? "border-transparent text-text-muted opacity-65"
-                  : "border-transparent text-text-secondary",
-            )}
-          >
-            <span class="mr-2 text-mono-tabular text-[0.62rem] uppercase tracking-[0.1em] text-text-disabled">
-              {formatTime(cue.start)}
-            </span>
-            <span class="whitespace-pre-line">{cue.text}</span>
-          </Button>
-        {/each}
+        {@render transcriptRows()}
       {/if}
     </div>
   </div>
@@ -291,7 +292,7 @@
           >
             {#if isDocked}
               <Layout class="h-3 w-3" />
-              Theatre
+              Undock
             {:else}
               <PanelRightOpen class="h-3 w-3" />
               Dock next to video
@@ -503,28 +504,7 @@
           <div class="px-3 py-8 text-[0.78rem] text-text-muted text-center">No cues in this track.</div>
         {/if}
         {#if !loadingCues && !cuesError}
-          {#each cues as cue, idx (idx)}
-            {@const isCurrent = idx === currentIndex}
-            {@const isPast = currentIndex >= 0 ? idx < currentIndex : cue.end <= currentTime}
-            <Button variant="outline" size="sm"
-              type="button"
-              data-cue-index={idx}
-              onclick={() => onSeek(cue.start)}
-              class={cn(
-                "block w-full text-left border-l-2 px-3 py-2 text-[0.82rem] leading-snug transition-colors duration-fast",
-                isCurrent
-                  ? "border-accent-500 bg-accent-950/60 text-text-primary text-shadow-cue"
-                  : isPast
-                    ? "border-transparent text-text-muted opacity-60 hover:opacity-100 hover:bg-surface-2"
-                    : "border-transparent text-text-secondary hover:bg-surface-2 hover:text-text-primary",
-              )}
-            >
-              <span class="text-mono-tabular text-[0.65rem] uppercase tracking-[0.1em] text-text-disabled mr-2">
-                {formatTime(cue.start)}
-              </span>
-              <span class="whitespace-pre-line">{cue.text}</span>
-            </Button>
-          {/each}
+          {@render transcriptRows()}
         {/if}
       </div>
     </div>

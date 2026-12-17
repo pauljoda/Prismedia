@@ -90,6 +90,7 @@ describe("VideoPlayer", () => {
     Reflect.deleteProperty(window, "chrome");
     Reflect.deleteProperty(window, "cast");
     Reflect.deleteProperty(HTMLElement.prototype, "requestFullscreen");
+    Reflect.deleteProperty(document, "fullscreenElement");
     vi.unstubAllGlobals();
   });
 
@@ -317,6 +318,14 @@ describe("VideoPlayer", () => {
     expect(chip).toHaveAttribute("title", "3840x1920");
   });
 
+  it("shows exact portrait dimensions instead of the negotiated landscape tier", () => {
+    render(VideoPlayer, {
+      props: { src: "/portrait.mp4", sourceWidth: 720, sourceHeight: 1280, resolutionLabel: "1080p" },
+    });
+
+    expect(screen.getByTestId("resolution-chip")).toHaveTextContent("720×1280");
+  });
+
   it("shows server-provided audio tracks when the HLS provider exposes only one muxed track", async () => {
     const onAudioTrackChange = vi.fn();
 
@@ -504,6 +513,56 @@ describe("VideoPlayer", () => {
     expect(onActiveSubtitleTrackIdChange).not.toHaveBeenCalled();
   });
 
+  it("turns only the active fullscreen picture and resets on Escape or a new video", async () => {
+    const { container, rerender } = render(VideoPlayer, {
+      props: { src: "/first.mp4", duration: 90, initialTime: 45 },
+    });
+    const surface = container.querySelector(".prismedia-player-surface")!;
+    const media = container.querySelector("media-player");
+    expect(media).toBeTruthy();
+    const rotate = () => screen.queryByRole("button", { name: "Rotate video clockwise" });
+    const fullscreen = async (element: Element | null) => {
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: element });
+      await fireEvent(document, new Event("fullscreenchange"));
+    };
+
+    expect(rotate()).toBeNull();
+    await fullscreen(document.body);
+    expect(rotate()).toBeNull();
+    await fullscreen(surface);
+    for (const angle of [90, 180, 270, 0, 90]) {
+      await fireEvent.click(rotate()!);
+      expect(surface).toHaveAttribute("data-rotation", String(angle));
+    }
+    expect(container.querySelector("media-player")).toBe(media);
+    expect(screen.getByTestId("video-progress-track")).toHaveStyle("--prismedia-slider-fill: 50%");
+    await fullscreen(null);
+    expect(rotate()).toBeNull();
+    expect(surface).toHaveAttribute("data-rotation", "0");
+    await fullscreen(surface);
+    await fireEvent.click(rotate()!);
+    await rerender({ src: "/second.mp4" });
+    expect(surface).toHaveAttribute("data-rotation", "0");
+  });
+
+  it("keeps custom controls on browsers limited to native video fullscreen", async () => {
+    const { container } = render(VideoPlayer, {
+      props: { src: "/first.mp4", duration: 90 },
+    });
+    const surface = container.querySelector<HTMLElement>(".prismedia-player-surface")!;
+    surface.requestFullscreen = vi.fn().mockRejectedValue(new Error("Unsupported"));
+    surface.showPopover = vi.fn();
+    surface.hidePopover = vi.fn();
+    await fireEvent.click(screen.getByRole("button", { name: "Fullscreen" }));
+    await fireEvent.click(await screen.findByRole("button", { name: "Rotate video clockwise" }));
+    expect(surface.showPopover).toHaveBeenCalledOnce();
+    expect(surface).toHaveAttribute("data-rotation", "90");
+    await fireEvent.keyDown(window, { key: "Escape" });
+    expect(surface.hidePopover).toHaveBeenCalledOnce();
+    expect(surface).not.toHaveAttribute("popover");
+    expect(screen.getByRole("button", { name: "Fullscreen" })).toHaveFocus();
+  });
+
   it("shows a notice when fullscreen cannot be entered", async () => {
     Object.defineProperty(HTMLElement.prototype, "requestFullscreen", {
       configurable: true,
@@ -517,7 +576,9 @@ describe("VideoPlayer", () => {
       },
     });
 
-    await fireEvent.click(screen.getByRole("button", { name: "Fullscreen" }));
+    const button = screen.getByRole("button", { name: "Fullscreen" });
+    Object.defineProperty(button.closest(".prismedia-player-surface"), "showPopover", { value: undefined });
+    await fireEvent.click(button);
 
     await waitFor(() => {
       expect(screen.getByText("Fullscreen is not available for this browser.")).toBeInTheDocument();

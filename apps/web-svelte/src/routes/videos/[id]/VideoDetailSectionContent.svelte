@@ -5,10 +5,9 @@
   } from "$lib/entities/entity-detail";
   import type { EntityDetailSection } from "$lib/components/entities/EntityDetail.svelte";
   import type { EntityThumbnailCard } from "$lib/entities/entity-relationship-thumbnails";
-  import type { ConsumptionState, VideoPlayerProps } from "$lib/entities/video-capabilities";
+  import type { VideoPlayerProps } from "$lib/entities/video-capabilities";
   import VideoMarkerEditor from "$lib/components/VideoMarkerEditor.svelte";
   import VideoTranscriptPanel from "$lib/components/VideoTranscriptPanel.svelte";
-  import VideoPlaybackStatus from "./VideoPlaybackStatus.svelte";
   import { Tv } from "@lucide/svelte";
   import { Button } from "@prismedia/ui-svelte";
 
@@ -17,9 +16,6 @@
     card: EntityDetailCardFull;
     seriesCards?: EntityThumbnailCard[];
     videoId: string;
-    playbackState: ConsumptionState | null;
-    durationSeconds: number;
-    playbackBusy: boolean;
     playerProps: VideoPlayerProps;
     isTranscriptDockActive: boolean;
     isTranscriptDocked: boolean;
@@ -28,9 +24,6 @@
     displayTime: number;
     getCurrentTime: () => number;
     onSeek: (time: number) => void;
-    onResume: () => void;
-    onStartOver: () => void;
-    onToggleWatched: (watched: boolean) => void;
     onRefresh: () => void | Promise<void>;
     onActiveSubtitleChange: (id: string | null) => void;
     onTranscriptDockToggle: () => void;
@@ -41,9 +34,6 @@
     card,
     seriesCards = [],
     videoId,
-    playbackState,
-    durationSeconds,
-    playbackBusy,
     playerProps,
     isTranscriptDockActive,
     isTranscriptDocked,
@@ -52,9 +42,6 @@
     displayTime,
     getCurrentTime,
     onSeek,
-    onResume,
-    onStartOver,
-    onToggleWatched,
     onRefresh,
     onActiveSubtitleChange,
     onTranscriptDockToggle,
@@ -67,22 +54,6 @@
     relatedLabel="Series"
     relatedIcon={Tv}
   />
-{:else if section.id === "playback"}
-  {#if playbackState}
-    <VideoPlaybackStatus
-      accessCount={playbackState.accessCount}
-      completionCount={playbackState.completionCount}
-      activeSeconds={playbackState.activeSeconds}
-      resumeSeconds={playbackState.resumeSeconds}
-      {durationSeconds}
-      completedAt={playbackState.completedAt}
-      livePositionSeconds={displayTime}
-      busy={playbackBusy}
-      {onResume}
-      {onStartOver}
-      {onToggleWatched}
-    />
-  {/if}
 {:else if section.id === "markers"}
   <VideoMarkerEditor
     entityId={videoId}

@@ -6,7 +6,6 @@ function baseProps() {
   return {
     bufferedProgressPercent: 42,
     fullChrome: true,
-    markersCount: 1,
     onHover: vi.fn(),
     onHoverEnd: vi.fn(),
     playbackProgressPercent: 25,

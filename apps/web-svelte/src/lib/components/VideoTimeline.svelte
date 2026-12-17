@@ -14,7 +14,6 @@
   interface Props {
     bufferedProgressPercent: number;
     fullChrome: boolean;
-    markersCount: number;
     onHover: (clientX: number, rect: DOMRect) => void;
     onHoverEnd: () => void;
     playbackProgressPercent: number;
@@ -27,7 +26,6 @@
   let {
     bufferedProgressPercent,
     fullChrome,
-    markersCount,
     onHover,
     onHoverEnd,
     playbackProgressPercent,
@@ -41,10 +39,10 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <media-time-slider
   class={cn(
-    "video-time-slider mobile-video-progress group/track",
+    "video-time-slider",
     !fullChrome && "is-minimal-progress",
     !fullChrome || showControls ? "opacity-100" : "opacity-0",
-    markersCount === 0 && "no-markers",
+    fullChrome && !showControls && "pointer-events-none",
   )}
   style:--prismedia-slider-fill={`${playbackProgressPercent}%`}
   style:--prismedia-buffer-progress={`${bufferedProgressPercent}%`}
@@ -115,14 +113,6 @@
 </media-time-slider>
 
 <style>
-  .mobile-video-progress {
-    height: 3px;
-  }
-
-  .mobile-video-progress:hover {
-    height: 6px;
-  }
-
   .video-time-slider {
     /* Authoritative played gradient for OUR overlay divs (`is-played`, chapter fill). */
     --prismedia-fill-gradient: linear-gradient(90deg, var(--color-accent-500), var(--color-accent-300));
@@ -138,12 +128,14 @@
     --media-slider-track-fill-bg: transparent;
     --media-slider-track-progress-bg: transparent;
     --media-slider-chapter-hover-transform: scaleY(2.2);
-    bottom: 0.75rem;
+    --track-size: 4px;
+    bottom: calc(var(--player-chrome-bottom) + var(--player-button-size));
+    height: 1.5rem;
     cursor: pointer;
     display: block;
     position: absolute;
     touch-action: none;
-    transition: height var(--duration-fast) var(--ease-default);
+    transition: opacity var(--duration-fast) var(--ease-default);
     z-index: 45;
   }
 
@@ -157,21 +149,23 @@
   .video-time-slider.is-minimal-progress {
     background: rgba(255, 255, 255, 0.18);
     bottom: 0;
-    height: 4px;
+    height: var(--track-size);
     left: 0;
     overflow: hidden;
     right: 0;
     z-index: 55;
   }
 
-  .video-time-slider.is-minimal-progress:hover {
-    height: 6px;
+  .video-time-slider:is(:hover, :focus-visible, :global([data-dragging])) {
+    --track-size: 6px;
   }
 
   .video-time-slider media-slider-chapters {
     align-items: center;
     display: flex;
-    height: 100%;
+    height: var(--track-size);
+    top: 50%;
+    transform: translateY(-50%);
     position: relative;
     width: 100%;
   }
@@ -221,11 +215,12 @@
   }
 
   .video-slider-native-progress {
-    height: 100%;
+    height: var(--track-size);
     left: 0;
     pointer-events: none;
     position: absolute;
-    top: 0;
+    top: 50%;
+    transform: translateY(-50%);
   }
 
   .video-slider-native-progress.is-buffered {
@@ -236,7 +231,6 @@
 
   .video-slider-native-progress.is-played {
     background: var(--prismedia-fill-gradient);
-    box-shadow: 0 0 12px rgba(199, 201, 204, 0.40);
     width: var(--prismedia-slider-fill, 0%);
     z-index: 3;
   }
@@ -244,9 +238,7 @@
   .video-slider-thumb {
     background: var(--color-accent-400);
     border-radius: 50%;
-    box-shadow:
-      0 0 0 1px rgba(199, 201, 204, 0.35),
-      0 0 14px rgba(199, 201, 204, 0.55);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 30%);
     height: 0.75rem;
     left: var(--prismedia-slider-fill, var(--slider-fill, 0%));
     pointer-events: none;
@@ -275,26 +267,4 @@
     width: 100%;
   }
 
-  @media (min-width: 640px) {
-    .video-time-slider {
-      bottom: 7rem;
-    }
-
-    .video-time-slider.no-markers {
-      bottom: 5.25rem;
-    }
-
-    .video-time-slider.is-minimal-progress,
-    .video-time-slider.is-minimal-progress.no-markers {
-      bottom: 0;
-    }
-
-    .mobile-video-progress {
-      height: 4px;
-    }
-
-    .mobile-video-progress:hover {
-      height: 8px;
-    }
-  }
 </style>

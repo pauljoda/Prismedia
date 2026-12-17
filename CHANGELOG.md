@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Rotate the picture in the web fullscreen player without interrupting playback. Jump to a marker by time, open the transcript, or play and resume a video directly from its title.
+
 - Administrators can preview and repair duplicate TV season records and stale acquisition badges from the server command line while keeping files, metadata, and acquisition history.
 
 - Administrators can reconcile a held TV download against verified episode files while retaining the original download and its history.
