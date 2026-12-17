@@ -488,11 +488,11 @@ export function reviewPositionValue(
 }
 
 export function relationshipTitlesForDetail(detail: Pick<EntityCard, "relationships"> | null | undefined, kind: string): string[] {
-  return (detail?.relationships ?? [])
+  const entities = (detail?.relationships ?? [])
     .filter((group) => group.kind === kind)
-    .flatMap((group) => group.entities)
-    .map((item) => item.title)
-    .filter((title): title is string => Boolean(title));
+    .flatMap((group) => group.entities);
+  const titles = new Map(entities.map(item => [item.id, item.title.trim()]));
+  return [...titles.values()].filter(Boolean);
 }
 
 export function scopedCreditForProposal(
