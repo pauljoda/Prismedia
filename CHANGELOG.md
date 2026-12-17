@@ -153,6 +153,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Galleries open on Images or Subgalleries. View images follows the grid’s filters and order across pages. Tap an image or press F to hide the viewer controls, pinch to zoom, or jump to another image from the thumbnail strip.
+
 - Jump to a month or select a whole day directly on the photo timeline. Search albums, suggested trips and phone backups, and see a preview of each album above its photos.
 
 - Find collections with music in Playlists, play or shuffle their tracks, and save the current song and Up Next as a playlist. Reorder tracks in manual playlists without changing what’s playing.

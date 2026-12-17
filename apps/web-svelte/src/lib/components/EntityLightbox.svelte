@@ -83,7 +83,11 @@
     if (hydrating.has(entityId)) return;
     hydrating.add(entityId);
     try {
-      hydrated = { ...hydrated, [entityId]: lightboxEntityFromEntity(await fetchEntity(entityId)) };
+      const image = await fetchEntity(entityId);
+      // Merge into the latest cache after the await. Fast jumps can resolve out of order.
+      hydrated = { ...hydrated, [entityId]: lightboxEntityFromEntity(image) };
+    } catch {
+      // Keep the grid preview available. Returning to this item retries the original.
     } finally {
       hydrating.delete(entityId);
     }

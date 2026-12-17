@@ -45,7 +45,7 @@
 
 <Popover.Root bind:open onOpenChange={(next) => { if (next) resetForm(); }}>
   <Popover.Trigger
-    class={buttonVariants({ variant: "secondary", size: "md" })}
+    class={cn(buttonVariants({ variant: "secondary", size: "md" }), "preset-toggle")}
     title={activePreset ? `Preset: ${activePreset.name}` : "Filter presets"}
     aria-label={activePreset?.name ?? "Presets"}
   >

@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { ChevronLeft, ChevronRight, Minimize } from "@lucide/svelte";
   import { browser } from "$app/environment";
   import { onMount, untrack, type Snippet } from "svelte";
   import { Button, Dialog, cn } from "@prismedia/ui-svelte";
-  import { getCapability } from "$lib/api/capabilities";
+  import { getCapability, getThumbnailUrl } from "$lib/api/capabilities";
   import { positiveNumberValue } from "$lib/utils/format";
   import { createNavigationKeyHandler } from "$lib/keyboard/navigation-keyboard";
   import { CAPABILITY_KIND, ENTITY_KIND } from "$lib/entities/entity-codes";
@@ -89,7 +90,10 @@
   let stripThumbEls: Array<HTMLButtonElement | undefined> = $state([]);
   let pointerStart: { x: number; y: number; t: number } | null = null;
   let panning = $state(false);
-  let lastTapAt = 0;
+  let immersive = $state(false);
+  const touches = new Map<number, PointerEvent>();
+  let pendingTap: ReturnType<typeof setTimeout> | undefined;
+
   let activeMediaKey: string | null = null;
   let activeEntityId: string | null = null;
   const pendingImageWarmers = new Map<string, HTMLImageElement>();
@@ -137,14 +141,10 @@
   const preloadImageSources = $derived(
     preloadSources.filter((source) => source.as === "image").map((source) => source.src),
   );
-  const counterText = $derived(`${counterStart + index + 1} / ${counterTotal ?? entities.length}`);
+  const total = $derived(counterTotal ?? entities.length);
+  const counterText = $derived(total > 1 ? `${counterStart + index + 1} / ${total}` : "");
   const canOpenDetails = $derived(Boolean(detailsContent && current));
-  const keyboardHintText = $derived.by(() => {
-    const ratingHint = showRatingControls ? " · 1-5 rate" : "";
-    return canOpenDetails
-      ? `← → navigate · +/- zoom · 0 reset · i details${ratingHint} · esc close`
-      : `← → navigate · +/- zoom · 0 reset${ratingHint} · esc close`;
-  });
+  const hideControls = $derived(immersive && !infoOpen && !isCurrentVideo);
   const downloadHref = $derived(currentImageSource?.src ?? primaryVideoSource?.src ?? undefined);
 
   $effect(() => {
@@ -153,14 +153,17 @@
   });
 
   $effect(() => {
+    if (hideControls) return;
     const el = stripThumbEls[index];
     if (!el?.scrollIntoView) return;
-    el.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    if (el.parentElement?.contains(document.activeElement)) el.focus({ preventScroll: true });
+    el.scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
   });
 
   $effect(() => {
     if (!current) return;
     if (activeEntityId !== current.id) {
+      cancelGesture();
       activeEntityId = current.id;
       imageSourceIndex = 0;
       imageSourcesExhausted = false;
@@ -239,14 +242,22 @@
     translateY = Math.min(maxY + marginY, Math.max(-(maxY + marginY), translateY));
   }
 
-  function applyFit() {
+  function applyFit(keepZoom = false) {
     if (!stageEl || !naturalW || !naturalH) return;
     const rect = stageEl.getBoundingClientRect();
     const next = Math.min((rect.width * 0.98) / naturalW, (rect.height * 0.98) / naturalH, MAX_SCALE);
+    if (!next) return;
+    const relativeZoom = keepZoom ? scale / fitScale : 1;
     fitScale = next;
-    scale = next;
-    translateX = 0;
-    translateY = 0;
+    if (relativeZoom === 1) {
+      resetTransform();
+    } else {
+      const old = scale;
+      scale = Math.min(MAX_SCALE, fitScale * relativeZoom);
+      translateX *= scale / old;
+      translateY *= scale / old;
+      clampTranslate();
+    }
     ready = true;
   }
 
@@ -335,6 +346,7 @@
   }
 
   function zoomBy(delta: number, centerX?: number, centerY?: number) {
+    if (isCurrentVideo || infoOpen) return;
     const old = scale;
     let next = old * (1 + delta);
     next = Math.min(MAX_SCALE, Math.max(MIN_SCALE * fitScale, next));
@@ -352,6 +364,7 @@
 
   function handleWheel(event: WheelEvent) {
     if (isCurrentVideo) return;
+    cancelTap();
     event.preventDefault();
     zoomBy(event.deltaY < 0 ? 0.12 : -0.12, event.clientX, event.clientY);
   }
@@ -370,11 +383,33 @@
     }
     if (event.pointerType === "mouse" && event.button !== 0) return;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    if (event.pointerType === "touch") {
+      touches.set(event.pointerId, event);
+      if (touches.size > 1) {
+        // Neither finger lifting from a pinch should trigger a swipe or toggle controls.
+        pointerStart = null;
+        panning = false;
+        cancelTap();
+        return;
+      }
+    }
     pointerStart = { x: event.clientX, y: event.clientY, t: Date.now() };
     panning = scale > fitScale + 0.02;
   }
 
   function handlePointerMove(event: PointerEvent) {
+    const previous = touches.get(event.pointerId);
+    if (previous) {
+      touches.set(event.pointerId, event);
+      if (touches.size === 2) {
+        const [first, second] = touches.values();
+        const anchor = first === event ? second : first;
+        const before = Math.hypot(previous.clientX - anchor.clientX, previous.clientY - anchor.clientY);
+        const after = Math.hypot(event.clientX - anchor.clientX, event.clientY - anchor.clientY);
+        if (before > 0) zoomBy(after / before - 1, anchor.clientX, anchor.clientY);
+        return;
+      }
+    }
     if (!pointerStart || !panning) return;
     translateX += event.movementX;
     translateY += event.movementY;
@@ -382,6 +417,8 @@
   }
 
   function handlePointerUp(event: PointerEvent) {
+    const wasPinching = touches.size === 2;
+    if (touches.delete(event.pointerId) && wasPinching && scale <= fitScale + 0.02) resetTransform();
     if (isCurrentVideo) {
       const start = pointerStart;
       pointerStart = null;
@@ -421,17 +458,9 @@
     const absX = Math.abs(dx);
     const absY = Math.abs(dy);
     const moved = Math.hypot(dx, dy) > 6;
-    const target = event.target as HTMLElement;
-
-    if (!panning && !moved && event.pointerType === "mouse" && !target.closest("[data-lightbox-media]")) {
-      onClose();
-      return;
-    }
-
-    if (panning) {
-      panning = false;
-      return;
-    }
+    const wasPanning = panning;
+    panning = false;
+    if (wasPanning && moved) return;
 
     if (scale <= fitScale + 0.02 && event.pointerType !== "mouse") {
       if (elapsed < 700 && Math.max(absX, absY) > 60) {
@@ -447,16 +476,43 @@
       }
     }
 
-    if (!moved && event.pointerType !== "mouse" && !isCurrentVideo) {
-      const now = Date.now();
-      if (now - lastTapAt < DOUBLE_TAP_MS) {
-        lastTapAt = 0;
+    // Reserve the second tap for zoom without flashing the chrome in between.
+    if (!moved && elapsed < 700) {
+      if (pendingTap !== undefined) {
+        cancelTap();
         if (scale > fitScale + 0.02) resetTransform();
-        else scale = fitScale * 2.5;
-        return;
+        else zoomBy(1.5, event.clientX, event.clientY);
+      } else {
+        pendingTap = setTimeout(toggleControls, DOUBLE_TAP_MS);
       }
-      lastTapAt = now;
     }
+  }
+
+  function cancelGesture() {
+    touches.clear();
+    pointerStart = null;
+    panning = false;
+    cancelTap();
+  }
+
+  function cancelTap() {
+    clearTimeout(pendingTap);
+    pendingTap = undefined;
+  }
+
+  function toggleControls() {
+    cancelTap();
+    if (infoOpen || isCurrentVideo) return;
+    // Keep focus inside the dialog while the focused toolbar is removed.
+    navigationRoot?.focus({ preventScroll: true });
+    immersive = !immersive;
+  }
+
+  function toggleInfo() {
+    cancelGesture();
+    if (!canOpenDetails) return;
+    immersive = false;
+    infoOpen = !infoOpen;
   }
 
   function handleStageClickCapture(event: MouseEvent) {
@@ -466,17 +522,14 @@
     event.stopPropagation();
   }
 
-  function handleDoubleClick(event: MouseEvent) {
-    if (isCurrentVideo) return;
-    if (scale > fitScale + 0.02) resetTransform();
-    else zoomBy(1.5, event.clientX, event.clientY);
+  function setRating(value: number | null) {
+    if (!current || !showRatingControls) return;
+    ratingOverrides = { ...ratingOverrides, [current.id]: value };
+    onRatingChange?.(current.id, value);
   }
 
   function handleRate(value: number) {
-    if (!current || !showRatingControls) return;
-    const next = currentRating === value ? null : value;
-    ratingOverrides = { ...ratingOverrides, [current.id]: next };
-    onRatingChange?.(current.id, next);
+    setRating(currentRating === value ? null : value);
   }
 
   function toggleVideoMute() {
@@ -489,8 +542,15 @@
     videoMuted = !videoMuted;
   }
 
-  onMount(() => {
+  // Opening details removes the stage. Observe its replacement when returning to the image.
+  $effect(() => {
+    if (!stageEl) return;
+    const observer = new ResizeObserver(() => applyFit(true));
+    observer.observe(stageEl);
+    return () => observer.disconnect();
+  });
 
+  onMount(() => {
     const onKey = createNavigationKeyHandler({
       scope: () => navigationRoot,
       prev: goPrev,
@@ -501,8 +561,10 @@
         "-": () => zoomBy(-0.2),
         "_": () => zoomBy(-0.2),
         "0": () => resetTransform(),
-        "i": () => { if (canOpenDetails) infoOpen = !infoOpen; },
-        "I": () => { if (canOpenDetails) infoOpen = !infoOpen; },
+        "i": toggleInfo,
+        "I": toggleInfo,
+        "f": toggleControls,
+        "F": toggleControls,
         ...(showRatingControls
           ? {
               "1": () => handleRate(1),
@@ -516,14 +578,9 @@
     });
 
     window.addEventListener("keydown", onKey);
-    const observer = new ResizeObserver(() => {
-      if (naturalW && naturalH) applyFit();
-    });
-    if (stageEl) observer.observe(stageEl);
-
     return () => {
       window.removeEventListener("keydown", onKey);
-      observer.disconnect();
+      cancelTap();
     };
   });
 
@@ -536,29 +593,34 @@
 </svelte:head>
 
 <Dialog open fullscreen ariaLabel={current?.title ?? "Media viewer"} {onClose}>
-<div bind:this={navigationRoot} class="universal-lightbox">
-  <UniversalLightboxChrome
-    section="top"
-    title={current?.title}
-    {counterText}
-    {showRatingControls}
-    {currentRating}
-    {canOpenDetails}
-    {infoOpen}
-    hasVideoPlayback={hasCurrentVideoPlayback}
-    {videoMuted}
-    {downloadHref}
-    downloadName={current?.title ?? "media"}
-    {onClose}
-    onRate={handleRate}
-    onToggleInfo={() => (infoOpen = !infoOpen)}
-    onToggleVideoMute={toggleVideoMute}
-    onPrevious={goPrev}
-    onNext={goNext}
-    onZoomOut={() => zoomBy(-0.2)}
-    onZoomIn={() => zoomBy(0.25)}
-    onResetZoom={resetTransform}
-  />
+<div bind:this={navigationRoot} tabindex="-1" class="universal-lightbox outline-none">
+  {#if hideControls}
+    <Button variant="secondary" size="detail-icon" class="absolute right-3 top-3 z-20 pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100"
+      aria-label="Show controls" title="Show controls (F)" onclick={toggleControls}>
+      <Minimize />
+    </Button>
+  {:else}
+    <UniversalLightboxChrome
+      title={current?.title}
+      {counterText}
+      {showRatingControls}
+      {currentRating}
+      {canOpenDetails}
+      {infoOpen}
+      hasVideoPlayback={hasCurrentVideoPlayback}
+      {videoMuted}
+      {downloadHref}
+      {onClose}
+      onRate={setRating}
+      onToggleInfo={toggleInfo}
+      onToggleVideoMute={toggleVideoMute}
+      zoomPercent={Math.round(scale * 100)}
+      onZoomOut={() => zoomBy(-0.2)}
+      onZoomIn={() => zoomBy(0.25)}
+      onResetZoom={resetTransform}
+      onHide={toggleControls}
+    />
+  {/if}
 
   {#if infoOpen && detailsContent && current}
     <div class="details-back-page">
@@ -574,9 +636,8 @@
         onpointerdown={handlePointerDown}
         onpointermove={handlePointerMove}
         onpointerup={handlePointerUp}
-        onpointercancel={handlePointerUp}
+        onpointercancel={cancelGesture}
         onclickcapture={handleStageClickCapture}
-        ondblclick={handleDoubleClick}
         style:cursor={!isCurrentVideo && scale > fitScale + 0.02 ? (panning ? "grabbing" : "grab") : "default"}
       >
         {#if current}
@@ -679,40 +740,42 @@
           </div>
         {/if}
 
-        <div class="keyboard-hints">
-          {keyboardHintText}
-        </div>
       </div>
-
     </div>
   {/if}
 
-  <UniversalLightboxChrome
-    section="bottom"
-    {counterText}
-    onPrevious={goPrev}
-    onNext={goNext}
-    onZoomOut={() => zoomBy(-0.2)}
-    onZoomIn={() => zoomBy(0.25)}
-    onResetZoom={resetTransform}
-  />
-
-  {#if entities.length > 1}
-    <div class="thumb-strip">
-      {#each entities as item, i (item.id)}
-        <Button variant="outline" size="icon"
-          onclick={() => (currentId = item.id)}
-          bind:ref={() => stripThumbEls[i] ?? null, next => stripThumbEls[i] = next ?? undefined}
-          class={cn("size-13 shrink-0 overflow-hidden p-0 opacity-60 hover:opacity-100 sm:size-12", i === index && "border-ring opacity-100")}
-          aria-label={`Image ${i + 1}`}
-        >
-          {#if item.coverUrl}
-            <img src={item.coverUrl} alt="" loading="lazy" class="size-full object-cover" />
-          {:else}
-            <span>{i + 1}</span>
-          {/if}
-        </Button>
-      {/each}
+  {#if !hideControls && entities.length > 1}
+    <div class="filmstrip" role="group" aria-label="Browse images">
+      <Button variant="ghost" size="detail-icon" onclick={goPrev} disabled={!loop && index === 0}
+        aria-label="Previous" title="Previous (←)">
+        <ChevronLeft />
+      </Button>
+      <div class="thumb-strip">
+        {#each entities as item, i (item.id)}
+          <Button variant="ghost" size="detail-icon"
+            onclick={() => (currentId = item.id)}
+            bind:ref={() => stripThumbEls[i] ?? null, next => stripThumbEls[i] = next ?? undefined}
+            class={cn("thumbnail overflow-hidden p-0 opacity-60 hover:opacity-100", i === index && "opacity-100")}
+            aria-label={`Image ${counterStart + i + 1}`}
+            aria-current={i === index ? "true" : undefined}
+            tabindex={i === index ? 0 : -1}
+            title={item.title}
+          >
+            <NsfwBlur isNsfw={item.isNsfw === true} class="size-full">
+              {@const thumbnail = getThumbnailUrl(item.capabilities) ?? item.coverUrl}
+              {#if thumbnail}
+                <img src={thumbnail} alt="" loading="lazy" class="size-full object-cover" />
+              {:else}
+                {counterStart + i + 1}
+              {/if}
+            </NsfwBlur>
+          </Button>
+        {/each}
+      </div>
+      <Button variant="ghost" size="detail-icon" onclick={goNext} disabled={!loop && index === entities.length - 1}
+        aria-label="Next" title="Next (→)">
+        <ChevronRight />
+      </Button>
     </div>
   {/if}
 </div>
@@ -731,14 +794,6 @@
     isolation: isolate;
     background: #000;
     color: var(--color-text-primary, #f2eed8);
-  }
-
-  .thumb-strip {
-    position: relative;
-    z-index: 20;
-    border-color: var(--color-border-subtle, #1c2235);
-    background: rgb(0 0 0 / 0.72);
-    backdrop-filter: blur(var(--glass-blur-md));
   }
 
   .stage-row {
@@ -894,44 +949,33 @@
     font-size: 0.85rem;
   }
 
-  .keyboard-hints {
-    position: absolute;
-    bottom: 0.75rem;
-    left: 0.75rem;
-    z-index: 10;
-    pointer-events: none;
-    color: rgb(255 255 255 / 0.25);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.56rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+  .filmstrip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-control-gap-sm);
+    padding: var(--spacing-control-gap-sm) var(--spacing-control-gap) calc(var(--spacing-control-gap-sm) + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--color-border-subtle);
+    background: var(--color-surface-1);
   }
 
   .thumb-strip {
     display: flex;
-    gap: 0.35rem;
+    min-width: 0;
+    gap: var(--spacing-control-gap);
+    padding: var(--spacing-control-gap-sm);
     overflow-x: auto;
-    border-top: 1px solid var(--color-border-subtle, #1c2235);
-    /* Keep the strip clear of the device's home indicator / gesture area so the
-       thumbnails stay tappable instead of sitting flush against the edge. */
-    padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom, 0px));
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+    scroll-behavior: smooth;
   }
 
+  .thumb-strip :global(.thumbnail[aria-current]) {
+    outline: 2px solid var(--color-text-primary);
+    outline-offset: 2px;
+  }
 
-
-
-  @media (max-width: 640px) {
-    .keyboard-hints {
-      display: none;
-    }
-
-    /* Larger, more separated targets and extra bottom clearance make the strip
-       comfortable to use on touch devices. */
-    .thumb-strip {
-      gap: 0.45rem;
-      padding: 0.5rem 0.5rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
-    }
-
-
+  @media (prefers-reduced-motion: reduce) {
+    .thumb-strip { scroll-behavior: auto; }
   }
 </style>

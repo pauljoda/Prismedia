@@ -1,23 +1,16 @@
 <script lang="ts">
-  import { Badge as UiBadge } from "@prismedia/ui-svelte";
+  import EntityActionButton from "$lib/components/entities/EntityActionButton.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import { CloudDownload, Info, Layers, SlidersHorizontal } from "@lucide/svelte";
+  import { CloudDownload, Images, Info, Layers, SlidersHorizontal } from "@lucide/svelte";
   import EntityDetailPageState from "$lib/components/entities/EntityDetailPageState.svelte";
   import EntityDetailHeroDates from "$lib/components/entities/EntityDetailHeroDates.svelte";
   import { useEntityDetailPage } from "$lib/components/entities/entity-detail-page-controller.svelte";
-  import { fetchEntity, fetchEntityWithChildren, type EntityCardFull } from "$lib/api/entities";
-  import { updateEntityRating } from "$lib/api/entity-mutations";
-  import {
-    getCapability,
-    getGalleryMetadataCapability,
-    getImagesCapability,
-    getRatingValue,
-    isNsfw as hasNsfwFlag,
-    withRatingCapability,
-  } from "$lib/api/capabilities";
+  import { fetchEntityWithChildren, type EntityCardFull } from "$lib/api/entities";
+  import { getGalleryMetadataCapability, withRatingCapability } from "$lib/api/capabilities";
+  import { ENTITY_GRID_SORT } from "$lib/entities/entity-grid";
   import { refreshAfterManagedFileRevert } from "$lib/entities/entity-file-management";
   import { getAllChildIds } from "$lib/entities/entity-children";
   import type { EntityDetailCredit, EntityDetailTag } from "$lib/entities/entity-detail";
@@ -37,24 +30,17 @@
   import EntityAcquisitionCard from "$lib/components/acquisitions/EntityAcquisitionCard.svelte";
   import { useEntityAcquisition } from "$lib/components/acquisitions/use-entity-acquisition.svelte";
   import EntityGrid from "$lib/components/entities/EntityGrid.svelte";
-  import EntityGridSection from "$lib/components/entities/EntityGridSection.svelte";
-  import ImageLightboxDetails from "$lib/components/ImageLightboxDetails.svelte";
-  import UniversalLightbox from "$lib/components/UniversalLightbox.svelte";
-  import {
-    lightboxEntityFromCard,
-    type UniversalLightboxEntity,
-  } from "$lib/components/universal-lightbox-media";
+  import EntityLightbox from "$lib/components/EntityLightbox.svelte";
   import { EntityViewingSession } from "$lib/entities/entity-viewing-session";
 
   let childCards = $state<EntityThumbnailCard[]>([]);
   let relationshipCredits = $state<EntityDetailCredit[]>([]);
   let relationshipStudio = $state<EntityDetailCredit | null>(null);
   let relationshipTags = $state<EntityDetailTag[]>([]);
-  let lightboxOpen = $state(false);
+  let imageGrid = $state<ReturnType<typeof EntityGrid>>();
   let lightboxCards = $state.raw<EntityThumbnailCard[]>([]);
   let lightboxIndex = $state(0);
-  let hydratedLightboxEntities = $state.raw<Record<string, UniversalLightboxEntity>>({});
-  let lightboxHydrationInFlight = $state.raw<string[]>([]);
+  const lightboxOpen = $derived(lightboxCards.length > 0);
   const galleryViewingSession = new EntityViewingSession();
   const imageViewingSession = new EntityViewingSession();
   const currentGalleryId = $derived(page.params.id ?? "");
@@ -117,10 +103,16 @@
     onDeleted: () => goto("/galleries"),
     onReverted: () => refreshAfterManagedFileRevert(acq, () => detail.reload({ showLoading: false })),
   };
+  const imageChildren = $derived(childCards.filter((c) => c.entity.kind === ENTITY_KIND.image));
+  const galleryChildren = $derived(childCards.filter((c) => c.entity.kind === ENTITY_KIND.gallery));
   const detailSections = $derived.by((): EntityDetailSection[] => [
+    { id: "images", hidden: imageChildren.length === 0 },
+    { id: "subgalleries", hidden: galleryChildren.length === 0 },
     { id: "acquisition" },
   ]);
   const detailTabs = $derived.by((): EntityDetailTab[] => [
+    { id: "images", label: "Images", icon: Images, count: imageChildren.length, sections: ["images"], readOnly: true },
+    { id: "subgalleries", label: "Subgalleries", icon: Layers, count: galleryChildren.length, sections: ["subgalleries"], readOnly: true },
     {
       id: "details",
       label: "Details",
@@ -139,11 +131,8 @@
       : []),
   ]);
 
-  const imageChildren = $derived(childCards.filter((c) => c.entity.kind === ENTITY_KIND.image));
-  const galleryChildren = $derived(childCards.filter((c) => c.entity.kind === ENTITY_KIND.gallery));
-  const lightboxEntities = $derived(
-    lightboxCards.map((c) => hydratedLightboxEntities[c.entity.id] ?? lightboxEntityFromCard(c)),
-  );
+  // A gallery is loaded in full. Follow its sort and filters across every grid page.
+  const sequence = $derived(imageGrid?.getMatchingCards() ?? imageChildren);
 
   $effect(() => {
     const currentImage = lightboxOpen ? lightboxCards[lightboxIndex] : undefined;
@@ -178,27 +167,16 @@
     };
   });
 
-  $effect(() => {
-    if (!lightboxOpen || lightboxCards.length === 0) return;
-    const currentCard = lightboxCards[lightboxIndex];
-    if (!currentCard || currentCard.entity.kind !== ENTITY_KIND.image) return;
-    if (hydratedLightboxEntities[currentCard.entity.id]) return;
-    void hydrateLightboxEntity(currentCard.entity.id);
-  });
-
-  function openImageLightbox(card: EntityThumbnailCard, visibleCards: EntityThumbnailCard[]) {
-    const nextCards = visibleCards.length > 0 ? visibleCards : [card];
-    const index = nextCards.findIndex((c) => c.entity.id === card.entity.id);
-    lightboxCards = nextCards;
-    lightboxIndex = Math.max(0, index);
-    lightboxOpen = true;
+  function openImageLightbox(card: EntityThumbnailCard) {
+    const index = sequence.findIndex((item) => item.entity.id === card.entity.id);
+    if (index < 0) return;
+    lightboxCards = sequence;
+    lightboxIndex = index;
   }
 
   function closeLightbox() {
-    lightboxOpen = false;
     lightboxCards = [];
     lightboxIndex = 0;
-    hydratedLightboxEntities = {};
   }
 
   function updateLightboxCardRating(entityId: string, value: number | null) {
@@ -213,61 +191,6 @@
           }
         : childCard,
     );
-    lightboxCards = lightboxCards.map((lightboxCard) =>
-      lightboxCard.entity.id === entityId
-        ? {
-            ...lightboxCard,
-            entity: {
-              ...lightboxCard.entity,
-              capabilities: withRatingCapability(lightboxCard.entity.capabilities, value),
-            },
-          }
-        : lightboxCard,
-    );
-
-    const hydrated = hydratedLightboxEntities[entityId];
-    if (hydrated) {
-      hydratedLightboxEntities = {
-        ...hydratedLightboxEntities,
-        [entityId]: {
-          ...hydrated,
-          capabilities: withRatingCapability(hydrated.capabilities, value),
-          rating: value,
-        },
-      };
-    }
-  }
-
-  async function handleLightboxRatingChange(entityId: string, value: number | null) {
-    updateLightboxCardRating(entityId, value);
-    await updateEntityRating(entityId, value);
-  }
-
-  function lightboxEntityFromEntity(entity: EntityCardFull): UniversalLightboxEntity {
-    const rating = getRatingValue(entity.capabilities);
-    return {
-      id: entity.id,
-      kind: entity.kind,
-      title: entity.title,
-      capabilities: entity.capabilities,
-      coverUrl: getImagesCapability(entity.capabilities)?.coverUrl ?? null,
-      isNsfw: hasNsfwFlag(entity.capabilities),
-      rating: rating > 0 ? rating : null,
-    };
-  }
-
-  async function hydrateLightboxEntity(entityId: string) {
-    if (lightboxHydrationInFlight.includes(entityId)) return;
-    lightboxHydrationInFlight = [...lightboxHydrationInFlight, entityId];
-    try {
-      const image = await fetchEntity(entityId);
-      hydratedLightboxEntities = {
-        ...hydratedLightboxEntities,
-        [entityId]: lightboxEntityFromEntity(image),
-      };
-    } finally {
-      lightboxHydrationInFlight = lightboxHydrationInFlight.filter((id) => id !== entityId);
-    }
   }
 </script>
 
@@ -292,70 +215,67 @@
       ratingBusy={detail.ratingBusy}
       peopleLabel="People"
       posterSize="large"
+      groupHeroControls
+      managementMenuLabel="Manage gallery"
       tabs={detailTabs}
       sections={detailSections}
     >
+      {#snippet heroPrimary()}
+        {#if sequence.length > 0}
+          <EntityActionButton
+            icon={Images}
+            label={sequence.length === 1 ? "View image" : "View images"}
+            variant="primary"
+            class="w-full md:w-auto"
+            onClick={() => openImageLightbox(sequence[0])}
+          />
+        {/if}
+      {/snippet}
+
       {#snippet heroMeta()}
+        {#if imageChildren.length}
+          <span class="meta-item">{imageChildren.length.toLocaleString()} {imageChildren.length === 1 ? "image" : "images"}</span>
+        {/if}
+        {#if galleryChildren.length}
+          {#if imageChildren.length}<span class="meta-sep"></span>{/if}
+          <span class="meta-item">{galleryChildren.length.toLocaleString()} {galleryChildren.length === 1 ? "subgallery" : "subgalleries"}</span>
+        {/if}
         {#if primaryStudio}
+          {#if childCards.length}<span class="meta-sep"></span>{/if}
           <a href={resolveEntityHref(primaryStudio.kind as EntityKindCode, primaryStudio.id)} class="meta-item is-studio">{primaryStudio.title}</a>
         {/if}
         {#if galleryMetadata?.galleryType}
-          {#if primaryStudio}<span class="meta-sep"></span>{/if}
-          <span class="meta-item">{galleryMetadata.galleryType}</span>
+          {#if primaryStudio || childCards.length}<span class="meta-sep"></span>{/if}
+          <span class="meta-item capitalize">{galleryMetadata.galleryType}</span>
         {/if}
-        <EntityDetailHeroDates {dates} leadingSeparator={Boolean(primaryStudio || galleryMetadata?.galleryType)} />
-        {#if childCards.length > 0}
-          <span class="meta-sep"></span>
-          <span class="meta-item">{childCards.length} {childCards.length === 1 ? "item" : "items"}</span>
-        {/if}
-      {/snippet}
-
-      {#snippet heroBadges()}
-        {#if galleryMetadata?.galleryType}
-          <UiBadge variant="outline">{galleryMetadata.galleryType}</UiBadge>
-        {/if}
+        <EntityDetailHeroDates {dates} leadingSeparator={Boolean(childCards.length || primaryStudio || galleryMetadata?.galleryType)} />
       {/snippet}
 
       {#snippet sectionContent(section)}
-        {#if section.id === "acquisition"}
+        {#if section.id === "images"}
+          <EntityGrid
+            bind:this={imageGrid}
+            cards={imageChildren}
+            entityKind={ENTITY_KIND.image}
+            initialSortBy={ENTITY_GRID_SORT.position}
+            prefsKey={`gallery-${gallery.id}-images`}
+            initialMediaWall
+            dockControls={false}
+            enableFeedView
+            onCardActivate={openImageLightbox}
+          />
+        {:else if section.id === "subgalleries"}
+          <EntityGrid
+            cards={galleryChildren}
+            entityKind={ENTITY_KIND.gallery}
+            prefsKey={`gallery-${gallery.id}-children`}
+            dockControls={false}
+          />
+        {:else if section.id === "acquisition"}
           <EntityAcquisitionCard {acq} entity={gallery} {fileManagement} />
         {/if}
       {/snippet}
     </EntityDetail>
-
-    {#if galleryChildren.length > 0}
-      <EntityGridSection
-        title="Sub Galleries"
-        count={galleryChildren.length}
-        icon={Layers}
-        prefsKey={`gallery-${gallery?.id}-children-section`}
-      >
-        <EntityGrid
-          cards={galleryChildren}
-          prefsKey={`gallery-${gallery?.id}-children`}
-          emptyTitle="No sub-galleries"
-          emptyMessage="This gallery has no sub-galleries."
-        />
-      </EntityGridSection>
-    {/if}
-
-    {#if imageChildren.length > 0}
-      <EntityGridSection
-        title="Images"
-        count={imageChildren.length}
-        prefsKey={`gallery-${gallery?.id}-images-section`}
-      >
-        <EntityGrid
-          cards={imageChildren}
-          prefsKey={`gallery-${gallery?.id}-images`}
-          initialMediaWall
-          enableFeedView
-          onCardActivate={openImageLightbox}
-          emptyTitle="No images"
-          emptyMessage="This gallery has no images."
-        />
-      </EntityGridSection>
-    {/if}
 
     {#if childCards.length === 0}
       <StatePlaceholder icon={Layers} title="This gallery is empty" description="Images and nested galleries will appear here." />
@@ -364,19 +284,15 @@
   </EntityDetailPageState>
 </div>
 
-{#if lightboxOpen && lightboxEntities.length > 0}
-  <UniversalLightbox
-    entities={lightboxEntities}
+{#if lightboxOpen}
+  <EntityLightbox
+    cards={lightboxCards}
     initialIndex={lightboxIndex}
     onClose={closeLightbox}
     onIndexChange={(index) => (lightboxIndex = index)}
-    onRatingChange={(entityId, value) => void handleLightboxRatingChange(entityId, value)}
+    onRatingChange={updateLightboxCardRating}
     sharedKey={`gallery-${gallery?.id ?? "detail"}`}
-  >
-    {#snippet detailsContent(entity)}
-      <ImageLightboxDetails {entity} onRatingChange={updateLightboxCardRating} />
-    {/snippet}
-  </UniversalLightbox>
+  />
 {/if}
 
 <style>

@@ -1,227 +1,169 @@
 <script lang="ts">
-  import {
-    ChevronLeft,
-    ChevronRight,
-    Download,
-    Info,
-    RotateCcw,
-    Star,
-    Volume2,
-    VolumeX,
-    X,
-    ZoomIn,
-    ZoomOut,
-  } from "@lucide/svelte";
-  import { Button, buttonVariants, cn } from "@prismedia/ui-svelte";
+  import { Download, Info, Maximize, Minus, Plus, Volume2, VolumeX, X, ZoomIn } from "@lucide/svelte";
+  import { Button, Popover, buttonVariants } from "@prismedia/ui-svelte";
+  import StarRatingPicker from "./StarRatingPicker.svelte";
 
   interface Props {
-    section: "top" | "bottom";
-    title?: string | null;
+    title?: string;
     counterText: string;
-    showRatingControls?: boolean;
-    currentRating?: number | null;
-    canOpenDetails?: boolean;
-    infoOpen?: boolean;
-    hasVideoPlayback?: boolean;
-    videoMuted?: boolean;
+    showRatingControls: boolean;
+    currentRating: number | null;
+    canOpenDetails: boolean;
+    infoOpen: boolean;
+    hasVideoPlayback: boolean;
+    videoMuted: boolean;
     downloadHref?: string;
-    downloadName?: string;
-    onClose?: () => void;
-    onRate?: (rating: number) => void;
-    onToggleInfo?: () => void;
-    onToggleVideoMute?: () => void;
-    onPrevious?: () => void;
-    onNext?: () => void;
-    onZoomOut?: () => void;
-    onZoomIn?: () => void;
-    onResetZoom?: () => void;
+    zoomPercent: number;
+    onClose: () => void;
+    onRate: (rating: number | null) => void;
+    onToggleInfo: () => void;
+    onToggleVideoMute: () => void;
+    onZoomOut: () => void;
+    onZoomIn: () => void;
+    onResetZoom: () => void;
+    onHide: () => void;
   }
 
   let {
-    section,
     title,
     counterText,
-    showRatingControls = false,
-    currentRating = null,
-    canOpenDetails = false,
-    infoOpen = false,
-    hasVideoPlayback = false,
-    videoMuted = true,
+    showRatingControls,
+    currentRating,
+    canOpenDetails,
+    infoOpen,
+    hasVideoPlayback,
+    videoMuted,
     downloadHref,
-    downloadName = "media",
-    onClose = () => {},
-    onRate = () => {},
-    onToggleInfo = () => {},
-    onToggleVideoMute = () => {},
-    onPrevious = () => {},
-    onNext = () => {},
-    onZoomOut = () => {},
-    onZoomIn = () => {},
-    onResetZoom = () => {},
+    zoomPercent,
+    onClose,
+    onRate,
+    onToggleInfo,
+    onToggleVideoMute,
+    onZoomOut,
+    onZoomIn,
+    onResetZoom,
+    onHide,
   }: Props = $props();
 </script>
 
-{#if section === "top"}
-  <div class="top-bar">
-  <Button variant="ghost" size="icon" onclick={onClose} class="lightbox-button" aria-label="Close" title="Close (Esc)">
-    <X class="h-5 w-5" />
-  </Button>
-  <div class="title-block">
-    {#if title}
-      <h2>{title}</h2>
-    {/if}
-    <div class="counter">{counterText}</div>
+{#snippet zoomControls()}
+  <div class="zoom-controls" role="group" aria-label="Zoom">
+    <Button variant="ghost" size="detail-icon" onclick={onZoomOut} aria-label="Zoom out" title="Zoom out (-)">
+      <Minus />
+    </Button>
+    <Button variant="ghost" size="detail" class="px-1 min-w-16 font-mono text-label" onclick={onResetZoom}
+      aria-label="Reset zoom" title="Fit to screen (0)">
+      {zoomPercent}%
+    </Button>
+    <Button variant="ghost" size="detail-icon" onclick={onZoomIn} aria-label="Zoom in" title="Zoom in (+)">
+      <Plus />
+    </Button>
   </div>
-  {#if showRatingControls}
-    <div class="rating-buttons">
-      {#each [1, 2, 3, 4, 5] as rating (rating)}
-        <Button variant="ghost" size="icon" onclick={() => onRate(rating)} class="lightbox-button" aria-label={`Rate ${rating}`} title={`${rating} stars`}>
-          <Star class={cn("h-4 w-4", (currentRating ?? 0) >= rating && "is-filled")} />
-        </Button>
-      {/each}
+{/snippet}
+
+<div class="top-bar">
+  <Button variant="ghost" size="detail-icon" onclick={onClose} aria-label="Close" title="Close (Esc)">
+    <X />
+  </Button>
+  <div class="title-block" aria-live="polite" aria-atomic="true">
+    {#if title}
+      <h2 {title}>{title}</h2>
+    {/if}
+    {#if counterText}<span class="counter">{counterText}</span>{/if}
+  </div>
+  {#if showRatingControls && !infoOpen}
+    <div class="hidden md:block">
+      <StarRatingPicker size="detail-icon" value={currentRating} compactLabels ariaLabelPrefix="Rate" onChange={onRate} />
     </div>
   {/if}
-  {#if canOpenDetails}
-    <Button
-      variant="ghost"
-      size="icon"
-      onclick={onToggleInfo}
-      class={cn("lightbox-button", infoOpen && "is-active")}
-      aria-label="Details"
-      title="Details (I)"
-    >
-      <Info class="h-4 w-4" />
-    </Button>
+  {#if !infoOpen}
+    {#if hasVideoPlayback}
+      <Button variant="ghost" size="detail-icon" onclick={onToggleVideoMute}
+        aria-label={videoMuted ? "Unmute" : "Mute"} title={videoMuted ? "Unmute" : "Mute"}>
+        {#if videoMuted}<VolumeX />{:else}<Volume2 />{/if}
+      </Button>
+    {:else}
+      <div class="hidden md:block">{@render zoomControls()}</div>
+      <div class="md:hidden">
+        <Popover.Root>
+          <Popover.Trigger aria-label="Zoom" title="Zoom" class={buttonVariants({ variant: "ghost", size: "detail-icon" })}>
+            <ZoomIn />
+          </Popover.Trigger>
+          <Popover.Content align="end" class="w-auto p-1">{@render zoomControls()}</Popover.Content>
+        </Popover.Root>
+      </div>
+    {/if}
   {/if}
-  {#if hasVideoPlayback}
-    <Button
-      variant="ghost"
-      size="icon"
-      onclick={onToggleVideoMute}
-      class={cn("lightbox-button", !videoMuted && "is-active")}
-      aria-label={videoMuted ? "Unmute" : "Mute"}
-      title={videoMuted ? "Unmute" : "Mute"}
-    >
-      {#if videoMuted}
-        <VolumeX class="h-4 w-4" />
-      {:else}
-        <Volume2 class="h-4 w-4" />
-      {/if}
+  {#if canOpenDetails}
+    <Button variant={infoOpen ? "secondary" : "ghost"} size="detail-icon"
+      onclick={onToggleInfo} aria-label="Details" aria-pressed={infoOpen} title="Details (I)">
+      <Info />
     </Button>
   {/if}
   {#if downloadHref}
-    <a href={downloadHref} download={downloadName} class={cn(buttonVariants({ variant: "ghost", size: "icon" }), "lightbox-button")} aria-label="Download" title="Download">
-      <Download class="h-4 w-4" />
+    <a href={downloadHref} download={title || "media"} class={buttonVariants({ variant: "ghost", size: "detail-icon" })}
+      aria-label="Download" title="Download">
+      <Download />
     </a>
   {/if}
-  </div>
-{:else}
-  <div class="bottom-bar">
-    <div class="bottom-controls">
-      <Button variant="ghost" size="icon" onclick={onPrevious} class="lightbox-button" aria-label="Previous">
-        <ChevronLeft class="h-4 w-4" />
-      </Button>
-      <Button variant="ghost" size="icon" onclick={onNext} class="lightbox-button" aria-label="Next">
-        <ChevronRight class="h-4 w-4" />
-      </Button>
-    </div>
-    <div class="counter">{counterText}</div>
-    <div class="bottom-controls">
-      <Button variant="ghost" size="icon" onclick={onZoomOut} class="lightbox-button" aria-label="Zoom out">
-        <ZoomOut class="h-4 w-4" />
-      </Button>
-      <Button variant="ghost" size="icon" onclick={onZoomIn} class="lightbox-button" aria-label="Zoom in">
-        <ZoomIn class="h-4 w-4" />
-      </Button>
-      <Button variant="ghost" size="icon" onclick={onResetZoom} class="lightbox-button" aria-label="Reset zoom">
-        <RotateCcw class="h-4 w-4" />
-      </Button>
-    </div>
-  </div>
-{/if}
+  {#if !infoOpen && !hasVideoPlayback}
+    <Button variant="ghost" size="detail-icon" onclick={onHide} aria-label="Hide controls" title="Hide controls (F)">
+      <Maximize />
+    </Button>
+  {/if}
+</div>
 
 <style>
-  .top-bar,
-  .bottom-bar {
-    position: relative;
-    z-index: 20;
+  .top-bar {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    border-color: var(--color-border-subtle, #1c2235);
-    background: rgb(0 0 0 / 0.72);
-    padding: 0.5rem 0.75rem;
-    backdrop-filter: blur(var(--glass-blur-md));
-  }
-
-  .top-bar {
-    border-bottom: 1px solid var(--color-border-subtle, #1c2235);
-  }
-
-  .bottom-bar {
-    justify-content: space-between;
-    border-top: 1px solid var(--color-border-subtle, #1c2235);
+    flex-wrap: wrap;
+    gap: var(--spacing-control-gap-sm);
+    border-bottom: 1px solid var(--color-border-subtle);
+    background: var(--color-surface-1);
+    padding: calc(var(--spacing-control-gap) + env(safe-area-inset-top, 0px)) var(--spacing-control-gap) var(--spacing-control-gap);
+    color: var(--color-text-secondary);
   }
 
   .title-block {
     min-width: 0;
     flex: 1;
+    padding-inline: var(--spacing-control-gap-sm);
   }
 
-  .title-block h2 {
+  h2 {
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+    max-block-size: 25dvh;
+    overflow-y: auto;
+    font-size: var(--text-control);
+    line-height: 1.25;
     font-weight: 600;
+    color: var(--color-text-primary);
   }
 
   .counter {
-    color: var(--color-text-muted, #8a93a6);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.62rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    display: block;
+    color: var(--color-text-secondary);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
   }
 
-  .rating-buttons,
-  .bottom-controls {
+  .zoom-controls {
     display: flex;
     align-items: center;
-    gap: 0.15rem;
+    color: var(--color-text-primary);
   }
 
-  .lightbox-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid transparent;
-    color: var(--color-text-muted, #8a93a6);
-    cursor: pointer;
-    text-decoration: none;
-    transition: border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
-  }
-
-  .lightbox-button:hover,
-  .lightbox-button.is-active {
-    border-color: rgb(199 201 204 / 0.45);
-    color: var(--color-text-accent, #c7c9cc);
-    box-shadow: 0 0 18px rgb(199 201 204 / 0.22);
-  }
-
-  :global(.is-filled) {
-    fill: currentColor;
-    color: var(--color-text-accent, #c7c9cc);
-  }
-
-  @media (max-width: 640px) {
-    .rating-buttons {
-      display: none;
+  @media (min-width: 48rem) {
+    .top-bar {
+      gap: var(--spacing-control-gap);
+      padding-inline: var(--spacing-control-pad-lg);
     }
-
-    .bottom-bar {
-      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    .zoom-controls {
+      padding-inline: var(--spacing-control-gap);
+      border-inline: 1px solid var(--color-border);
     }
   }
 </style>

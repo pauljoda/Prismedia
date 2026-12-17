@@ -586,6 +586,11 @@
     return loading || selectionActive ? [] : pagedCards;
   }
 
+  /** The full local result in display order, so a viewer can step across page boundaries. */
+  export function getMatchingCards() {
+    return loading || selectionActive ? [] : visibleCards;
+  }
+
   /** A batch refresh starts from the first server page with fresh flags and the same filters. */
   export function resetAfterBulkEdit() {
     pagination.resetPage();

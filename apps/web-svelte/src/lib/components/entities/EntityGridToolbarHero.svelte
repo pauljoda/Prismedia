@@ -118,6 +118,7 @@
         <Button
           variant={drawerOpen ? "secondary" : "outline"}
           size="md"
+          class="filter-toggle"
           aria-label="Filters"
           aria-expanded={drawerOpen}
           onclick={() => onDrawerOpenChange(!drawerOpen)}
@@ -184,5 +185,28 @@
   @container grid-tools (max-width: 34rem) {
     .controls-row, .control-cluster { gap: .1rem; }
     .grid-tools :global(.bulk-bar button[aria-label="Select"] span) { display: none; }
+    .grid-tools :global(.bulk-bar button[aria-label="Select"]) {
+      width: var(--spacing-control-sm);
+      padding-inline: 0;
+    }
+  }
+  @container grid-tools (max-width: 25rem) {
+    /* Use the same icon targets as View mode when labels no longer fit. */
+    .control-cluster-trailing :global(:is(.filter-toggle, .preset-toggle)) {
+      min-width: var(--spacing-control-sm);
+      height: var(--spacing-control-sm);
+      padding-inline: 0;
+    }
+    .control-cluster-trailing :global(.filter-toggle > span:not([data-slot])),
+    .control-cluster-trailing :global(.preset-toggle > span) {
+      display: none;
+    }
+  }
+  @container grid-tools (max-width: 17rem) {
+    /* Pair sorting with filters and grid view controls with selection. */
+    .controls-row { display: contents; }
+    .control-cluster:not(.control-cluster-trailing),
+    .grid-tools :global(.bulk-bar) { order: 1; }
+    .control-cluster-trailing, .grid-tools :global(.bulk-bar) { margin-inline-start: auto; }
   }
 </style>

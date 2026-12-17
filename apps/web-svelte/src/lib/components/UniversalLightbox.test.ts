@@ -179,6 +179,48 @@ describe("UniversalLightbox", () => {
     expect(screen.getAllByText("103 / 300").length).toBeGreaterThan(0);
   });
 
+  it("keeps one position across immersive navigation, details and the filmstrip", async () => {
+    render(UniversalLightboxDetailsHarness, {
+      props: { entities: [still, second], initialIndex: 0, onClose: vi.fn() },
+    });
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Hide controls" }));
+    expect(screen.queryByText("1 / 2")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
+    await fireEvent.keyDown(window, { key: "ArrowRight" });
+    await fireEvent.keyDown(window, { key: "i" });
+    expect(screen.getByText("Details for Second")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Image 2" })).toHaveAttribute("aria-current", "true");
+    await fireEvent.keyDown(window, { key: "i" });
+    await fireEvent.click(screen.getByRole("button", { name: "Image 1" }));
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
+  });
+
+  it("pinches around the stationary finger without swiping or dismissing the viewer", async () => {
+    const onClose = vi.fn();
+    render(UniversalLightboxHarness, {
+      props: { entities: [still, second], initialIndex: 0, onClose },
+    });
+    const stage = document.querySelector(".stage") as HTMLElement;
+    stage.setPointerCapture = vi.fn();
+    // jsdom does not provide PointerEvent. Give each touch its own id.
+    const touch = (type: string, pointerId: number, clientX: number) =>
+      fireEvent(stage, Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY: 100 }), {
+        pointerType: "touch",
+        pointerId,
+      }));
+    await touch("pointerdown", 1, 50);
+    await touch("pointerdown", 2, 150);
+    await touch("pointermove", 2, 250);
+    expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("200%");
+    await touch("pointermove", 2, 110);
+    await touch("pointerup", 2, 110);
+    await touch("pointerup", 1, 50);
+    expect(screen.getByRole("button", { name: "Reset zoom" })).toHaveTextContent("100%");
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("reports rating hotkeys without rendering inline detail controls", async () => {
     const onRatingChange = vi.fn();
     render(UniversalLightboxHarness, {
