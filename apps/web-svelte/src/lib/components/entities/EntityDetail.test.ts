@@ -4,7 +4,7 @@ import { createRawSnippet } from "svelte";
 import * as navigation from "$app/navigation";
 import type { BeforeNavigate } from "@sveltejs/kit";
 import { describe, expect, it, vi } from "vitest";
-import { ACQUISITION_STATUS, BOOK_RENDITION, CAPABILITY_KIND, ENTITY_KIND, EXTERNAL_ID_PROVIDER, FINGERPRINT_ALGORITHM, MANAGED_REQUEST_PHASE, MANAGED_TRACKING_STATUS, REQUEST_MEDIA_KIND } from "$lib/api/generated/codes";
+import { ACQUISITION_STATUS, BOOK_RENDITION, CAPABILITY_KIND, ENTITY_KIND, EXTERNAL_ID_PROVIDER, FINGERPRINT_ALGORITHM, MANAGED_REQUEST_PHASE, MANAGED_TRACKING_STATUS, METADATA_PATCH_FIELD, REQUEST_MEDIA_KIND } from "$lib/api/generated/codes";
 import type { EntityDetailCard, EntityDetailCardFull } from "$lib/entities/entity-detail";
 import type { EntityDetailSection } from "./EntityDetail.svelte";
 import EntityDetail from "./EntityDetail.test-harness.svelte";
@@ -251,7 +251,7 @@ describe("EntityDetail", () => {
       guard!(event);
       expect(cancel).toHaveBeenCalledOnce();
       expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Unsaved title");
-      await fireEvent.click(screen.getAllByRole("button", { name: "Cancel editing" })[1]);
+      await fireEvent.click(screen.getByRole("button", { name: "Cancel editing" }));
       cancel.mockClear();
       guard!(event);
       expect(cancel).not.toHaveBeenCalled();
@@ -684,7 +684,7 @@ describe("EntityDetail", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Save Links" }));
 
     expect(onMetadataSave).toHaveBeenCalledWith({
-      fields: ["urls", "externalIds"],
+      fields: [METADATA_PATCH_FIELD.urls],
       patch: expect.objectContaining({ urls: ["https://new-link.test"] }),
     });
   });
@@ -707,6 +707,25 @@ describe("EntityDetail", () => {
     expect(screen.getByRole("link", { name: "COMEDY" })).toBeInTheDocument();
   });
 
+  it("previews only normalized changes and can clear a rating without resubmitting the title", async () => {
+    const card = { ...buildCard(), rating: { value: 4, max: 5 } };
+    const onMetadataSave = vi.fn().mockResolvedValue(undefined);
+    render(EntityDetail, { card, onMetadataSave });
+    await fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    const save = screen.getByRole("button", { name: "Save changes" });
+    const title = screen.getByRole("textbox", { name: "Title" });
+    await fireEvent.input(title, { target: { value: "Changed" } });
+    expect(screen.getByText("1 change").parentElement).toHaveTextContent("Title");
+    await fireEvent.input(title, { target: { value: card.entity.title + " " } });
+    expect(save).toBeDisabled();
+    await fireEvent.input(screen.getByRole("spinbutton", { name: "Rating" }), { target: { value: "" } });
+    expect(screen.getByText("1 change").parentElement).toHaveTextContent("Rating");
+    await fireEvent.click(save);
+    expect(onMetadataSave).toHaveBeenCalledWith({
+      fields: [CAPABILITY_KIND.rating], patch: expect.objectContaining({ rating: null }),
+    });
+  });
+
   it("excludes hidden and non-editable standalone sections from the saved patch", async () => {
     const card = { ...buildCard(), classification: { value: "Author", label: "Known for", system: "kind" } };
     const onMetadataSave = vi.fn().mockResolvedValue(undefined);
@@ -727,7 +746,7 @@ describe("EntityDetail", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(onMetadataSave).toHaveBeenCalledWith({
-      fields: ["title", "description", "rating", "flags"],
+      fields: [METADATA_PATCH_FIELD.title],
       patch: expect.objectContaining({ title: "Updated title" }),
     });
   });
@@ -782,10 +801,13 @@ describe("EntityDetail", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Save Details" }));
 
     expect(onMetadataSave).toHaveBeenCalledWith({
-      fields: ["title", "description", "rating", "flags", "stats", "positions", "classification"],
+      fields: [
+        METADATA_PATCH_FIELD.title, CAPABILITY_KIND.rating, METADATA_PATCH_FIELD.flags,
+        METADATA_PATCH_FIELD.stats, METADATA_PATCH_FIELD.positions, METADATA_PATCH_FIELD.classification,
+      ],
       patch: expect.objectContaining({
         title: "Big Buck Bunny Remastered",
-        description: "Old description",
+        description: null,
         rating: 4.5,
         flags: { isFavorite: true, isNsfw: false, isOrganized: false },
         stats: { runtimeMinutes: 94, voteCount: 12 },
@@ -910,9 +932,9 @@ describe("EntityDetail", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Save Links" }));
 
     expect(onMetadataSave).toHaveBeenCalledWith({
-      fields: ["urls", "externalIds"],
+      fields: [METADATA_PATCH_FIELD.externalIds],
       patch: expect.objectContaining({
-        urls: ["https://example.test"],
+        urls: [],
         externalIds: { tmdb: "6515882" },
       }),
     });

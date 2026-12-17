@@ -7,6 +7,7 @@
     role: EntityFileRoleCode;
     label: string;
     hasAsset: boolean;
+    preview?: string | null;
   }
 
   let { assets, busyRole = null, onUpload, onClear }: {
@@ -32,7 +33,7 @@
   }
 </script>
 
-<section aria-label="Artwork" class="min-w-0 bg-surface-1 px-6 py-4 sm:px-8">
+<section aria-label="Artwork" class="min-w-0 bg-surface-1 px-6 py-2 sm:px-8">
   <input bind:this={fileInput} type="file" accept="image/*" class="hidden" aria-label="Artwork file" onchange={uploadFile} disabled={busyRole !== null} />
   <Disclosure title="Edit artwork" icon={Image}>
   <div class="@container flex min-w-0 flex-col gap-3">
@@ -40,7 +41,11 @@
   <Item.Group class="grid min-w-0 gap-4 @min-[48rem]:grid-cols-2">
     {#each assets as asset (asset.role)}
       <Item.Root class="@container min-w-0 p-0" aria-label={`${asset.label} image`} role="group" aria-busy={busyRole === asset.role}>
-        <Item.Media variant="icon"><Image /></Item.Media>
+        {#if asset.preview}
+          <img src={asset.preview} alt="" class="size-12 rounded-[var(--radius-sm)] bg-black object-contain" />
+        {:else}
+          <Item.Media variant="icon"><Image /></Item.Media>
+        {/if}
         <Item.Content class="min-w-0">
           <Item.Title>{asset.label}</Item.Title>
           {#if busyRole === asset.role}

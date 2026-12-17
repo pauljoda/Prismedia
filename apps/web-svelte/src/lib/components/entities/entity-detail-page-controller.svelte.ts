@@ -218,13 +218,23 @@ export class EntityDetailPageController<T extends EntityDetailPageEntity> {
   /** Toggles the entity's organized flag optimistically. */
   toggleOrganized = (): Promise<void> => this.toggleFlag("isOrganized");
 
-  /** Persists shared metadata through the root entity route, then refreshes detail data. */
+  /** Saves only changed metadata and routes the viewer’s rating through its separate endpoint. */
   saveMetadata = async (request: EntityMetadataUpdateRequest): Promise<void> => {
     const entity = this.entity;
     if (!entity) return;
 
-    await this.mutations.metadata(entity.id, request);
-    if (this.entity?.id === entity.id) await this.reload({ showLoading: false });
+    const fields = request.fields.filter(field => field !== CAPABILITY_KIND.rating);
+    const ratingChanged = fields.length !== request.fields.length;
+    const { rating, ...patch } = request.patch;
+    if (fields.length) await this.mutations.metadata(entity.id, { fields, patch });
+    try {
+      if (ratingChanged) await this.mutations.rating(entity.id, rating ?? null);
+    } catch (error) {
+      if (!fields.length) throw error;
+      throw new Error("Metadata saved. The rating couldn’t be saved. Try saving again.", { cause: error });
+    } finally {
+      if (this.entity?.id === entity.id) await this.reload({ showLoading: false });
+    }
   };
 
   /** Cancels in-flight route work when the page is destroyed. */

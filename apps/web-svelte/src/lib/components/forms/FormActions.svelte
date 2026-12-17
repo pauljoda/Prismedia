@@ -12,6 +12,7 @@
     error?: string | null;
     align?: "start" | "end" | "between";
     fullWidth?: boolean;
+    stackOnNarrow?: boolean;
   }
 
   let {
@@ -24,6 +25,7 @@
     error = null,
     align = "end",
     fullWidth = false,
+    stackOnNarrow = true,
   }: Props = $props();
 
   const justify = $derived(
@@ -35,7 +37,7 @@
   {#if error}
     <Alert.Root variant="destructive"><Alert.Description>{error}</Alert.Description></Alert.Root>
   {/if}
-  <div class={cn("flex flex-wrap items-center gap-control-gap @max-[24rem]:grid @max-[24rem]:grid-cols-1", justify)}>
+  <div class={cn("flex flex-wrap items-center gap-control-gap", stackOnNarrow && "@max-[24rem]:grid @max-[24rem]:grid-cols-1", justify)}>
     <Button
       type="button"
       onclick={onCancel}

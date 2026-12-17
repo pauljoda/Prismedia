@@ -20,12 +20,13 @@
   interface Props {
     load: (context: EntityDetailPageLoadContext) => Promise<TestDetailEntity>;
     loadKey?: string;
+    edits?: EntityMetadataUpdateRequest;
     mutations?: Partial<EntityDetailPageMutations>;
     freshnessProbe?: (entityId: string, context: EntityDetailPageLoadContext) => Promise<TestDetailEntity>;
     freshnessIntervalMs?: number;
   }
 
-  let { load, loadKey = "entity-1", mutations, freshnessProbe, freshnessIntervalMs }: Props = $props();
+  let { load, edits, loadKey = "entity-1", mutations, freshnessProbe, freshnessIntervalMs }: Props = $props();
 
   const nsfw = provideNsfw(() => ({ initialMode: "off", allowed: true }));
   const chrome = provideAppChrome(() => false);
@@ -70,4 +71,4 @@
 <button type="button" onclick={() => nsfw.setMode("show")}>Show NSFW</button>
 <button type="button" onclick={() => void detail.retry()}>Retry</button>
 <button type="button" onclick={() => void detail.changeRating(4)}>Rate</button>
-<button type="button" onclick={() => void detail.saveMetadata(metadataRequest)}>Save metadata</button>
+<button type="button" onclick={() => void detail.saveMetadata(edits ?? metadataRequest)}>Save metadata</button>

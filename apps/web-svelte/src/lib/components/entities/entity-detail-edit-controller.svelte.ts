@@ -1,6 +1,8 @@
 import type { EntityDetailCard } from "$lib/entities/entity-detail";
 import {
   buildMetadataUpdate,
+  emptyPatch,
+  type EntityMetadataPatch,
   createEmptyEntityDetailEditDraft,
   draftFromCard,
   serializeDraft,
@@ -39,7 +41,29 @@ export class EntityDetailEditController {
   saving = $state(false);
   error = $state<string | null>(null);
 
-  private initialDraftSignature: string | null = null;
+  private initialDraftSignature = $state<string | null>(null);
+  private baseline = $derived(this.initialDraftSignature
+    ? buildMetadataUpdate(this.sections, JSON.parse(this.initialDraftSignature)).patch
+    : null);
+
+  // Only mark fields that changed after normalization. Re-sending the entire tab
+  // can lock unrelated provider values or overwrite edits made on another device.
+  private update = $derived.by((): EntityMetadataUpdateRequest => {
+    const patch = emptyPatch();
+    const baseline = this.baseline;
+    if (!baseline) return { fields: [], patch };
+    const next = buildMetadataUpdate(this.sections, this.draft);
+    const fields = next.fields.filter((field) => {
+      const key = field as keyof EntityMetadataPatch;
+      return JSON.stringify(next.patch[key]) !== JSON.stringify(baseline[key]);
+    });
+    for (const field of fields) Object.assign(patch, { [field]: next.patch[field as keyof EntityMetadataPatch] });
+    return { fields, patch };
+  });
+
+  get changedFields(): readonly string[] {
+    return this.update.fields;
+  }
 
   constructor(private readonly options: EntityDetailEditControllerOptions) {}
 
@@ -66,7 +90,7 @@ export class EntityDetailEditController {
   }
 
   get saveDisabled(): boolean {
-    return !this.dirty || this.validationErrors.length > 0 || this.saving;
+    return !this.changedFields.length || this.validationErrors.length > 0 || this.saving;
   }
 
   start = (tab?: EntityDetailTab): void => {
@@ -112,7 +136,7 @@ export class EntityDetailEditController {
     this.saving = true;
     this.error = null;
     try {
-      await persist(buildMetadataUpdate(this.sections, this.draft));
+      await persist(this.update);
       this.cancel();
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error);

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
-import { CAPABILITY_KIND, ENTITY_FILE_ROLE, MANAGED_REQUEST_PHASE } from "$lib/api/generated/codes";
+import { emptyPatch } from "$lib/entities/entity-detail-edit";
+import { CAPABILITY_KIND, METADATA_PATCH_FIELD, ENTITY_FILE_ROLE, MANAGED_REQUEST_PHASE } from "$lib/api/generated/codes";
 import type { EntityCapability, ManagedRequestPhase } from "$lib/api/generated/model";
 import EntityDetailPageControllerHarness, {
   type TestDetailEntity,
@@ -98,6 +99,25 @@ describe("useEntityDetailPage", () => {
       "entity-1",
       expect.objectContaining({ fields: ["title"] }),
     );
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([null, 4])("persists an edited rating of %s separately from library metadata", async (value) => {
+    const load = vi.fn().mockResolvedValue(entity("Initial"));
+    const metadata = vi.fn().mockResolvedValue(undefined);
+    const rating = vi.fn().mockResolvedValue(undefined);
+    const fields: string[] = [CAPABILITY_KIND.rating];
+    if (value !== null) fields.push(METADATA_PATCH_FIELD.title);
+    const edits = { fields, patch: { ...emptyPatch(), title: "New", rating: value } };
+    render(EntityDetailPageControllerHarness, { load, edits, mutations: { rating, metadata } });
+    await waitFor(() => expect(screen.getByTestId("load-state")).toHaveTextContent("ready"));
+    await fireEvent.click(screen.getByRole("button", { name: "Save metadata" }));
+    await waitFor(() => expect(rating).toHaveBeenCalledWith("entity-1", value));
+    if (value === null) expect(metadata).not.toHaveBeenCalled();
+    else {
+      expect(metadata).toHaveBeenCalledWith("entity-1", expect.objectContaining({ fields: [METADATA_PATCH_FIELD.title] }));
+      expect(metadata.mock.calls[0][1].patch).not.toHaveProperty(CAPABILITY_KIND.rating);
+    }
     expect(load).toHaveBeenCalledTimes(2);
   });
 

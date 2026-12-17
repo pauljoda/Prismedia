@@ -13,6 +13,7 @@
 
 <script lang="ts">
   import { ENTITY_KIND, THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
+  import { tick } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import {
@@ -275,7 +276,7 @@
   const displayHero = $derived(artwork.displayHeader);
   const displayPoster = $derived(artwork.displayPoster);
   const heroMode = $derived.by((): HeroMode => {
-    if (!effectiveShowHero) return "gradient";
+    if (isEditingActiveTab || !effectiveShowHero) return "gradient";
     if (displayHero) return "image";
     if (displayPoster) return "poster-blur";
     return "gradient";
@@ -288,8 +289,8 @@
   const headerHasAsset = $derived(Boolean(displayHero));
   const canManageImages = $derived(artwork.canManage);
   const editableArtwork = $derived([
-    { role: ENTITY_FILE_ROLE.poster, label: "Poster", hasAsset: posterHasAsset },
-    { role: ENTITY_FILE_ROLE.backdrop, label: "Header", hasAsset: headerHasAsset },
+    { role: ENTITY_FILE_ROLE.poster, label: "Poster", hasAsset: posterHasAsset, preview: displayPoster?.src },
+    { role: ENTITY_FILE_ROLE.backdrop, label: "Header", hasAsset: headerHasAsset, preview: displayHero?.src },
   ].filter(asset => artwork.supports(asset.role)));
   const canEdit = $derived(Boolean(onMetadataSave));
   const canEditActiveTab = $derived(canEdit && !isExternalLibraryTab && !activeTab?.readOnly);
@@ -403,7 +404,13 @@
       .filter(sectionHasContent);
   }
 
-  const startEdit = edit.start;
+  let detailElement: HTMLElement;
+  function startEdit(tab?: EntityDetailTab) {
+    edit.start(tab);
+    void tick().then(() => {
+      if (isEditingActiveTab) detailElement?.scrollIntoView?.({ block: "start" });
+    });
+  }
   const cancelEdit = edit.cancel;
   const requestTab = edit.requestTab;
   const stayOnDirtyTab = edit.stayOnDirtyTab;
@@ -557,15 +564,6 @@
         <div class="detail-tab-sections">
           <EntityDetailEditLayout sections={standaloneSections.filter(sectionHasContent)} item={renderDetailSection} />
         </div>
-        <EntityDetailEditControls
-          cancelLabel="Cancel editing"
-          errors={editErrors}
-          onCancel={cancelEdit}
-          onSave={() => void saveEdit()}
-          {saveDisabled}
-          saveLabel="Save changes"
-          saving={savingEdit}
-        />
       {:else if hasStandaloneBodyContent}
         <div class="detail-body">
           {@render descriptionContent()}
@@ -622,10 +620,12 @@
 />
 
 <article
+  bind:this={detailElement}
   class="entity-detail"
-  class:has-primary={Boolean(heroPrimary)}
+  class:has-primary={Boolean(heroPrimary) && !isEditingActiveTab}
+  class:editing={isEditingActiveTab}
   class:grouped-controls={groupHeroControls}
-  class:compact-hero={compactHero}
+  class:compact-hero={compactHero && !isEditingActiveTab}
   data-poster-size={effectivePosterSize}
   data-hero-mode={heroMode}
   style:--detail-accent={activePalette.primary}
@@ -663,40 +663,45 @@
         {/if}
 
         <div class="hero-text">
+          {#if isEditingActiveTab}
+            <span class="text-caption font-medium text-text-secondary">{editActionLabel}</span>
+          {/if}
           <h1 class="hero-title">{card.entity.title}</h1>
 
-          {#if heroMeta}
-            <div class="meta-row">
-              {@render heroMeta()}
-            </div>
-          {/if}
+          {#if !isEditingActiveTab}
+            {#if heroMeta}
+              <div class="meta-row">
+                {@render heroMeta()}
+              </div>
+            {/if}
 
-          {#if heroPrimary}
-            <div class="hero-primary">{@render heroPrimary()}</div>
+            {#if heroPrimary}
+              <div class="hero-primary">{@render heroPrimary()}</div>
+            {/if}
+            <EntityDetailHeroControls
+              actionButtons={visibleActionButtons}
+              {managementMenuLabel}
+              canEdit={canEditActiveTab}
+              {cancelEditActionLabel}
+              {card}
+              {editActionLabel}
+              editing={isEditingActiveTab}
+              {heroBadges}
+              {groupHeroControls}
+              {wantedStatus}
+              {isFavorite}
+              {isNsfw}
+              {isOrganized}
+              onCancelEdit={cancelEdit}
+              {onFavoriteToggle}
+              {onOrganizedToggle}
+              {onRatingChange}
+              onStartEdit={() => startEdit(activeTab ?? undefined)}
+              {ratingBusy}
+              {savingEdit}
+              {showFlagActions}
+            />
           {/if}
-          <EntityDetailHeroControls
-            actionButtons={visibleActionButtons}
-            {managementMenuLabel}
-            canEdit={canEditActiveTab}
-            {cancelEditActionLabel}
-            {card}
-            {editActionLabel}
-            editing={isEditingActiveTab}
-            {heroBadges}
-            {groupHeroControls}
-            {wantedStatus}
-            {isFavorite}
-            {isNsfw}
-            {isOrganized}
-            onCancelEdit={cancelEdit}
-            {onFavoriteToggle}
-            {onOrganizedToggle}
-            {onRatingChange}
-            onStartEdit={() => startEdit(activeTab ?? undefined)}
-            {ratingBusy}
-            {savingEdit}
-            {showFlagActions}
-          />
         </div>
       </div>
     {/snippet}
@@ -828,23 +833,24 @@
               </div>
             {/if}
           {/key}
-          {#if isEditingActiveTab && !isStandaloneDetailsTab}
-            <EntityDetailEditControls
-              cancelLabel={`Cancel ${activeTab.label}`}
-              errors={editErrors}
-              onCancel={cancelEdit}
-              onSave={() => void saveEdit()}
-              {saveDisabled}
-              saveLabel={`Save ${activeTab.label}`}
-              saving={savingEdit}
-            />
-          {/if}
         </Tabs.Content>
       {/if}
       </Tabs.Root>
     </div>
   {:else}
     {@render defaultDetailContent()}
+  {/if}
+  {#if isEditingActiveTab}
+    <EntityDetailEditControls
+      changedFields={edit.changedFields}
+      cancelLabel={activeTab && !isStandaloneDetailsTab ? cancelEditActionLabel : "Cancel editing"}
+      errors={editErrors}
+      onCancel={cancelEdit}
+      onSave={() => void saveEdit()}
+      {saveDisabled}
+      saveLabel={activeTab && !isStandaloneDetailsTab ? `Save ${activeTab.label}` : "Save changes"}
+      saving={savingEdit}
+    />
   {/if}
 </article>
 
@@ -1590,4 +1596,17 @@
     .compact-hero .hero-title { align-self: end; }
     .compact-hero .hero-text :global(.action-row) { grid-row: 3; }
   }
+  /* Keep the original artwork drop targets while giving the form priority. */
+  .entity-detail.editing {
+    overflow: clip;
+    scroll-margin-top: calc(var(--prismedia-canvas-header-height, 3.5rem) + 1rem);
+  }
+  .editing .hero-content {
+    display: flex;
+    padding: 1rem 1.5rem;
+    gap: 1rem;
+  }
+  .editing .poster-frame { width: 3.25rem; flex: none; }
+  .editing .hero-text { display: grid; align-self: center; }
+  .editing .hero-title { font-size: 1.25rem; }
 </style>
