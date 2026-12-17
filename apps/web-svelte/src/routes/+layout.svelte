@@ -10,6 +10,7 @@
   import Sidebar from "$lib/components/Sidebar.svelte";
   import BulkEditDialog from "$lib/components/entities/BulkEditDialog.svelte";
   import { provideBulkEditor } from "$lib/entities/bulk-edit.svelte";
+  import { JobNotices, provideJobNotices } from "$lib/jobs/job-notices.svelte";
   import CanvasHeader from "$lib/components/CanvasHeader.svelte";
   import MobileNav from "$lib/components/MobileNav.svelte";
   import CommandPalette from "$lib/components/CommandPalette.svelte";
@@ -99,6 +100,15 @@
     initialMode: readNsfwCookie() ?? layoutData.initialNsfwMode ?? "off",
     allowed: session.allowNsfw,
   }));
+  const notices = new JobNotices(() => nsfw.mode === "off");
+  provideJobNotices(notices);
+  $effect(() => {
+    // Never carry a private target label across account or visibility changes.
+    void session.user?.id;
+    void session.isAdmin;
+    void nsfw.mode;
+    untrack(() => notices.reset());
+  });
   const editor = provideBulkEditor(() => nsfw.mode === "off");
   onMount(() => {
     if (session.isAdmin && session.user) editor.restore(session.user.id);

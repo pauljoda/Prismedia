@@ -79,3 +79,12 @@ export const RUN_CATALOG: readonly RunCatalogGroup[] = [
     ],
   },
 ];
+
+/** Find only actions that the administrative run menu explicitly supports. */
+export function catalogJob(type: string) {
+  for (const group of RUN_CATALOG) {
+    const entry = group.entries.find(item => item.jobType === type);
+    if (entry) return entry;
+  }
+  return undefined;
+}

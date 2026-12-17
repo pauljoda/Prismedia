@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Administrators can search recent jobs, inspect individual runs and follow workflow progress. In-app notifications link failures and important completions back to their job details.
+
 - Files now lets you filter, sort and select folder contents, preview files and follow uploads to their destination. You can skip existing files or retry a failed upload without losing your place.
 - Import review shows which items still need a file and flags duplicate track assignments. Cleared choices stay empty when the review refreshes.
 

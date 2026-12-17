@@ -3,6 +3,8 @@
   import { page } from "$app/state";
   import { Button, cn, DropdownMenu } from "@prismedia/ui-svelte";
   import { isLibraryPath } from "$lib/nav/library-landing";
+  import { jobNotices } from "$lib/jobs/job-notices.svelte";
+  import JobNotifications from "./jobs/JobNotifications.svelte";
   import LibraryTabs from "./LibraryTabs.svelte";
   import { useAppChrome } from "$lib/stores/app-chrome.svelte";
   import { useSession } from "$lib/stores/session.svelte";
@@ -58,6 +60,7 @@
   const search = useSearch();
   const editor = useBulkEditor();
   const session = useSession();
+  const notices = jobNotices();
 
   let appleMod = $state(false);
   $effect(() => {
@@ -183,7 +186,7 @@
       {@const label = editor.interrupted ? "Resume edit" : "Last edit"}
       <Button variant="ghost" size="sm" class="px-2 text-text-muted" aria-label={label} title={label}
         onclick={() => editor.reopen()}>
-        <History class="size-4" /><span class="hidden min-[380px]:inline">{label}</span>
+        <History class="size-4" /><span class="hidden sm:inline">{label}</span>
       </Button>
     {/if}
     {#if searching}
@@ -217,6 +220,9 @@
         </kbd>
       </Button>
     {/if}
+    {#if session.isAdmin && notices}
+      <JobNotifications {notices} />
+    {/if}
     {#if session.canManageServer}
       <a
         aria-label="Settings"
@@ -235,6 +241,10 @@
   @media (max-width: 640px) {
     header.library { padding-inline: .7rem; gap: .4rem; }
     header.library > div { gap: .35rem; }
+  }
+  @media (max-width: 380px) {
+    header { padding-inline: .5rem; gap: .25rem; }
+    header > div { gap: .2rem; }
   }
   @media (max-width: 360px) {
     header.library { padding-inline: .35rem; gap: .2rem; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown } from "@lucide/svelte";
+  import { ChevronDown, ChevronRight } from "@lucide/svelte";
   import { Button, Collapsible, StatusLed, cn, type LedStatus } from "@prismedia/ui-svelte";
   import { JOB_RUN_STATUS } from "$lib/api/generated/codes";
   import type { JobRun } from "$lib/api/generated/model";
@@ -7,6 +7,7 @@
   import { mapJobRun } from "$lib/jobs/jobs-dashboard";
   import { formatRelativeTime } from "$lib/utils/format";
   import ActivityStrip from "./ActivityStrip.svelte";
+  import { runStatusLabels } from "$lib/jobs/job-run-presentation";
   import { jobRunMoment } from "$lib/jobs/job-activity";
   import type { JobLane } from "$lib/jobs/job-lanes";
 
@@ -15,9 +16,10 @@
     nsfwMode: string;
     /** How many recent runs the expanded list shows before offering the rest. */
     listLimit?: number;
+    onInspect?: (id: string) => void;
   }
 
-  let { lane, nsfwMode, listLimit = 12 }: Props = $props();
+  let { lane, nsfwMode, onInspect, listLimit = 12 }: Props = $props();
 
   let open = $state(false);
   let showAll = $state(false);
@@ -50,14 +52,6 @@
     (showAll ? lane.runs : lane.runs.slice(0, listLimit)).map((run) => ({ run, view: mapJobRun(run) })),
   );
 
-  const RUN_STATUS_LABEL: Record<string, string> = {
-    [JOB_RUN_STATUS.running]: "Running",
-    [JOB_RUN_STATUS.queued]: "Queued",
-    [JOB_RUN_STATUS.completed]: "Done",
-    [JOB_RUN_STATUS.failed]: "Failed",
-    [JOB_RUN_STATUS.cancelled]: "Cancelled",
-  };
-
   function runLed(run: JobRun): LedStatus {
     if (run.status === JOB_RUN_STATUS.running) return "phosphor";
     if (run.status === JOB_RUN_STATUS.failed) return "error";
@@ -77,7 +71,7 @@
     >
       <div class="flex min-w-0 items-center gap-2.5">
         <StatusLed status={laneLed} size="sm" />
-        <h3 class="min-w-0 truncate font-heading text-sm font-semibold text-text-primary">{lane.label}</h3>
+        <h3 class="min-w-0 [overflow-wrap:anywhere] font-heading text-sm font-semibold text-text-primary">{lane.label}</h3>
       </div>
 
       <ActivityStrip buckets={lane.buckets} height={28} label="{lane.label} runs" />
@@ -115,10 +109,10 @@
             <li class="flex min-w-0 items-center gap-3 px-4 py-2">
               <StatusLed status={runLed(run)} size="sm" />
               <div class="min-w-0 flex-1">
-                <p class="truncate text-label text-text-primary">{displayJobHeading(view, nsfwMode)}</p>
+                <p class="[overflow-wrap:anywhere] text-label text-text-primary">{displayJobHeading(view, nsfwMode)}</p>
                 <p
                   class={cn(
-                    "truncate text-caption",
+                    "[overflow-wrap:anywhere] text-caption",
                     run.status === JOB_RUN_STATUS.failed ? "text-error-text" : "text-text-muted",
                   )}
                 >
@@ -126,9 +120,13 @@
                 </p>
               </div>
               <span class="shrink-0 text-right font-mono text-[0.64rem] leading-tight text-text-disabled">
-                <span class="block uppercase tracking-[0.1em]">{RUN_STATUS_LABEL[run.status] ?? "Updating"}</span>
+                <span class="block uppercase tracking-[0.1em]">{runStatusLabels[run.status] ?? "Updating"}</span>
                 {formatRelativeTime(jobRunMoment(run))}
               </span>
+              {#if onInspect}
+                <Button variant="ghost" size="icon-sm" aria-label={`Review ${displayJobHeading(view, nsfwMode)}`}
+                  onclick={() => onInspect?.(run.id)}><ChevronRight /></Button>
+              {/if}
             </li>
           {/each}
         </ol>

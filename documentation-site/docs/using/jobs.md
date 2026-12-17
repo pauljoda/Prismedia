@@ -34,27 +34,30 @@ If you removed the files intentionally outside Prismedia, first verify every mou
 
 The check cannot identify every storage failure. Individual files disappearing among other media in the same folder can still look like ordinary removals. Keep backups of both the media and the database.
 
-## Job Control
+## Jobs
 
-Open **Jobs** to see what the server is doing. The page is titled **Job Control** and separates work that is actively running from workflows waiting for a decision or an external event.
+Open **Operate → Jobs** as an administrator. Start with the worker status on the web. Queue totals cover the server, while search and filters narrow the latest 200 visible runs. A busy queue can have more items than the list shows.
 
-<DocScreenshot src="/img/screenshots/jobs.webp" alt="Job Control with worker status, active execution lanes, and workflows waiting for review." width={2430} height={1920} />
+| On the web | What to look for |
+| --- | --- |
+| **Recent runs** | Search for a title or job type and filter by status. Select a run for progress, timing and the latest message. |
+| **Workflows** | Expand a workflow to see its steps and find out what is holding it up. |
+| **Failures** | Review similar errors together. Open the affected item when available. |
+| **Activity** | Check the last day of activity and review recent runs by job type. |
 
-## Read the status first
-
-The top of the page shows whether the worker is online, along with running, queued, waiting, and failed counts.
-
-| Section | What it means | What to do |
-| --- | --- | --- |
-| **Active execution lanes** | Work running now, or queued for a worker or shared resource. | Expand a lane to inspect its steps and current message. |
-| **Waiting workflows** | A workflow needs review or an external event, such as a completed download. It is not holding an active worker lane. | Read the waiting reason and open the related item to review or continue it. |
-| **Recent lanes** | Recently completed or failed work. | Open a failure and read its error before retrying. |
+On iPhone, Duo and iPad, **Activity** opens the searchable list. Tap a run to inspect it. Use **Workflows** to follow a sequence of steps and **Tools** to start work.
 
 A request waiting for release review and an Identify proposal waiting for approval are expected pauses. Increasing worker concurrency will not approve either one.
 
+## Job notifications
+
+Use the bell on the web to review recent failures and significant completions. Choose a notification to inspect the run. Marking it read leaves the server's failure record intact.
+
+In the native app, **Jobs → Alerts** collects changes observed while Jobs is open. Both clients flag failures and milestones such as completed scans and imports when they see an active run finish. Routine work like generating a preview finishes quietly. These are in-app updates for the current session. Use the run list for work you missed while away.
+
 ## Run a scan
 
-Under **Administrative work**, choose the medium in **Scans**: Videos, Images, Books, Comics, or Audio. The maintenance actions can refresh collections or check monitored items.
+Choose **Run job** on the web or **Tools** in the native app. Check the scope before confirming. Starting a new scan runs the selected scan across the library, even when you start from a failed run.
 
 You can also start from **Settings → Watched Libraries** or use **Files** to rescan a particular location. A newly added root scans its enabled media types automatically.
 
@@ -62,7 +65,7 @@ Scans discover files and schedule related work such as probes, artwork, previews
 
 ## When work fails
 
-Read the lane's message and the relevant container log excerpt. Common causes include:
+Read the run's message and the relevant container log excerpt. Common causes include:
 
 - A source path that no longer exists or cannot be read.
 - A read-only destination for an import or file operation.
@@ -75,7 +78,7 @@ Fix the cause before retrying. Cancelling work stops that workflow; it does not 
 ## When nothing moves
 
 1. Check the worker status at the top of the page.
-2. Expand the active or queued lane and read its current message.
+2. Select the active or queued run and read its current message.
 3. Check whether the workflow is actually waiting for review.
 4. Read the container logs:
 
