@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { Loader2, X } from "@lucide/svelte";
   import { Button, Dialog, TextInput } from "@prismedia/ui-svelte";
 
@@ -9,6 +10,8 @@
     placeholder?: string;
     confirmLabel?: string;
     maxlength?: number;
+    /** Optional picker that can fill the same editable value as the text field. */
+    picker?: Snippet<[string, (value: string) => void, boolean]>;
     /** Submit handler. May be async; the dialog shows a spinner and surfaces thrown errors. */
     onConfirm: (value: string) => void | Promise<void>;
     onClose: () => void;
@@ -23,6 +26,7 @@
     placeholder = "Name",
     confirmLabel = "Create",
     maxlength = 120,
+    picker,
     onConfirm,
     onClose,
     onReset,
@@ -70,7 +74,7 @@
     }}
   >
     <div class="flex items-start justify-between gap-4">
-      <h2 class="font-heading text-base font-semibold tracking-wide text-text-primary">{title}</h2>
+      <h2 class="min-w-0 [overflow-wrap:anywhere] font-heading text-base font-semibold tracking-wide text-text-primary">{title}</h2>
       <Button
         variant="ghost"
         size="icon"
@@ -83,6 +87,7 @@
       </Button>
     </div>
 
+    {@render picker?.(draft, value => { draft = value; error = null; }, busy)}
     <TextInput
       bind:ref={inputRef}
       bind:value={draft}
@@ -94,7 +99,7 @@
     />
 
     {#if error}
-      <p class="text-body-sm text-error-400">{error}</p>
+      <p class="text-body-sm text-error-400 [overflow-wrap:anywhere]">{error}</p>
     {/if}
 
     <div class="flex justify-end gap-2">

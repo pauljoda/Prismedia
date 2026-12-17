@@ -173,12 +173,17 @@ export async function uploadFiles(
   rootId: string,
   targetPath: string,
   items: FileUploadItem[],
-  options?: RequestOptions,
+  options?: RequestOptions & {
+    /** Only confirmed batches count. A failed request can leave individual files on disk. */
+    onProgress?: (confirmed: number) => void;
+  },
 ): Promise<FileOperationResponse> {
   let scansQueued = 0;
   for (let start = 0; start < items.length; start += UPLOAD_BATCH_SIZE) {
+    options?.signal?.throwIfAborted();
     const batch = items.slice(start, start + UPLOAD_BATCH_SIZE);
     scansQueued += (await uploadFileBatch(rootId, targetPath, batch, options)).scansQueued;
+    options?.onProgress?.(start + batch.length);
   }
   return { scansQueued };
 }

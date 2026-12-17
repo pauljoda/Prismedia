@@ -7,6 +7,9 @@ export interface FileTreeNodeMeta {
   name: string;
   kind: FileEntryKindCode;
   treePath: string;
+  sizeBytes?: FileEntry["sizeBytes"];
+  modifiedAt?: FileEntry["modifiedAt"];
+  mimeType?: FileEntry["mimeType"];
   excluded?: boolean;
   isReadOnly?: boolean;
 }
@@ -61,6 +64,9 @@ export function upsertFileTreeEntries(
       name: entry.name,
       kind: entry.kind,
       treePath,
+      sizeBytes: entry.sizeBytes,
+      modifiedAt: entry.modifiedAt,
+      mimeType: entry.mimeType,
       excluded: Boolean(entry.excluded),
     });
     treePaths.push(treePath);
@@ -82,13 +88,13 @@ export function reconcileFileTreeEntries(
   directory: Pick<FileTreeNodeMeta, "rootId" | "path">,
   entries: FileEntry[],
 ): ReconciledFileTree {
-  const nextEntryPaths = new Set(entries.map((entry) => entry.path));
+  const nextKinds = new Map(entries.map(entry => [entry.path, entry.kind]));
   const removedChildren = treePaths
     .map((treePath) => registry.get(treePath))
     .filter((meta): meta is FileTreeNodeMeta => Boolean(meta))
-    .filter((meta) => meta.rootId === directory.rootId)
+    .filter((meta) => meta.rootId === directory.rootId && meta.path !== directory.path)
     .filter((meta) => parentPath(meta.path) === directory.path)
-    .filter((meta) => !nextEntryPaths.has(meta.path));
+    .filter((meta) => nextKinds.get(meta.path) !== meta.kind);
   const removedSubtrees = removedChildren.map((meta) => meta.treePath);
   const removedPaths = removedChildren.map((meta) => meta.path);
 
@@ -106,22 +112,20 @@ export function reconcileFileTreeEntries(
   }
 
   const childPaths = upsertFileTreeEntries(registry, rootTreePath, entries);
-  const childPathSet = new Set(childPaths);
+
   const nextTreePaths = [
     ...treePaths.filter((treePath) => !removedTreePaths.has(treePath)),
-    ...childPaths.filter((treePath) => !treePaths.includes(treePath)),
+    ...childPaths,
   ];
   const nextLoadedKeys = new Set(
     [...loadedKeys].filter((key) => {
-      const [, path = ""] = key.split(/:(.*)/s);
-      return !removedPaths.some((removedPath) => path === removedPath || path.startsWith(`${removedPath}/`));
+      const [rootId, path = ""] = key.split(/:(.*)/s);
+      return rootId !== directory.rootId || !removedPaths.some((removedPath) => path === removedPath || path.startsWith(`${removedPath}/`));
     }),
   );
 
   return {
-    treePaths: nextTreePaths.filter((treePath, index, all) =>
-      all.indexOf(treePath) === index && (registry.has(treePath) || childPathSet.has(treePath)),
-    ),
+    treePaths: [...new Set(nextTreePaths)].filter(treePath => registry.has(treePath)),
     loadedKeys: nextLoadedKeys,
     childPaths,
   };
@@ -141,11 +145,27 @@ export function unloadedExpandedDirectories(
     .filter((meta) => isExpandedDirectory(meta.treePath));
 }
 
-function parentPath(path: string): string {
+export function parentPath(path: string): string {
   return path.split("/").filter(Boolean).slice(0, -1).join("/");
 }
 
 function isSameOrDescendantTreePath(treePath: string, subtree: string): boolean {
   if (treePath === subtree) return true;
   return subtree.endsWith("/") && treePath.startsWith(subtree);
+}
+
+/** Use the same binary file size scale in the browser, upload queue and inspector. */
+export function formatFileSize(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—";
+  const bytes = typeof value === "string" ? Number.parseInt(value, 10) : value;
+  if (!Number.isFinite(bytes)) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let size = bytes / 1024;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  return `${size.toFixed(size >= 100 ? 0 : 1)} ${units[unit]}`;
 }

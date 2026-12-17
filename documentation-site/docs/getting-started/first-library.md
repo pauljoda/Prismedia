@@ -71,6 +71,18 @@ Use the browse pages for catalog views:
 
 Use **Files** to inspect the source folder layout, linked entities, exclusions, and file operations.
 
+Open a folder to filter or sort its contents. The folder filter searches just that folder.
+The tree filter on the web searches folders and files already loaded. Select a filename to
+see its preview and properties, or use the checkboxes to work with several items.
+
+To add media on the web, open the destination folder and choose **Upload** or **Upload folder**.
+Check the destination in the upload queue. If some names already exist, **Skip existing and
+continue** sends only the new files. Keep the page open until the queue finishes.
+
+On iPhone, Duo, and iPad, open **Manage → Files**, choose a writable folder, then use
+**Upload Files**. Check the destination, selected files and skipped names before uploading.
+If part of the transfer fails, **Retry Failed Files** sends only the outstanding files.
+
 <DocScreenshot src="/img/screenshots/files.webp" alt="Files showing a filtered movie folder, its linked item, and folder properties." width={2430} height={1020} caption="Filter loaded folders, select an item, and inspect its linked media and properties." />
 
 ## 5. Open an item

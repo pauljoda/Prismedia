@@ -129,10 +129,17 @@ select candidates for comparison and check their quality, size, and availability
 one. If an import fails, correct the reported problem and use **Retry import** when available
 to try the downloaded files again.
 
+For a blocked import, open **Choose files to import** and check the downloaded paths.
+Use **Unassigned only** to find gaps. A double episode can use the same video twice,
+but each music track needs its own file. Leave missing items unassigned. Switch back
+to the full list and verify the matches before choosing **Accept and import**.
+**Reject and search again** removes the download and blocks that release.
+
 On iPhone, Duo, and iPad, open **Manage → Request → Discover**. Administrators can also use
 **Downloads** to review transfers and choose releases, **Missing** to find monitored titles
 without files, **Cutoff Unmet** to review possible upgrades, and **History** to trace earlier
-actions. Open **Request Options** to reach the web manager.
+actions. For a held import, open the download and choose **Review Files** to match
+the media. Open **Request Options** to reach the web manager.
 
 ## Removing or unmonitoring
 

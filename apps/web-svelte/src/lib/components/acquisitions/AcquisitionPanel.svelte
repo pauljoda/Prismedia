@@ -7,6 +7,7 @@
   import { page } from "$app/state";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import AcquisitionHistoryList from "$lib/components/acquisitions/AcquisitionHistoryList.svelte";
+  import { importPlan, reconcileAssignments } from "$lib/requests/manual-import";
   import ManualImportReview from "$lib/components/acquisitions/ManualImportReview.svelte";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import AcquisitionTransferSummary from "$lib/components/acquisitions/AcquisitionTransferSummary.svelte";
@@ -20,7 +21,6 @@
     AcquisitionFilesView,
     AcquisitionHistoryView,
     AcquisitionManualImportReview,
-    AcquisitionManualImportSelection,
     AcquisitionTransferView,
     ReleaseCandidateView,
   } from "$lib/api/generated/model";
@@ -99,7 +99,8 @@
   const EDIT_QUERY_KEY = "edit";
 
   const status = $derived(detail?.summary.status ?? null);
-  const manualImportWarning = $derived(manualImportReview?.warning ?? null);
+  const manualImportWarning = $derived(manualImportReview?.warning ||
+    (manualImportReview?.files.some(file => file.isDangerous) ? "Potentially dangerous files are blocked. Verify the remaining media before importing." : null));
   const releaseDateMetadataUnavailable = $derived(
     detail?.summary.releaseDateMetadataUnavailable === true ||
       status === ACQUISITION_STATUS.manualSearchRequired,
@@ -254,19 +255,7 @@
       if (status === ACQUISITION_STATUS.manualImportRequired) {
         const nextReview = await fetchAcquisitionManualImportReview(acquisitionId);
         manualImportReview = nextReview;
-        const allowedSources = new Set(nextReview.files
-          .filter((file) => file.canMap)
-          .map((file) => file.sourceRelativePath));
-        const suggestedSourceByTarget = new Map(nextReview.files
-          .filter((file) => file.suggestedTargetEntityId && file.canMap)
-          .map((file) => [file.suggestedTargetEntityId!, file.sourceRelativePath]));
-        manualAssignments = Object.fromEntries(nextReview.targets.map((target) => {
-          const current = manualAssignments[target.entityId];
-          const source = current && allowedSources.has(current)
-            ? current
-            : suggestedSourceByTarget.get(target.entityId) ?? "";
-          return [target.entityId, source];
-        }));
+        manualAssignments = reconcileAssignments(nextReview, manualAssignments);
       } else {
         manualImportReview = null;
         manualAssignments = {};
@@ -378,9 +367,9 @@
   }
 
   async function importMappedFiles() {
-    const selections: AcquisitionManualImportSelection[] = Object.entries(manualAssignments)
-      .filter((entry): entry is [string, string] => Boolean(entry[1]))
-      .map(([targetEntityId, sourceRelativePath]) => ({ sourceRelativePath, targetEntityId }));
+    const plan = importPlan(manualImportReview, manualAssignments, detail?.summary.kind);
+    if (busy || !plan.ready) return;
+    const { selections } = plan;
     await runDetailAction(
       () => submitAcquisitionManualImport(acquisitionId, selections),
       "Failed to import mapped files",
@@ -604,6 +593,7 @@
       <ManualImportReview
         review={manualImportReview}
         statusMessage={detail.summary.statusMessage}
+        kind={detail.summary.kind}
         assignments={manualAssignments}
         {busy}
         onAssignmentChange={(targetEntityId, sourceRelativePath) => {

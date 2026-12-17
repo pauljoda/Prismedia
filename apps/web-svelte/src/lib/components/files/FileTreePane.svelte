@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { TextInput } from "@prismedia/ui-svelte";
-  import { onMount } from "svelte";
+  import { SearchInput } from "@prismedia/ui-svelte";
+  import { onMount, untrack } from "svelte";
   import { FILE_ENTRY_KIND } from "$lib/api/generated/codes";
   import type { ContextMenuItem, ContextMenuOpenContext, FileTree, FileTreeDirectoryHandle } from "@pierre/trees";
   import type { FileActionId } from "$lib/files/file-actions";
@@ -154,6 +154,7 @@
   }
 
   function bridgeRowClick(event: MouseEvent): void {
+    if (event.composedPath().some(target => target instanceof HTMLElement && target.hasAttribute("data-context-menu-trigger"))) return;
     const row = event
       .composedPath()
       .find((target): target is HTMLElement =>
@@ -214,9 +215,9 @@
       background: var(--color-surface-2, #11161d) !important;
       color: var(--color-text-primary, #f0ede3);
     }
-    *:focus,
-    *:focus-visible {
-      outline: none !important;
+    button[data-type='item']:focus-visible {
+      outline: 1px solid var(--color-border-accent-strong) !important;
+      outline-offset: -2px;
     }
     button[data-type='item'][data-item-selected] {
       background: rgba(199, 201, 204, 0.06) !important;
@@ -259,12 +260,21 @@
       icons: { set: "complete", colored: true },
       search: false,
       dragAndDrop: {
-        canDrag: (draggedPaths) => draggedPaths.length === 1,
-        canDrop: () => true,
+        canDrag: (draggedPaths) => {
+          const source = registry.get(draggedPaths[0]);
+          return draggedPaths.length === 1 && !!source?.path && !source.isReadOnly;
+        },
+        canDrop: ({ target }) => {
+          const folder = target.directoryPath && registry.get(target.directoryPath);
+          return !!folder && !folder.isReadOnly;
+        },
         onDropComplete: (event) => onMove?.(event.draggedPaths[0], event.target.directoryPath),
       },
       renaming: {
-        canRename: () => true,
+        canRename: ({ path }) => {
+          const item = registry.get(path);
+          return !!item?.path && !item.isReadOnly;
+        },
         onRename: (event) => onRename?.(event.sourcePath, basename(event.destinationPath)),
       },
       composition: {
@@ -345,6 +355,15 @@
 
   $effect(() => {
     if (!tree || !selectedPath) return;
+    // Only react to navigation. A background refresh must not reopen a branch the user closed.
+    const current = tree;
+    const path = selectedPath;
+    untrack(() => {
+      for (let end = path.indexOf("/"); end !== -1; end = path.indexOf("/", end + 1)) {
+        const directory = current.getItem(path.slice(0, end + 1));
+        if (directory?.isDirectory()) (directory as FileTreeDirectoryHandle).expand();
+      }
+    });
     const item = tree.getItem(selectedPath);
     if (!item?.isSelected()) {
       suppressSelectionEvent = true;
@@ -359,9 +378,10 @@
 
 <section class="files-tree-pane" aria-label="Directory tree">
   <div class="tree-toolbar">
-    <TextInput
-      type="search"
-      aria-label="Filter loaded files"
+    <SearchInput
+      {loading}
+      ariaLabel="Filter loaded files"
+      onClear={() => onSearch?.("")}
       placeholder="Filter loaded files"
       value={search}
       oninput={(event) => onSearch?.(event.currentTarget.value)}
@@ -374,6 +394,7 @@
   .files-tree-pane {
     display: grid;
     min-height: 0;
+    min-width: 0;
     grid-template-rows: auto 1fr;
     border-right: 1px solid var(--color-border-subtle);
     background: var(--color-surface-1);
@@ -395,8 +416,4 @@
     height: 100%;
   }
 
-  .tree-host :global(*:focus),
-  .tree-host :global(*:focus-visible) {
-    outline: none !important;
-  }
 </style>

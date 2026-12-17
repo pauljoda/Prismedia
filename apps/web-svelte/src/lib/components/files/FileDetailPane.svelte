@@ -1,10 +1,16 @@
 <script lang="ts">
-  import { Button } from "@prismedia/ui-svelte";
+  import { Badge, Button, DropdownMenu, buttonVariants } from "@prismedia/ui-svelte";
   import {
-    FileArchive,
+    ArrowLeft,
+    ChevronRight,
+    Ellipsis,
+    Folder,
+    FolderInput,
+    FolderUp,
+    HardDrive,
     Download,
+    Info,
     FolderPlus,
-    Image as ImageIcon,
     Pencil,
     RefreshCw,
     ScanLine,
@@ -13,7 +19,6 @@
     Upload,
     Undo2,
   } from "@lucide/svelte";
-  import { Info } from "@lucide/svelte";
   import { ENTITY_KIND, FILE_ENTRY_KIND } from "$lib/api/generated/codes";
   import type { FileDetail } from "$lib/api/files";
   import { fileContentUrl } from "$lib/api/files";
@@ -23,7 +28,14 @@
   import MetadataCard from "$lib/components/MetadataCard.svelte";
   import { entityReferenceToThumbnailCard } from "$lib/entities/entity-thumbnail";
 
+  import FolderContents from "./FolderContents.svelte";
+  import { formatFileSize, type FileTreeNodeMeta } from "$lib/files/file-tree-state";
+
   interface Props {
+    entries?: FileTreeNodeMeta[];
+    ancestors?: FileTreeNodeMeta[];
+    onOpen?: (treePath: string) => void;
+    onBulk?: (action: FileActionId, selection: FileTreeNodeMeta[]) => void;
     detail: FileDetail | null;
     loading?: boolean;
     mobile?: boolean;
@@ -38,7 +50,7 @@
   }
 
   let {
-    detail,
+    detail, entries = [], ancestors = [], onOpen, onBulk,
     loading = false,
     mobile = false,
     downloadBusy = false,
@@ -110,28 +122,13 @@
   );
 
   function resolvePreviewKind(name: string, mimeType: string, directory: boolean): "image" | "video" | "audio" | "text" | "none" {
-    if (directory || isExcluded) return "none";
+    if (directory || isExcluded || !detail?.canPreview) return "none";
     if (mimeType.startsWith("image/")) return "image";
     if (mimeType.startsWith("video/")) return "video";
     if (mimeType.startsWith("audio/")) return "audio";
     if (mimeType.startsWith("text/")) return "text";
     if (/\.(json|md|markdown|xml|srt|vtt|log|txt|csv|nfo)$/i.test(name)) return "text";
     return "none";
-  }
-
-  function formatBytes(value: number | string | null | undefined): string {
-    if (value === null || value === undefined || value === "") return "—";
-    const bytes = typeof value === "string" ? Number.parseInt(value, 10) : value;
-    if (!Number.isFinite(bytes)) return "—";
-    if (bytes < 1024) return `${bytes} B`;
-    const units = ["KB", "MB", "GB", "TB"];
-    let size = bytes / 1024;
-    let unit = 0;
-    while (size >= 1024 && unit < units.length - 1) {
-      size /= 1024;
-      unit += 1;
-    }
-    return `${size.toFixed(size >= 100 ? 0 : 1)} ${units[unit]}`;
   }
 
   function formatDate(value: string | null | undefined): string {
@@ -146,12 +143,12 @@
     if (!entry || !detail) return [];
     const rows: { label: string; value: string }[] = [];
     if (isDirectory) {
-      if (detail.directoryTotalSizeBytes != null) rows.push({ label: "Total size", value: formatBytes(detail.directoryTotalSizeBytes) });
+      if (detail.directoryTotalSizeBytes != null) rows.push({ label: "Total size", value: formatFileSize(detail.directoryTotalSizeBytes) });
       if (detail.directoryFileCount != null) rows.push({ label: "Files", value: detail.directoryFileCount.toLocaleString() });
     } else {
-      rows.push({ label: "Size", value: formatBytes(entry.sizeBytes) });
+      rows.push({ label: "Size", value: formatFileSize(entry.sizeBytes) });
     }
-    rows.push({ label: "Kind", value: entry.kind });
+    rows.push({ label: "Kind", value: isDirectory ? "Folder" : "File" });
     if (isExcluded) rows.push({ label: "Excluded", value: "Library scans skip this path" });
     rows.push({ label: "Modified", value: formatDate(entry.modifiedAt) });
     rows.push({ label: "Created", value: formatDate(detail.createdAt) });
@@ -191,6 +188,7 @@
         });
         if (!response.ok) throw new Error(`Preview ${response.status}`);
         const text = await response.text();
+        if (controller.signal.aborted) return;
         textPreview = text.length > 262144 ? `${text.slice(0, 262144)}\n...` : text;
       } catch (previewLoadError) {
         if (!controller.signal.aborted) {
@@ -206,56 +204,81 @@
 <section class="detail-pane" aria-label="File details" ondragover={handleDragOver} ondrop={handleDrop}>
   <div class="detail-header">
     {#if mobile}
-      <Button variant="ghost" size="sm" class="size-7 p-0" type="button" onclick={onBack} aria-label="Back to folders">←</Button>
+      <Button variant="secondary" size="icon-sm" class="back-to-tree" type="button" onclick={onBack} aria-label="Back to folders"><ArrowLeft /></Button>
     {/if}
-    <div class="title-lockup">
-      <h1>{entry?.name ?? "Select a file"}</h1>
-      {#if entry}
-        <p>{entry.path && entry.path !== "." ? entry.path : "/"}</p>
+    <div class="min-w-0 flex-1">
+      {#if ancestors.length && onOpen}
+        <nav class="mb-1 flex flex-wrap items-center gap-x-1 text-text-muted" aria-label="Folder path">
+          {#each ancestors as folder (folder.treePath)}
+            <Button variant="ghost" size="xs" class="h-auto max-w-full whitespace-normal px-1 py-1 text-left [overflow-wrap:anywhere]" onclick={() => onOpen?.(folder.treePath)}>
+              {#if !folder.path}<HardDrive />{/if}{folder.name}
+            </Button>
+            <ChevronRight class="size-3" />
+          {/each}
+        </nav>
       {/if}
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h1 class="min-w-0 font-heading text-lg font-semibold [overflow-wrap:anywhere]">{entry?.name ?? (loading ? "Opening…" : "Libraries")}</h1>
+        {#if isReadOnly}<Badge>Read-only</Badge>{/if}
+        {#if entry && !isDirectory}
+          <span class="font-mono text-xs text-text-muted">{formatFileSize(entry.sizeBytes)}</span>
+        {:else if detail?.directoryTotalSizeBytes != null}
+          <span class="font-mono text-xs text-text-muted">{formatFileSize(detail.directoryTotalSizeBytes)}</span>
+        {/if}
+      </div>
     </div>
-    <Button variant="ghost" size="sm" class="size-7 p-0" type="button" onclick={onRefresh} aria-label="Refresh details">
-      <RefreshCw class="h-3.5 w-3.5" />
+    <Button variant="ghost" size="icon-sm" type="button" onclick={onRefresh} aria-label="Refresh details" disabled={loading}>
+      <RefreshCw />
     </Button>
   </div>
 
   {#if loading}
-    <div class="state-panel">Loading...</div>
+    <div class="state-panel">Loading…</div>
   {:else if !detail || !entry}
-    <div class="state-panel empty">
-      <ImageIcon class="h-6 w-6" />
-      <span>Select a file or folder to view details</span>
+    <div class="detail-body">
+      {#if onOpen}
+        <FolderContents {entries} {onOpen} libraries />
+      {:else}
+        <div class="state-panel empty"><Folder class="size-6" />Select a file or folder to view details</div>
+      {/if}
     </div>
   {:else}
     <div class="detail-toolbar">
-      <Button variant="ghost" size="sm"
-        type="button"
-        onclick={() => onAction?.("download")}
-        disabled={downloadBusy}
-        aria-label="Download"
-      >
-        <Download class="h-3.5 w-3.5" />Download
+      {#if isDirectory && !isReadOnly}
+        <Button variant="primary" size="sm" type="button" onclick={() => fileInput?.click()}><Upload />Upload</Button>
+        <Button variant="secondary" size="sm" type="button" onclick={() => folderInput?.click()}><FolderUp />Upload folder</Button>
+        <Button variant="secondary" size="sm" type="button" onclick={() => onAction?.("new-folder")}><FolderPlus />New folder</Button>
+      {/if}
+      <Button variant={isDirectory && !isReadOnly ? "ghost" : "primary"} size="sm" type="button"
+        onclick={() => onAction?.("download")} disabled={downloadBusy} aria-label="Download">
+        <Download />Download
       </Button>
       {#if isDirectory}
-        {#if !isReadOnly}
-        <Button variant="ghost" size="sm" type="button" onclick={() => fileInput?.click()}><Upload class="h-3.5 w-3.5" />Upload</Button>
-        <Button variant="ghost" size="sm" type="button" onclick={() => onAction?.("new-folder")}><FolderPlus class="h-3.5 w-3.5" />New folder</Button>
-        {/if}
-        <Button variant="ghost" size="sm" type="button" onclick={() => onAction?.("rescan")}><ScanLine class="h-3.5 w-3.5" />Rescan</Button>
+        <Button variant="ghost" size="sm" type="button" onclick={() => onAction?.("rescan")}><ScanLine />Rescan</Button>
       {/if}
       {#if !isRoot && !isReadOnly}
-        <Button variant="ghost" size="sm" type="button" onclick={() => onAction?.("rename")}><Pencil class="h-3.5 w-3.5" />Rename</Button>
-        <Button variant="ghost" size="sm" type="button" onclick={() => onAction?.("move")}><FileArchive class="h-3.5 w-3.5" />Move</Button>
-        {#if isExcluded}
-          <Button variant="ghost" size="sm" type="button" onclick={() => onAction?.("remove-exclusion")}><Undo2 class="h-3.5 w-3.5" />Remove exclusion</Button>
-        {:else}
-          <Button variant="ghost" size="sm" type="button" onclick={() => onAction?.("exclude")}><ShieldOff class="h-3.5 w-3.5" />Exclude</Button>
+        {#if !isDirectory}
+          <Button variant="secondary" size="sm" type="button" onclick={() => onAction?.("rename")}><Pencil />Rename</Button>
+          <Button variant="secondary" size="sm" type="button" onclick={() => onAction?.("move")}><FolderInput />Move</Button>
         {/if}
-        <div class="toolbar-spacer"></div>
-        <Button variant="destructive" size="icon-sm" aria-label="Delete" type="button" onclick={() => onAction?.("delete")}><Trash2 class="h-3.5 w-3.5" /></Button>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger aria-label="More file actions" class={buttonVariants({variant: "secondary", size: "icon-sm"})}><Ellipsis /></DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end">
+            {#if isDirectory}
+              <DropdownMenu.Item onSelect={() => onAction?.("rename")}><Pencil />Rename</DropdownMenu.Item>
+              <DropdownMenu.Item onSelect={() => onAction?.("move")}><FolderInput />Move</DropdownMenu.Item>
+            {/if}
+            {#if isExcluded}
+              <DropdownMenu.Item onSelect={() => onAction?.("remove-exclusion")}><Undo2 />Remove exclusion</DropdownMenu.Item>
+            {:else}
+              <DropdownMenu.Item onSelect={() => onAction?.("exclude")}><ShieldOff />Exclude from scans</DropdownMenu.Item>
+            {/if}
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item class="text-error-text" onSelect={() => onAction?.("delete")}><Trash2 />Delete</DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
       {/if}
     </div>
-    {#if isReadOnly}<p class="px-4 py-2 text-xs text-text-muted">Files are managed by the connected application. Prismedia keeps this library read-only.</p>{/if}
 
     <input
       bind:this={fileInput}
@@ -274,21 +297,25 @@
     />
 
     <div class="detail-body">
+      {#if isReadOnly}<p class="text-xs text-text-muted">This library is managed by the connected application.</p>{/if}
+      {#if isDirectory && onOpen}
+        {#key entry.rootId + ":" + entry.path}
+          <FolderContents {entries} {onOpen} {onBulk} readOnly={isReadOnly} />
+        {/key}
+      {/if}
       {#if previewKind !== "none"}
         <div class="preview" data-kind={previewKind}>
-          {#if previewKind === "image"}
-            <img src={contentUrl} alt={entry.name} />
+          {#if previewError}
+            <div class="state-panel error">{previewError}</div>
+          {:else if previewKind === "image"}
+            <img onerror={() => previewError = "Image preview unavailable."} src={contentUrl} alt={entry.name} />
           {:else if previewKind === "video"}
             <!-- svelte-ignore a11y_media_has_caption -->
-            <video src={contentUrl} controls preload="metadata"></video>
+            <video onerror={() => previewError = "Video preview unavailable in this browser."} src={contentUrl} controls preload="metadata"></video>
           {:else if previewKind === "audio"}
-            <audio src={contentUrl} controls></audio>
+            <audio onerror={() => previewError = "Audio preview unavailable in this browser."} src={contentUrl} controls></audio>
           {:else if previewKind === "text"}
-            {#if previewError}
-              <div class="state-panel error">{previewError}</div>
-            {:else}
-              <pre>{textPreview ?? "Loading preview..."}</pre>
-            {/if}
+            <pre>{textPreview ?? "Loading preview…"}</pre>
           {/if}
         </div>
       {/if}
@@ -320,12 +347,14 @@
 
 <style>
   .detail-pane {
-    display: grid;
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
     width: 100%;
     max-width: 100%;
     min-width: 0;
     min-height: 0;
-    grid-template-rows: auto auto 1fr;
+
     overflow: hidden;
     background: var(--color-bg);
     height: 100%;
@@ -337,66 +366,21 @@
     gap: 0.5rem;
     min-width: 0;
     border-bottom: 1px solid var(--color-border-subtle);
-    padding: 0.5rem 0.75rem;
     background: var(--color-surface-1);
-    min-height: 2.75rem;
+    flex: none;
+    padding: 0.875rem 1rem;
   }
-
-  .title-lockup {
-    min-width: 0;
-    flex: 1;
-  }
-
-  .title-lockup h1 {
-    margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow-wrap: anywhere;
-    color: var(--color-text-primary);
-    font-family: var(--font-body);
-    font-size: 0.82rem;
-    font-weight: 600;
-    line-height: 1.3;
-  }
-
-  .title-lockup p {
-    margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow-wrap: anywhere;
-    color: var(--color-text-disabled);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-  }
-
-
 
   .detail-toolbar {
     display: flex;
     align-items: center;
-    gap: 1px;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    flex: none;
     min-width: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
     border-bottom: 1px solid var(--color-border-subtle);
-    padding: 0.25rem 0.5rem;
+    padding: 0.625rem 1rem;
     background: var(--color-surface-1);
-    scrollbar-width: none;
-  }
-
-  .detail-toolbar::-webkit-scrollbar {
-    display: none;
-  }
-
-
-
-
-
-  .toolbar-spacer {
-    flex: 1 0 0;
-    min-width: 0.25rem;
   }
 
   .hidden-input {
@@ -404,14 +388,16 @@
   }
 
   .detail-body {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     min-width: 0;
     max-width: 100%;
-    padding: 0.75rem;
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
+    gap: 1rem;
+    padding: 1rem;
   }
 
   .section-label {
@@ -455,6 +441,7 @@
     display: grid;
     min-width: 0;
     max-width: 100%;
+    flex: none;
     min-height: 12rem;
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-sm);
@@ -496,7 +483,7 @@
 
   .state-panel {
     display: grid;
-    grid-row: 2 / -1;
+    flex: 1;
     place-items: center;
     align-content: center;
     color: var(--color-text-disabled);
@@ -512,27 +499,14 @@
     color: var(--color-error-text);
   }
 
-  @media (min-width: 768px) {
-    .properties-card {
-      display: grid;
+  @container (min-width: 34rem) {
+    .properties-card:has(.entity-hero) {
       grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
-      gap: 0.65rem;
       align-items: start;
     }
   }
 
-  @media (max-width: 767px) {
-    .detail-header {
-      align-items: flex-start;
-    }
-
-    .title-lockup h1 {
-      display: -webkit-box;
-      text-overflow: clip;
-      white-space: normal;
-      line-clamp: 2;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-    }
+  @media (min-width: 900px) {
+    .detail-header :global(.back-to-tree) { display: none; }
   }
 </style>

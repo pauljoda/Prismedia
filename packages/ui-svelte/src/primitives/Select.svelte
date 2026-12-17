@@ -39,6 +39,8 @@
     class?: string;
     ariaLabel?: string;
     ariaDescribedby?: string;
+    /** Show the entire selected label when paths or names must be compared. */
+    wrap?: boolean;
     onchange?: (value: string) => void;
     optionLeading?: Snippet<[SelectOption]>;
   }
@@ -54,6 +56,7 @@
     class: className,
     ariaLabel,
     ariaDescribedby,
+    wrap = false,
     onchange,
     optionLeading,
   }: Props = $props();
@@ -81,7 +84,7 @@
       {#if selectedOption && optionLeading}
         {@render optionLeading(selectedOption)}
       {/if}
-      <span class={cn("min-w-0 truncate", !selectedOption && "text-muted-foreground")}>
+      <span class={cn("min-w-0", wrap ? "whitespace-normal text-start [overflow-wrap:anywhere]" : "truncate", !selectedOption && "text-muted-foreground")}>
         {selectedOption?.label ?? placeholder}
       </span>
     </span>

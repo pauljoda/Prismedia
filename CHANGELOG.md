@@ -24,6 +24,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Files now lets you filter, sort and select folder contents, preview files and follow uploads to their destination. You can skip existing files or retry a failed upload without losing your place.
+- Import review shows which items still need a file and flags duplicate track assignments. Cleared choices stay empty when the review refreshes.
+
 - Filter request activity and downloads, compare releases before choosing one, and search the release calendar by title or series.
 - Search the Identify queue by title, match or provider and filter by status. Review the current and proposed values together and see protected fields before accepting a match.
 

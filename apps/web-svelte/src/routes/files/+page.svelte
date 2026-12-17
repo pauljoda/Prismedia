@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { X } from "@lucide/svelte";
   import { Alert, Button } from "@prismedia/ui-svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import FolderDestination from "$lib/components/files/FolderDestination.svelte";
   import FileDetailPane from "$lib/components/files/FileDetailPane.svelte";
   import FileDownloadStatus from "$lib/components/files/FileDownloadStatus.svelte";
   import FileTreePane from "$lib/components/files/FileTreePane.svelte";
@@ -24,19 +25,20 @@
     renameFile as apiRenameFile,
     removeFileExclusion as apiRemoveFileExclusion,
     rescanFileRoot as apiRescanFileRoot,
-    uploadFiles as apiUploadFiles,
     type FileDetail,
     type FileRoot,
     type FileUploadItem,
   } from "$lib/api/files";
-  import { FILE_ENTRY_KIND, PROBLEM_CODE } from "$lib/api/generated/codes";
-  import { ApiError } from "$lib/api/orval-fetch";
+  import { FILE_ENTRY_KIND } from "$lib/api/generated/codes";
+  import UploadQueue from "$lib/components/files/UploadQueue.svelte";
+  import { FolderUpload } from "$lib/files/upload-queue.svelte";
   import { refreshEntity } from "$lib/api/entities";
   import { collectDroppedFiles } from "$lib/files/dropped-files";
   import { fileContextActions, type FileActionId } from "$lib/files/file-actions";
   import {
     createFileTreeRegistry,
     fileTreeRootPath,
+    parentPath,
     reconcileFileTreeEntries,
     type FileTreeNodeMeta,
     upsertFileTreeEntries,
@@ -46,6 +48,8 @@
   interface PendingNameDialog {
     title: string;
     initialValue?: string;
+    placeholder?: string;
+    destination?: { rootId: string; startFolder: string; blocked: string[]; fileName?: string };
     confirmLabel: string;
     onConfirm: (value: string) => Promise<void>;
   }
@@ -72,6 +76,7 @@
   let selectedTreePath = $state<string | null>(null);
   let detail = $state<FileDetail | null>(null);
   let treeSearch = $state("");
+  let treeRevision = $state(0);
   let loadingTree = $state(false);
   let loadingDetail = $state(false);
   let error = $state<string | null>(null);
@@ -85,6 +90,12 @@
   let scanRoot = $state.raw<FileTreeNodeMeta | null>(null);
   let downloadActivity = $state<DownloadActivity | null>(null);
   const nsfw = useNsfw();
+  let generation = 0;
+  let navigation = 0;
+  let detailSequence = 0;
+  let uploads = $state<FolderUpload[]>([]);
+  let processing = false;
+  const loadingFolders = new Map<string, Promise<void>>();
 
   const selectedMeta = $derived(selectedTreePath ? registry.get(selectedTreePath) ?? null : null);
 
@@ -92,26 +103,42 @@
     return `${meta.rootId}:${meta.path}`;
   }
 
-  function parentPath(path: string): string {
-    return path.split("/").filter(Boolean).slice(0, -1).join("/");
-  }
+  const entries = $derived.by(() => {
+    const folder = selectedMeta;
+    return [...registry.values()].filter(item => !folder ? !item.path :
+      folder.kind === FILE_ENTRY_KIND.directory && item.rootId === folder.rootId &&
+      !!item.path && parentPath(item.path) === folder.path);
+  });
+
+  const ancestors = $derived.by(() => {
+    const result: FileTreeNodeMeta[] = [];
+    let current = selectedMeta;
+    while (current?.path) {
+      current = directoryTarget({ ...current, kind: FILE_ENTRY_KIND.file });
+      if (current) result.unshift(current);
+    }
+    return result;
+  });
 
   function basename(path: string): string {
     return path.split("/").filter(Boolean).at(-1) ?? path;
   }
 
   function directoryTarget(meta: FileTreeNodeMeta | null): FileTreeNodeMeta | null {
-    if (!meta) return roots[0] ? registry.get(`${fileTreeRootPath(roots[0], roots)}/`) ?? null : null;
-    if (meta.kind === "directory") return meta;
-    const parent = parentPath(meta.path);
-    return [...registry.values()].find((candidate) => candidate.rootId === meta.rootId && candidate.path === parent) ?? meta;
+    if (!meta) return null;
+    if (meta.kind === FILE_ENTRY_KIND.directory) return meta;
+    const path = meta.treePath.replace(/\/$/, "");
+    return registry.get(path.slice(0, path.lastIndexOf("/") + 1)) ?? null;
   }
 
   async function loadRoots(): Promise<void> {
+    const request = ++generation;
+    loadingFolders.clear();
     loadingTree = true;
     error = null;
     try {
       const response = await fetchFileRoots();
+      if (generation !== request) return;
       roots = response.roots;
       const nextRegistry = createFileTreeRegistry(roots);
       const rootTreePaths = roots.map((r) => `${fileTreeRootPath(r, roots)}/`);
@@ -124,6 +151,7 @@
         return { rootTreePath, root, children };
       }));
 
+      if (generation !== request) return;
       for (const result of results) {
         if (result.status !== "fulfilled") continue;
         const { rootTreePath, root, children } = result.value;
@@ -136,70 +164,128 @@
       treePaths = [...new Set(allPaths)];
       loadedKeys = nextLoadedKeys;
     } catch (loadError) {
-      error = loadError instanceof Error ? loadError.message : "Failed to load watched roots";
+      if (request === generation) error = loadError instanceof Error ? loadError.message : "Failed to load watched roots";
     } finally {
-      loadingTree = false;
+      if (request === generation) loadingTree = false;
     }
   }
 
-  async function loadChildren(meta: FileTreeNodeMeta): Promise<void> {
+  function loadChildren(meta: FileTreeNodeMeta): Promise<void> {
     const key = loadedKey(meta);
-    if (loadedKeys.has(key)) return;
+    if (loadedKeys.has(key)) return Promise.resolve();
+    const pending = loadingFolders.get(key);
+    if (pending) return pending;
+    const request = readFolder(meta, key, generation);
+    loadingFolders.set(key, request);
+    return request;
+  }
+
+  async function readFolder(meta: FileTreeNodeMeta, key: string, request: number) {
     loadingTree = true;
     try {
       const response = await fetchFileChildren(meta.rootId, meta.path);
+      if (request !== generation || !registry.has(meta.treePath)) return;
       const rootTreePath = [...registry.values()].find((candidate) => candidate.rootId === meta.rootId && candidate.path === "")?.treePath;
       if (!rootTreePath) return;
       const nextRegistry = new Map(registry);
       const reconciled = reconcileFileTreeEntries(nextRegistry, treePaths, loadedKeys, rootTreePath, meta, response.entries);
-      const childPaths = reconciled.childPaths;
       registry = nextRegistry;
       treePaths = reconciled.treePaths;
       loadedKeys = new Set([...reconciled.loadedKeys, key]);
     } catch (loadError) {
-      error = loadError instanceof Error ? loadError.message : "Failed to load folder";
+      if (generation === request) error = loadError instanceof Error ? loadError.message : "Failed to load folder";
     } finally {
-      loadingTree = false;
+      if (generation === request) {
+        loadingFolders.delete(key);
+        loadingTree = loadingFolders.size > 0;
+      }
     }
   }
 
   async function loadDetail(meta: FileTreeNodeMeta): Promise<void> {
+    const request = ++detailSequence;
     loadingDetail = true;
-    error = null;
     try {
-      detail = await fetchFileDetail(meta.rootId, meta.path);
+      const result = await fetchFileDetail(meta.rootId, meta.path);
+      if (request === detailSequence && selectedTreePath === meta.treePath) detail = result;
     } catch (loadError) {
+      if (request !== detailSequence) return;
       detail = null;
       error = loadError instanceof Error ? loadError.message : "Failed to load file details";
     } finally {
-      loadingDetail = false;
+      if (request === detailSequence) loadingDetail = false;
     }
   }
 
-  async function selectTreePath(treePath: string, options: { replaceUrl?: boolean; showDetail?: boolean } = {}): Promise<void> {
+  async function selectTreePath(treePath: string, fromUrl = false): Promise<void> {
     const meta = registry.get(treePath);
     if (!meta) return;
+    mobileDetail = true;
+    if (selectedTreePath === treePath && (detail || loadingDetail)) return;
+    navigation++;
     selectedTreePath = treePath;
+    detail = null;
+    error = null;
+    syncedQueryKey = loadedKey(meta);
+    if (!fromUrl) {
+      const params = new URLSearchParams({ rootId: meta.rootId });
+      if (meta.path) params.set("path", meta.path);
+      void goto(`/files?${params}`, { noScroll: true, keepFocus: true });
+    }
+    await Promise.all([loadDetail(meta), meta.kind === FILE_ENTRY_KIND.directory && loadChildren(meta)]);
+  }
 
-    const params = new URLSearchParams({ rootId: meta.rootId });
-    if (meta.path) params.set("path", meta.path);
-    await goto(`/files?${params.toString()}`, { replaceState: options.replaceUrl ?? false, noScroll: true, keepFocus: true });
-
-    if (meta.kind === "file" && (options.showDetail ?? true)) mobileDetail = true;
-    await loadDetail(meta);
+  async function refreshFolder(target: FileTreeNodeMeta) {
+    const pending = loadingFolders.get(loadedKey(target));
+    if (pending) await pending;
+    const nextLoaded = new Set(loadedKeys);
+    nextLoaded.delete(loadedKey(target));
+    loadedKeys = nextLoaded;
+    await loadChildren(target);
+    if (selectedTreePath === target.treePath) await loadDetail(target);
   }
 
   async function refreshSelected(): Promise<void> {
     const selected = selectedMeta;
-    if (!selected) return;
-    const target = selected.kind === "directory" ? selected : directoryTarget(selected);
-    if (target) {
-      const nextLoaded = new Set(loadedKeys);
-      nextLoaded.delete(loadedKey(target));
-      loadedKeys = nextLoaded;
-      await loadChildren(target);
+    error = null;
+    if (!selected) return loadRoots();
+    const target = directoryTarget(selected);
+    if (target) await refreshFolder(target);
+    if (selected.kind === FILE_ENTRY_KIND.file && selectedTreePath === selected.treePath) await loadDetail(selected);
+  }
+
+  function clearSelection() {
+    navigation++;
+    detailSequence++;
+    loadingDetail = false;
+    selectedTreePath = null;
+    detail = null;
+    syncedQueryKey = "";
+  }
+
+  // Resolve every directory on a deep link, including the trailing slash used only by the tree.
+  async function openLocation(root: FileTreeNodeMeta, path: string) {
+    clearSelection();
+    const id = navigation;
+    syncedQueryKey = `${root.rootId}:${path}`;
+    let node = root;
+    const segments = path.split("/").filter(Boolean);
+    for (const segment of segments) {
+      await loadChildren(node);
+      if (id !== navigation) return;
+      const next = registry.get(node.treePath + segment + "/") ?? registry.get(node.treePath + segment);
+      if (!next) {
+        error ??= "This path is no longer available. Open its parent folder and refresh.";
+        return;
+      }
+      node = next;
     }
-    await loadDetail(selected);
+    await selectTreePath(node.treePath, true);
+  }
+
+  async function returnToFolder(parent: FileTreeNodeMeta) {
+    await refreshFolder(parent);
+    if (selectedTreePath !== parent.treePath) await selectTreePath(parent.treePath);
   }
 
   function createFolder(meta: FileTreeNodeMeta): void {
@@ -208,9 +294,16 @@
       confirmLabel: "Create folder",
       onConfirm: async (name) => {
         await apiCreateFileFolder({ rootId: meta.rootId, parentPath: meta.path, name });
-        await refreshSelected();
+        await refreshFolder(meta);
       },
     };
+  }
+
+  // Inline renames and drag moves already changed the tree widget. Restore the server
+  // snapshot if the request fails so the optimistic path cannot mask the real source.
+  function treeMutationFailed(reason: unknown) {
+    treeRevision++;
+    error = reason instanceof Error ? reason.message : "File operation failed";
   }
 
   async function renameFile(meta: FileTreeNodeMeta, proposedName?: string): Promise<void> {
@@ -223,10 +316,8 @@
     const applyRename = async (name: string) => {
       if (name === meta.name) return;
       await apiRenameFile({ rootId: meta.rootId, path: meta.path, name });
-      const parent = directoryTarget({ ...meta, kind: "file" });
-      if (parent) loadedKeys = new Set([...loadedKeys].filter((key) => key !== loadedKey(parent)));
-      selectedTreePath = null;
-      await loadRoots();
+      const parent = directoryTarget({ ...meta, kind: FILE_ENTRY_KIND.file });
+      if (parent) await returnToFolder(parent);
     };
 
     if (proposedName != null) {
@@ -254,27 +345,122 @@
       ? [targetDirectory.path, basename(meta.path)].filter(Boolean).join("/")
       : meta.path;
     const applyMove = async (targetPath: string) => {
-      if (targetPath === meta.path) return;
+      if (!targetDirectory && targetPath.split("/").some(part => !part || part === "." || part === ".." || part.includes("\\"))) {
+        throw new Error("Enter a path relative to this library, including the file or folder name.");
+      }
+      if (!targetDirectory || targetDirectory.rootId === meta.rootId) {
+        if (targetPath === meta.path) throw new Error("Choose a different destination.");
+        if (meta.kind === FILE_ENTRY_KIND.directory && targetPath.startsWith(meta.path + "/")) {
+          throw new Error("A folder cannot be moved inside itself.");
+        }
+      }
       await apiMoveFile({
         sourceRootId: meta.rootId,
         sourcePath: meta.path,
         targetRootId: targetDirectory?.rootId ?? meta.rootId,
         targetPath,
       });
-      selectedTreePath = null;
-      await loadRoots();
+      const source = directoryTarget({ ...meta, kind: FILE_ENTRY_KIND.file });
+      if (source) await returnToFolder(source);
+      const destination = targetDirectory ?? [...registry.values()].find(node =>
+        node.rootId === meta.rootId && node.path === parentPath(targetPath));
+      if (destination && destination !== source) await refreshFolder(destination);
     };
 
+    if (targetDirectoryTreePath && !targetDirectory) throw new Error("The destination is no longer available.");
     if (targetDirectory) {
       await applyMove(defaultPath);
       return;
     }
 
     pendingNameDialog = {
-      title: `Move ${meta.name}`,
+      title: `Move within ${roots.find(root => root.id === meta.rootId)?.label ?? "library"}`,
+      placeholder: "Relative path including file name",
+      destination: { rootId: meta.rootId, startFolder: parentPath(meta.path), blocked: [meta.path], fileName: meta.name },
       initialValue: defaultPath,
       confirmLabel: "Move",
       onConfirm: applyMove,
+    };
+  }
+
+  // Folder selection is scoped to direct children. Revalidate on confirmation, and never
+  // replay the successful portion of a partially completed operation.
+  function bulkAction(action: FileActionId, selection: FileTreeNodeMeta[]) {
+    const parent = selectedMeta;
+    if (!parent || parent.isReadOnly || !selection.length) return;
+    const root = roots.find(item => item.id === parent.rootId);
+    if (!root) return;
+    const label = selection.length === 1 ? selection[0].name : `${selection.length} items`;
+    const request = generation;
+    const apply = async (folder = "") => {
+      if (generation !== request || parent.treePath !== selectedTreePath || !selection.every(item =>
+        item.rootId === parent.rootId && !!item.path && parentPath(item.path) === parent.path &&
+        registry.get(item.treePath) === item && !item.isReadOnly &&
+        fileContextActions(item.kind, false, item.excluded).some(choice => choice.id === action))) {
+        throw new Error("The folder changed. Close this dialog and select the items again.");
+      }
+      let destination: FileTreeNodeMeta | undefined;
+      if (action === "move") {
+        if (folder === parent.path) throw new Error("Choose a different folder.");
+        if (selection.some(item => item.kind === FILE_ENTRY_KIND.directory &&
+          (folder === item.path || folder.startsWith(item.path + "/")))) {
+          throw new Error("A folder cannot be moved inside itself.");
+        }
+        const response = await fetchFileChildren(parent.rootId, folder);
+        const otherNames = new Set(response.entries.map(entry => entry.name));
+        const collision = selection.find(item => otherNames.has(item.name));
+        if (collision) throw new Error(`“${collision.name}” already exists. Choose a different folder.`);
+        destination = [...registry.values()].find(item => item.rootId === parent.rootId && item.path === folder);
+      }
+      let completed = 0;
+      try {
+        for (const item of selection) {
+          if (request !== generation) return;
+          if (action === "move") {
+            await apiMoveFile({ sourceRootId: item.rootId, sourcePath: item.path, targetRootId: item.rootId,
+              targetPath: [folder, item.name].filter(Boolean).join("/") });
+          } else if (action === "delete") await apiDeleteFile(item.rootId, item.path);
+          else if (action === "exclude") await apiExcludeFile({ rootId: item.rootId, path: item.path });
+          else if (action === "remove-exclusion") await apiRemoveFileExclusion({ rootId: item.rootId, path: item.path });
+          completed++;
+        }
+      } catch (reason) {
+        if (generation === request) error = `${completed} of ${selection.length} completed. Stopped at ${selection[completed].name}. ${reason instanceof Error ? reason.message : "Try again."}`;
+      } finally {
+        if (generation === request) {
+          await refreshFolder(parent);
+          if (destination) await refreshFolder(destination);
+        }
+      }
+    };
+    if (action === "move") {
+      pendingNameDialog = {
+        title: `Move ${label} within ${root.label}`,
+        initialValue: parent.path || "/",
+        placeholder: "Destination folder, / for root",
+        destination: { rootId: parent.rootId, startFolder: parent.path, blocked: selection.map(item => item.path) },
+        confirmLabel: "Move",
+        onConfirm: async path => {
+          const folder = path.replace(/^\/+|\/+$/g, "");
+          if (folder && folder.split("/").some(part => !part || part === "." || part === ".." || part.includes("\\"))) {
+            throw new Error("Enter a folder path relative to this library.");
+          }
+          await apply(folder);
+        },
+      };
+      return;
+    }
+    const deleting = action === "delete";
+    const verb = deleting ? "Delete" : action === "exclude" ? "Exclude" : "Include";
+    const names = selection.slice(0, 4).map(item => item.name).join(", ") + (selection.length > 4 ? ` and ${selection.length - 4} more` : "");
+    pendingConfirmation = {
+      title: `${verb} ${label}?`,
+      message: `${parent.treePath} · ${names}. ` + (deleting
+        ? "Selected files, folders and their contents will be permanently deleted."
+        : "This changes which paths are included in scans. Files stay on disk."),
+      confirmLabel: deleting ? "Delete permanently" : verb,
+      danger: deleting,
+      onConfirm: apply,
     };
   }
 
@@ -284,7 +470,7 @@
       return;
     }
     const message =
-      meta.kind === "directory"
+      meta.kind === FILE_ENTRY_KIND.directory
         ? `Permanently delete ${meta.name} and everything inside it?`
         : `Permanently delete ${meta.name}?`;
     pendingConfirmation = {
@@ -293,23 +479,26 @@
       confirmLabel: "Delete permanently",
       danger: true,
       onConfirm: async () => {
+        if (registry.get(meta.treePath) !== meta || meta.isReadOnly) {
+          throw new Error("This path changed. Close this dialog and select the item again.");
+        }
         await apiDeleteFile(meta.rootId, meta.path);
-        selectedTreePath = null;
-        detail = null;
-        await loadRoots();
+        const parent = directoryTarget({ ...meta, kind: FILE_ENTRY_KIND.file });
+        if (parent) await returnToFolder(parent);
       },
     };
   }
 
   async function rescan(meta: FileTreeNodeMeta): Promise<void> {
-    const linkedEntities = detail?.linkedEntities ?? [];
+    const linkedEntities = selectedTreePath === meta.treePath ? detail?.linkedEntities ?? [] : [];
     await apiRescanFileRoot({ rootId: meta.rootId, path: meta.path || null });
     if (linkedEntities.length) {
       await Promise.allSettled(
         linkedEntities.map((linked) => refreshEntity(linked.entityId)),
       );
     }
-    await refreshSelected();
+    if (meta.kind === FILE_ENTRY_KIND.directory) await refreshFolder(meta);
+    else await refreshSelected();
   }
 
   async function excludePath(meta: FileTreeNodeMeta): Promise<void> {
@@ -376,7 +565,7 @@
     try {
       if (action === "open") await selectTreePath(meta.treePath);
       if (action === "download") await downloadEntry(meta);
-      if (action === "new-folder") await createFolder(meta.kind === "directory" ? meta : directoryTarget(meta)!);
+      if (action === "new-folder") await createFolder(meta.kind === FILE_ENTRY_KIND.directory ? meta : directoryTarget(meta)!);
       if (action === "upload") requestFolderUpload(meta);
       if (action === "rename") await renameFile(meta);
       if (action === "move") await moveFile(meta);
@@ -388,38 +577,42 @@
       if (action === "exclude") await excludePath(meta);
       if (action === "remove-exclusion") await removeExclusion(meta);
     } catch (operationError) {
-      const message = operationError instanceof Error ? operationError.message : "File operation failed";
-      error = message.includes("already exists")
-        ? `${message} Choose a different name and try again.`
-        : message;
+      error = operationError instanceof Error ? operationError.message : "File operation failed";
     }
   }
 
-  async function uploadItems(
-    items: FileUploadItem[],
-    target = directoryTarget(selectedMeta),
-  ): Promise<void> {
-    if (items.length === 0) return;
-    error = null;
-    if (!target) { error = "Nothing was uploaded because no folder is selected. Select a folder, then try again."; return; }
-    if (target.isReadOnly) { error = "This library is managed by the connected application and is read-only."; return; }
+  async function processUploads() {
+    if (processing) return;
+    processing = true;
     try {
-      await apiUploadFiles(target.rootId, target.path, items);
-      const nextLoaded = new Set(loadedKeys);
-      nextLoaded.delete(loadedKey(target));
-      loadedKeys = nextLoaded;
-      await loadChildren(target);
-      if (selectedMeta?.treePath === target.treePath) await loadDetail(target);
-      else if (selectedMeta?.kind === "file") await loadDetail(target);
-    } catch (uploadError) {
-      // fetch rejects with a TypeError when the request never completed, with no usable message.
-      const message = uploadError instanceof TypeError
-        ? "The upload was interrupted. Check the connection and that the files are still available, then try again."
-        : uploadError instanceof Error ? uploadError.message : "Upload failed";
-      error = uploadError instanceof ApiError && uploadError.problemCode === PROBLEM_CODE.fileConflict
-        ? `${message} Rename the incoming file or upload into a new folder.`
-        : message;
+      let job: FolderUpload | undefined;
+      while ((job = uploads.find(upload => upload.state === "queued"))) {
+        await job.run();
+        if (uploads.includes(job) && registry.get(job.target.treePath)?.rootId === job.target.rootId) {
+          await refreshFolder(job.target);
+        }
+      }
+    } finally {
+      processing = false;
     }
+  }
+
+  function resetUploads() {
+    for (const upload of uploads) upload.cancel();
+    uploads = [];
+    folderUploadTarget = null;
+  }
+
+  function uploadItems(items: FileUploadItem[], target: FileTreeNodeMeta | null) {
+    if (!items.length) return;
+    error = null;
+    if (!target || registry.get(target.treePath)?.rootId !== target.rootId) {
+      error = "Nothing was uploaded because no folder is selected. Select a folder, then try again.";
+      return;
+    }
+    if (target.isReadOnly) { error = "This library is managed by the connected application and is read-only."; return; }
+    uploads = [...uploads.filter(upload => upload.state !== "complete"), new FolderUpload(target, items)];
+    void processUploads();
   }
 
   function uploadFileList(files: FileList | null, target = directoryTarget(selectedMeta)): void {
@@ -429,7 +622,7 @@
         file,
         relativePath: (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name,
       })),
-      target ?? undefined,
+      target,
     );
   }
 
@@ -459,7 +652,9 @@
     // Reading a large folder takes time, so keep the folder that was selected at the drop.
     const target = directoryTarget(selectedMeta);
     error = null;
+    const request = generation;
     const { items, unreadablePaths } = await collectDroppedFiles(dataTransfer);
+    if (generation !== request) return;
     if (unreadablePaths.length > 0) {
       const unreadable = unreadablePaths.length === 1
         ? `“${unreadablePaths[0]}”`
@@ -471,26 +666,21 @@
       error = "Nothing was uploaded because the drop contained no files.";
       return;
     }
-    await uploadItems(items, target);
+    uploadItems(items, target);
   }
 
   $effect(() => {
-    if (roots.length === 0) return;
     const rootId = page.url.searchParams.get("rootId");
-    const path = page.url.searchParams.get("path") ?? "";
-    const queryKey = `${rootId}:${path}`;
-    if (!rootId || queryKey === syncedQueryKey) return;
-    const root = roots.find((candidate) => candidate.id === rootId);
+    const path = (page.url.searchParams.get("path") ?? "").replace(/\/$/, "");
+    if (!rootId) {
+      if (syncedQueryKey) clearSelection();
+      return;
+    }
+    if (syncedQueryKey === `${rootId}:${path}`) return;
+    const root = roots.find(candidate => candidate.id === rootId);
     if (!root) return;
-    const rootTreePath = `${fileTreeRootPath(root, roots)}/`;
-    // The roots arrive before the directory listings populate the tree.
-    const rootMeta = registry.get(rootTreePath);
-    if (!rootMeta) return;
-    syncedQueryKey = queryKey;
-    void (async () => {
-      if (path && !registry.has(`${rootTreePath}${path}`)) await loadChildren(rootMeta);
-      await selectTreePath(path ? `${rootTreePath}${path}` : rootTreePath, { replaceUrl: true, showDetail: false });
-    })();
+    const meta = registry.get(`${fileTreeRootPath(root, roots)}/`);
+    if (meta) untrack(() => void openLocation(meta, path));
   });
 
   function onResizeStart(event: PointerEvent): void {
@@ -517,14 +707,18 @@
   onMount(() => {
     lastNsfwMode = nsfw.mode;
     void loadRoots();
+    return () => { generation++; navigation++; detailSequence++; resetUploads(); };
   });
 
   $effect(() => {
     if (lastNsfwMode === null || nsfw.mode === lastNsfwMode) return;
     lastNsfwMode = nsfw.mode;
     scanRoot = null;
-    selectedTreePath = null;
-    detail = null;
+    clearSelection();
+    untrack(resetUploads);
+    pendingNameDialog = null;
+    pendingConfirmation = null;
+    roots = [];
     registry = new Map();
     treePaths = [];
     loadedKeys = new Set();
@@ -540,10 +734,13 @@
 <main
   class:show-detail={mobileDetail}
   class:resizing
-  class:has-error={error !== null}
   class="files-page"
   style:--tree-width="{treeWidthPx}px"
 >
+  {#if uploads.length}
+    <UploadQueue {uploads} retry={(upload, skip) => { upload.retry(skip); void processUploads(); }}
+      dismiss={upload => uploads = uploads.filter(item => item !== upload)} />
+  {/if}
   {#if error}
     <div class="page-error">
       <Alert.Root variant="destructive">
@@ -557,20 +754,28 @@
     </div>
   {/if}
 
-  <FileTreePane
-    paths={treePaths}
-    {registry}
-    {loadedKeys}
-    selectedPath={selectedTreePath}
-    search={treeSearch}
-    loading={loadingTree}
-    onSearch={(value) => (treeSearch = value)}
-    onSelect={(treePath) => void selectTreePath(treePath)}
-    onExpand={(meta) => void loadChildren(meta)}
-    onMove={(source, target) => void moveFile(registry.get(source)!, target)}
-    onRename={(treePath, newName) => void renameFile(registry.get(treePath)!, newName)}
-    onAction={(action, treePath) => void handleAction(action, treePath)}
-  />
+  {#key treeRevision}
+    <FileTreePane
+      paths={treePaths}
+      {registry}
+      {loadedKeys}
+      selectedPath={selectedTreePath}
+      search={treeSearch}
+      loading={loadingTree}
+      onSearch={(value) => (treeSearch = value)}
+      onSelect={(treePath) => void selectTreePath(treePath)}
+      onExpand={(meta) => void loadChildren(meta)}
+      onMove={(source, target) => {
+        const meta = registry.get(source);
+        if (meta && target) void moveFile(meta, target).catch(treeMutationFailed);
+      }}
+      onRename={(treePath, newName) => {
+        const meta = registry.get(treePath);
+        if (meta) void renameFile(meta, newName).catch(treeMutationFailed);
+      }}
+      onAction={(action, treePath) => void handleAction(action, treePath)}
+    />
+  {/key}
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="resize-handle" onpointerdown={onResizeStart}>
@@ -579,6 +784,10 @@
 
   <FileDetailPane
     {detail}
+    {entries}
+    {ancestors}
+    onOpen={treePath => void selectTreePath(treePath)}
+    onBulk={bulkAction}
     isReadOnly={Boolean(selectedMeta?.isReadOnly)}
     loading={loadingDetail}
     mobile={mobileDetail}
@@ -611,10 +820,23 @@
   />
 {/if}
 
+{#snippet destinationPicker(value: string, setValue: (next: string) => void, busy: boolean)}
+  {#if pendingNameDialog?.destination}
+    {@const picker = pendingNameDialog.destination}
+    <FolderDestination rootId={picker.rootId} startFolder={picker.startFolder} blocked={picker.blocked} disabled={busy}
+      onChoose={path => setValue(picker.fileName
+        ? [path, value.split("/").at(-1) || picker.fileName].filter(Boolean).join("/")
+        : path || "/")} />
+  {/if}
+{/snippet}
+
 <NameInputDialog
+  picker={pendingNameDialog?.destination ? destinationPicker : undefined}
   open={pendingNameDialog !== null}
   title={pendingNameDialog?.title ?? "Name"}
   initialValue={pendingNameDialog?.initialValue ?? ""}
+  placeholder={pendingNameDialog?.placeholder}
+  maxlength={1024}
   confirmLabel={pendingNameDialog?.confirmLabel ?? "Save"}
   onConfirm={async (value) => {
     await pendingNameDialog?.onConfirm(value);
@@ -655,10 +877,11 @@
     background: var(--color-bg);
     margin: -1.25rem;
     height: calc(100% + 2.5rem);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
-
-  .files-page.has-error {
-    grid-template-rows: auto minmax(0, 1fr);
+  .files-page :global(.files-tree-pane), .files-page :global(.detail-pane), .resize-handle {
+    grid-row: 3;
   }
 
   .page-error {
@@ -676,7 +899,7 @@
   }
 
   .files-page.show-detail :global(.detail-pane) {
-    display: grid;
+    display: flex;
   }
 
   .resize-handle {
@@ -688,13 +911,13 @@
     cursor: col-resize;
   }
 
-  @media (min-width: 768px) {
+  @media (min-width: 900px) {
     .files-page {
-      grid-template-columns: var(--tree-width, 320px) auto minmax(0, 1fr);
+      grid-template-columns: min(var(--tree-width, 320px), 45%) auto minmax(0, 1fr);
     }
 
     .files-page :global(.detail-pane),
-    .files-page.show-detail :global(.detail-pane),
+    .files-page.show-detail :global(.detail-pane) { display: flex; }
     .files-page.show-detail :global(.files-tree-pane) {
       display: grid;
     }
