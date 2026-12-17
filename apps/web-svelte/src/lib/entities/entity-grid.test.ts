@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACQUISITION_STATUS, ALIGNMENT_GAP_REASON, BOOK_FORMAT, BOOK_TYPE, CAPABILITY_KIND } from "$lib/api/generated/codes";
+import { ACQUISITION_STATUS, ALIGNMENT_GAP_REASON, BOOK_FORMAT, BOOK_TYPE, CAPABILITY_KIND, THUMBNAIL_META_ICON } from "$lib/api/generated/codes";
 import type { EntityCapability, EntityCard, EntityThumbnail, EntityKind } from "$lib/api/generated/model";
 import { ENTITY_KIND } from "$lib/entities/entity-codes";
 import {
@@ -316,6 +316,16 @@ describe("entity grid helpers", () => {
     });
 
     expect(thumbnail.hasSourceMedia).toBe(true);
+  });
+
+  it("separates movie and series counts on reference cards without repeating the combined video chip", () => {
+    const thumbnail = entityCardToThumbnailCard({
+      ...thumbnailEntity("studio", ENTITY_KIND.studio, "Studio"),
+      referenceCounts: [{ kind: ENTITY_KIND.movie, count: "3" }, { kind: ENTITY_KIND.videoSeries, count: 2 }],
+      meta: [{ icon: THUMBNAIL_META_ICON.video, label: "5" }, { icon: THUMBNAIL_META_ICON.calendar, label: "1990" }],
+    });
+    expect(thumbnail.subtitle).toBe("3 Movies · 2 Series");
+    expect(thumbnail.meta).toEqual([{ icon: THUMBNAIL_META_ICON.calendar, label: "1990" }]);
   });
 
   it("carries the backend-projected hierarchy subtitle from lightweight thumbnails", () => {

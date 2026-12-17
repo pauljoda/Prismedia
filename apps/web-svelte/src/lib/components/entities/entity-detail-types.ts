@@ -65,6 +65,8 @@ export interface EntityDetailProps {
   /** Credit role pre-selected when adding people in the credits editor. */
   defaultCreditRole?: CreditRoleCode;
   posterSize?: EntityDetailPosterSize;
+  /** Keep profile artwork behind the identity and actions, without a separate banner. */
+  compactHero?: boolean;
   ratingBusy?: boolean;
   showHero?: boolean;
   /**
@@ -99,6 +101,8 @@ export interface EntityDetailProps {
   managementMenuLabel?: string;
   /** Content rendered between the detail body and the metadata sections (e.g. studio, credits). */
   afterBody?: Snippet;
+  /** Primary browse content between the hero and standalone metadata. */
+  beforeBody?: Snippet;
   /** Extra metadata sections appended inside the lower metadata area. */
   extraSections?: Snippet;
   /** Custom content for route-provided sections. Core section IDs render built-in detail content. */

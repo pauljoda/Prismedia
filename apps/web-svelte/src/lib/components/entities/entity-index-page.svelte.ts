@@ -97,7 +97,7 @@ function sameServerQuery(a: EntityGridServerQuery, b: EntityGridServerQuery): bo
 export type EntityIndexLoadState = "loading" | "ready" | "error";
 
 export interface EntityIndexPageStateOptions {
-  getKind: () => string;
+  getKind: () => string | undefined;
   getHideNsfw: () => boolean;
   resolveHref?: (item: EntityCard) => string | undefined;
   /**
@@ -106,7 +106,7 @@ export interface EntityIndexPageStateOptions {
    * lock book type/format). Spread after the user's {@link serverQuery} so the lock
    * always wins.
    */
-  lockedServerQuery?: Partial<EntityGridServerQuery>;
+  lockedServerQuery?: Partial<EntityGridServerQuery> & Pick<ListEntitiesParams, "referencedBy">;
 }
 
 export class EntityIndexPageState {

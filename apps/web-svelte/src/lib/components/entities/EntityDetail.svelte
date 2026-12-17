@@ -101,6 +101,7 @@
     posterSize = "medium",
     ratingBusy = false,
     showHero = true,
+    compactHero = false,
     showFlagActions = true,
     tabs = [],
     allowExternalAcquisitionTab = false,
@@ -116,6 +117,7 @@
     groupHeroControls = false,
     actionButtons = [],
     managementMenuLabel,
+    beforeBody,
     afterBody,
     extraSections,
     sectionContent,
@@ -623,6 +625,7 @@
   class="entity-detail"
   class:has-primary={Boolean(heroPrimary)}
   class:grouped-controls={groupHeroControls}
+  class:compact-hero={compactHero}
   data-poster-size={effectivePosterSize}
   data-hero-mode={heroMode}
   style:--detail-accent={activePalette.primary}
@@ -711,14 +714,18 @@
           onload={(event) => captureArtworkPalette(event.currentTarget as HTMLImageElement)}
         />
       </div>
-      <!-- Lower zone: reflection bg + content on top (same URL as the banner, so it reuses the fetch) -->
-      <div class="hero-lower">
-        <div class="hero-reflection">
-          <img src={displayHero!.src} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
-        </div>
-        <div class="hero-blur-overlay"></div>
+      {#if compactHero}
         {@render heroContent()}
-      </div>
+      {:else}
+        <!-- Lower zone: reflection bg + content on top (same URL as the banner, so it reuses the fetch) -->
+        <div class="hero-lower">
+          <div class="hero-reflection">
+            <img src={displayHero!.src} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
+          </div>
+          <div class="hero-blur-overlay"></div>
+          {@render heroContent()}
+        </div>
+      {/if}
     {:else if heroMode === "poster-blur"}
       <div class="hero-backdrop poster-mode" aria-hidden="true">
         <div class="hero-backdrop-thumbnail">
@@ -745,6 +752,10 @@
 
   {#if isEditingActiveTab && canManageImages && editableArtwork.length}
     <EntityDetailArtworkEditor assets={editableArtwork} busyRole={artwork.busyRole} onUpload={artwork.uploadAsset} onClear={artwork.clearAsset} />
+  {/if}
+
+  {#if beforeBody && !isEditingActiveTab}
+    {@render beforeBody()}
   {/if}
 
   {#if hasTabs}
@@ -914,6 +925,27 @@
     filter: brightness(0.85) saturate(0.9);
   }
 
+  .compact-hero .hero-banner {
+    position: absolute;
+    inset: 0;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .compact-hero .hero-banner img {
+    height: 100%;
+    max-height: none;
+  }
+
+  .compact-hero .hero-banner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / .68), rgb(0 0 0 / .6) 36%, rgb(0 0 0 / .12)),
+      linear-gradient(0deg, rgb(0 0 0 / .74), transparent);
+  }
+
   /* ── Lower zone: reflection bg + content ──────────────── */
 
   .hero-lower {
@@ -1044,8 +1076,8 @@
   .has-primary .hero-content .poster-frame { max-width: clamp(10rem, 15vw, 14rem); }
   .hero-primary { min-width: 0; margin-block: .5rem; }
   .hero-primary:empty { display: none; }
-  .has-primary .hero-text :global(.position-badges:empty) { display: none; }
-  .has-primary .hero-text :global(.action-group) { justify-content: flex-start; }
+  :is(.has-primary, .compact-hero) .hero-text :global(.position-badges:empty) { display: none; }
+  :is(.has-primary, .compact-hero) .hero-text :global(.action-group) { justify-content: flex-start; }
   @media (max-width: 767px) {
     .has-primary .hero-content { row-gap: .45rem; }
     .grouped-controls .hero-content .poster-frame { grid-row: 1 / span 2; }
@@ -1059,20 +1091,20 @@
     .grouped-controls .hero-content .meta-row { margin-top: var(--spacing-control-gap-sm); }
     .has-primary .hero-title { align-self: end; }
     .hero-primary { grid-column: 1 / -1; grid-row: 5; }
-    .has-primary .hero-text :global(.action-row) {
+    :is(.has-primary, .compact-hero) .hero-text :global(.action-row) {
       grid-row: 6;
       flex-direction: row;
       align-items: center;
       margin-top: 0;
     }
-    .has-primary .hero-text :global(.action-group) { display: flex; width: auto; }
+    :is(.has-primary, .compact-hero) .hero-text :global(.action-group) { display: flex; width: auto; }
     /* Keep named icon actions aligned with the flag buttons below primary playback. */
-    .has-primary .hero-text :global(.action-group .entity-detail-action:has(svg)),
-    .has-primary .hero-text :global(.action-group .entity-action-flyout-host:has(svg)) {
+    :is(.has-primary, .compact-hero) .hero-text :global(.action-group .entity-detail-action:has(svg)),
+    :is(.has-primary, .compact-hero) .hero-text :global(.action-group .entity-action-flyout-host:has(svg)) {
       width: var(--spacing-detail-action);
       padding-inline: 0;
     }
-    .has-primary .hero-text :global(.action-group .entity-detail-action:has(svg) > .truncate) {
+    :is(.has-primary, .compact-hero) .hero-text :global(.action-group .entity-detail-action:has(svg) > .truncate) {
       display: none;
     }
   }
@@ -1530,5 +1562,32 @@
     h1 {
       font-size: 2.2rem;
     }
+  }
+
+  .compact-hero .hero .hero-content {
+    padding: 1.5rem;
+    gap: 1.5rem;
+  }
+
+  .compact-hero .hero-text {
+    align-self: center;
+    gap: var(--spacing-detail-gap);
+  }
+
+  .compact-hero .hero-title { letter-spacing: -.035em; }
+  .compact-hero .meta-row { color: var(--detail-text-secondary); }
+  .compact-hero .hero-text :global(.action-row) { margin-top: var(--spacing-detail-gap); }
+
+  @media (max-width: 767px) {
+    .compact-hero .hero .hero-content {
+      padding: 1rem;
+      column-gap: var(--spacing-control-pad-lg);
+      row-gap: 0;
+    }
+    .compact-hero .hero-content.has-poster {
+      grid-template-columns: min(28%, 6rem) minmax(0, 1fr);
+    }
+    .compact-hero .hero-title { align-self: end; }
+    .compact-hero .hero-text :global(.action-row) { grid-row: 3; }
   }
 </style>

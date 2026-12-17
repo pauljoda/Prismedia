@@ -16,6 +16,7 @@
     buildEntityKindTabs,
     entityGridRequestFromState,
     libraryFilterOption,
+    type EntityGridKindTab,
     type EntityGridRequest,
     type EntityGridSort,
     type EntityGridSortDir,
@@ -110,6 +111,8 @@
      * loaded card count when omitted.
      */
     remoteTotalCount?: number | null;
+    /** Stable kind choices across cursor pages and server-side kind switches. */
+    kindTabs?: EntityGridKindTab[];
     selectable?: boolean;
     showPagination?: boolean;
     scrollBottomPadding?: number;
@@ -154,6 +157,7 @@
     pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
     prefsKey,
     remoteTotalCount = null,
+    kindTabs,
     selectable = true,
     showPagination = true,
     scrollBottomPadding = 24,
@@ -255,7 +259,7 @@
       return { ...c, entity: { ...c.entity, capabilities: overridden } };
     });
   });
-  const tabs = $derived(buildEntityKindTabs(effectiveCards, { includeNsfw: gridState.includeNsfw }));
+  const tabs = $derived(kindTabs ?? buildEntityKindTabs(effectiveCards, { includeNsfw: gridState.includeNsfw }));
   const filterOptions = $derived([
     ...libraries.map(libraryFilterOption),
     ...buildCapabilityFilterOptions(effectiveCards, entityKind),
@@ -311,9 +315,9 @@
       .map((c) => ({ entityType: c.entity.kind as CollectionEntityType, entityId: c.entity.id })),
   );
   const request = $derived(entityGridRequestFromState(gridState, filterOptions));
-  const canClearFilters = $derived(Boolean(
-    activeKind !== ENTITY_GRID_ALL_KINDS || filterIds.length > 0 || !includeNsfw,
-  ));
+  // Kind choices already have an All button. Reserve the separate Clear row
+  // for filters that cannot be reset from the kind tabs.
+  const canClearFilters = $derived(filterIds.length > 0 || !includeNsfw);
   const pagedCards = $derived(pagination.page(visibleCards));
   const editSelection = $derived(bulkLibraryActions ? onEditSelected : undefined);
   // A server-backed index can retain several cursor pages behind the displayed one.
@@ -736,7 +740,7 @@
     {activeKind}
     onActiveKindChange={setActiveKind}
     {tabs}
-    totalCount={cards.length}
+    totalCount={kindTabs ? kindTabs.reduce((sum, tab) => sum + tab.count, 0) : cards.length}
   />
 
   <div
@@ -753,7 +757,7 @@
         cards={pagedCards}
         {emptyMessage}
         {emptyTitle}
-        onResetFilters={canClearFilters || query ? clearFilters : undefined}
+        onResetFilters={canClearFilters || activeKind !== ENTITY_GRID_ALL_KINDS || query ? clearFilters : undefined}
         hasVisibleCards={visibleCards.length > 0}
         hoverPreviewSuppressed={viewport.areHoverPreviewsSuppressed}
         {loading}

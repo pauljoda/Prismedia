@@ -27,6 +27,8 @@ import {
   CAPABILITY_KIND,
   ENTITY_FILE_ROLE,
   ENTITY_KIND,
+  ENTITY_KIND_DEFINITIONS,
+  displayNameForEntityKind,
   isTaxonomyEntityKind,
   labelForEntityKind,
 } from "./entity-codes";
@@ -60,6 +62,7 @@ export type EntityGridSortDir = EntitySortDirectionCode;
 
 export type EntityGridServerQuery = Pick<
   ListEntitiesParams,
+  | "kind"
   | "sort"
   | "sortDirection"
   | "seed"
@@ -322,10 +325,23 @@ function findSpriteHover(entity: EntityGridSourceEntity): { spriteUrl?: string; 
   return { spriteUrl, vttUrl: vttItem.path };
 }
 
-function metaForEntity(entity: EntityGridSourceEntity): EntityThumbnailCard["meta"] {
+// A single video glyph can combine films, series and clips. Keep their separate
+// counts legible in the standard subtitle, leaving unrelated metadata intact.
+function referenceCaption(entity: EntityGridSourceEntity) {
+  if (isFullEntityCard(entity) || !isTaxonomyEntityKind(entity.kind) || entity.subtitle || !entity.referenceCounts?.length) return;
+  const mergedIcons = new Set<string>();
+  const subtitle = entity.referenceCounts.map(({ kind, count }) => {
+    mergedIcons.add(ENTITY_KIND_DEFINITIONS[kind].presentation.referenceIcon);
+    const label = Number(count) === 1 ? displayNameForEntityKind(kind) : labelForEntityKind(kind);
+    return `${Number(count).toLocaleString()} ${label}`;
+  }).join(" · ");
+  return { mergedIcons, subtitle };
+}
+
+function metaForEntity(entity: EntityGridSourceEntity, mergedIcons?: Set<string>): EntityThumbnailCard["meta"] {
   if (!isFullEntityCard(entity)) {
     return entity.meta
-      .filter((item) => !isBitrateLabel(item.label))
+      .filter((item) => !isBitrateLabel(item.label) && !mergedIcons?.has(item.icon))
       .map((item) => ({
         icon: (item.icon as EntityThumbnailMetaIcon) ?? iconForKind(entity.kind),
         label: item.label,
@@ -479,6 +495,7 @@ export function entityCardToThumbnailCard(
     ? entity.hoverImages?.find((image) => image.path === coverPath)?.entityId
     : undefined;
 
+  const references = referenceCaption(entity);
   const spriteHover = findSpriteHover(entity);
   const imageSequence = previewAssets(entity, [ENTITY_FILE_ROLE.trickplay, ENTITY_FILE_ROLE.sprite]);
   const childSequence = imageSequence.length > 0 ? [] : childPreviewAssets(entity);
@@ -519,9 +536,9 @@ export function entityCardToThumbnailCard(
     fit: artworkFitForKind(entity.kind),
     hover,
     href,
-    meta: metaForEntity(entity),
+    meta: metaForEntity(entity, references?.mergedIcons),
     ...thumbnailProgress(entity),
-    subtitle: isFullEntityCard(entity) ? undefined : entity.subtitle ?? undefined,
+    subtitle: isFullEntityCard(entity) ? undefined : references?.subtitle ?? entity.subtitle ?? undefined,
     hasSourceMedia: Boolean(entity.hasSourceMedia),
     // Only the thumbnail read model carries the wanted acquisition status; detail cards don't.
     wantedStatus: isFullEntityCard(entity) ? null : entity.wantedStatus ?? null,

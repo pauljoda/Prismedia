@@ -18,6 +18,6 @@
     ...tabs.map(tab => ({ value: tab.kind, label: tab.label, count: tab.count, icon: entityKindIcon(tab.kind), iconColor: entityAccentForKind(tab.kind).primary })),
   ]);
 </script>
-{#if tabs.length > 1}
+{#if tabs.length > 1 || activeKind !== ENTITY_GRID_ALL_KINDS}
   <ChoiceGroup type="single" {options} value={activeKind} onValueChange={onActiveKindChange} ariaLabel="Entity kinds" class="entity-kind-filters" />
 {/if}

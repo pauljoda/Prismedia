@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- People, Studios and Tags now put linked titles up front. Filter by media type across the whole library and find directing, writing and other credits alongside cast appearances.
+
 - Apple TV can browse people, studios and tags linked to available movies, shows, videos, galleries and music.
 
 - Filter watched libraries by name, path or provider and see storage warnings on the affected folders. **Needs attention** separates storage risks, pending reviews and optional cleanup, with shortcuts to inspect failed identifications.
