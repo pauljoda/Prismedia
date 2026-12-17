@@ -2,10 +2,10 @@
   import { useBulkEditor } from "$lib/entities/bulk-edit.svelte";
   import type { Component } from "svelte";
   import {
-    ArrowRight, CircleCheck, Download, FolderOpen, HardDrive, Images, Import, ListChecks,
+    ArrowRight, ChevronRight, CircleCheck, Copy, Download, FolderOpen, HardDrive, Images, Import, ListChecks,
     RefreshCw, ScanSearch, ShieldAlert, TriangleAlert,
   } from "@lucide/svelte";
-  import { Button, Panel, buttonVariants, cn } from "@prismedia/ui-svelte";
+  import { Alert, Button, Disclosure, Panel, buttonVariants, cn } from "@prismedia/ui-svelte";
   import type { AttentionQueue, AttentionStorageIssue, AttentionWork } from "$lib/api/generated/model";
   import { PHOTO_REVIEW_LIST } from "$lib/api/generated/codes";
   import {
@@ -13,13 +13,16 @@
   } from "$lib/api/attention";
   import { fetchPhotoReviewCounts, type PhotoReviewCounts } from "$lib/api/photo-review";
   import { photoTrashOf } from "$lib/photos/photo-trash.svelte";
+  import { SETTING_SECTION } from "$lib/settings/settings-section-catalog";
   import { useSession } from "$lib/stores/session.svelte";
   import { useNsfw } from "$lib/nsfw/store.svelte";
+  import StorageIssueBadge from "$lib/components/manage/StorageIssueBadge.svelte";
   import ManagePageHeader from "$lib/components/manage/ManagePageHeader.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import EntityThumbnail from "$lib/components/thumbnails/EntityThumbnail.svelte";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
 
+  const librariesHref = `/settings/${SETTING_SECTION.libraries}`;
   const session = useSession();
   const nsfw = useNsfw();
   const bulkEditor = useBulkEditor();
@@ -41,11 +44,16 @@
   const downloads = $derived(Number(work?.failedDownloads.count ?? 0));
   const duplicates = $derived(photos[PHOTO_REVIEW_LIST.duplicates] ?? 0);
   const untagged = $derived(photos[PHOTO_REVIEW_LIST.untagged] ?? 0);
-  const hasWork = $derived(matches + errors + imports + downloads > 0);
+  const reviewCount = $derived(matches + errors + imports + downloads);
+  const affected = $derived(issues.reduce((total, issue) => total + Number(issue.affectedFiles), 0));
   const hasTidy = $derived(unorganized + duplicates + untagged > 0);
 
   function count(value: number, singular: string, plural = singular + "s") {
     return format.format(value) + " " + (value === 1 ? singular : plural);
+  }
+
+  function identifyLink(queue: AttentionQueue) {
+    return queue.previewIds.length ? `/identify/${queue.previewIds[0]}` : "/identify";
   }
 
   function downloadLink(queue: AttentionQueue) {
@@ -97,8 +105,9 @@
     }
     const queues = check("Identify and Downloads", fetchAttentionWork(hideNsfw, signal), result => {
       work = result;
-      if (result.matches.previewIds.length) {
-        void fetchMatchPreviews(result.matches.previewIds, hideNsfw, signal)
+      const ids = [...new Set([...result.matches.previewIds, ...result.identifyErrors.previewIds])];
+      if (ids.length) {
+        void fetchMatchPreviews(ids, hideNsfw, signal)
           .then(cards => { if (!signal.aborted) previews = cards; })
           .catch(() => { /* The complete count and review link remain usable without artwork. */ });
       }
@@ -115,121 +124,184 @@
 
 <svelte:head><title>Needs attention · Prismedia</title></svelte:head>
 
-{#snippet task(Icon: Component, title: string, description: string, action: string, href: string, primary = false, retryRootId?: string)}
-  {@const retry = retryRootId ? retries[retryRootId] : undefined}
-  <div class="flex min-w-0 items-start gap-3 p-4 sm:items-center sm:gap-4 sm:p-5">
-    <Icon class="mt-0.5 size-5 shrink-0 text-text-secondary sm:mt-0" aria-hidden="true" />
-    <div class="flex min-w-0 flex-1 flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-      <div class="min-w-0">
-        <h3 class="break-words font-heading text-base font-medium text-text-primary">{title}</h3>
-        <p class="mt-1 text-sm leading-relaxed text-text-muted">{description}</p>
-        {#if retry}
-          <p class="mt-2 text-sm text-text-secondary" role={retry.failed ? "alert" : "status"}>{retry.message}</p>
-        {/if}
+{#snippet review(Icon: Component, title: string, description: string, action: string, href: string, queue?: AttentionQueue)}
+  <div class="min-w-0 space-y-3 p-4 @xl:p-5">
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <div class="flex min-w-0 flex-[1_1_18rem] gap-3">
+        <Icon class="mt-0.5 size-5 shrink-0 text-text-secondary" aria-hidden="true" />
+        <div>
+          <h3 class="font-heading font-medium text-text-primary">{title}</h3>
+          <p class="mt-1 text-sm text-text-muted">{description}</p>
+        </div>
       </div>
-      <div class="flex flex-wrap gap-2 sm:shrink-0">
-        {#if retryRootId}
-          <Button variant="primary" size="sm" disabled={!!retry && !retry.failed} onclick={() => void retryScan(retryRootId)}>
-            <RefreshCw class={cn(retry?.pending && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
-            Retry scan
-          </Button>
-        {/if}
-        <a {href} class={cn(buttonVariants({ variant: primary ? "primary" : "outline", size: "sm" }), "shrink-0")}>
-          {action}<ArrowRight aria-hidden="true" />
-        </a>
-      </div>
+      <a {href} class={cn(buttonVariants({ variant: "outline", size: "sm" }), "ml-auto")}>
+        {action}<ArrowRight aria-hidden="true" />
+      </a>
     </div>
+    {#if queue}
+      {@const cards = previews.filter(card => queue.previewIds.includes(card.entity.id))}
+      {#if cards.length}
+        <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2">
+          {#each cards as card (card.entity.id)}
+            <EntityThumbnail {card} layout="list" density="compact" artworkReactive={false} hoverPreviewsEnabled={false} showBadges={false} />
+          {/each}
+        </div>
+      {/if}
+    {/if}
   </div>
+{/snippet}
+
+{#snippet cleanup(Icon: Component, title: string, action: string, href: string)}
+  <a {href} class="group flex min-w-0 items-center gap-3 p-4 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @xl:p-5">
+    <Icon class="size-5 shrink-0 text-text-muted" aria-hidden="true" />
+    <span class="min-w-0 flex-1">
+      <span class="block text-sm font-medium text-text-primary">{title}</span>
+      <span class="mt-1 block text-caption text-text-muted group-hover:text-text-secondary">{action}</span>
+    </span>
+    <ChevronRight class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+  </a>
 {/snippet}
 
 {#if !session.isAdmin}
   <StatePlaceholder icon={ShieldAlert} title="Administrator access required" />
 {:else}
-  <div class="flex min-w-0 flex-col gap-6 pb-12 sm:gap-8">
+  <div class="@container flex min-w-0 flex-col gap-6 pb-12">
     <ManagePageHeader icon={ListChecks} title="Needs attention">
       {#snippet actions()}
-        <span class="hidden font-mono text-xs text-text-muted sm:inline" role="status">
+        <span class="mr-2 font-mono text-xs text-text-muted" role="status">
           {checked ? `Checked ${clock.format(checked)}` : "Checking…"}
         </span>
+        <a href={librariesHref} class={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <FolderOpen aria-hidden="true" />Libraries
+        </a>
         <Button variant="outline" size="sm" disabled={!checked || retrying} onclick={() => { refresh++; }} aria-label="Refresh checks">
           <RefreshCw class={cn(!checked && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
-          <span class="hidden sm:inline">Refresh</span>
+          <span class="hidden @xl:inline">Refresh</span>
         </Button>
       {/snippet}
     </ManagePageHeader>
+
     {#if failures.length}
-      <StatePlaceholder icon={TriangleAlert} title="Some checks didn’t finish" description={failures.join(" · ")}>
-        <Button variant="outline" size="sm" disabled={retrying} onclick={() => { refresh++; }}>Try again</Button>
-      </StatePlaceholder>
+      <Alert.Root class="p-4">
+        <TriangleAlert aria-hidden="true" />
+        <Alert.Title>Some checks didn’t finish</Alert.Title>
+        <Alert.Description>{failures.join(" · ")}</Alert.Description>
+        <Alert.Action>
+          <Button variant="outline" size="sm" disabled={retrying} onclick={() => { refresh++; }}>Try again</Button>
+        </Alert.Action>
+      </Alert.Root>
     {/if}
+
     {#if issues.length}
       <section aria-label="Storage" class="space-y-3">
-        <h2 class="font-heading text-lg font-semibold">Storage</h2>
-        <Panel class="divide-y divide-border">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 class="font-heading text-lg font-semibold">Storage</h2>
+          <span class="text-sm tabular-nums text-text-secondary">{count(issues.length, "folder")} · {count(affected, "file")} affected</span>
+        </div>
+        <Panel class="divide-y divide-border-subtle">
           {#each issues as issue (issue.libraryRootId)}
+            {@const rootId = issue.libraryRootId}
             {@const indexed = count(Number(issue.affectedFiles), "file")}
-            {@const href = `/settings/libraries#library-${issue.libraryRootId}`}
-            {#if issue.partial && !issue.empty}
-              {@render task(HardDrive, `${issue.label} · Scan paused`,
-                `The last scan couldn’t find ${indexed}. Prismedia kept the catalog intact. Reconnect the storage, then retry a routine scan.`,
-                "Inspect library", href, false, issue.libraryRootId)}
-            {:else}
-              {@render task(HardDrive, issue.label + (issue.empty ? " appears empty" : " is unavailable"),
-                `${indexed} indexed. Check the folder and its connection before scanning again.`,
-                "Inspect library", href)}
-            {/if}
-          {/each}
-        </Panel>
-      </section>
-    {/if}
-    {#if work && hasWork}
-      <section aria-label="Pending reviews" class="space-y-3">
-        <h2 class="font-heading text-lg font-semibold">Pending reviews</h2>
-        <Panel class="divide-y divide-border">
-          {#if imports}
-            {@render task(Import, count(imports, "import") + " awaiting review", "Check the downloaded files and choose what to import.", "Review import", downloadLink(work.manualImports))}
-          {/if}
-          {#if downloads}
-            {@render task(Download, count(downloads, "failed download"), "Inspect the failure in Downloads before retrying.", "Open download", downloadLink(work.failedDownloads))}
-          {/if}
-          {#if matches}
-            <div>
-              {@render task(ScanSearch, count(matches, "metadata match", "metadata matches") + " to review",
-                "Compare the suggested details with your files in Identify.", "Review next", `/identify/${work.matches.previewIds[0]}`, true)}
-              {#if previews.length}
-                <div class="grid grid-cols-1 gap-2 px-4 pb-4 sm:grid-cols-3 sm:gap-3 sm:px-5 sm:pb-5">
-                  {#each previews as card (card.entity.id)}
-                    <EntityThumbnail {card} layout="list" artworkReactive={false} hoverPreviewsEnabled={false} showBadges={false} />
-                  {/each}
+            {@const paused = issue.partial && !issue.empty}
+            {@const retry = retries[rootId]}
+            <article class="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-3 p-4 @xl:p-5">
+              <div class="flex min-w-0 flex-[1_1_25rem] items-start gap-3">
+                <HardDrive class="mt-0.5 size-5 shrink-0 text-text-secondary" aria-hidden="true" />
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h3 id={`issue-${rootId}`} class="min-w-0 font-heading font-semibold [overflow-wrap:anywhere]">{issue.label}</h3>
+                    <StorageIssueBadge {issue} />
+                  </div>
+                  <p class="mt-1 text-sm leading-relaxed text-text-secondary">
+                    {#if paused}
+                      The last scan couldn’t find {indexed}. Prismedia kept the catalog intact. Reconnect the storage, then retry.
+                    {:else}
+                      {indexed} indexed. Check the folder and its connection before scanning again.
+                    {/if}
+                  </p>
+                  {#if retry}
+                    <p class="mt-2 text-sm text-text-primary" role={retry.failed ? "alert" : "status"}>
+                      {retry.message}
+                      {#if !retry.pending}
+                        <a href="/jobs" class="inline-flex items-center gap-1 font-medium underline underline-offset-4">Open Jobs</a>
+                      {/if}
+                    </p>
+                  {/if}
                 </div>
-              {/if}
+              </div>
+              <div class="ml-auto flex flex-wrap justify-end gap-2">
+                <a href={`${librariesHref}#library-${rootId}`} aria-describedby={`issue-${rootId}`} class={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                  Inspect library<ArrowRight aria-hidden="true" />
+                </a>
+                {#if paused}
+                  <Button variant="primary" size="sm" aria-describedby={`issue-${rootId}`} disabled={!!retry && !retry.failed} onclick={() => void retryScan(rootId)}>
+                    <RefreshCw class={cn(retry?.pending && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
+                    Retry scan
+                  </Button>
+                {/if}
+              </div>
+            </article>
+          {/each}
+          <Disclosure title="What happens when I rescan?" icon={ShieldAlert} class="rounded-t-none border-0 text-text-secondary">
+            <div class="grid gap-3 text-sm leading-relaxed text-text-secondary @2xl:grid-cols-2 @2xl:gap-6">
+              <p><strong class="text-text-primary">Retry scan</strong> checks the folder again after you reconnect it. A routine scan keeps missing entries in the catalog.</p>
+              <p><strong class="text-text-primary">Full rescan</strong> in Libraries removes entries for files that are still missing. An empty folder can clear the entire library. Check the connection first.</p>
             </div>
-          {/if}
-          {#if errors}
-            {@render task(TriangleAlert, count(errors, "failed identification"), "Check the provider and search details in Identify.", "Inspect error", `/identify/${work.identifyErrors.previewIds[0]}`)}
-          {/if}
+          </Disclosure>
         </Panel>
       </section>
     {/if}
-    {#if hasTidy}
-      <section aria-label="Organization" class="space-y-3">
-        <h2 class="font-heading text-lg font-semibold">Organization</h2>
-        <Panel class="divide-y divide-border">
-          {#if unorganized}
-            {@render task(FolderOpen, count(unorganized, "unorganized item"), "Browse items on disk that haven’t been marked organized.", "Open in Search", unorganizedHref)}
-          {/if}
-          {#if duplicates}
-            {@render task(Images, count(duplicates, "possible duplicate group"), "Compare photos side by side before deciding which to keep.", "Compare photos", `/photos/review?list=${PHOTO_REVIEW_LIST.duplicates}`)}
-          {/if}
-          {#if untagged}
-            {@render task(Images, count(untagged, "untagged photo"), "Review photos with no tags in Photos.", "Review photos", `/photos/review?list=${PHOTO_REVIEW_LIST.untagged}`)}
-          {/if}
-        </Panel>
-      </section>
+
+    {#if reviewCount || hasTidy}
+      <div class="flex min-w-0 flex-wrap items-start gap-6">
+        {#if work && reviewCount}
+          <section aria-label="Pending reviews" class="@container min-w-0 flex-[2_1_35rem] space-y-3">
+            <h2 class="flex items-baseline gap-2 font-heading text-lg font-semibold">
+              Pending reviews <span class="font-mono text-sm font-normal text-text-muted">{format.format(reviewCount)}</span>
+            </h2>
+            <Panel class="divide-y divide-border-subtle">
+              {#if matches}
+                {@render review(ScanSearch, count(matches, "metadata match", "metadata matches") + " to review",
+                  "Compare suggested details with your files.", "Review next", identifyLink(work.matches), work.matches)}
+              {/if}
+              {#if errors}
+                {@render review(TriangleAlert, count(errors, "failed identification"),
+                  "Check the provider and search details in Identify.", "Inspect error", identifyLink(work.identifyErrors), work.identifyErrors)}
+              {/if}
+              {#if imports}
+                {@render review(Import, count(imports, "import") + " awaiting review",
+                  "Choose which downloaded files to bring into your library.", "Review import", downloadLink(work.manualImports))}
+              {/if}
+              {#if downloads}
+                {@render review(Download, count(downloads, "failed download"),
+                  "Check why the transfer stopped before retrying.", "Open download", downloadLink(work.failedDownloads))}
+              {/if}
+            </Panel>
+          </section>
+        {/if}
+        {#if hasTidy}
+          <section aria-label="Organization" class="@container min-w-0 flex-[1_1_18rem] space-y-3">
+            <h2 class="flex items-baseline gap-2 font-heading text-lg font-semibold">
+              Organization <span class="text-sm font-normal text-text-muted">Optional</span>
+            </h2>
+            <Panel class="divide-y divide-border-subtle">
+              {#if unorganized}
+                {@render cleanup(FolderOpen, count(unorganized, "unorganized item"), "Open in Search", unorganizedHref)}
+              {/if}
+              {#if duplicates}
+                {@render cleanup(Copy, count(duplicates, "possible duplicate group"), "Compare photos", `/photos/review?list=${PHOTO_REVIEW_LIST.duplicates}`)}
+              {/if}
+              {#if untagged}
+                {@render cleanup(Images, count(untagged, "untagged photo"), "Review photos", `/photos/review?list=${PHOTO_REVIEW_LIST.untagged}`)}
+              {/if}
+            </Panel>
+          </section>
+        {/if}
+      </div>
     {/if}
     {#if !checked}
       <StatePlaceholder icon={ListChecks} title="Checking your library" busy />
-    {:else if !failures.length && !issues.length && !hasWork && !hasTidy}
+    {:else if !failures.length && !issues.length && !reviewCount && !hasTidy}
       <StatePlaceholder icon={CircleCheck} title="Nothing needs attention" description="No issues found in the current library view." />
     {/if}
   </div>

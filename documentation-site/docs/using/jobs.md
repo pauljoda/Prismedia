@@ -8,13 +8,15 @@ description: Read worker status, execution lanes, waiting workflows, and failure
 
 ## Needs attention
 
-Administrators can open **Needs attention** from **Operate**, or from **More** on a phone. Opening the overview and choosing **Refresh** are read-only. They check library folders and saved work without starting a scan, retrying a download or changing metadata.
+Administrators can open **Needs attention** from **Operate**, or from **More** on mobile web. In the iPhone and iPad app, select **Attention** in **Operate**. Opening the overview and choosing **Refresh** are read-only. They check library folders and saved work without starting a scan, retrying a download or changing metadata.
 
 | Section | What to look for | Next step |
 | --- | --- | --- |
 | Storage | A library is unreachable, looks empty or has missing files from a paused scan. | **Inspect library** highlights it in Settings. Check the drive and any nested mounts before retrying. |
 | Pending reviews | An identification has a suggested match or an error, a download failed, or an import needs a decision. | Choose **Review next** for the oldest pending match, select a specific preview, or open the affected download. |
 | Organization | Items on disk still need organizing, photos lack tags, or groups may contain duplicate photos. | Open the filtered results in Search to [edit selected items](./browsing.md#edit-several-library-items) or compare the photos in Photos Review. |
+
+Choose **Libraries** to filter watched folders by name, path or provider. **Inspect library** highlights a specific folder, where its warning stays visible alongside the scan settings.
 
 The same item can appear in multiple groups. Storage warnings are grouped by library. Refresh checks the top of each library folder and reads the last scan’s findings. Only a scan can detect a missing subfolder.
 

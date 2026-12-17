@@ -21,7 +21,7 @@ function library(id: string, label: string): LibraryRoot {
 }
 
 it("indicates and scrolls only the linked library into view when it arrives", async () => {
-  page.url = new URL("http://localhost/settings/libraries#library-b") as typeof page.url;
+  page.url = new URL("http://localhost/settings/libraries?nativeContent#library-B") as typeof page.url;
   const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
   const actions = { onToggle: vi.fn(), onScan: vi.fn(), onAccess: vi.fn(), onRemove: vi.fn() };
   render(LibraryCard, { root: library("a", "Cinema"), ...actions });

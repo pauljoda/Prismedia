@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { invalidateAll } from "$app/navigation";
-  import { ChevronLeft, FolderOpen, Loader2, Plus } from "@lucide/svelte";
-  import { TextInput, Button, Panel } from "@prismedia/ui-svelte";
+  import { ChevronLeft, FolderOpen, ListChecks, Loader2, Plus } from "@lucide/svelte";
+  import { TextInput, Button, Panel, SearchInput, buttonVariants } from "@prismedia/ui-svelte";
   import {
     browseLibraryPath,
     createLibraryRoot,
@@ -10,6 +11,8 @@
     type LibraryBrowse,
     type LibraryRoot,
   } from "$lib/api/settings";
+  import { fetchStorageIssues } from "$lib/api/attention";
+  import type { AttentionStorageIssue } from "$lib/api/generated/model";
   import { createJob } from "$lib/api/jobs";
   import { JOB_TYPE } from "$lib/api/generated/codes";
   import { useNsfw } from "$lib/nsfw/store.svelte";
@@ -41,6 +44,10 @@
 
   const nsfw = useNsfw();
 
+  let search = $state("");
+  let issues = $state.raw<Map<string, AttentionStorageIssue>>(new Map());
+  let storageFailed = $state(false);
+  let storageRefresh = $state(0);
   let loading = $state(false);
   let browser = $state<LibraryBrowse | null>(null);
   let browserVisible = $state(false);
@@ -60,6 +67,31 @@
     return roots;
   });
 
+  const canCheckStorage = $derived(session.isAdmin && rootsVisible.some(root => root.enabled));
+  const query = $derived(search.trim().toLocaleLowerCase());
+  const filtered = $derived(!query ? rootsVisible : rootsVisible.filter(root =>
+    [root.label, root.path, root.externalOrigin?.connectionName, root.externalOrigin?.remotePath]
+      .some(value => value?.toLocaleLowerCase().includes(query))));
+
+  $effect(() => {
+    // A fresh link from Needs attention should always reveal its folder.
+    if (page.url.hash.startsWith("#library-")) search = "";
+  });
+
+  $effect(() => {
+    issues = new Map();
+    storageFailed = false;
+    if (!canCheckStorage) return;
+    void storageRefresh;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void fetchStorageIssues(nsfw.mode === "off", signal).then(result => {
+      if (!signal.aborted) issues = new Map(result.map(issue => [issue.libraryRootId, issue]));
+    }).catch(() => {
+      if (!signal.aborted) storageFailed = true;
+    });
+    return () => controller.abort();
+  });
 
   $effect(() => {
     if (scanRoot && (!session.isAdmin || !rootsVisible.some(root => root.id === scanRoot?.id))) {
@@ -76,6 +108,12 @@
     } catch (err) {
       onError(err instanceof Error ? err.message : "Failed to browse folders");
     }
+  }
+
+  async function reloadFolders() {
+    search = "";
+    await onRootsChanged();
+    storageRefresh++;
   }
 
   async function handleAddRoot() {
@@ -102,7 +140,7 @@
       newRootIsNsfw = false;
       newRootAutoIdentify = true;
       browserVisible = false;
-      await onRootsChanged();
+      await reloadFolders();
       await invalidateAll();
       await createJob(JOB_TYPE.scanLibrary);
     } catch (err) {
@@ -120,6 +158,7 @@
     apply(next);
     try {
       await updateLibraryRoot(root.id, { [flag]: next });
+      if (flag === "enabled" || flag === "isNsfw") storageRefresh++;
       await invalidateAll();
     } catch (err) {
       apply(!next);
@@ -159,16 +198,20 @@
 </script>
 
 <Panel>
-  <div class="p-5 space-y-5">
+  <div class="space-y-4 p-3 sm:p-4">
   <div class="flex flex-wrap items-center justify-end gap-3">
+    {#if rootsVisible.length}
+      <div class="min-w-0 flex-[1_1_16rem]">
+        <SearchInput bind:value={search} ariaLabel="Filter libraries" placeholder="Filter by name, path or provider" />
+      </div>
+    {/if}
     <div class="flex flex-wrap items-center gap-2">
-      {#if session.isAdmin}<ProviderLibraryDialog {roots} onComplete={onRootsChanged} {onError} {onMessage} />{/if}
+      {#if session.isAdmin}<ProviderLibraryDialog {roots} onComplete={reloadFolders} {onError} {onMessage} />{/if}
       <Button
         type="button"
-        variant="secondary"
+        variant="primary"
         size="sm"
         onclick={() => void openBrowser(browser?.path)}
-        class="no-lift gap-1.5 px-3 py-1.5 text-xs"
       >
         <Plus class="h-3.5 w-3.5" />
         Browse Folder
@@ -176,6 +219,21 @@
     </div>
   </div>
 
+  {#if rootsVisible.length}
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <span class="text-sm text-text-secondary" role="status">
+        {filtered.length} {filtered.length === 1 ? "folder" : "folders"} · {filtered.filter(root => root.enabled).length} enabled
+      </span>
+      {#if session.isAdmin}
+        <a class={buttonVariants({ variant: "ghost", size: "sm" })} href="/attention">
+          <ListChecks aria-hidden="true" />Needs attention
+        </a>
+      {/if}
+    </div>
+    {#if storageFailed}
+      <p role="status" class="text-sm text-text-secondary">Couldn’t check folder access. Open Needs attention to try again.</p>
+    {/if}
+  {/if}
   {#if browserVisible}
     <div class="surface-card no-lift space-y-4 border-border-accent/30 p-4">
       <div class="surface-well p-3 border border-border-subtle">
@@ -331,11 +389,16 @@
     <StatePlaceholder icon={FolderOpen} title="No libraries yet" />
   {:else if rootsVisible.length === 0}
     <StatePlaceholder icon={FolderOpen} title="No libraries to show" />
+  {:else if !filtered.length}
+    <StatePlaceholder icon={FolderOpen} title="No matching folders">
+      <Button variant="outline" size="sm" onclick={() => { search = ""; }}>Show all libraries</Button>
+    </StatePlaceholder>
   {:else}
-    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {#each rootsVisible as root (root.id)}
+    <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))]">
+      {#each filtered as root (root.id)}
         <LibraryCard
           {root}
+          issue={issues.get(root.id)}
           scanning={scanningRootId === root.id}
           canManageAccess={session.isAdmin}
           showNsfw={session.allowNsfw}

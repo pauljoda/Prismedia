@@ -11,6 +11,8 @@
   import { Button, Toggle, cn } from "@prismedia/ui-svelte";
   import { ENTITY_KIND, LIBRARY_ROOT_MEDIA_CAPABILITY } from "$lib/api/generated/codes";
   import { getGetPluginIconUrl } from "$lib/api/generated/prismedia";
+  import StorageIssueBadge from "$lib/components/manage/StorageIssueBadge.svelte";
+  import type { AttentionStorageIssue } from "$lib/api/generated/model";
   import type { LibraryRoot } from "$lib/api/settings";
   import PluginIcon from "$lib/components/plugins/PluginIcon.svelte";
   import { bandGradient, mediaFamilyForKind } from "$lib/entities/media-families";
@@ -18,6 +20,7 @@
 
   interface Props {
     root: LibraryRoot;
+    issue?: AttentionStorageIssue;
     scanning?: boolean;
     canManageAccess?: boolean;
     /** Whether this account may see and set the NSFW flag. */
@@ -30,6 +33,7 @@
 
   let {
     root,
+    issue,
     scanning = false,
     canManageAccess = false,
     showNsfw = false,
@@ -41,7 +45,7 @@
 
   let card: HTMLElement;
   const anchorId = $derived(`library-${root.id}`);
-  const linked = $derived(page.url.hash === `#${anchorId}`);
+  const linked = $derived(page.url.hash.toLowerCase() === `#${anchorId.toLowerCase()}`);
 
   $effect(() => {
     if (!linked) return;
@@ -77,13 +81,13 @@
 <article
   bind:this={card}
   id={anchorId}
-  class="relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)] shadow-[var(--shadow-card)] aria-[current=location]:ring-2 aria-[current=location]:ring-text-primary/70"
+  class="relative row-span-4 grid min-w-0 grid-cols-1 grid-rows-subgrid gap-y-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)] shadow-[var(--shadow-card)] aria-[current=location]:ring-2 aria-[current=location]:ring-text-primary/70"
   aria-current={linked ? "location" : undefined}
   aria-label={root.label}
 >
   <span class="absolute inset-x-0 top-0 h-px opacity-80" style:background={beam} aria-hidden="true"></span>
 
-  <header class="flex items-start gap-3 px-4 pt-4">
+  <header class="flex flex-wrap items-start gap-3 px-4 pt-4">
     {#if origin}
       <PluginIcon name={origin.connectionName} iconUrl={getGetPluginIconUrl(origin.pluginId)} class="size-10" />
     {:else}
@@ -93,13 +97,13 @@
         <FolderOpen class="size-[46%]" aria-hidden="true" />
       </span>
     {/if}
-    <div class={cn("min-w-0 flex-1", !root.enabled && "opacity-60")}>
-      <h3 class="truncate font-heading text-sm font-semibold text-text-primary">{root.label}</h3>
-      <p class="truncate font-mono text-[0.66rem] text-text-muted" title={root.path}>{root.path}</p>
+    <div class="min-w-0 flex-1">
+      <h3 class="[overflow-wrap:anywhere] font-heading text-base font-semibold text-text-primary">{root.label}</h3>
+      <p class="mt-1 [overflow-wrap:anywhere] font-mono text-caption text-text-muted" title={root.path}>{root.path}</p>
       {#if origin}
-        <p class="flex min-w-0 items-center gap-1.5 text-caption text-text-secondary">
-          <span class="truncate">{origin.connectionName}</span>
-          <span class="text-text-disabled">· read-only</span>
+        <p class="flex flex-wrap min-w-0 items-center gap-1.5 text-caption text-text-secondary">
+          <span class="[overflow-wrap:anywhere]">{origin.connectionName}</span>
+          <span class="text-text-muted">· read-only</span>
           <a
             href={origin.managementUrl}
             target="_blank"
@@ -111,7 +115,7 @@
             <ExternalLink class="size-3" aria-hidden="true" />
           </a>
         </p>
-        <p class="truncate font-mono text-[0.62rem] text-text-disabled" title={origin.remotePath}>{origin.remotePath}</p>
+        <p class="[overflow-wrap:anywhere] font-mono text-caption text-text-muted" title={origin.remotePath}>{origin.remotePath}</p>
       {:else if readOnly}
         <p class="text-caption text-text-muted">Read-only</p>
       {/if}
@@ -122,9 +126,20 @@
       ariaLabel="{root.enabled ? 'Disable' : 'Enable'} {root.label}"
       onchange={() => onToggle(root, "enabled")}
     />
+    {#if issue && root.enabled}
+      {@const paused = issue.partial && !issue.empty}
+      <div class="flex w-full flex-wrap items-center gap-2">
+        <StorageIssueBadge {issue} />
+        <span class="text-caption text-text-secondary">
+          {Number(issue.affectedFiles).toLocaleString()} {Number(issue.affectedFiles) === 1 ? "file" : "files"} {paused ? "missing" : "indexed"}
+        </span>
+      </div>
+    {:else if !root.enabled}
+      <p class="w-full text-caption text-text-secondary">Library disabled</p>
+    {/if}
   </header>
 
-  <ul class={cn("flex flex-col gap-1 px-4 pt-4", !root.enabled && "opacity-60")} aria-label="Media {root.label} scans">
+  <ul class="flex flex-col gap-1 px-4 pt-4" aria-label="Media {root.label} scans">
     {#each SCANS as scan (scan.flag)}
       {@const on = root[scan.flag]}
       <li class="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-2.5">
@@ -133,7 +148,7 @@
           style:background={on ? bandGradient(scan.family.accent) : "var(--color-surface-3)"}
           aria-hidden="true"
         ></span>
-        <span class={cn("truncate text-caption", on ? "text-text-secondary" : "text-text-disabled")}>{scan.label}</span>
+        <span class={cn("text-caption", on ? "text-text-secondary" : "text-text-muted")}>{scan.label}</span>
         <Toggle
           size="sm"
           checked={on}
@@ -164,11 +179,11 @@
     </li>
   </ul>
 
-  <footer class="mt-auto flex items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] py-1.5 pr-1.5 pl-4">
-    <span class="truncate font-mono text-[0.64rem] text-text-disabled">
-      {root.lastScannedAt ? `scan ${formatRelativeTime(root.lastScannedAt, true)}` : "not scanned"}
+  <footer class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-[var(--color-border-subtle)] py-2 pr-2 pl-4">
+    <span class="font-mono text-caption text-text-muted">
+      {root.lastScannedAt ? `Scanned ${formatRelativeTime(root.lastScannedAt, true)}` : "Not scanned"}
     </span>
-    <div class="flex items-center gap-1">
+    <div class="ml-auto flex flex-wrap items-center gap-1">
       {#if onScan}
         <Button variant="ghost" size="sm" disabled={scanning || !root.enabled} onclick={() => onScan?.(root)}>
           {#if scanning}<Loader2 class="animate-spin" aria-hidden="true" />{:else}<RefreshCw aria-hidden="true" />{/if}

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, expect, it, vi } from "vitest";
-import { PHOTO_REVIEW_LIST } from "$lib/api/generated/codes";
+import { ENTITY_KIND, PHOTO_REVIEW_LIST } from "$lib/api/generated/codes";
 import { ALL_SEARCH_KINDS } from "$lib/search/models";
 import { parseSearchParams } from "$lib/search/search-url";
 import Attention from "./+page.svelte";
@@ -47,15 +47,18 @@ it("offers a routine retry only for a partial library, keeping Inspect available
     partial,
   ]));
   render(Attention);
-  expect(await screen.findByText("Cinema · Scan paused")).toBeVisible();
+  expect(await screen.findByText("Scan paused")).toBeVisible();
   expect(screen.getAllByText(/couldn’t find 12 files/)).toHaveLength(1);
   expect(screen.getByText(/kept the catalog intact/)).toHaveTextContent("Reconnect the storage");
-  expect(screen.getByText("Archive is unavailable")).toBeVisible();
-  expect(screen.getByText("Photos appears empty")).toBeVisible();
+  expect(screen.getByText("Unavailable")).toBeVisible();
+  expect(screen.getByText("Appears empty")).toBeVisible();
   expect(screen.getAllByRole("link", { name: "Inspect library" }).map(link => link.getAttribute("href"))).toEqual([
     "/settings/libraries#library-offline", "/settings/libraries#library-empty", "/settings/libraries#library-film",
   ]);
   expect(screen.getAllByRole("button", { name: "Retry scan" })).toHaveLength(1);
+  expect(screen.getByText("3 folders · 72 files affected")).toBeVisible();
+  await fireEvent.click(screen.getByRole("button", { name: "What happens when I rescan?" }));
+  expect(await screen.findByText(/An empty folder can clear/)).toBeVisible();
   expect(api.retry).not.toHaveBeenCalled();
 });
 
@@ -73,8 +76,9 @@ it("prevents duplicate retries and keeps held files visible until a fresh storag
   finish(ok({ scansQueued: "2" }));
   expect(await screen.findByText(/Scan queued. Refresh checks/)).toBeVisible();
   expect(retry).toBeDisabled();
-  expect(screen.getByText("Cinema · Scan paused")).toBeVisible();
+  expect(screen.getByText("Scan paused")).toBeVisible();
   expect(api.storage).toHaveBeenCalledOnce();
+  expect(screen.getByRole("link", { name: "Open Jobs" })).toHaveAttribute("href", "/jobs");
   await fireEvent.click(refresh);
   expect(await screen.findByText("Nothing needs attention")).toBeVisible();
   expect(api.retry).toHaveBeenCalledOnce();
@@ -102,7 +106,7 @@ it("uses the exact scope of the unorganized link and excludes photos already in 
   api.entities.mockResolvedValue({ totalCount: "42" });
   api.photos.mockResolvedValue({ [PHOTO_REVIEW_LIST.duplicates]: 2, [PHOTO_REVIEW_LIST.untagged]: 3 });
   render(Attention);
-  const link = await screen.findByRole("link", { name: "Open in Search" }) as HTMLAnchorElement;
+  const link = await screen.findByRole("link", { name: /Open in Search/ }) as HTMLAnchorElement;
   const saved = parseSearchParams(new URL(link.href).searchParams);
   expect(saved.filters).toEqual({ organized: false, hasFile: true });
   expect(saved.kinds).toEqual(ALL_SEARCH_KINDS);
@@ -110,7 +114,7 @@ it("uses the exact scope of the unorganized link and excludes photos already in 
     ...saved.filters, hideNsfw: true, kind: saved.kinds.join(","), limit: 1,
   }), expect.anything());
   expect(api.photos).toHaveBeenCalledWith({ hideNsfw: true, excludedPhotoIds: ["excluded"] }, expect.anything());
-  expect(screen.getByRole("link", { name: "Compare photos" })).toHaveAttribute("href", "/photos/review?list=" + PHOTO_REVIEW_LIST.duplicates);
+  expect(screen.getByRole("link", { name: /Compare photos/ })).toHaveAttribute("href", "/photos/review?list=" + PHOTO_REVIEW_LIST.duplicates);
   expect(screen.getByText("42 unorganized items")).toBeVisible();
 });
 
@@ -123,14 +127,14 @@ it("retains the next decision when previews fail and targets each exact destinat
   api.thumbnails.mockRejectedValue(new Error("Unavailable artwork"));
   render(Attention);
   await screen.findByText("20 metadata matches to review");
-  expect(screen.getByText("Archive appears empty")).toBeVisible();
+  expect(screen.getByText("Appears empty")).toBeVisible();
   expect(screen.getAllByText(/800 files indexed/)).toHaveLength(1);
   for (const [name, href] of [
     ["Inspect library", "/settings/libraries#library-archive"], ["Review next", "/identify/next"],
     ["Inspect error", "/identify/problem"], ["Review import", "/downloads?acquisitionId=review"],
     ["Open download", "/downloads?acquisitionId=failed"],
   ]) expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
-  expect(api.thumbnails).toHaveBeenCalledWith(["next", "second"], expect.objectContaining({ hideNsfw: true }));
+  expect(api.thumbnails).toHaveBeenCalledWith(["next", "second", "problem"], expect.objectContaining({ hideNsfw: true }));
 });
 
 it("keeps working checks visible, never claims all clear after failure and retries", async () => {
@@ -160,4 +164,16 @@ it("discards stale reads during refresh and does not announce success while chec
   finish(ok({ ...empty, matches: queue("gone") }));
   await waitFor(() => expect(screen.queryByRole("link", { name: "Review next" })).toBeNull());
   expect(api.thumbnails).not.toHaveBeenCalled();
+});
+
+it("keeps identification previews with their own queues even when artwork arrives out of order", async () => {
+  api.work.mockResolvedValue(ok({ ...empty, matches: queue("first", "second"), identifyErrors: queue("error") }));
+  api.thumbnails.mockResolvedValue(["error", "second", "first"].map(id => ({
+    id, kind: ENTITY_KIND.movie, title: "Movie " + id, hoverImages: [], meta: [],
+  })));
+  render(Attention);
+  await screen.findByRole("link", { name: "Movie error" });
+  expect(screen.getAllByRole("link", { name: /Movie / }).map(link => link.getAttribute("href")))
+    .toEqual(["/identify/first", "/identify/second", "/identify/error"]);
+  expect(api.thumbnails).toHaveBeenCalledOnce();
 });
