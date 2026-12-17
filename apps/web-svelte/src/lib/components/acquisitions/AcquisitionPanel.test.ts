@@ -99,6 +99,17 @@ describe("AcquisitionPanel", () => {
     vi.restoreAllMocks();
   });
 
+  it("retries a failed initial read without starting another search", async () => {
+    mocks.fetchAcquisition.mockRejectedValueOnce(new Error("Connection interrupted"))
+      .mockResolvedValueOnce(acquisition(ACQUISITION_STATUS.awaitingSelection));
+    const view = render(AcquisitionPanel, { acquisitionId: "acquisition-1" });
+    const retry = await view.findByRole("button", { name: "Retry loading" });
+    expect(view.queryByText("Loading…")).not.toBeInTheDocument();
+    await fireEvent.click(retry);
+    await view.findByRole("heading", { name: "Choose a release" });
+    expect(mocks.fetchAcquisition).toHaveBeenCalledTimes(2);
+  });
+
   it("notifies its owner exactly once when polling observes Imported", async () => {
     const onImported = vi.fn();
     mocks.fetchAcquisition

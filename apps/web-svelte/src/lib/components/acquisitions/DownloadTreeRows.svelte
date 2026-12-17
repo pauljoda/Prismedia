@@ -126,7 +126,7 @@
       "download-row",
       selectionKey === selectedKey && "is-selected",
       isGroupRow && "is-group",
-      percent === null && "no-progress",
+      percent === null && !entry?.item.indeterminate && "no-progress",
     ]}
     style:--download-row-columns={columnTemplate}
     style:--tree-depth={rowDepth}
@@ -176,6 +176,7 @@
             interactive={false}
             hoverPreviewsEnabled={false}
             showWantedBadge={false}
+            showBadges={false}
             artworkReactive={false}
           />
         </span>
@@ -186,6 +187,9 @@
           {#if entry?.item.subtitle}{entry.item.subtitle}{:else if node.thumbnail}{labelForEntityKind(node.thumbnail.kind)}{:else}Unbound download{/if}
           {#if !entry && summary.count > 0}<span> · {summary.count} active</span>{/if}
         </span>
+        {#if row?.statusMessage && (tone === "failed" || tone === "attention")}
+          <span class="text-caption text-warning-text [overflow-wrap:anywhere]">{row.statusMessage}</span>
+        {/if}
       </span>
     </div>
 
@@ -306,7 +310,7 @@
   }
   .row-artwork :global(.media) { border: 0; border-radius: var(--radius-xs, 4px); box-shadow: none; }
   .identity-copy { display: flex; min-width: 0; flex-direction: column; gap: 0.15rem; }
-  .row-title { overflow: hidden; color: var(--color-text-primary); font-family: var(--font-heading, "Geist", sans-serif); font-size: 0.83rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .row-title { overflow-wrap: anywhere; color: var(--color-text-primary); font-family: var(--font-heading, "Geist", sans-serif); font-size: 0.83rem; font-weight: 600; }
   .row-subtitle { overflow: hidden; color: var(--color-text-muted); font-size: 0.67rem; text-overflow: ellipsis; white-space: nowrap; }
   .mono-cell { justify-content: flex-end; font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
 
@@ -316,11 +320,11 @@
   .progress-fill.indeterminate { animation: transfer-sweep 1.35s ease-in-out infinite alternate; }
   .progress-value { flex: 0 0 2.5rem; text-align: right; font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
   .status-cell { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.15rem; }
-  :global(.status-badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.65rem; }
+  :global(.status-badge) { max-width: 100%; overflow-wrap: anywhere; white-space: normal; font-size: 0.65rem; }
   .client-label { max-width: 100%; overflow: hidden; color: var(--color-text-muted); font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.61rem; text-overflow: ellipsis; white-space: nowrap; }
   .metric-label { display: none; }
 
-  @media (max-width: 640px) {
+  @container download-list (max-width: 60rem) {
     .download-row {
       --download-indent: min(calc(var(--tree-depth) * var(--spacing) * 2), calc(var(--spacing) * 6));
       grid-template-columns: var(--spacing-control-sm) repeat(3, minmax(0, 1fr));

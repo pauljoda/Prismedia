@@ -101,7 +101,8 @@
     height: auto;
     flex: 1 1 auto;
     justify-content: flex-start;
-    padding: 0.42rem 1.1rem 0.42rem 0.7rem;
+    padding: 0.42rem 0.8rem 0.42rem 0.4rem;
+    gap: 0.15rem;
     border-radius: 0;
     color: var(--color-text-muted);
     font-family: var(--font-mono, "JetBrains Mono", monospace);
@@ -112,7 +113,7 @@
   }
   .numeric-head :global(.column-sort) { justify-content: flex-end; }
   :global(.column-sort:hover), [aria-sort]:not([aria-sort="none"]) :global(.column-sort) { color: var(--color-text-primary); background: rgb(255 255 255 / 0.025); }
-  :global(.column-sort span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :global(.column-sort span) { white-space: normal; overflow-wrap: anywhere; }
   :global(.sort-idle) { opacity: 0; transition: opacity 120ms ease; }
   [role="columnheader"]:hover :global(.sort-idle), :global(.column-sort:focus-visible .sort-idle) { opacity: 0.48; }
   :global(.resize-handle) {
@@ -129,7 +130,7 @@
     touch-action: none;
   }
   :global(.resize-handle:hover), :global(.resize-handle:focus-visible) { color: var(--color-text-muted); background: rgb(255 255 255 / 0.06); }
-  @media (max-width: 640px) {
+  @container download-list (max-width: 60rem) {
     .table-head { display: none; }
   }
 </style>

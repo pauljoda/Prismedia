@@ -85,6 +85,24 @@ describe("request activity", () => {
     expect(screen.getByText("Completed 1")).toBeInTheDocument();
   });
 
+  it("filters loaded history without a network search or a misleading all-clear", async () => {
+    api.fetchRequestActivity.mockResolvedValue(activityPage({
+      transfers: Array.from({ length: 8 }, (_, index) => transfer(String(index + 1))), holdings: [holding()],
+    }));
+    render(RequestActivity, { connections: [connection] });
+    await screen.findByText("Dune");
+    await fireEvent.input(screen.getByRole("searchbox", { name: "Filter loaded activity" }), {
+      target: { value: "Completed 8" },
+    });
+    expect(screen.getByText("Completed 8")).toBeInTheDocument();
+    expect(screen.queryByText("Dune")).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("radio", { name: "Following 0" }));
+    expect(screen.queryByText("All caught up.")).not.toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByText("Dune")).toBeInTheDocument();
+    expect(api.fetchRequestActivity).toHaveBeenCalledOnce();
+  });
+
   it("keeps safe transfer, manager request, and tracking controls on their compact rows", async () => {
     api.fetchRequestActivity.mockResolvedValue(activityPage({
       transfers: [transfer("1", { title: "Downloading book", phase: INTEGRATION_TRANSFER_PHASE.transferring, importedEntityIds: [], canCancel: true })],

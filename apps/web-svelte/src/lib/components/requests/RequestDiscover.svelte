@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { AlertTriangle, PackageSearch, PlugZap, ArrowLeft, ArrowUpRight, Library } from "@lucide/svelte";
-  import { Alert, Button, Select } from "@prismedia/ui-svelte";
+  import { Alert, Button, Select, cn } from "@prismedia/ui-svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -423,7 +423,7 @@
 
 <div class="space-y-5">
     {#if !selectedKind && !connection}
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4" role="group" aria-label="Choose what to find">
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3" role="group" aria-label="Choose what to find">
         {#each familyGroups as group (group.family.key)}
           <RequestFamilyCard
             family={group.family}
@@ -438,13 +438,13 @@
           <h2 id="request-sources" class="font-heading text-base font-semibold text-text-primary">
             Sources <span class="ml-1 font-mono text-caption font-normal text-text-muted">{browseConnections.length}</span>
           </h2>
-          <ul class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <ul class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-2">
             {#each browseConnections as source (source.id)}
               <li>
                 <Button variant="outline" class="h-auto w-full min-w-0 justify-start gap-3 p-3 text-left" onclick={() => chooseSource(source.id)}>
                   <PluginIcon name={source.name} iconUrl={sourceIconUrl(source.id)} class="size-8" />
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate text-sm font-semibold">{source.name}</span>
+                    <span class="block whitespace-normal text-sm font-semibold [overflow-wrap:anywhere]">{source.name}</span>
                     <span class="mt-1 block text-xs font-normal text-text-muted"><ConnectionCapabilityChips connection={source} /></span>
                   </span>
                   <ArrowUpRight class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
@@ -455,16 +455,17 @@
         </section>
       {/if}
     {:else}
-      <div class="flex flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-1)] p-2">
+      <div class="space-y-3">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
         <Button variant="ghost" size="icon-sm" aria-label="All media types" title="All media types"
           onclick={() => { selectedConnectionId = ""; onConnectionChange?.(null); resetToHome(); }}>
           <ArrowLeft aria-hidden="true" />
         </Button>
         {#if selectedKind}
+          <div class="min-w-0 flex-[1_1_11rem] sm:flex-[0_1_14rem]">
           <Select
             ariaLabel="Media type"
             size="sm"
-            class="w-44"
             options={kindChoices}
             value={selectedKind}
             onchange={(value) => chooseKind(value as RequestMediaKindCode)}
@@ -474,16 +475,17 @@
               <OptionIcon class="size-4 text-text-muted" aria-hidden="true" />
             {/snippet}
           </Select>
+          </div>
         {/if}
         {#if sourceOptions.length}
           <span class="mx-1 hidden h-5 w-px bg-[var(--color-border-subtle)] sm:block" aria-hidden="true"></span>
-          <div class="flex min-w-0 flex-wrap gap-1" role="group" aria-label="Source">
+          <div class="flex min-w-0 flex-[1_1_15rem] flex-wrap gap-1" role="group" aria-label="Source">
             {#each sourceOptions as option (option.value)}
               {@const active = option.value === activeSourceId}
               <Button
                 variant="ghost"
                 size="sm"
-                class={active ? "bg-[var(--color-surface-3)] text-text-primary" : "text-text-secondary"}
+                class={cn("h-auto min-h-control-sm max-w-full whitespace-normal [overflow-wrap:anywhere]", active ? "bg-[var(--color-surface-3)] text-text-primary" : "text-text-secondary")}
                 aria-pressed={active}
                 title={option.annotation}
                 onclick={() => chooseSource(option.value)}
@@ -493,6 +495,11 @@
               </Button>
             {/each}
           </div>
+        {/if}
+        </div>
+        {#if !connection && selectedKind && activeProvider}
+          <PluginSearchForm compact fields={activeSearchFields} values={searchValues} onValuesChange={editSearch}
+            onSubmit={() => void runSearch()} onClear={clearSearch} loading={searching} submitDisabled={!canSubmitSearch} />
         {/if}
       </div>
     {/if}
@@ -514,15 +521,11 @@
     {#if searchError}<Alert.Root variant="destructive"><AlertTriangle /><Alert.Description>{searchError}</Alert.Description></Alert.Root>{/if}
     {#each providerWarnings as warning (warning)}<Alert.Root role="status"><Alert.Description>{warning}</Alert.Description></Alert.Root>{/each}
     {#if selectedKind && activeProvider}
-      <div class="surface-panel p-4">
-        <PluginSearchForm compact fields={activeSearchFields} values={searchValues} onValuesChange={editSearch}
-          onSubmit={() => void runSearch()} onClear={clearSearch} loading={searching} submitDisabled={!canSubmitSearch} />
-      </div>
       {#if candidates.length}
-        <div class="flex items-baseline justify-between gap-3"><h2 class="text-lg font-semibold">Search results</h2><span class="font-mono text-xs text-text-muted">{candidates.length} titles</span></div>
+        <div class="flex items-baseline justify-between gap-3"><h2 class="text-lg font-semibold">Search results</h2><span class="text-caption text-text-muted">{activeProvider.name} · {candidates.length} {candidates.length === 1 ? "title" : "titles"}</span></div>
         <DiscoveryResults cards={candidateEntries.map(({ candidate, result }, index) => entityReferenceToThumbnailCard({
           id: String(index), kind: selectedKindInfo?.entityKind ?? ENTITY_KIND.book, title: candidate.title ?? "Untitled", thumbnailUrl: candidate.posterUrl,
-        }, { subtitle: [result.year, result.subtitle].filter(Boolean).join(" · ") }))}
+        }, { subtitle: [result.year, result.subtitle, result.monitored ? "Monitored" : result.tracked ? "Tracked" : null].filter(Boolean).join(" · ") }))}
           disabled={searching} onActivate={card => { const entry = candidateEntries[Number(card.entity.id)]; if (entry) activateCandidate(entry.candidate, card.entity.id); }} />
         {#if canLoadMore}<div class="flex justify-center"><Button variant="secondary" disabled={searching} onclick={() => void runSearch(nextPluginSearchLimit(searchLimit))}>{searching ? "Loading more…" : "Load more"}</Button></div>{/if}
       {:else if searching}<StatePlaceholder icon={PackageSearch} title={`Searching ${activeProvider.name}`} busy />

@@ -24,6 +24,28 @@ describe("ReleaseTable", () => {
     expect(screen.getAllByText("Soulseek")).toHaveLength(2);
   });
 
+  it("compares live selections and drops an expired release when results refresh", async () => {
+    const candidates = [
+      candidate({ id: "one", title: "First release", seeders: 28, peers: 6 }),
+      candidate({ id: "two", title: "Second release", protocol: DOWNLOAD_PROTOCOL.usenet }),
+    ];
+    const onQueue = vi.fn();
+    const { rerender } = render(ReleaseTable, { candidates, canChoose: true, busy: false, onQueue });
+    for (const item of candidates) {
+      await fireEvent.click(screen.getAllByRole("checkbox", { name: `Compare ${item.title} from Prowlarr` })[0]);
+    }
+    await fireEvent.click(screen.getByRole("button", { name: "Compare 2" }));
+    const comparison = screen.getByRole("region", { name: "Release comparison" });
+    expect(comparison).toHaveTextContent("28 / 6");
+    expect(comparison).toHaveTextContent("Usenet");
+    expect(onQueue).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getAllByRole("button", { name: "Download" })[1]);
+    expect(onQueue).toHaveBeenCalledWith(candidates[1]);
+    await rerender({ candidates: candidates.slice(1), canChoose: true, busy: false, onQueue });
+    expect(screen.queryByRole("region", { name: "Release comparison" })).not.toBeInTheDocument();
+    expect(screen.queryByText("First release")).not.toBeInTheDocument();
+  });
+
   it("reveals release candidates ten at a time", async () => {
     const candidates = Array.from({ length: 12 }, (_, index) =>
       candidate({ id: `release-${index + 1}`, title: `Release ${index + 1}` }),

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { afterNavigate, goto } from "$app/navigation";
-  import { Activity, Compass, Link, Send, Settings } from "@lucide/svelte";
+  import { Activity, CalendarDays, Compass, Link, Send, Settings } from "@lucide/svelte";
   import { Alert, Tabs, buttonVariants } from "@prismedia/ui-svelte";
   import type { ConnectionResponse } from "$lib/api/generated/model";
   import type { RequestMediaKindCode } from "$lib/api/generated/codes";
@@ -88,6 +88,7 @@
     <ManagePageHeader icon={Send} title="Request">
       {#snippet actions()}
         {#if session.isAdmin}
+          <a class={buttonVariants({ variant: "ghost", size: "sm" })} href="/calendar"><CalendarDays />Calendar</a>
           <a class={buttonVariants({ variant: "secondary", size: "sm" })} href="/request/urls"><Link />Add from URL</a>
           <a class={buttonVariants({ variant: "ghost", size: "sm" })} href="/settings/connections"><Settings />Sources</a>
         {/if}

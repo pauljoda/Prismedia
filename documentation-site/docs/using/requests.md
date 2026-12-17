@@ -119,15 +119,20 @@ shows request progress while that application manages acquisition and file organ
 
 ## Request workspace
 
-The Request page also provides shared operational views:
+On the web, open **Request → Browse** to find a title. Administrators can switch to **Activity**
+to filter loaded entries by title, source, or status. Open **Calendar** to search the displayed
+month by title or series and narrow the results by media type or release milestone.
 
-- **Downloads** shows active transfers and imports.
-- **Missing** shows monitored wanted content that still needs a release.
-- **Cutoff unmet** shows owned content eligible for a quality upgrade.
-- **History** shows durable acquisition events.
+In **Downloads**, use **Active** to follow transfers or **Attention** to find work that needs a
+decision. Select a download to see progress, files, and history. When a request needs a release,
+select candidates for comparison and check their quality, size, and availability before choosing
+one. If an import fails, correct the reported problem and use **Retry import** when available
+to try the downloaded files again.
 
-These views project the same acquisitions and Entities used by detail pages; there is no parallel
-request-detail model or external request database.
+On iPhone, Duo, and iPad, open **Manage → Request → Discover**. Administrators can also use
+**Downloads** to review transfers and choose releases, **Missing** to find monitored titles
+without files, **Cutoff Unmet** to review possible upgrades, and **History** to trace earlier
+actions. Open **Request Options** to reach the web manager.
 
 ## Removing or unmonitoring
 

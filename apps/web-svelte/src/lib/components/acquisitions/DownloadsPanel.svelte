@@ -42,6 +42,7 @@
   let queueElement = $state<HTMLElement | null>(null);
   let detailShare = $state(DEFAULT_DOWNLOAD_DETAIL_SHARE);
   let resizingPanes = $state(false);
+  let customShare = false;
   let workbenchElement = $state<HTMLElement | null>(null);
   let inspectorElement = $state<HTMLElement | null>(null);
   let resizeStartY = 0;
@@ -94,9 +95,16 @@
   );
 
   async function inspectDownload(key: string) {
+    // Give manual decisions room on entry, while preserving a user-sized split.
+    if (!customShare) {
+      const tone = entriesById.get(key)?.item.tone;
+      detailShare = tone === "attention" || tone === "failed" ? 0.6 : DEFAULT_DOWNLOAD_DETAIL_SHARE;
+    }
     selectedKey = key;
     mobileDetailOpen = true;
     await tick();
+    inspectorElement?.scrollTo?.({ top: 0 });
+    inspectorElement?.querySelector(".inspector-detail")?.scrollTo?.({ top: 0 });
     // The back control is only visible in the phone layout. Desktop keeps row focus.
     if (backButton?.getClientRects().length) backButton.focus();
   }
@@ -233,6 +241,7 @@
     try {
       const stored = Number(localStorage.getItem(DETAIL_SHARE_STORAGE_KEY));
       if (Number.isFinite(stored) && stored > 0) {
+        customShare = true;
         detailShare = clampDownloadDetailShare(stored, workbenchElement?.clientHeight ?? 0);
       }
     } catch {
@@ -249,6 +258,7 @@
   }
 
   function persistDetailShare() {
+    customShare = true;
     try {
       localStorage.setItem(DETAIL_SHARE_STORAGE_KEY, String(detailShare));
     } catch {
@@ -321,6 +331,7 @@
       {error}
       {acting}
       {selectedKey}
+      onRefresh={load}
       onSelect={inspectDownload}
       onRemove={requestRemove}
     />
@@ -367,6 +378,7 @@
               interactive={false}
               hoverPreviewsEnabled={false}
               showWantedBadge={false}
+              showBadges={false}
               artworkReactive
               imageFetchPriority="high"
             />
@@ -397,6 +409,7 @@
       <div class="inspector-detail">
         {#key selectedEntry.item.id}
           <AcquisitionPanel
+            embedded
             acquisitionId={selectedEntry.item.id}
             onCancelled={() => load()}
             onImported={() => load()}
@@ -445,7 +458,7 @@
     min-width: 0;
     min-height: 0;
   }
-  .queue-pane { display: grid; min-width: 0; min-height: 0; }
+  .queue-pane { container: download-list / inline-size; display: grid; min-width: 0; min-height: 0; }
   .queue-pane:focus { outline: none; }
   .mobile-inspector-navigation { display: none; }
   .downloads-workbench.is-resizing { cursor: row-resize; user-select: none; }
@@ -502,17 +515,17 @@
       rgb(8 8 9 / 0.94);
     box-shadow: 0 18px 40px rgb(0 0 0 / 0.22);
   }
-  .inspector-header { display: flex; min-height: 4.8rem; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--color-border-subtle); background: rgb(255 255 255 / 0.012); }
+  .inspector-header { display: flex; flex-shrink: 0; min-height: 4.4rem; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--color-border-subtle); background: rgb(255 255 255 / 0.012); }
   .inspector-identity { display: flex; min-width: 0; align-items: center; gap: 0.7rem; }
-  .inspector-artwork { flex: 0 0 3.2rem; width: 3.2rem; overflow: hidden; border-radius: var(--radius-xs, 4px); box-shadow: 0 0 0 1px var(--color-border-default), 0 7px 18px rgb(0 0 0 / 0.32); }
+  .inspector-artwork { flex: 0 0 2.8rem; width: 2.8rem; overflow: hidden; border-radius: var(--radius-xs, 4px); box-shadow: 0 0 0 1px var(--color-border-default), 0 7px 18px rgb(0 0 0 / 0.32); }
   .inspector-artwork :global(.media) { border: 0; border-radius: var(--radius-xs, 4px); box-shadow: none; }
   .inspector-copy { display: flex; min-width: 0; flex-direction: column; gap: 0.08rem; }
-  .inspector-copy strong { overflow: hidden; color: var(--color-text-primary); font-family: var(--font-heading, "Geist", sans-serif); font-size: 1rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .inspector-copy strong { overflow-wrap: anywhere; color: var(--color-text-primary); font-family: var(--font-heading, "Geist", sans-serif); font-size: 1rem; font-weight: 600; }
   .inspector-copy > span:last-child { overflow: hidden; color: var(--color-text-muted); font-size: 0.7rem; text-overflow: ellipsis; white-space: nowrap; }
   .inspector-kicker { color: var(--color-text-muted); font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.58rem !important; letter-spacing: 0.1em; text-transform: uppercase; }
   .inspector-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 0.45rem; }
   .inspector-detail { min-width: 0; min-height: 0; flex: 1 1 auto; overflow: auto; padding: 1rem; }
-  @media (max-width: 640px) {
+  @media (max-width: 640px), (max-height: 42rem) {
     .downloads-workbench { grid-template-rows: minmax(0, 1fr); }
     :global(.pane-splitter), .download-inspector { display: none; }
     .is-inspecting .queue-pane { display: none; }

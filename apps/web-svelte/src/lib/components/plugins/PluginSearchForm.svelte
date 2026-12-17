@@ -75,7 +75,7 @@
     </label>
   {/each}
 
-  <div class="flex flex-wrap items-center gap-2 sm:self-end">
+  <div class={["flex flex-wrap items-center gap-2", compact && visibleFields.length === 1 ? "sm:self-start sm:pt-6" : "sm:self-end"]}>
     {#if compact && hasOptionalFields}<Button type="button" variant="ghost" disabled={disabled || loading} aria-expanded={expanded} onclick={() => expanded = !expanded}><SlidersHorizontal />{expanded ? "Fewer filters" : "More filters"}</Button>{/if}
     <Button type="button" variant="secondary" disabled={disabled || loading} class="gap-1.5" aria-label="Clear" onclick={onClear}>
       <X class="h-3.5 w-3.5" />

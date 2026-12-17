@@ -729,6 +729,7 @@
       onActivate={openProposal}
       statusLabel={identifyingStatus}
       structure={reviewStructure}
+      mobileDecision
       sidebar={requestOptions}
       disabled={submitting || !!pendingManagerCommit}
     />

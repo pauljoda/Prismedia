@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
+import { ACQUISITION_STATUS } from "$lib/api/generated/codes";
 import DownloadManagerTable from "./DownloadManagerTable.svelte";
 import type { DownloadManagerEntry } from "./download-tree";
 
@@ -11,6 +12,23 @@ function entry(id: string, title: string, tone: DownloadManagerEntry["item"]["to
 }
 
 describe("DownloadManagerTable", () => {
+  it("keeps a waiting client separate from active transfers and never removes hidden selections", async () => {
+    const onRemove = vi.fn();
+    const waiting = entry("two", "Paused transfer", "queued");
+    waiting.row.status = ACQUISITION_STATUS.waitingForDownloadClient;
+    render(DownloadManagerTable, {
+      entries: [entry("one", "Active transfer", "downloading"), waiting],
+      thumbnails: new Map(), onSelect: vi.fn(), onRemove,
+    });
+    await fireEvent.click(screen.getByRole("checkbox", { name: "Select all shown downloads" }));
+    await fireEvent.click(screen.getByRole("radio", { name: "Waiting 1" }));
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(onRemove).toHaveBeenCalledWith(["two"]);
+    await fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(screen.getByRole("checkbox", { name: "Select Active transfer" })).not.toBeChecked();
+  });
+
   it("clears text filtering without changing the selected download status", async () => {
     render(DownloadManagerTable, {
       entries: [entry("one", "First transfer", "downloading"), entry("two", "Second transfer", "attention")],

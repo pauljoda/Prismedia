@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, History, RefreshCw, RotateCcw, X } from "@lucide/svelte";
-  import { Alert, Badge, Button, Panel, Select, buttonVariants } from "@prismedia/ui-svelte";
+  import { Alert, Badge, Button, ChoiceGroup, Panel, SearchInput, Select, buttonVariants } from "@prismedia/ui-svelte";
   import { INTEGRATION_TRANSFER_MODE, INTEGRATION_TRANSFER_PHASE, MANAGED_REQUEST_PHASE, MANAGED_TRACKING_STATUS } from "$lib/api/generated/codes";
   import type { ConnectionResponse, IntegrationTransferResponse, ManagedRequestResponse, ManagedTrackingResponse, RequestActivityItem as RequestActivityRecord, RequestActivitySource } from "$lib/api/generated/model";
   import { cancelPublicationTransfer, retryPublicationTransfer } from "$lib/api/integration-transfers";
@@ -34,6 +34,15 @@
   let { connections }: { connections: ConnectionResponse[] } = $props();
   const nsfw = useNsfw();
   let connectionId = $state("");
+  let search = $state("");
+  let groupFilter = $state("all");
+  const groups = [
+    { value: "all", label: "All" },
+    { value: REQUEST_ACTIVITY_GROUP.attention, label: "Needs attention" },
+    { value: REQUEST_ACTIVITY_GROUP.progress, label: "In progress" },
+    { value: REQUEST_ACTIVITY_GROUP.following, label: "Following" },
+    { value: REQUEST_ACTIVITY_GROUP.recent, label: "Recent" },
+  ];
   let records = $state<RequestActivityRecord[]>([]);
   let sources = $state<RequestActivitySource[]>([]);
   let nextCursor = $state<string | null>(null);
@@ -44,7 +53,7 @@
   let busyKey = $state<string | null>(null);
   let expandedKey = $state<string | null>(null);
   let showAllRecent = $state(false);
-  let visibleImportedEntityIds = $state<Set<string> | null>(null);
+  let visibleArtwork = $state.raw<Map<string, string | null> | null>(null);
   let importedVisibilityScope = "";
   let importedVisibilitySequence = 0;
   let alive = true;
@@ -73,11 +82,28 @@
     }
     return items;
   });
-  const attentionItems = $derived(activityItems.filter(item => item.group === REQUEST_ACTIVITY_GROUP.attention));
-  const progressItems = $derived(activityItems.filter(item => item.group === REQUEST_ACTIVITY_GROUP.progress));
-  const followingItems = $derived(activityItems.filter(item => item.group === REQUEST_ACTIVITY_GROUP.following));
-  const recentItems = $derived(activityItems.filter(item => item.group === REQUEST_ACTIVITY_GROUP.recent));
-  const visibleRecentItems = $derived(showAllRecent ? recentItems : recentItems.slice(0, RECENT_PREVIEW_COUNT));
+  function titleFor(item: ActivityItem) {
+    return item.type === ITEM.transfer ? item.transfer.title : item.type === ITEM.request ? item.request.title : item.holding.title;
+  }
+  const matching = $derived.by(() => {
+    const terms = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return activityItems;
+    return activityItems.filter(item => {
+      const text = [titleFor(item), item.connection?.name].join(" ").toLocaleLowerCase();
+      return terms.every(term => text.includes(term));
+    });
+  });
+  const groupChoices = $derived(groups.map(group => ({
+    ...group,
+    count: group.value === "all" ? matching.length : matching.filter(item => item.group === group.value).length,
+  })));
+  const filtered = $derived(groupFilter === "all" ? matching : matching.filter(item => item.group === groupFilter));
+  const filtering = $derived(Boolean(search.trim()) || groupFilter !== "all");
+  const attentionItems = $derived(filtered.filter(item => item.group === REQUEST_ACTIVITY_GROUP.attention));
+  const progressItems = $derived(filtered.filter(item => item.group === REQUEST_ACTIVITY_GROUP.progress));
+  const followingItems = $derived(filtered.filter(item => item.group === REQUEST_ACTIVITY_GROUP.following));
+  const recentItems = $derived(filtered.filter(item => item.group === REQUEST_ACTIVITY_GROUP.recent));
+  const visibleRecentItems = $derived(showAllRecent || filtering ? recentItems : recentItems.slice(0, RECENT_PREVIEW_COUNT));
   const importedEntityIds = $derived([...new Set(records.flatMap(record => record.transfer?.importedEntityIds ?? []))]);
   const staleSources = $derived(sources.filter(source => source.isStale));
   const sourceWarning = $derived(staleSources.map(source => source.problem ? `${source.name}: ${source.problem}`
@@ -91,15 +117,15 @@
     if (scope === importedVisibilityScope) return;
     importedVisibilityScope = scope;
     const sequence = ++importedVisibilitySequence;
-    visibleImportedEntityIds = ids.length ? null : new Set();
+    visibleArtwork = ids.length ? null : new Map();
     if (!ids.length) return;
     void fetchEntityThumbnails(ids, { hideNsfw }).then(items => {
       if (alive && sequence === importedVisibilitySequence) {
-        visibleImportedEntityIds = new Set(items.map(item => item.id));
+        visibleArtwork = new Map(items.map(item => [item.id, item.coverThumbUrl ?? item.coverUrl ?? null]));
       }
     }).catch(() => {
       // A failed availability check must not turn a transient API error into a hidden-item claim.
-      if (alive && sequence === importedVisibilitySequence) visibleImportedEntityIds = null;
+      if (alive && sequence === importedVisibilitySequence) visibleArtwork = null;
     });
   });
 
@@ -172,8 +198,14 @@
     if (record.request) return `${ITEM.request}:${record.id}`;
     return `${ITEM.holding}:${record.id}`;
   }
+  function clearFilters() {
+    search = "";
+    groupFilter = "all";
+  }
+
   function selectConnection(value: string) {
     connectionId = value;
+    expandedKey = null;
     records = [];
     sources = [];
     nextCursor = null;
@@ -201,11 +233,16 @@
 </script>
 
 {#snippet activityRow(item: ActivityItem)}
-  {@const title = item.type === ITEM.transfer ? item.transfer.title : item.type === ITEM.request ? item.request.title : item.holding.title}
+  {@const title = titleFor(item)}
+  {@const cover = item.type === ITEM.transfer ? item.transfer.importedEntityIds.map(id => visibleArtwork?.get(id)).find(Boolean) : null}
   {@const kind = item.type === ITEM.transfer ? item.transfer.entityKind : item.type === ITEM.holding ? item.holding.item.entityKind : null}
   {@const Icon = kind ? entityKindIcon(kind) : Activity}
-  <article class="activity-row" class:expanded={expandedKey === item.key}>
-    <div class="activity-icon" aria-hidden="true"><Icon /></div>
+  <article class="activity-row [overflow-wrap:anywhere]" class:expanded={expandedKey === item.key}>
+    {#if cover}
+      <img class="h-14 w-10 rounded-xs object-cover" src={cover} alt="" loading="lazy" />
+    {:else}
+      <div class="activity-icon" aria-hidden="true"><Icon /></div>
+    {/if}
     <div class="min-w-0">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <h4 class="min-w-0 break-words text-sm font-medium text-text-primary">{title}</h4>
@@ -221,7 +258,7 @@
       {#if item.type === ITEM.request && item.request.phase === MANAGED_REQUEST_PHASE.awaitingFiles}<p class="mt-1 text-xs text-text-muted">The remote manager is following this title; Prismedia has not confirmed a local file yet.</p>{/if}
       {#if item.type === ITEM.request && item.request.phase === MANAGED_REQUEST_PHASE.remoteRemoved}<p class="mt-1 text-xs text-text-muted">Metadata and request history retained; this title is no longer waiting for files.</p>{/if}
       {#if item.type === ITEM.transfer && item.transfer.phase === INTEGRATION_TRANSFER_PHASE.completed && item.transfer.importedEntityIds.length}<p class="mt-1 text-xs text-text-muted">Added to your Prismedia library</p>{/if}
-      {#if item.type === ITEM.transfer && item.transfer.importedEntityIds.some(id => visibleImportedEntityIds !== null && !visibleImportedEntityIds.has(id))}<p class="mt-1 text-xs text-text-muted">An imported item is unavailable or hidden by your current visibility settings.</p>{/if}
+      {#if item.type === ITEM.transfer && item.transfer.importedEntityIds.some(id => visibleArtwork !== null && !visibleArtwork.has(id))}<p class="mt-1 text-xs text-text-muted">An imported item is unavailable or hidden by your current visibility settings.</p>{/if}
       {#if item.type === ITEM.transfer && item.transfer.mode === INTEGRATION_TRANSFER_MODE.sourceRequest && item.transfer.canCancel}<p class="mt-1 text-xs text-text-muted">Stopping this import leaves the source’s download running.</p>{/if}
       {#if item.type === ITEM.transfer && item.transfer.sourcePublication?.attribution}<div class="mt-1"><SourceAttribution attribution={item.transfer.sourcePublication.attribution} compact /></div>{/if}
       {#if item.type === ITEM.transfer && transferProblem(item.transfer)}<p class="mt-2 break-words text-sm text-text-muted">{transferProblem(item.transfer)}</p>{/if}
@@ -233,7 +270,7 @@
         {#if item.transfer.canCancel}<Button variant="ghost" size="sm" disabled={busyKey !== null} onclick={() => void runAction(item.key, () => cancelPublicationTransfer(item.transfer.id))}><X />{transferCancelLabel(item.transfer.mode)}</Button>{/if}
         {#if transferProblem(item.transfer) && !isTransferTerminal(item.transfer.phase)}<Button variant="secondary" size="sm" disabled={busyKey !== null} onclick={() => void runAction(item.key, () => retryPublicationTransfer(item.transfer.id))}><RotateCcw />{transferRetryLabel(item.transfer)}</Button>{/if}
         {#each item.transfer.importedEntityIds as entityId}
-          {@const unavailable = visibleImportedEntityIds !== null && !visibleImportedEntityIds.has(entityId)}
+          {@const unavailable = visibleArtwork !== null && !visibleArtwork.has(entityId)}
           <Button variant="secondary" size="sm" disabled={busyKey !== null || unavailable} title={unavailable ? "Unavailable or hidden by current visibility settings" : undefined} onclick={() => void openEntity(item.key, entityId)}>{unavailable ? "Unavailable" : "Open"}<ArrowUpRight /></Button>
         {/each}
       {:else if item.type === ITEM.request}
@@ -273,9 +310,30 @@
   {/if}
 {/snippet}
 
-<div class="space-y-6">
-  <div class="flex flex-wrap items-end justify-between gap-3"><div class="space-y-1"><h2 class="text-lg font-semibold">Request activity</h2><p class="text-sm text-text-muted">Review work that needs you, follow active requests, and revisit recent additions.</p></div><a class={buttonVariants({ variant: "ghost", size: "sm" })} href="/downloads">Download queue<ArrowUpRight /></a></div>
-  <Panel class="flex-row flex-wrap items-center justify-between gap-3 p-3"><div class="w-full sm:w-72"><Select ariaLabel="Activity source" value={connectionId} options={[{ value: "", label: "All sources" }, ...connections.map(item => ({ value: item.id, label: item.name }))]} onchange={selectConnection} /></div><div class="flex items-center gap-2">{#if showAllRecent}<Button variant="ghost" size="sm" onclick={() => { showAllRecent = false; loading = true; void load(true); }}><RefreshCw />Refresh activity</Button>{/if}{#if !loading}<p class="text-xs text-text-muted">{attentionItems.length + progressItems.length} active · {followingItems.length} followed · {recentItems.length} recent{nextCursor ? "+" : ""}</p>{/if}</div></Panel>
+<div class="@container space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="font-heading text-lg font-semibold">Request activity</h2>
+    <div class="flex flex-wrap items-center gap-2">
+      <a class={buttonVariants({ variant: "ghost", size: "sm" })} href="/downloads">Download queue<ArrowUpRight /></a>
+      <Button variant="secondary" size="icon-sm" title="Refresh activity" aria-label="Refresh activity"
+        disabled={loading || loadingMore || !!busyKey}
+        onclick={() => { showAllRecent = false; loading = true; void load(true); }}>
+        <RefreshCw class={loading ? "animate-spin motion-reduce:animate-none" : ""} />
+      </Button>
+    </div>
+  </div>
+  <div class="space-y-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="min-w-0 flex-[2_1_16rem]">
+        <SearchInput bind:value={search} ariaLabel="Filter loaded activity" placeholder="Filter loaded activity by title or source" />
+      </div>
+      <div class="min-w-0 flex-[1_1_11rem]">
+        <Select ariaLabel="Activity source" value={connectionId} options={[{ value: "", label: "All sources" }, ...connections.map(item => ({ value: item.id, label: item.name }))]} onchange={selectConnection} />
+      </div>
+    </div>
+    <ChoiceGroup type="single" ariaLabel="Activity status" options={groupChoices} size="sm"
+      value={groupFilter} onValueChange={value => groupFilter = value} />
+  </div>
   {#if error}<Alert.Root><AlertTriangle /><Alert.Description>{error} Showing the last activity that is still available.</Alert.Description></Alert.Root>{/if}
   {#if !error && sourceWarning}<Alert.Root><AlertTriangle /><Alert.Description>{sourceWarning} Showing locally retained activity; source status may be stale.</Alert.Description></Alert.Root>{/if}
   {#if actionError}<Alert.Root variant="destructive"><Alert.Description>{actionError}</Alert.Description></Alert.Root>{/if}
@@ -284,12 +342,18 @@
   {:else if !activityItems.length && nextCursor}<div class="space-y-3"><StatePlaceholder icon={Activity} title="More activity is available" description="The current visibility settings hid this page." /><div class="flex justify-center"><Button variant="ghost" size="sm" disabled={loadingMore} onclick={() => void load(false)}><History />Load more activity</Button></div></div>
   {:else if !activityItems.length}<StatePlaceholder icon={Activity} title="Nothing to follow yet" description="Choose a title in Browse to start a request or import." />
   {:else}
+    {#if !filtered.length}
+      <Panel class="flex-row flex-wrap items-center justify-between gap-2 p-4">
+        <p class="text-sm text-text-secondary">No matching activity in the loaded results.</p>
+        <Button variant="secondary" size="sm" onclick={clearFilters}>Clear filters</Button>
+      </Panel>
+    {/if}
     {@render activitySection(REQUEST_ACTIVITY_GROUP.attention, "Needs attention", "Review errors or uncertain outcomes before starting the same work again.", attentionItems)}
     {@render activitySection(REQUEST_ACTIVITY_GROUP.progress, "In progress", "Work still moving through a connected source or into your local library.", progressItems)}
-    {#if !error && !sourceWarning && !attentionItems.length && !progressItems.length}<Panel class="flex-row items-center gap-3 px-3 py-2"><div class="caught-up-icon" aria-hidden="true"><CheckCircle2 /></div><p class="text-sm text-text-muted"><strong class="font-medium text-text-primary">All caught up.</strong> No requests need attention and nothing is currently moving.</p></Panel>{/if}
+    {#if !filtering && !nextCursor && !error && !sourceWarning && !attentionItems.length && !progressItems.length}<Panel class="flex-row items-center gap-3 px-3 py-2"><div class="caught-up-icon" aria-hidden="true"><CheckCircle2 /></div><p class="text-sm text-text-muted"><strong class="font-medium text-text-primary">All caught up.</strong> No requests need attention and nothing is currently moving.</p></Panel>{/if}
     {@render activitySection(REQUEST_ACTIVITY_GROUP.following, "Following in your library", "These titles remain connected to remote managers; local availability is shown separately.", followingItems)}
     {@render activitySection(REQUEST_ACTIVITY_GROUP.recent, "Recent history", "Completed, cancelled, and released work stays available without crowding active requests.", visibleRecentItems, recentItems.length)}
-    {#if recentItems.length > RECENT_PREVIEW_COUNT || nextCursor}<div class="flex justify-center"><Button variant="ghost" size="sm" disabled={busyKey !== null || loadingMore} onclick={() => { if (nextCursor) { showAllRecent = true; void load(false); } else showAllRecent = !showAllRecent; }}><History />{showAllRecent && !nextCursor ? "Show recent preview" : nextCursor ? "Load more activity" : `Show all ${recentItems.length} recent items`}</Button></div>{/if}
+    {#if (!filtering && recentItems.length > RECENT_PREVIEW_COUNT) || nextCursor}<div class="flex justify-center"><Button variant="ghost" size="sm" disabled={busyKey !== null || loadingMore} onclick={() => { if (nextCursor) { showAllRecent = true; void load(false); } else showAllRecent = !showAllRecent; }}><History />{showAllRecent && !nextCursor ? "Show recent preview" : nextCursor ? "Load more activity" : `Show all ${recentItems.length} recent items`}</Button></div>{/if}
   {/if}
 </div>
 
@@ -298,12 +362,12 @@
   .section-mark { width: 0.2rem; height: 2rem; border-radius: var(--radius-xs); background: var(--color-border-default); }
   .activity-section[data-group="attention"] .section-mark { background: var(--color-material-orange, #b76337); }
   :global(.activity-list) { background: var(--color-surface-2); }
-  .activity-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; padding: 0.8rem 0.9rem; border-bottom: 1px solid var(--color-border-subtle); }
+  .activity-row { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0.75rem; padding: 0.8rem 0.9rem; border-bottom: 1px solid var(--color-border-subtle); }
   .activity-row:last-child { border-bottom: 0; }
   .activity-icon, .caught-up-icon { display: grid; width: 2rem; height: 2rem; place-items: center; flex: none; border-radius: var(--radius-xs); background: var(--color-surface-3); color: var(--color-text-muted); }
   .activity-icon :global(svg), .caught-up-icon :global(svg) { width: 1rem; height: 1rem; }
   .activity-actions { display: flex; grid-column: 2; flex-wrap: wrap; align-items: flex-start; gap: 0.35rem; }
   .activity-details { grid-column: 2; min-width: 0; padding-top: 0.25rem; }
   .activity-row.expanded { background: var(--color-surface-1); }
-  @media (min-width: 768px) { .activity-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; } .activity-actions { grid-column: auto; justify-content: flex-end; } .activity-details { grid-column: 2 / -1; } }
+  @container (min-width: 48rem) { .activity-row { grid-template-columns: 2.5rem minmax(0, 1fr) fit-content(48%); align-items: start; } .activity-actions { grid-column: auto; justify-content: flex-end; } .activity-details { grid-column: 2 / -1; } }
 </style>

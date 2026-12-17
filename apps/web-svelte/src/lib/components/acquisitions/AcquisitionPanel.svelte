@@ -55,6 +55,7 @@
    */
   let {
     acquisitionId,
+    embedded = false,
     detail = null,
     onDetailChange,
     onCancelled,
@@ -62,6 +63,8 @@
     onReset,
   }: {
     acquisitionId: string;
+    /** Downloads already presents entity artwork and status in its inspector header. */
+    embedded?: boolean;
     /** The latest acquisition state supplied by the owning page controller. */
     detail?: AcquisitionDetail | null;
     /** Publishes panel loads and mutations without mutating the owner's state through a bound prop. */
@@ -189,7 +192,7 @@
   }
 
   /** True while a load is in flight, so poll ticks never stack behind a slow transfer probe. */
-  let loading = false;
+  let loading = $state(false);
   /** Consecutive background-refresh failures; transient blips stay silent, a persistent outage surfaces. */
   let pollFailures = 0;
   /** Guards the owner refresh when a late interval tick or manual load observes Imported again. */
@@ -507,17 +510,25 @@
   <Alert.Root variant="destructive">
     <CircleAlert />
     <Alert.Title>Acquisition could not be updated</Alert.Title>
-    <Alert.Description>{error}</Alert.Description>
+    <Alert.Description>
+      {error}
+      <Button variant="secondary" size="sm" disabled={loading || busy} onclick={() => void load()}>
+        <RefreshCw aria-hidden="true" /> Retry loading
+      </Button>
+    </Alert.Description>
   </Alert.Root>
 {/if}
 
 {#if !detail}
+  {#if !error || loading}
   <div class="flex items-center justify-center gap-2.5 p-10 text-text-muted">
     <Loader2 class="h-4 w-4 animate-spin" />
     <span class="text-sm">Loading…</span>
   </div>
+  {/if}
 {:else}
-  <Card.Root class={status === ACQUISITION_STATUS.manualImportRequired ? "border-warning/30" : undefined}>
+  <Card.Root class={embedded ? "gap-3 rounded-none border-0 bg-transparent py-0 shadow-none" : status === ACQUISITION_STATUS.manualImportRequired ? "border-warning/30" : undefined}>
+    {#if !embedded || panelDescription}
     <Card.Header class="border-b border-border-subtle">
       <Card.Title role="heading" aria-level={2} class="flex items-center gap-2 text-lg">
         {#if status === ACQUISITION_STATUS.manualImportRequired || status === ACQUISITION_STATUS.failed}
@@ -542,8 +553,9 @@
         </Badge>
       </Card.Action>
     </Card.Header>
+    {/if}
 
-    <Card.Content class="flex min-w-0 flex-col gap-5">
+    <Card.Content class={embedded ? "flex min-w-0 flex-col gap-3 px-0" : "flex min-w-0 flex-col gap-5"}>
       {#if transitionLocked}
       <StatePlaceholder
         icon={Loader2}
@@ -659,14 +671,15 @@
         />
       {:else}
       <section class="space-y-3">
-        <h2 class="flex items-baseline gap-2 text-sm font-semibold text-text-primary">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 class="flex items-baseline gap-2 font-heading text-sm font-semibold text-text-primary">
           Releases
           <span class="text-xs font-normal tabular-nums text-text-muted">{detail.candidates.length}</span>
         </h2>
 
         {#if canSearchReleases}
           <form
-            class="flex flex-col gap-2 sm:flex-row"
+            class="flex min-w-0 flex-[1_1_20rem] flex-wrap items-center gap-2"
             onsubmit={(event) => {
               event.preventDefault();
               void reSearch(customQuery);
@@ -677,7 +690,7 @@
               ariaLabel="Custom release search term"
               placeholder="Try an exact title, edition, group, or quality…"
               loading={busy}
-              class="min-w-0 flex-1"
+              class="min-w-0 flex-[1_1_12rem]"
             />
             <Button type="submit" variant="secondary" disabled={busy || !customQuery.trim()} class="gap-1.5">
               <Search class="h-3.5 w-3.5" />
@@ -685,6 +698,7 @@
             </Button>
           </form>
         {/if}
+        </div>
 
         {#if detail.candidates.length === 0}
           <StatePlaceholder

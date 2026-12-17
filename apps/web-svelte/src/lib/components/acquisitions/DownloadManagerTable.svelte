@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { browser as isBrowser } from "$app/environment";
-  import { ArrowDown, ArrowUp, ChevronsDownUp, ChevronsUpDown, Columns3, HardDriveDownload, Loader2, Trash2 } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, ChevronsDownUp, ChevronsUpDown, Columns3, HardDriveDownload, Loader2, RefreshCw, Trash2 } from "@lucide/svelte";
   import { Button, Checkbox, ChoiceGroup, Empty, SearchInput, Select, cn } from "@prismedia/ui-svelte";
+  import { ACQUISITION_STATUS } from "$lib/api/generated/codes";
   import { SvelteSet } from "svelte/reactivity";
   import { formatSpeed, numberValue } from "$lib/utils/format";
   import DownloadTreeRows from "./DownloadTreeRows.svelte";
@@ -35,6 +36,7 @@
     selectedKey = null,
     onSelect,
     onRemove,
+    onRefresh,
   }: {
     entries: DownloadManagerEntry[];
     thumbnails: ReadonlyMap<string, EntityThumbnail>;
@@ -44,9 +46,16 @@
     selectedKey?: string | null;
     onSelect: (id: string) => void;
     onRemove: (ids: string[]) => void;
+    onRefresh?: () => Promise<void>;
   } = $props();
 
   let query = $state("");
+  let refreshing = $state(false);
+  async function refresh() {
+    if (!onRefresh || refreshing) return;
+    refreshing = true;
+    try { await onRefresh(); } finally { refreshing = false; }
+  }
   let activeStatus = $state("all");
   let sortKey = $state<DownloadColumnKey>("updated");
   let sortDirection = $state<DownloadSortDirection>("desc");
@@ -62,25 +71,41 @@
   const checkedIds = new SvelteSet<string>();
   const DOWNLOAD_COLUMN_WIDTHS_STORAGE_KEY = "prismedia.downloads.column-widths";
 
+  // A pending date or an unavailable client is waiting, even though both use
+  // the same visual treatment as a queued transfer.
+  function statusOf(entry: DownloadManagerEntry) {
+    const { status } = entry.row;
+    if (status === ACQUISITION_STATUS.manualSearchRequired) return "attention";
+    if (status === ACQUISITION_STATUS.waitingForRelease || status === ACQUISITION_STATUS.waitingForDownloadClient) return "waiting";
+    switch (entry.item.tone) {
+      case "failed":
+      case "attention": return "attention";
+      case "cleanup": return "cleanup";
+      case "done":
+      case "muted": return "finished";
+      default: return "active";
+    }
+  }
+
   const statusFilters = [
-    { value: "all", label: "All", match: () => true },
-    { value: "active", label: "Active", match: (entry: DownloadManagerEntry) => ["downloading", "searching", "queued"].includes(entry.item.tone) },
-    { value: "waiting", label: "Waiting", match: (entry: DownloadManagerEntry) => entry.item.tone === "muted" },
-    { value: "attention", label: "Attention", match: (entry: DownloadManagerEntry) => ["attention", "failed"].includes(entry.item.tone) },
-    { value: "cleanup", label: "Cleaning up", match: (entry: DownloadManagerEntry) => entry.item.tone === "cleanup" },
+    { value: "all", label: "All" },
+    { value: "active", label: "Active" },
+    { value: "waiting", label: "Waiting" },
+    { value: "attention", label: "Attention" },
+    { value: "cleanup", label: "Cleaning up" },
+    { value: "finished", label: "Finished" },
   ];
 
-  const visibleEntries = $derived.by(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase();
-    const statusFilter = statusFilters.find((filter) => filter.value === activeStatus) ?? statusFilters[0];
-    return entries.filter((entry) => {
-      if (!statusFilter.match(entry)) return false;
-      if (!normalizedQuery) return true;
-      return [entry.item.title, entry.item.subtitle, entry.item.clientLabel, entry.row.transferState]
-        .filter(Boolean)
-        .some((value) => value!.toLocaleLowerCase().includes(normalizedQuery));
+  const matches = $derived.by(() => {
+    const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return entries;
+    return entries.filter(({ item, row }) => {
+      const text = [item.title, item.subtitle, item.clientLabel, item.statusLabel, row.series, row.transferState, row.statusMessage]
+        .join(" ").toLocaleLowerCase();
+      return terms.every(term => text.includes(term));
     });
   });
+  const visibleEntries = $derived(activeStatus === "all" ? matches : matches.filter(entry => statusOf(entry) === activeStatus));
 
   const entriesById = $derived(new Map(visibleEntries.map((entry) => [entry.item.id, entry])));
   const unsortedTree = $derived(buildDownloadTree(visibleEntries, thumbnails));
@@ -89,16 +114,20 @@
   const filtering = $derived(query.trim().length > 0 || activeStatus !== "all");
   const effectiveExpanded = $derived(filtering ? new Set(expandableKeys) : expanded);
   const visibleSelectableIds = $derived(visibleEntries.filter((entry) => entry.item.selectable !== false).map((entry) => entry.item.id));
-  const availableIds = $derived(new Set(entries.filter((entry) => entry.item.selectable !== false).map((entry) => entry.item.id)));
+  const availableIds = $derived(new Set(visibleSelectableIds));
+  // A hidden selection must never participate in, or reappear after, a removal.
+  $effect(() => {
+    for (const id of checkedIds) if (!availableIds.has(id)) checkedIds.delete(id);
+  });
   const safeCheckedIds = $derived(new Set([...checkedIds].filter((id) => availableIds.has(id))));
   const allVisibleChecked = $derived(visibleSelectableIds.length > 0 && visibleSelectableIds.every((id) => safeCheckedIds.has(id)));
   const aggregateSpeed = $derived(entries.reduce((sum, entry) => sum + (numberValue(entry.row.downloadSpeedBytesPerSecond) ?? 0), 0));
   const gridTemplate = $derived(downloadColumnTemplate(columnWidths));
   const gridWidth = $derived(downloadTableWidth(columnWidths));
   const statusChoices = $derived(statusFilters.map(filter => {
-    const count = entries.filter(filter.match).length;
+    const count = matches.filter(entry => statusOf(entry) === filter.value).length;
     return { value: filter.value, label: filter.label, count: filter.value !== "all" && count > 0 ? count : undefined };
-  }));
+  }).filter(option => option.count || option.value === "all" || option.value === activeStatus));
   const sortOptions = DOWNLOAD_TABLE_COLUMN_KEYS.map((key) => ({ value: key, label: DOWNLOAD_TABLE_COLUMNS[key].label }));
 
   function toggleExpanded(key: string) {
@@ -274,16 +303,12 @@
     </div>
 
     <div class="toolbar-controls">
-      <SearchInput
-        bind:value={query}
-        ariaLabel="Filter downloads"
-        placeholder="Filter entities or clients…"
-        class="download-search"
-      />
+      <div class="download-search">
+        <SearchInput bind:value={query} ariaLabel="Filter downloads" placeholder="Title, status or client" />
+      </div>
+      <div class="min-w-0">
       <ChoiceGroup type="single" options={statusChoices} value={activeStatus} onValueChange={next => { activeStatus = next; }} size="sm" class="status-filters" ariaLabel="Filter downloads by status" />
-      <Button variant="ghost" size="sm" class="columns-reset" onclick={resetColumnWidths} title="Reset all column widths">
-        <Columns3 data-icon="inline-start" /> Reset columns
-      </Button>
+      </div>
     </div>
   </header>
 
@@ -306,6 +331,15 @@
       <span>{safeCheckedIds.size > 0 ? `${safeCheckedIds.size} selected` : `${visibleEntries.length} shown`}</span>
     </span>
     <div class="selection-actions">
+      {#if onRefresh}
+        <Button variant="ghost" size="icon-sm" disabled={acting || loading || refreshing}
+          aria-label="Refresh downloads" title="Refresh downloads" onclick={() => void refresh()}>
+          <RefreshCw class={refreshing ? "animate-spin motion-reduce:animate-none" : ""} />
+        </Button>
+      {/if}
+      <Button variant="ghost" size="icon-sm" class="columns-reset" onclick={resetColumnWidths} title="Reset all column widths" aria-label="Reset all column widths">
+        <Columns3 />
+      </Button>
       <Button
         variant="ghost"
         size="sm"
@@ -315,11 +349,12 @@
       >
         {allVisibleChecked ? "Clear selection" : "Select all"}
       </Button>
+      {#if expandableKeys.length}
       <Button
         variant="ghost"
         size="sm"
         class="expand-button"
-        disabled={expandableKeys.length === 0 || filtering}
+        disabled={filtering}
         onclick={toggleAllExpanded}
       >
         {#if expanded.size >= expandableKeys.length && expandableKeys.length > 0}
@@ -328,6 +363,7 @@
           <ChevronsUpDown data-icon="inline-start" /> Expand all
         {/if}
       </Button>
+      {/if}
       {#if safeCheckedIds.size > 0}
         <Button
           variant="danger"
@@ -378,6 +414,9 @@
             <Empty.Title>{filtering ? "Nothing matches these filters" : "Nothing downloading"}</Empty.Title>
             <Empty.Description>{filtering ? "Try a different title, client, or status." : "Requested entities will appear here as soon as their acquisition begins."}</Empty.Description>
           </Empty.Header>
+          {#if filtering}
+            <Button size="sm" variant="secondary" onclick={() => { query = ""; activeStatus = "all"; }}>Clear filters</Button>
+          {/if}
         </Empty.Root>
       {/if}
     </div>
@@ -418,7 +457,7 @@
   .aggregate-speed { padding-left: 0.7rem; border-left: 1px solid var(--color-border-subtle); color: var(--color-text-accent); font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.68rem; }
 
   .toolbar-controls { display: flex; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--spacing-control-gap); }
-  :global(.download-search) { width: min(18rem, 28vw); flex-shrink: 0; }
+  .download-search { min-width: 0; flex: 1 1 12rem; }
   :global(.status-filters) { max-width: 100%; }
   .mobile-sort { display: none; }
 
@@ -430,16 +469,16 @@
   .table-scroll { min-height: 0; flex: 1 1 auto; overflow: auto; scrollbar-gutter: stable; }
   .downloads-grid { width: 100%; min-width: var(--download-grid-width); }
   .manager-state { display: flex; min-height: 10rem; align-items: center; justify-content: center; gap: 0.5rem; color: var(--color-text-muted); font-size: 0.78rem; }
-  @media (max-width: 960px) {
+  @container download-list (max-width: 60rem) {
     .manager-toolbar { align-items: flex-start; flex-direction: column; }
     .toolbar-controls { width: 100%; flex-wrap: wrap; justify-content: flex-start; }
-    :global(.download-search) { width: 100%; }
+    .download-search { flex-basis: 14rem; }
   }
 
-  @media (max-width: 640px) {
+  @container download-list (max-width: 60rem) {
     .manager-shell { overflow: auto; border-radius: var(--radius-md); }
-    .manager-toolbar { gap: calc(var(--spacing) * 3); padding: calc(var(--spacing) * 3); }
-    .toolbar-controls { gap: calc(var(--spacing) * 3); }
+    .manager-toolbar { gap: 0.5rem; padding: 0.6rem 0.75rem; }
+    .toolbar-controls { gap: 0.5rem; }
     .mobile-sort { display: flex; flex: none; gap: var(--spacing-control-gap); padding: 0 calc(var(--spacing) * 3) calc(var(--spacing) * 3); }
     .mobile-sort > :global(:first-child) { flex: 1; }
     :global(.columns-reset) { display: none; }

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { ArrowDown, ArrowUp, Ban, BookOpen, ChevronsUpDown, Download, ExternalLink, FileText, Film, Headphones, Tag } from "@lucide/svelte";
-  import { Table, Badge, Button, Select, Toggle, cn } from "@prismedia/ui-svelte";
+  import { ArrowDown, ArrowUp, Ban, BookOpen, ChevronsUpDown, Columns2, Download, ExternalLink, FileText, Film, Headphones, Tag } from "@lucide/svelte";
+  import { Table, Badge, Button, Checkbox, Select, Toggle, cn } from "@prismedia/ui-svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import type { Component } from "svelte";
   import { DOWNLOAD_PROTOCOL, RELEASE_REJECTION_REASON } from "$lib/api/generated/codes";
   import type { ReleaseCandidateView } from "$lib/api/generated/model";
@@ -53,6 +54,14 @@
   // hidden by default; the user can reveal every candidate to override a scoring decision by hand.
   let showOnlyRelevant = $state(true);
   let visibleCount = $state(10);
+  const checked = new SvelteSet<string>();
+  let comparing = $state(false);
+
+  function published(value: string | null): string {
+    if (!value) return "Unknown";
+    const date = new Date(value);
+    return Number.isFinite(date.getTime()) ? date.toLocaleDateString(undefined, { dateStyle: "medium" }) : "Unknown";
+  }
 
   const acceptedCount = $derived(candidates.filter((candidate) => candidate.accepted).length);
   const hiddenCount = $derived(candidates.length - acceptedCount);
@@ -82,6 +91,14 @@
       }
     }),
   );
+  const compared = $derived(sorted.filter(row => checked.has(row.candidate.id)));
+  // Refreshes and relevance changes may remove candidates. Never offer a stale choice.
+  $effect(() => {
+    const eligible = new Set(compared.map(row => row.candidate.id));
+    for (const id of checked) if (!eligible.has(id)) checked.delete(id);
+    if (eligible.size < 2) comparing = false;
+  });
+
   const visibleRows = $derived(sorted.slice(0, visibleCount));
   const remainingCount = $derived(Math.max(0, sorted.length - visibleCount));
   const nextPageCount = $derived(Math.min(10, remainingCount));
@@ -153,13 +170,55 @@
   }
 </script>
 
+{#snippet compareChoice(c: ReleaseCandidateView, title: string)}
+  {#if sorted.length > 1}
+    <Checkbox size="md" checked={checked.has(c.id)} aria-label={`Compare ${title} from ${c.indexerName}`}
+      onchange={selected => { if (selected) checked.add(c.id); else checked.delete(c.id); }} />
+  {/if}
+{/snippet}
+
+{#snippet releaseActions(c: ReleaseCandidateView)}
+  <div class="flex flex-wrap items-center justify-end gap-1.5">
+    {#if c.infoUrl}
+      <a href={c.infoUrl} target="_blank" rel="noopener noreferrer" title="Open release page" aria-label="Open release page"
+        class="inline-grid size-8 place-items-center rounded-xs text-text-muted transition-colors hover:bg-surface-3 hover:text-text-primary">
+        <ExternalLink class="size-4" aria-hidden="true" />
+      </a>
+    {/if}
+    {#if onBlocklist && c.accepted}
+      <Button size="icon-sm" variant="ghost" onclick={() => onBlocklist?.(c)} disabled={busy} title="Blocklist this release" aria-label="Blocklist release">
+        <Ban aria-hidden="true" />
+      </Button>
+    {/if}
+    {#if canChoose && canManuallyQueue(c)}
+      <Button size="sm" variant={c.accepted ? "primary" : "secondary"} onclick={() => onQueue(c)} disabled={busy}>
+        <Download data-icon="inline-start" />
+        {c.accepted ? "Download" : "Download anyway"}
+      </Button>
+    {/if}
+  </div>
+{/snippet}
+
 <!-- The table/cards split queries this container's width (not the viewport): the picker mounts inside
      entity detail panels and the request hub, so available width is what decides whether the fixed-column
      table actually fits. -->
 <div class="release-list">
 <!-- Controls: relevance filter (hides rejected releases) + card-mode sort (table headers hidden on cards). -->
 <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-  {#if hiddenCount > 0}
+  <div class="flex flex-wrap items-center gap-2">
+    {#if sorted.length > 1}
+      <Button variant={comparing ? "primary" : "secondary"} size="sm" aria-pressed={comparing}
+        disabled={compared.length < 2} onclick={() => comparing = !comparing}>
+        <Columns2 data-icon="inline-start" />
+        {comparing ? "All releases" : compared.length ? `Compare ${compared.length}` : "Compare"}
+      </Button>
+      {#if compared.length}
+        <Button variant="ghost" size="sm" onclick={() => checked.clear()}>Clear selection</Button>
+      {/if}
+    {/if}
+    <span class="text-caption text-text-muted">{acceptedCount} of {candidates.length} match the profile</span>
+  </div>
+  {#if hiddenCount > 0 && acceptedCount > 0}
     <label class="flex items-center gap-2 text-[0.78rem] text-text-secondary">
       <Toggle
         size="sm"
@@ -172,18 +231,44 @@
         {filtering ? `${hiddenCount} hidden` : `${hiddenCount} rejected`}
       </span>
     </label>
-  {:else}
-    <span></span>
   {/if}
+  {#if !comparing}
   <label class="card-sort flex items-center gap-2">
     <span class="text-label text-text-muted">Sort</span>
     <Select size="sm" value={mobileSortValue} options={mobileSortOptions} onchange={setMobileSort} />
   </label>
+  {/if}
 </div>
 
+{#if comparing}
+  <section aria-label="Release comparison" class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3">
+    {#each compared as row (row.candidate.id)}
+      {@const c = row.candidate}
+      <article class="flex min-w-0 flex-col gap-3 rounded-[var(--radius-md)] border border-border-default bg-surface-1 p-3 [overflow-wrap:anywhere]">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <Badge variant={protocolBadgeVariant(c.protocol)}>{protocolLabel(c.protocol)}</Badge>
+          <span class="font-mono text-caption text-text-secondary">Score {Number(c.score).toFixed(0)}</span>
+        </div>
+        <h3 class="font-heading text-sm font-semibold">{row.title}</h3>
+        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-caption text-text-muted [&>dd]:m-0 [&>dd]:text-right [&>dd]:text-text-primary [&>dd]:tabular-nums">
+          <dt>Indexer</dt><dd>{c.indexerName}</dd>
+          <dt>Size</dt><dd>{formatBytes(Number(c.sizeBytes))}</dd>
+          <dt>Published</dt><dd>{published(c.publishedAt)}</dd>
+          {#if c.seeders !== null || c.peers !== null}
+            <dt>Seeders / peers</dt><dd>{c.seeders ?? "Unknown"} / {c.peers ?? "Unknown"}</dd>
+          {/if}
+          {#if row.category}<dt>Category</dt><dd>{row.category}</dd>{/if}
+        </dl>
+        {#if !c.accepted}
+          <p class="text-caption text-warning-text">{rejectionText(c) || "Outside profile"}</p>
+        {/if}
+        <div class="mt-auto border-t border-border-subtle pt-2">{@render releaseActions(c)}</div>
+      </article>
+    {/each}
+  </section>
+{:else}
 <!-- ── Wide container: sortable table ── -->
-<!-- Fixed layout so a long release title truncates to its column rather than widening the table into a
-     horizontal scroll. Release takes ~half the width; the remaining columns share the rest. -->
+<!-- Long release names wrap in the remaining width, leaving actions aligned. -->
 <div class="release-table rounded-sm border border-border-subtle">
   <Table.Root class="w-full table-fixed text-sm">
     <!-- Fixed widths for every column except the release title, which flexes to fill. This guarantees the
@@ -193,21 +278,21 @@
       <col style:width="2.5rem" />
       <col />
       <col style:width="7rem" />
-      <col style:width="4.5rem" />
-      <col style:width="4.5rem" />
-      <col style:width="4.5rem" />
-      <col style:width="11rem" />
+      <col style:width="6rem" />
+      <col style:width="6.5rem" />
+      <col style:width="5.5rem" />
+      <col style:width="13rem" />
     </colgroup>
     <Table.Header class="bg-surface-1 text-left text-[0.7rem] uppercase tracking-wide text-text-muted">
       <Table.Row>
-        <Table.Head class="px-3 py-2"><span class="sr-only">Type</span></Table.Head>
+        <Table.Head class="px-3 py-2"><span class="sr-only">Compare</span></Table.Head>
         {#each columns as col (col.key)}
           <Table.Head class={cn("px-3 py-2", col.align === "right" && "text-right")}>
             <Button variant="ghost" size="sm"
               type="button"
               onclick={() => toggleSort(col.key)}
               class={cn(
-                "inline-flex items-center gap-1 uppercase tracking-wide transition-colors hover:text-text-primary",
+                "inline-flex items-center gap-1 px-0 text-xs uppercase tracking-normal transition-colors hover:text-text-primary",
                 sortKey === col.key ? "text-text-accent" : "text-text-muted",
                 col.align === "right" && "flex-row-reverse",
               )}
@@ -231,42 +316,25 @@
         {@const CatIcon = categoryIcon(row.category)}
         <Table.Row class={cn("border-t border-border-subtle", !c.accepted && !canManuallyQueue(c) && "opacity-55")}>
           <Table.Cell class="px-3 py-2 align-middle">
-            <span class="inline-flex text-text-muted" title={row.category ?? "Unknown type"} aria-label={row.category ?? "Unknown type"}>
-              <CatIcon class="h-4 w-4" />
-            </span>
+            {@render compareChoice(c, row.title)}
           </Table.Cell>
           <Table.Cell class="px-3 py-2">
-            <div class="flex min-w-0 items-center gap-2">
-              <div class="min-w-0 flex-1 truncate text-text-primary" title={row.title}>{row.title}</div>
-              <Badge variant={protocolBadgeVariant(c.protocol)} class="shrink-0">{protocolLabel(c.protocol)}</Badge>
+            <div class="whitespace-normal text-sm font-medium text-text-primary [overflow-wrap:anywhere]">{row.title}</div>
+            <div class="mt-1 flex flex-wrap items-center gap-2 text-caption text-text-muted">
+              <Badge variant={protocolBadgeVariant(c.protocol)}>{protocolLabel(c.protocol)}</Badge>
+              {#if row.category}<span class="inline-flex items-center gap-1 whitespace-normal"><CatIcon class="size-3" />{row.category}</span>{/if}
+              {#if c.publishedAt}<span>{published(c.publishedAt)}</span>{/if}
             </div>
             {#if !c.accepted && c.rejections.length > 0}
-              <div class="truncate text-[0.7rem] text-warning-text" title={rejectionText(c)}>{rejectionText(c)}</div>
+              <div class="mt-1 whitespace-normal text-caption text-warning-text" title={rejectionText(c)}>{rejectionText(c)}</div>
             {/if}
           </Table.Cell>
-          <Table.Cell class="truncate px-3 py-2 text-text-muted">{c.indexerName}</Table.Cell>
+          <Table.Cell class="whitespace-normal px-3 py-2 text-text-muted [overflow-wrap:anywhere]">{c.indexerName}</Table.Cell>
           <Table.Cell class="px-3 py-2 text-right text-text-muted">{formatBytes(Number(c.sizeBytes))}</Table.Cell>
           <Table.Cell class="px-3 py-2 text-right text-text-muted">{c.seeders ?? "—"}</Table.Cell>
           <Table.Cell class="px-3 py-2 text-right font-mono text-[0.72rem] text-text-muted">{Number(c.score).toFixed(0)}</Table.Cell>
           <Table.Cell class="px-3 py-2">
-            <div class="flex items-center justify-end gap-1.5">
-              {#if c.infoUrl}
-                <a href={c.infoUrl} target="_blank" rel="noopener" title="Open release page" class="inline-flex items-center text-text-muted transition-colors hover:text-text-accent">
-                  <ExternalLink class="h-3.5 w-3.5" />
-                </a>
-              {/if}
-              {#if canChoose && canManuallyQueue(c)}
-                <Button size="sm" variant={c.accepted ? "primary" : "secondary"} onclick={() => onQueue(c)} disabled={busy} class="gap-1.5">
-                  <Download class="h-3.5 w-3.5" />
-                  {c.accepted ? "Download" : "Download anyway"}
-                </Button>
-              {/if}
-              {#if onBlocklist && c.accepted}
-                <Button size="sm" variant="ghost" onclick={() => onBlocklist?.(c)} disabled={busy} title="Blocklist this release so it is never grabbed" aria-label="Blocklist release">
-                  <Ban class="h-3.5 w-3.5" />
-                </Button>
-              {/if}
-            </div>
+            {@render releaseActions(c)}
           </Table.Cell>
         </Table.Row>
       {/each}
@@ -288,12 +356,13 @@
     {@const CatIcon = categoryIcon(row.category)}
     <div class={cn("rounded-sm border border-border-subtle bg-surface-1 p-3", !c.accepted && !canManuallyQueue(c) && "opacity-55")}>
       <div class="flex items-start gap-2">
+        {@render compareChoice(c, row.title)}
         <span class="mt-0.5 inline-flex shrink-0 text-text-muted" title={row.category ?? "Unknown type"} aria-label={row.category ?? "Unknown type"}>
           <CatIcon class="h-4 w-4" />
         </span>
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
-            <div class="min-w-0 flex-1 text-sm text-text-primary">{row.title}</div>
+            <div class="min-w-0 flex-[1_1_10rem] text-sm font-medium text-text-primary [overflow-wrap:anywhere]">{row.title}</div>
             <Badge variant={protocolBadgeVariant(c.protocol)} class="shrink-0">{protocolLabel(c.protocol)}</Badge>
           </div>
           {#if row.category}<div class="mt-0.5 font-mono text-[0.62rem] text-text-muted">{row.category}</div>{/if}
@@ -305,31 +374,11 @@
       <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.7rem] text-text-muted">
         <span>{c.indexerName}</span>
         <span>{formatBytes(Number(c.sizeBytes))}</span>
-        <span>{c.seeders ?? "—"} seeders</span>
+        {#if c.seeders !== null}<span>{c.seeders} seeders</span>{/if}
+        {#if c.publishedAt}<span>{published(c.publishedAt)}</span>{/if}
         <span>score {Number(c.score).toFixed(0)}</span>
       </div>
-      {#if c.infoUrl || (canChoose && canManuallyQueue(c)) || (onBlocklist && c.accepted)}
-        <div class="mt-2.5 flex items-center justify-end gap-2">
-          {#if c.infoUrl}
-            <a href={c.infoUrl} target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-[0.75rem] text-text-muted transition-colors hover:text-text-accent">
-              <ExternalLink class="h-3.5 w-3.5" />
-              Release page
-            </a>
-          {/if}
-          {#if onBlocklist && c.accepted}
-            <Button size="sm" variant="ghost" onclick={() => onBlocklist?.(c)} disabled={busy} class="gap-1.5" aria-label="Blocklist release">
-              <Ban class="h-3.5 w-3.5" />
-              Block
-            </Button>
-          {/if}
-          {#if canChoose && canManuallyQueue(c)}
-            <Button size="sm" variant={c.accepted ? "primary" : "secondary"} onclick={() => onQueue(c)} disabled={busy} class="gap-1.5">
-              <Download class="h-3.5 w-3.5" />
-              {c.accepted ? "Download" : "Download anyway"}
-            </Button>
-          {/if}
-        </div>
-      {/if}
+      <div class="mt-2">{@render releaseActions(c)}</div>
     </div>
   {/each}
   {#if remainingCount > 0}
@@ -340,6 +389,7 @@
     </div>
   {/if}
 </div>
+{/if}
 </div>
 
 <style>
@@ -347,12 +397,12 @@
     container-type: inline-size;
   }
 
-  /* Cards by default; the fixed-column table needs ~48rem (34rem of fixed columns plus a readable
+  /* Cards by default; the fixed-column table needs ~56rem (40.5rem of fixed columns plus a readable
      title column) before it stops crushing the release title, so that is the switch point. */
   .release-table {
     display: none;
   }
-  @container (min-width: 48rem) {
+  @container (min-width: 56rem) {
     .release-table {
       display: block;
     }

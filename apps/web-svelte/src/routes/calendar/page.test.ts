@@ -56,6 +56,33 @@ describe("release calendar page", () => {
     mockedFetchReleaseCalendar.mockReset();
   });
 
+  it("searches the series title and clears an unmatched filter", async () => {
+    mockedFetchReleaseCalendar.mockImplementation(async (start) => [
+      { ...seasonEvent(1, start), grandparentTitle: "Night Signal" },
+      seasonEvent(2, start),
+    ]);
+    render(Page);
+    await screen.findAllByText(/Season 2/);
+    const search = screen.getByLabelText("Search releases");
+    await fireEvent.input(search, { target: { value: "signal" } });
+    expect(screen.queryAllByText(/Season 2/)).toHaveLength(0);
+    expect(screen.getAllByText(/Season 1/).length).toBeGreaterThan(0);
+    await fireEvent.input(search, { target: { value: "unmatched" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findAllByText(/Season 2/)).not.toHaveLength(0);
+  });
+
+  it("drops the previous releases when another month fails to load", async () => {
+    mockedFetchReleaseCalendar
+      .mockImplementationOnce(async (start) => [seasonEvent(1, start)])
+      .mockRejectedValueOnce(new Error("Calendar unavailable"));
+    render(Page);
+    await screen.findAllByText(/Season 1/);
+    await fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Calendar unavailable");
+    expect(screen.queryAllByText(/Season 1/)).toHaveLength(0);
+  });
+
   it("links nested seasons and reveals every event from a crowded day", async () => {
     mockedFetchReleaseCalendar.mockImplementation(async (start) =>
       Array.from({ length: 6 }, (_, index) => seasonEvent(index + 1, start)));

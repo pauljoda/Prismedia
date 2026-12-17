@@ -45,7 +45,7 @@
     <span class="grid size-9 shrink-0 place-items-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-1)] text-text-secondary">
       <Icon class="size-4" aria-hidden="true" />
     </span>
-    <h3 class="min-w-0 flex-1 truncate font-heading text-sm font-semibold text-text-primary">{family.label}</h3>
+    <h3 class="min-w-0 flex-1 break-words font-heading text-sm font-semibold text-text-primary">{family.label}</h3>
   </header>
   <ul class="flex flex-col px-2 pt-3 pb-2">
     {#each kinds as entry (entry.kind)}
@@ -59,7 +59,7 @@
         >
           <span class="flex min-w-0 items-center gap-2.5">
             <KindIcon class="size-4 shrink-0 text-text-muted" aria-hidden="true" />
-            <span class="truncate text-sm text-text-primary">{entry.label}</span>
+            <span class="whitespace-normal text-left text-sm text-text-primary [overflow-wrap:anywhere]">{entry.label}</span>
           </span>
           <span class="flex shrink-0 items-center gap-1.5">
             {#each entry.sources.slice(0, 4) as source (source.id)}

@@ -77,6 +77,7 @@ describe("Request workspace", () => {
     render(Page);
     await screen.findByRole("group", { name: "Choose what to find" });
     expect(screen.queryByRole("tab", { name: "Activity" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Calendar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Sources" })).not.toBeInTheDocument();
     expect(mocks.fetchConnections).not.toHaveBeenCalled();
     expect(mocks.fetchRequestActivity).not.toHaveBeenCalled();

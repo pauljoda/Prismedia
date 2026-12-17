@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Filter request activity and downloads, compare releases before choosing one, and search the release calendar by title or series.
 - Search the Identify queue by title, match or provider and filter by status. Review the current and proposed values together and see protected fields before accepting a match.
 
 - People, Studios and Tags now put linked titles up front. Filter by media type across the whole library and find directing, writing and other credits alongside cast appearances.
