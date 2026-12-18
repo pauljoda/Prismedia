@@ -335,6 +335,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Video progress saves reliably when you pause and leave the player in quick succession.
+
 - Prismedia can start on busy Docker hosts that have run out of file watchers for configuration files.
 
 - Recommendations load faster in libraries where many titles share tags or credits.

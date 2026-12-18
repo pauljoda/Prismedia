@@ -526,6 +526,8 @@
    */
   function flushPlaybackPosition() {
     if (!playTracked || !video || !playerProps || currentTime <= 0) return;
+    // Navigation and component teardown can both flush the same session.
+    playTracked = false;
     const activitySeconds = viewingActivityClock.stop();
     void reportVideoPlayback("stop", {
       entityId: video.id,

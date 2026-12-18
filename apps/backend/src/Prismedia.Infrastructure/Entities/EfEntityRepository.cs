@@ -401,8 +401,15 @@ public sealed class EfEntityRepository : IEntityWriteRepository {
 
         public Task RollbackAsync(CancellationToken cancellationToken) {
             cancellationToken.ThrowIfCancellationRequested();
-            // A complete clear removes failed-insert identity-map entries before the next hydrate;
-            // every pre-attempt entry is restored immediately so unrelated request work survives.
+            // A preflight read may already have tracked the entity and its user state. Restoring
+            // those clean snapshots as tracked rows would retry with the same stale xmin forever.
+            // Only invalidate rows touched by this attempt. Preserve pre-existing pending writes.
+            var invalidate = _db.ChangeTracker.Entries()
+                .Where(entry => entry.State is EntityState.Modified or EntityState.Deleted &&
+                    _baseline.TryGetValue(entry.Entity, out var original) &&
+                    original.State == EntityState.Unchanged)
+                .Select(entry => entry.Entity)
+                .ToHashSet(ReferenceEqualityComparer.Instance);
             _db.ChangeTracker.Clear();
             foreach (var snapshot in _baseline.Values) {
                 var entry = _db.Entry(snapshot.Entity);
@@ -417,7 +424,7 @@ public sealed class EfEntityRepository : IEntityWriteRepository {
                         property.IsModified = snapshot.ModifiedProperties.Contains(property.Metadata.Name);
                     }
                 } else {
-                    entry.State = snapshot.State;
+                    entry.State = invalidate.Contains(snapshot.Entity) ? EntityState.Detached : snapshot.State;
                 }
             }
 

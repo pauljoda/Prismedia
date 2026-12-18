@@ -16,6 +16,30 @@ namespace Prismedia.Infrastructure.Tests;
 public sealed class UserEntityStateConcurrencyPostgresTests {
     [Fact]
     [Trait("Category", "PostgreSQL")]
+    public async Task PlaybackRetriesAfterPreflightReadTracksAnOlderUserState() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var userId = Guid.NewGuid();
+        var entityId = Guid.NewGuid();
+        await SeedAsync(database, userId, entityId, EntityKind.Video, includeState: true);
+
+        await using var context = database.CreateContext();
+        var repository = CreateRepository(context, userId);
+        var service = CreateService(context, userId, repository);
+        // A visibility check or earlier session operation has already hydrated this row.
+        Assert.NotNull(await repository.FindShallowAsync(entityId, CancellationToken.None));
+        await SetPlaybackStateAsync(database, userId, entityId, 30, DateTimeOffset.UtcNow.AddMinutes(-1), null);
+
+        await service.UpdateVideoPlaybackAsync(entityId, 60, 180, null, 2, 0, CancellationToken.None);
+
+        await using var verification = database.CreateContext();
+        var state = await verification.UserEntityStates.SingleAsync();
+        Assert.Equal(60, state.ResumeSeconds);
+        Assert.Equal(2, state.ActiveSeconds);
+        Assert.Equal(2, (await verification.EntityConsumptionDays.SingleAsync()).DurationSeconds);
+    }
+
+    [Fact]
+    [Trait("Category", "PostgreSQL")]
     public async Task ConcurrentUpdatesPreserveSiblingFieldsAndTheLatestResumeSignal() {
         await using var database = await PostgresTestDatabase.CreateAsync();
         var userId = Guid.NewGuid();
