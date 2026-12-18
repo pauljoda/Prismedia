@@ -25,10 +25,10 @@
 
   function updateQuery(value: string) {
     query = value;
-    const url = new URL(page.url);
+    const url = new URL(page.url.href);
     if (value) url.searchParams.set("q", value);
     else url.searchParams.delete("q");
-    void goto(url, { replaceState: true, noScroll: true, keepFocus: true, state: page.state });
+    void goto(url, { replaceState: true, reset: false, state: page.state });
   }
 
   function destination(path: string, key?: string) {

@@ -30,7 +30,7 @@
   const GROUP_PAGE_SIZE = 20;
 
   const filterId = $props.id();
-  const initial = parseSearchParams(page.url.searchParams);
+  const initial = parseSearchParams(new URLSearchParams(page.url.search));
   let query = $state(initial.query);
   let activeKinds = $state<SearchEntityKind[]>(initial.kinds);
   let filtersOpen = $state(false);
@@ -136,7 +136,7 @@
     const href = currentPath;
     const timer = window.setTimeout(() => {
       if (href !== page.url.pathname + page.url.search) {
-        void goto(href, { replaceState: true, keepFocus: true, noScroll: true });
+        void goto(href, { replaceState: true, reset: false });
       }
     }, 200);
     return () => window.clearTimeout(timer);

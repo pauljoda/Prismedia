@@ -142,6 +142,7 @@ describe("EntityFeed animated playback", () => {
 });
 
 class PassiveIntersectionObserver implements IntersectionObserver {
+  readonly scrollMargin = "0px";
   readonly root = null;
   readonly rootMargin = "";
   readonly thresholds = [];

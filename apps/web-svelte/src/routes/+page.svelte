@@ -272,7 +272,7 @@
       your library roots and start scanning.
     </p>
     <a
-      href={resolve("/settings/libraries")}
+      href={resolve("/settings/[section]", { section: "libraries" })}
       class={cn(
         buttonVariants({ variant: "primary", size: "lg" }),
         "min-h-11 px-6 text-base font-semibold",

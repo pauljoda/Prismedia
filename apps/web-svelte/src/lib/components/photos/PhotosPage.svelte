@@ -9,7 +9,7 @@
   const controls = new PhotoControls();
 
   /** A place or trip the map led here for. */
-  const scope = $derived(scopeFrom(page.url.searchParams));
+  const scope = $derived(scopeFrom(new URLSearchParams(page.url.search)));
   const label = $derived(scope && [scope.name, scope.days && formatDays(scope.days)].filter(Boolean).join(" · "));
 </script>
 

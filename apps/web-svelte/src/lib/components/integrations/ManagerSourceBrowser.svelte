@@ -69,7 +69,7 @@
     }
     const requestKind = requestKindForEntityKind(item.entityKind);
     if (!requestKind) return;
-    const back = new URLSearchParams(page.url.searchParams);
+    const back = new URLSearchParams(page.url.search);
     back.set("connection", connection.id);
     back.set("managerQuery", searchedQuery);
     const review = new URLSearchParams({

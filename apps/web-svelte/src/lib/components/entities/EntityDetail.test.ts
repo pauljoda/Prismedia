@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/sve
 import { FileText, Play } from "@lucide/svelte";
 import { createRawSnippet } from "svelte";
 import * as navigation from "$app/navigation";
-import type { BeforeNavigate } from "@sveltejs/kit";
+import type { BeforeNavigate } from "$app/navigation";
 import { describe, expect, it, vi } from "vitest";
 import { ACQUISITION_STATUS, BOOK_RENDITION, CAPABILITY_KIND, ENTITY_KIND, EXTERNAL_ID_PROVIDER, FINGERPRINT_ALGORITHM, MANAGED_REQUEST_PHASE, MANAGED_TRACKING_STATUS, METADATA_PATCH_FIELD, REQUEST_MEDIA_KIND } from "$lib/api/generated/codes";
 import type { EntityDetailCard, EntityDetailCardFull } from "$lib/entities/entity-detail";

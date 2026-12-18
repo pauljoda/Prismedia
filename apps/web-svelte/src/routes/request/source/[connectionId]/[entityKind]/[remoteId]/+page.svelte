@@ -188,10 +188,10 @@
   }
 
   function selectBookRendition(value: string) {
-    const next = new URL(page.url);
+    const next = new URL(page.url.href);
     next.searchParams.set("rendition", value === BOOK_RENDITION.audiobook
       ? BOOK_RENDITION.audiobook : BOOK_RENDITION.ebook);
-    void goto(next.pathname + next.search, { noScroll: true, keepFocus: true });
+    void goto(next.pathname + next.search, { reset: false });
   }
 </script>
 

@@ -1,7 +1,6 @@
-import { env } from "$env/dynamic/public";
 import { problemMessage } from "$lib/api/generated-response";
 
-export const API_BASE = env.PUBLIC_API_URL || "/api";
+export const API_BASE = import.meta.env.PUBLIC_API_URL || "/api";
 
 /** API failure carrying the HTTP status so callers can branch without message matching. */
 export class ApiError extends Error {

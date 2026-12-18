@@ -1,4 +1,4 @@
-import type { HandleClientError } from "@sveltejs/kit";
+import type { HandleClientError } from "@sveltejs/kit/hooks";
 
 /**
  * Unexpected client-side errors would otherwise vanish into the console; surface them

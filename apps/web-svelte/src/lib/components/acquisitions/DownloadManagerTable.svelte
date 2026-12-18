@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { browser as isBrowser } from "$app/environment";
+  import { browser as isBrowser } from "$app/env";
   import { ArrowDown, ArrowUp, ChevronsDownUp, ChevronsUpDown, Columns3, HardDriveDownload, Loader2, RefreshCw, Trash2 } from "@lucide/svelte";
   import { Button, Checkbox, ChoiceGroup, Empty, SearchInput, Select, cn } from "@prismedia/ui-svelte";
   import { ACQUISITION_STATUS } from "$lib/api/generated/codes";

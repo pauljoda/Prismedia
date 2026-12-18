@@ -230,7 +230,7 @@
     if (!fromUrl) {
       const params = new URLSearchParams({ rootId: meta.rootId });
       if (meta.path) params.set("path", meta.path);
-      void goto(`/files?${params}`, { noScroll: true, keepFocus: true });
+      void goto(`/files?${params}`, { reset: false });
     }
     await Promise.all([loadDetail(meta), meta.kind === FILE_ENTRY_KIND.directory && loadChildren(meta)]);
   }

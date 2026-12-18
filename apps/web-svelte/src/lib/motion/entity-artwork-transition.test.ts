@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OnNavigate } from "@sveltejs/kit";
+import type { OnNavigate } from "$app/navigation";
 import { dur } from "@prismedia/ui-svelte";
 import { EntityArtworkTransition } from "./entity-artwork-transition";
 

@@ -42,12 +42,11 @@
     handledRequest = requestKey;
     queueMicrotask(() => document.getElementById("entity-dates-editor")?.scrollIntoView({ block: "center" }));
 
-    const cleaned = new URL(page.url);
+    const cleaned = new URL(page.url.href);
     cleaned.searchParams.delete(EDIT_QUERY_KEY);
     void goto(`${cleaned.pathname}${cleaned.search}${cleaned.hash}`, {
       replaceState: true,
-      noScroll: true,
-      keepFocus: true,
+      reset: false,
     });
   });
 </script>

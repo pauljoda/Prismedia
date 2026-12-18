@@ -5,7 +5,7 @@
     READER_MODE,
     type PageReadingDirectionCode,
   } from "$lib/api/generated/codes";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { tick, untrack, type Snippet } from "svelte";
   import {
     BookOpen,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { Collapsible, Card, Badge, buttonVariants, cn } from "@prismedia/ui-svelte";
   import { ChevronDown } from "@lucide/svelte";
   import type { Component, Snippet } from "svelte";

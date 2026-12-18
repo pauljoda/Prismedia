@@ -84,7 +84,7 @@
 
   onMount(() => {
     const startReader = async () => {
-      await loadReader(page.url);
+      await loadReader(new URL(page.url.href));
       if (loadState === "ready" && book) {
         void recordEntityConsumptionEvent(book.id, {
           kind: CONSUMPTION_EVENT_KIND.accessed,

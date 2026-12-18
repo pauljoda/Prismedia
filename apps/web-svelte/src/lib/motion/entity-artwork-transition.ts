@@ -1,4 +1,4 @@
-import type { OnNavigate } from "@sveltejs/kit";
+import type { OnNavigate } from "$app/navigation";
 import { tick } from "svelte";
 import { dur, prefersReducedMotion } from "@prismedia/ui-svelte";
 import { createOptionalContext } from "$lib/utils/context";

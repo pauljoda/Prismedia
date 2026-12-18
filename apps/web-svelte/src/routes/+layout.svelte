@@ -19,7 +19,7 @@
 
   import { type NsfwMode, parseNsfwModeCookie } from "$lib/nsfw/cookie";
   import { provideNsfw } from "$lib/nsfw/store.svelte";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { provideAppChrome } from "$lib/stores/app-chrome.svelte";
   import { isLibraryPath } from "$lib/nav/library-landing";
   import { provideNavCustomization } from "$lib/stores/nav-customization.svelte";

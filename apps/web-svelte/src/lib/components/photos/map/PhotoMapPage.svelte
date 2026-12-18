@@ -82,7 +82,7 @@
   const compact = $derived(size.width < COMPACT_WIDTH);
   const showsTrips = $derived(showsTripsChoice ?? !compact);
   // The days live in the address, so that Back, a reload, and links keep them.
-  const days = $derived(daysFrom(page.url.searchParams));
+  const days = $derived(daysFrom(new URLSearchParams(page.url.search)));
   const filterKey = $derived(JSON.stringify({
     ...controls.filters,
     takenFrom: days?.from,
@@ -254,7 +254,7 @@
 
   function chooseDays(next: DayRange | null) {
     selected = null;
-    void goto(withDays(page.url, next), { keepFocus: true, noScroll: true, replaceState: days !== null && next !== null });
+    void goto(withDays(new URL(page.url.href), next), { reset: false, replaceState: days !== null && next !== null });
   }
 
   function toggleTrips(shown: boolean) {

@@ -1,4 +1,4 @@
-import type { Handle } from "@sveltejs/kit";
+import type { Handle } from "@sveltejs/kit/hooks";
 import { PAGE_CACHE_CONTROL } from "$lib/server/cache-policy";
 
 function requestMethodCanUseBrowserCache(method: string) {

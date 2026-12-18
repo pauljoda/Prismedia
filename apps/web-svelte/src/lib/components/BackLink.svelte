@@ -13,7 +13,7 @@
 
   let { fallback, label, variant = "pill", class: className }: Props = $props();
 
-  const href = $derived(getBackHref(page.url.searchParams, fallback));
+  const href = $derived(getBackHref(new URLSearchParams(page.url.search), fallback));
 </script>
 
 {#if variant === "text"}

@@ -1,6 +1,6 @@
 import { loginDestination } from "$lib/components/auth/login-destination";
 import { redirect } from "@sveltejs/kit";
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 import type { LayoutLoad } from "./$types";
 import { fetchCurrentUser, fetchSetupStatusWithRetry, type AuthUser } from "$lib/api/auth";
 import { fetchSettingsValues } from "$lib/api/settings";

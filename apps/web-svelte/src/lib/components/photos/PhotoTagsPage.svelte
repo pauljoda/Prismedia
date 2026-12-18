@@ -84,14 +84,14 @@
   }
 
   function choose(tags: string[], withoutTags = false) {
-    const url = new URL(page.url);
+    const url = new URL(page.url.href);
     url.searchParams.delete(TAGS_PARAM);
     url.searchParams.delete(UNTAGGED_PARAM);
     if (tags.length > 0) url.searchParams.set(TAGS_PARAM, tags.join(","));
     if (withoutTags) url.searchParams.set(UNTAGGED_PARAM, "1");
     const starts = !browsing;
     // Back leads from any choice of tags to the overview, however many tags were tried in between.
-    void goto(url, { keepFocus: true, noScroll: true, replaceState: browsing && (tags.length > 0 || withoutTags) })
+    void goto(url, { reset: false, replaceState: browsing && (tags.length > 0 || withoutTags) })
       .then(() => {
         if (starts) requestMainScrollTop();
       });

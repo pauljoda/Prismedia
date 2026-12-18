@@ -20,12 +20,12 @@
   // These are view labels, not server state codes.
   const browseTab = "Browse";
   const activityTab = "Activity";
-  let activeTab = $state(tabFromUrl(page.url));
+  let activeTab = $state(tabFromUrl(new URL(page.url.href)));
   let connections = $state<ConnectionResponse[]>([]);
   let loaded = $state(false);
   let error = $state<string | null>(null);
   let routeConnectionId = $state(page.url.searchParams.get("connection"));
-  let routeRequestKind = $state<RequestMediaKindCode | null>(requestKindFromUrl(page.url));
+  let routeRequestKind = $state<RequestMediaKindCode | null>(requestKindFromUrl(new URL(page.url.href)));
   const routeTitle = $derived(page.url.searchParams.get("title")?.trim() ?? "");
   const selectedConnection = $derived(connections.find((connection) => connection.id === routeConnectionId) ?? null);
   afterNavigate(({ to }) => {
@@ -57,7 +57,7 @@
     if (activeTab === activityTab) url.searchParams.set("activity", ""); else url.searchParams.delete("activity");
     if (routeConnectionId) url.searchParams.set("connection", routeConnectionId); else url.searchParams.delete("connection");
     if (routeRequestKind) url.searchParams.set("kind", routeRequestKind); else url.searchParams.delete("kind");
-    void goto(url, { replaceState: replaceHistory, noScroll: true, keepFocus: true });
+    void goto(url, { replaceState: replaceHistory, reset: false });
   }
   function syncRoute(url: URL) {
     activeTab = tabFromUrl(url);

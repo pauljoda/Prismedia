@@ -127,10 +127,10 @@
 
   function selectRun(id: string | null) {
     view = views.runs;
-    const url = new URL(page.url);
+    const url = new URL(page.url.href);
     if (id) url.searchParams.set("runId", id);
     else url.searchParams.delete("runId");
-    void goto(url.pathname + url.search, { replaceState: true, keepFocus: true, noScroll: !id });
+    void goto(url.pathname + url.search, { replaceState: true, reset: Boolean(id) });
   }
 
   function chooseView(value: string) {

@@ -14,7 +14,6 @@ export default defineConfig({
       schemas: "src/lib/api/generated/model",
       client: "fetch",
       clean: true,
-      prettier: true,
       override: {
         mutator: {
           path: "src/lib/api/orval-fetch.ts",

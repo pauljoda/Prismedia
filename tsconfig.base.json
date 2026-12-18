@@ -10,10 +10,9 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
-      "@prismedia/ui-svelte": ["packages/ui-svelte/src/index.ts"],
-      "@prismedia/ui-svelte/*": ["packages/ui-svelte/src/*"]
+      "@prismedia/ui-svelte": ["./packages/ui-svelte/src/index.ts"],
+      "@prismedia/ui-svelte/*": ["./packages/ui-svelte/src/*"]
     }
   }
 }

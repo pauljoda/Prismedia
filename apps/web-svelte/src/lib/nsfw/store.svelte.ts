@@ -1,4 +1,4 @@
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 import { invalidateAll } from "$app/navigation";
 import { createContext } from "$lib/utils/context";
 import { writeCookie as setCookie } from "$lib/utils/cookie";

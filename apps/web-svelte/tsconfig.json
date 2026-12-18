@@ -1,6 +1,7 @@
 {
-  "extends": "./.svelte-kit/tsconfig.json",
+  "extends": "$app/tsconfig",
   "compilerOptions": {
+    "paths": { "$lib/*": ["./src/lib/*"] },
     "allowJs": true,
     "allowImportingTsExtensions": true,
     "checkJs": false,
@@ -11,7 +12,7 @@
     "sourceMap": true,
     "strict": true,
     "moduleResolution": "bundler",
-    "types": ["@testing-library/jest-dom"]
+    "types": ["vite/client", "$app/types", "@testing-library/jest-dom", "node"]
   },
   "exclude": [
     "node_modules/**",

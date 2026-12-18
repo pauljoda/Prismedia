@@ -36,7 +36,7 @@
     try {
       await login({ username: username.trim(), password });
       // Full navigation re-boots the app through the root guard with a fresh session.
-      window.location.replace(loginDestination(page.url));
+      window.location.replace(loginDestination(new URL(page.url.href)));
     } catch (err) {
       pending = false;
       if (err instanceof ApiError && err.status === 429) {

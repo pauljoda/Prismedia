@@ -2,7 +2,7 @@
   import { Button } from "@prismedia/ui-svelte";
   import { THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
   import { onDestroy } from "svelte";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import NsfwBlur from "../nsfw/NsfwBlur.svelte";
   import { getCapability, getImagesCapability, isNsfw as hasNsfwFlag } from "$lib/api/capabilities";
   import { entityFileUrl } from "$lib/api/files";

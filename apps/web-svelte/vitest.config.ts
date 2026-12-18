@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [svelte({ hot: !process.env.VITEST })],
+  plugins: [svelte({ configFile: false, compilerOptions: { runes: true } })],
   test: {
     environment: "jsdom",
     globals: true,
@@ -20,7 +20,7 @@ export default defineConfig({
     alias: {
       $lib: resolve("./src/lib"),
       "$app/navigation": resolve("./src/test/mocks/app-navigation.ts"),
-      "$app/environment": resolve("./src/test/mocks/app-environment.ts"),
+      "$app/env": resolve("./src/test/mocks/app-environment.ts"),
       "$app/paths": resolve("./src/test/mocks/app-paths.ts"),
       "$app/state": resolve("./src/test/mocks/app-state.ts"),
       "$env/static/public": resolve("./src/test/mocks/env-static-public.ts"),

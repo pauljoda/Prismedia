@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Minimize } from "@lucide/svelte";
-  import { browser } from "$app/environment";
+  import { browser } from "$app/env";
   import { onMount, untrack, type Snippet } from "svelte";
   import { Button, Dialog } from "@prismedia/ui-svelte";
   import { getCapability } from "$lib/api/capabilities";

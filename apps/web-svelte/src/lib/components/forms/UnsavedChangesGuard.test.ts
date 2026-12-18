@@ -1,6 +1,6 @@
 import { cleanup, render } from "@testing-library/svelte";
 import { beforeNavigate } from "$app/navigation";
-import type { BeforeNavigate } from "@sveltejs/kit";
+import type { BeforeNavigate } from "$app/navigation";
 import { afterEach, expect, it, vi } from "vitest";
 import UnsavedChangesGuard from "./UnsavedChangesGuard.svelte";
 

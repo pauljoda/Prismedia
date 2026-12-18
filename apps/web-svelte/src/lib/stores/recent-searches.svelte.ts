@@ -1,4 +1,4 @@
-import { browser } from "$app/environment";
+import { browser } from "$app/env";
 import { useSession } from "./session.svelte";
 
 const STORAGE_KEY = "prismedia:recent-searches";

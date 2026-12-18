@@ -342,7 +342,7 @@
   }
 
   function openDateEditor() {
-    const target = new URL(page.url);
+    const target = new URL(page.url.href);
     target.searchParams.set(EDIT_QUERY_KEY, METADATA_PATCH_FIELD.dates);
     target.hash = "entity-dates-editor";
     const targetPath = `${target.pathname}${target.search}${target.hash}` as PathnameWithSearchOrHash;
