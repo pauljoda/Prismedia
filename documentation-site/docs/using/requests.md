@@ -120,8 +120,17 @@ shows request progress while that application manages acquisition and file organ
 ## Request workspace
 
 On the web, open **Request → Browse** to find a title. Administrators can switch to **Activity**
-to filter loaded entries by title, source, or status. Open **Calendar** to search the displayed
-month by title or series and narrow the results by media type or release milestone.
+to filter loaded entries by title, source, or status.
+
+Administrators can open **Calendar** on the web or **Manage → Calendar** on iPhone, Duo and iPad
+to see requests alongside monitored titles. Choose **Month** or **Week** to explore a date,
+or **Upcoming** for the next 30 days. Search by title or series and narrow the list by media type
+or release milestone. If only the month or year is known, the release appears separately until
+a specific day is confirmed.
+
+A release date tells you when a title is expected. **In library** means Prismedia has a source
+file for the title or one of its children. Open a title to see its details, or open the request
+to check download progress. For eligible requests, choose **Monitor** to start tracking the title.
 
 In **Downloads**, use **Active** to follow transfers or **Attention** to find work that needs a
 decision. Select a download to see progress, files, and history. When a request needs a release,

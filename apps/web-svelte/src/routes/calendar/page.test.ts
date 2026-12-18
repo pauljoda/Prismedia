@@ -1,13 +1,19 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { DATE_PRECISION, ENTITY_DATE_TYPE, ENTITY_KIND } from "$lib/api/generated/codes";
-import type { ReleaseCalendarEvent } from "$lib/api/generated/model";
+import { ACQUISITION_STATUS, DATE_PRECISION, ENTITY_DATE_TYPE, ENTITY_KIND } from "$lib/api/generated/codes";
+import type { MonitorView, ReleaseCalendarEvent } from "$lib/api/generated/model";
 import { fetchReleaseCalendar } from "$lib/api/release-calendar";
+import { startMonitor } from "$lib/api/monitors";
+import { localDateKey } from "$lib/calendar/release-calendar";
 import Page from "./+page.svelte";
 
 vi.mock("$lib/api/release-calendar", () => ({
   fetchReleaseCalendar: vi.fn(),
 }));
+
+vi.mock("$lib/api/monitors", () => ({ startMonitor: vi.fn() }));
+vi.mock("$lib/components/acquisitions/AcquisitionPanel.svelte",
+  () => import("$lib/components/acquisitions/DownloadsAcquisitionPanel.test-stub.svelte"));
 
 vi.mock("$lib/nsfw/store.svelte", () => ({
   useNsfw: () => ({ mode: "off" }),
@@ -54,6 +60,7 @@ describe("release calendar page", () => {
     // The shared dialog releases its body scroll lock asynchronously after unmount.
     await waitFor(() => expect(document.body.style.overflow).not.toBe("hidden"));
     mockedFetchReleaseCalendar.mockReset();
+    vi.mocked(startMonitor).mockReset();
   });
 
   it("searches the series title and clears an unmatched filter", async () => {
@@ -81,6 +88,45 @@ describe("release calendar page", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Next month" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Calendar unavailable");
     expect(screen.queryAllByText(/Season 1/)).toHaveLength(0);
+  });
+
+  it("starts Upcoming today, respects visibility and keeps imprecise dates out of day selection", async () => {
+    mockedFetchReleaseCalendar.mockImplementation(async (start, end) => [
+      seasonEvent(1, end),
+      { ...seasonEvent(2, start), precision: DATE_PRECISION.month },
+      { ...seasonEvent(3, start), precision: DATE_PRECISION.year },
+    ]);
+    render(Page);
+    await screen.findAllByText(/Season 1/);
+    await fireEvent.click(screen.getByRole("button", { name: "Week" }));
+    await fireEvent.click(await screen.findByRole("button", { name: /, 1 release$/ }));
+    expect(screen.queryByText(/Season 2/)).toBeNull();
+    await fireEvent.input(screen.getByLabelText("Search releases"), { target: { value: "Philadelphia" } });
+    expect(await screen.findByText(/Season 2/)).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Upcoming" }));
+    expect(await screen.findAllByText("Date to be announced")).toHaveLength(2);
+    expect(mockedFetchReleaseCalendar).toHaveBeenLastCalledWith(localDateKey(new Date()), expect.any(String),
+      expect.objectContaining({ hideNsfw: true }));
+  });
+
+  it("distinguishes a search gate from availability and monitors the existing request across its milestones", async () => {
+    mockedFetchReleaseCalendar.mockImplementation(async (start) => {
+      const event = {
+        ...seasonEvent(1, start), acquisitionId: "request-1", monitorId: null,
+        acquisitionStatus: ACQUISITION_STATUS.waitingForRelease, isSearchGate: true, isSearchEligible: true,
+      };
+      return [event, { ...event, dateType: ENTITY_DATE_TYPE.premiere, isSearchGate: false }];
+    });
+    vi.mocked(startMonitor).mockResolvedValue({ id: "monitor-1" } as MonitorView);
+    render(Page);
+    expect(await screen.findByText("Search ready")).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting for release")).toHaveLength(2);
+    expect(screen.queryByText("In library")).toBeNull();
+    await fireEvent.click(screen.getAllByRole("button", { name: /^Monitor / })[0]);
+    expect(await screen.findAllByText("Monitored")).toHaveLength(2);
+    expect(startMonitor).toHaveBeenCalledExactlyOnceWith("request-1");
+    await fireEvent.click(screen.getAllByRole("button", { name: /^Request details for/ })[0]);
+    expect(await screen.findByText("Details for request-1")).toBeInTheDocument();
   });
 
   it("links nested seasons and reveals every event from a crowded day", async () => {

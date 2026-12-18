@@ -1,8 +1,15 @@
-import { ENTITY_DATE_TYPE, type EntityDateTypeCode } from "$lib/api/generated/codes";
+import { DATE_PRECISION, ENTITY_DATE_TYPE, type EntityDateTypeCode } from "$lib/api/generated/codes";
 import type { ReleaseCalendarEvent } from "$lib/api/generated/model";
 import { resolveEntityHref } from "$lib/entities/entity-codes";
 
 export const CALENDAR_DAY_VISIBLE_EVENT_LIMIT = 3;
+export const CALENDAR_VIEWS = {
+  month: "Month",
+  week: "Week",
+  upcoming: "Upcoming",
+} as const;
+export type CalendarView = (typeof CALENDAR_VIEWS)[keyof typeof CALENDAR_VIEWS];
+const UPCOMING_DAYS = 30;
 
 export const RELEASE_DATE_LABELS: Record<EntityDateTypeCode, string> = {
   [ENTITY_DATE_TYPE.announcement]: "Announcement",
@@ -81,6 +88,10 @@ export function monthGridRange(month: Date): MonthGridRange {
   const end = new Date(last);
   end.setDate(last.getDate() + (6 - last.getDay()));
 
+  return dayRange(start, end);
+}
+
+function dayRange(start: Date, end: Date): MonthGridRange {
   const days: string[] = [];
   for (const cursor = new Date(start); cursor <= end; cursor.setDate(cursor.getDate() + 1)) {
     days.push(localDateKey(cursor));
@@ -92,4 +103,41 @@ export function monthGridRange(month: Date): MonthGridRange {
 export function releaseDateLabel(type: string): string {
   return RELEASE_DATE_LABELS[type as EntityDateTypeCode]
     ?? type.replaceAll("-", " ").replace(/\b\w/g, (value) => value.toUpperCase());
+}
+
+function shiftDay(anchor: Date, days: number): Date {
+  return new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + days, 12);
+}
+
+/** Sunday-aligned weeks and inclusive 30-day agendas stay on local dates through DST changes. */
+export function releaseCalendarRange(view: CalendarView, anchor: Date): MonthGridRange {
+  if (view === CALENDAR_VIEWS.month) return monthGridRange(anchor);
+  const weekly = view === CALENDAR_VIEWS.week;
+  const start = shiftDay(anchor, weekly ? -anchor.getDay() : 0);
+  return dayRange(start, shiftDay(start, weekly ? 6 : UPCOMING_DAYS - 1));
+}
+
+/** Page by a complete interval. Anchor months on the first to avoid skipping over February. */
+export function shiftCalendarRange(view: CalendarView, anchor: Date, offset: number): Date {
+  if (view === CALENDAR_VIEWS.month) return new Date(anchor.getFullYear(), anchor.getMonth() + offset, 1, 12);
+  return shiftDay(anchor, offset * (view === CALENDAR_VIEWS.week ? 7 : UPCOMING_DAYS));
+}
+
+/** Keep partial milestones out of day cells. The server's normalized date isn't a promised release day. */
+export function groupReleases(events: ReleaseCalendarEvent[]) {
+  const days = new Map<string, ReleaseCalendarEvent[]>();
+  const uncertain = new Map<string, ReleaseCalendarEvent[]>();
+  for (const event of events) {
+    const exact = event.precision === DATE_PRECISION.day;
+    const groups = exact ? days : uncertain;
+    const key = exact ? event.date : event.date.slice(0, event.precision === DATE_PRECISION.month ? 7 : 4);
+    const rows = groups.get(key) ?? [];
+    rows.push(event);
+    groups.set(key, rows);
+  }
+  for (const group of [...days.values(), ...uncertain.values()]) {
+    group.sort((a, b) => releaseCalendarEventTitle(a).localeCompare(releaseCalendarEventTitle(b))
+      || releaseDateLabel(a.dateType).localeCompare(releaseDateLabel(b.dateType)));
+  }
+  return { days, uncertain };
 }

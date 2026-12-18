@@ -6,10 +6,10 @@ import { requestInit, unwrapGenerated, type RequestOptions } from "$lib/api/gene
 export async function fetchReleaseCalendar(
   start: string,
   end: string,
-  options?: RequestOptions,
+  options: RequestOptions & { hideNsfw: boolean },
 ): Promise<ReleaseCalendarEvent[]> {
   return unwrapGenerated(
-    await listReleaseCalendar({ start, end }, requestInit(options)),
+    await listReleaseCalendar({ start, end, includeRequests: true, hideNsfw: options.hideNsfw }, requestInit(options)),
     "Failed to load the release calendar",
   );
 }

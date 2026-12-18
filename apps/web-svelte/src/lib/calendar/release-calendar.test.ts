@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ENTITY_DATE_TYPE, ENTITY_KIND } from "$lib/api/generated/codes";
 import {
+  CALENDAR_VIEWS,
   calendarDayEventSlice,
+  releaseCalendarRange,
+  shiftCalendarRange,
   localDateKey,
   monthGridRange,
   releaseCalendarEventHref,
@@ -16,6 +19,19 @@ describe("release calendar", () => {
     expect(range.start).toBe("2026-07-26");
     expect(range.end).toBe("2026-09-05");
     expect(range.days).toHaveLength(42);
+  });
+
+  it("keeps paged weeks and rolling 30-day ranges contiguous across clock and month changes", () => {
+    const anchor = new Date(2026, 2, 7, 23, 45);
+    const week = releaseCalendarRange(CALENDAR_VIEWS.week, anchor);
+    expect(week.start).toBe("2026-03-01");
+    expect(week.end).toBe("2026-03-07");
+    const agenda = releaseCalendarRange(CALENDAR_VIEWS.upcoming, anchor);
+    expect(agenda.start).toBe("2026-03-07");
+    expect(agenda.end).toBe("2026-04-05");
+    expect(agenda.days).toHaveLength(30);
+    expect(localDateKey(shiftCalendarRange(CALENDAR_VIEWS.upcoming, anchor, 1))).toBe("2026-04-06");
+    expect(localDateKey(shiftCalendarRange(CALENDAR_VIEWS.month, new Date(2026, 0, 31), 1))).toBe("2026-02-01");
   });
 
   it("keeps calendar keys in local date space", () => {
