@@ -23,7 +23,8 @@ WORKDIR /app
 COPY --from=deps /app ./
 COPY . .
 
-RUN pnpm release:check && pnpm --filter @prismedia/web-svelte build
+# Vite's client and server bundles exceed Node 22's default 2 GiB heap during rendering.
+RUN pnpm release:check && NODE_OPTIONS=--max-old-space-size=4096 pnpm --filter @prismedia/web-svelte build
 
 # ── Stage 3: Build audiowaveform from source ────────────────────
 FROM ubuntu:noble AS audiowaveform-builder

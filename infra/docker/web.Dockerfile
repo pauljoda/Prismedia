@@ -25,7 +25,8 @@ COPY --from=deps /app/packages ./packages
 
 COPY . .
 
-RUN pnpm --filter @prismedia/web-svelte build
+# Vite's client and server bundles exceed Node 22's default 2 GiB heap during rendering.
+RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm --filter @prismedia/web-svelte build
 
 # ── Stage 3: Production runner ────────────────────────────────────
 FROM node:22-alpine AS runner
