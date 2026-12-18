@@ -48,6 +48,7 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.ActiveSeconds).HasColumnName("active_seconds");
             entity.Property(row => row.ResumeSeconds).HasColumnName("resume_seconds");
             entity.Property(row => row.LastAccessedAt).HasColumnName("last_accessed_at");
+            entity.Property(row => row.ContinueDismissedAt).HasColumnName("continue_dismissed_at");
             entity.Property(row => row.LastActiveAt).HasColumnName("last_active_at");
             entity.Property(row => row.CompletedAt).HasColumnName("completed_at");
             entity.Property(row => row.ProgressCurrentEntityId).HasColumnName("progress_current_entity_id");

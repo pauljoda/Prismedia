@@ -26,6 +26,9 @@ public sealed class UserEntityStateRow {
     public double ResumeSeconds { get; set; }
     public DateTimeOffset? LastAccessedAt { get; set; }
     public DateTimeOffset? LastActiveAt { get; set; }
+
+    /// <summary>Hide from this viewer's Continue shelf until they restore or resume the title.</summary>
+    public DateTimeOffset? ContinueDismissedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
     public Guid? ProgressCurrentEntityId { get; set; }
     public string ProgressUnit { get; set; } = "item";

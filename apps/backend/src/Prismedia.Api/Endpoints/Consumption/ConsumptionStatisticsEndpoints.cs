@@ -21,13 +21,8 @@ internal static class ConsumptionStatisticsEndpoints {
             IConsumptionStatisticsService statistics,
             TimeProvider timeProvider,
             CancellationToken cancellationToken) => {
-                if (!TryDecodeOptional<EntityKind>(kind, out var decodedKind)) {
-                    return Results.BadRequest(new ApiProblem(ApiProblemCodes.InvalidEntityKind, $"Entity kind '{kind}' is not recognized."));
-                }
-
-                if (!TryDecodeOptional<ConsumptionEventKind>(eventKind, out var decodedEventKind)) {
-                    return Results.BadRequest(new ApiProblem(ApiProblemCodes.InvalidConsumptionEventKind, $"Consumption event kind '{eventKind}' is not recognized."));
-                }
+                var error = DecodeFilters(kind, eventKind, out var decodedKind, out var decodedEventKind);
+                if (error is not null) return Results.BadRequest(error);
 
                 var upper = to ?? timeProvider.GetUtcNow();
                 var lower = from ?? upper.AddDays(-365);
@@ -62,7 +57,71 @@ internal static class ConsumptionStatisticsEndpoints {
             .Produces<ConsumptionStatisticsResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 
+        routes.MapGet("/api/consumption/history", async (
+            string? q,
+            string? kind,
+            string? eventKind,
+            DateTimeOffset? from,
+            DateTimeOffset? to,
+            bool? hideNsfw,
+            int? offset,
+            int? limit,
+            HttpContext httpContext,
+            IPersonalActivityService activity,
+            TimeProvider timeProvider,
+            CancellationToken cancellationToken) => {
+                var error = DecodeFilters(kind, eventKind, out var decodedKind, out var decodedEventKind);
+                if (error is not null) return Results.BadRequest(error);
+
+                var upper = to ?? timeProvider.GetUtcNow();
+                var lower = from ?? DateTimeOffset.MinValue;
+                if (lower >= upper) {
+                    return Results.BadRequest(new ApiProblem(ApiProblemCodes.InvalidConsumptionStatisticsWindow, "The statistics start time must be before the end time."));
+                }
+
+                var query = new ConsumptionHistoryQuery(
+                    lower, upper, decodedKind, decodedEventKind, NsfwVisibility.ShouldHide(hideNsfw, httpContext),
+                    q, offset ?? 0, limit ?? 40);
+                return Results.Ok(await activity.GetHistoryAsync(query, cancellationToken));
+            })
+            .WithName("GetConsumptionHistory")
+            .WithSummary("Search your viewing, reading and listening history.")
+            .Produces<ConsumptionHistoryResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+
+        routes.MapPut("/api/consumption/continue/{entityId:guid}", async (
+            Guid entityId,
+            ContinueDismissalRequest request,
+            bool? hideNsfw,
+            HttpContext httpContext,
+            IPersonalActivityService activity,
+            TimeProvider timeProvider,
+            CancellationToken cancellationToken) => {
+                var updated = await activity.SetContinueDismissedAsync(
+                    entityId, request.Dismissed ? timeProvider.GetUtcNow() : null,
+                    NsfwVisibility.ShouldHide(hideNsfw, httpContext), cancellationToken);
+                return updated
+                    ? Results.NoContent()
+                    : Results.NotFound(new ApiProblem(ApiProblemCodes.EntityNotFound, "Title unavailable."));
+            })
+            .WithName("SetContinueDismissed")
+            .WithSummary("Dismiss or restore a title on your Continue shelf.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
         return routes;
+    }
+
+    private static ApiProblem? DecodeFilters(
+        string? kind, string? eventKind, out EntityKind? decodedKind, out ConsumptionEventKind? decodedEventKind) {
+        decodedEventKind = null;
+        if (!TryDecodeOptional(kind, out decodedKind)) {
+            return new ApiProblem(ApiProblemCodes.InvalidEntityKind, $"Entity kind '{kind}' is not recognized.");
+        }
+        if (!TryDecodeOptional(eventKind, out decodedEventKind)) {
+            return new ApiProblem(ApiProblemCodes.InvalidConsumptionEventKind, $"Consumption event kind '{eventKind}' is not recognized.");
+        }
+        return null;
     }
 
     private static bool TryDecodeOptional<TValue>(string? code, out TValue? value)

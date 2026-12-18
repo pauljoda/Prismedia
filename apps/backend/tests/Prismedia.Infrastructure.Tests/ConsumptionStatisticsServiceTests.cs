@@ -268,6 +268,31 @@ public sealed class ConsumptionStatisticsServiceTests {
         Assert.Equal(10, statistics.ReadingSeconds);
         Assert.Equal(visibleBookId, Assert.Single(statistics.TopEntities).Id);
         Assert.Equal(visibleBookId, Assert.Single(statistics.RecentEvents).EntityId);
+        var history = await service.GetHistoryAsync(
+            new ConsumptionHistoryQuery(now.AddDays(-1), now, null, null, true, null, 0, 40), default);
+        Assert.Equal(visibleBookId, Assert.Single(history.Items).EntityId);
+    }
+
+    [Fact]
+    public async Task PersonalHistorySearchPagesOnlyTheViewersVisibleEvents() {
+        await using var db = CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        Seed(db, now);
+        db.EntityConsumptionEvents.AddRange(
+            Event(VideoId, ConsumptionEventKind.Accessed, now.AddMinutes(-1), 30, Guid.NewGuid()),
+            Event(VideoId, ConsumptionEventKind.Completed, now.AddMinutes(-2), 120, null));
+        await db.SaveChangesAsync();
+        var service = new EfConsumptionStatisticsService(db, TestUserContext.Admin());
+        var query = new ConsumptionHistoryQuery(DateTimeOffset.MinValue, now, null, null, true, " VIDEO ", 0, 1);
+        var first = await service.GetHistoryAsync(query, default);
+        Assert.True(first.HasMore);
+        Assert.Equal(ConsumptionEventKind.Skipped, Assert.Single(first.Items).Kind);
+        var next = await service.GetHistoryAsync(query with { Offset = 1 }, default);
+        Assert.False(next.HasMore);
+        Assert.Equal(VideoId, Assert.Single(next.Items).EntityId);
+        Assert.Empty((await service.GetHistoryAsync(query with { Kind = EntityKind.Book }, default)).Items);
+        var visible = await service.GetHistoryAsync(query with { HideNsfw = false, EventKind = ConsumptionEventKind.Completed }, default);
+        Assert.Equal(NsfwId, Assert.Single(visible.Items).EntityId);
     }
 
     private static void Seed(PrismediaDbContext db, DateTimeOffset now) {

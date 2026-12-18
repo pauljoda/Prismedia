@@ -6,6 +6,7 @@
  */
 
 export type ListEntityShelfParams = {
+dismissed?: boolean;
 kind?: string;
 query?: string;
 cursor?: string;

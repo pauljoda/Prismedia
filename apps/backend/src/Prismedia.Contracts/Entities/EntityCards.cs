@@ -82,6 +82,9 @@ public sealed record EntityListQuery {
     public int? RatingMax { get; init; }
     public bool? Unrated { get; init; }
     public string? Status { get; init; }
+
+    /// <summary>Only on the in-progress activity shelf, select dismissed items instead of active ones.</summary>
+    public bool Dismissed { get; init; }
     public string? BookType { get; init; }
     public string? BookFormat { get; init; }
     public bool? Nsfw { get; init; }

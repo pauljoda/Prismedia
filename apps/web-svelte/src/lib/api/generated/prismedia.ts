@@ -69,8 +69,10 @@ import type {
   CommitReviewedRequestParams,
   ConnectionResponse,
   ConsumptionEventCreateRequest,
+  ConsumptionHistoryResponse,
   ConsumptionStatisticsResponse,
   ConsumptionUpdateRequest,
+  ContinueDismissalRequest,
   CountUnidentifiedEntitiesParams,
   CreateConnectionRequest,
   CreateExternalLibraryMountRequest,
@@ -138,6 +140,7 @@ import type {
   FileRootsResponse,
   GetAttentionStorageParams,
   GetAttentionWorkParams,
+  GetConsumptionHistoryParams,
   GetConsumptionStatisticsParams,
   GetEntityChildReferencesParams,
   GetEntityChildrenParams,
@@ -373,6 +376,7 @@ import type {
   SearchRequestsByPluginParams,
   SearchVideoSubtitlesRequest,
   SearchVideoSubtitlesResponse,
+  SetContinueDismissedParams,
   SettingDescriptor,
   SettingUpdateRequest,
   SettingsBatchUpdateRequest,
@@ -1838,6 +1842,110 @@ export const getConsumptionStatistics = async (params?: GetConsumptionStatistics
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type getConsumptionHistoryResponse200 = {
+  data: ConsumptionHistoryResponse
+  status: 200
+}
+
+export type getConsumptionHistoryResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type getConsumptionHistoryResponseSuccess = (getConsumptionHistoryResponse200) & {
+  headers: Headers;
+};
+export type getConsumptionHistoryResponseError = (getConsumptionHistoryResponse400) & {
+  headers: Headers;
+};
+
+export type getConsumptionHistoryResponse = (getConsumptionHistoryResponseSuccess | getConsumptionHistoryResponseError)
+
+export const getGetConsumptionHistoryUrl = (params?: GetConsumptionHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/consumption/history?${stringifiedParams}` : `/api/consumption/history`
+}
+
+/**
+ * @summary Search your viewing, reading and listening history.
+ */
+export const getConsumptionHistory = async (params?: GetConsumptionHistoryParams, options?: RequestInit): Promise<getConsumptionHistoryResponse> => {
+
+  return orvalFetch<getConsumptionHistoryResponse>(getGetConsumptionHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type setContinueDismissedResponse204 = {
+  data: void
+  status: 204
+}
+
+export type setContinueDismissedResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type setContinueDismissedResponseSuccess = (setContinueDismissedResponse204) & {
+  headers: Headers;
+};
+export type setContinueDismissedResponseError = (setContinueDismissedResponse404) & {
+  headers: Headers;
+};
+
+export type setContinueDismissedResponse = (setContinueDismissedResponseSuccess | setContinueDismissedResponseError)
+
+export const getSetContinueDismissedUrl = (entityId: string,
+    params?: SetContinueDismissedParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/consumption/continue/${entityId}?${stringifiedParams}` : `/api/consumption/continue/${entityId}`
+}
+
+/**
+ * @summary Dismiss or restore a title on your Continue shelf.
+ */
+export const setContinueDismissed = async (entityId: string,
+    continueDismissalRequest: ContinueDismissalRequest,
+    params?: SetContinueDismissedParams, options?: RequestInit): Promise<setContinueDismissedResponse> => {
+
+  return orvalFetch<setContinueDismissedResponse>(getSetContinueDismissedUrl(entityId,params),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      continueDismissalRequest,)
   }
 );}
 

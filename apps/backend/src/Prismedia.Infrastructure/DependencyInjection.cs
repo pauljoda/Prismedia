@@ -471,6 +471,7 @@ public static class DependencyInjection {
         services.AddScoped<IConsumptionEventStore, EfConsumptionEventStore>();
         services.AddScoped<IConsumptionActivityStore, EfConsumptionActivityStore>();
         services.AddScoped<IConsumptionStatisticsService, EfConsumptionStatisticsService>();
+        services.AddScoped<IPersonalActivityService, EfConsumptionStatisticsService>();
         services.AddScoped<ITrickplayService, TrickplayService>();
         services.AddScoped<IVideoSubtitleAssetService>(provider =>
             new VideoSubtitleAssetService(

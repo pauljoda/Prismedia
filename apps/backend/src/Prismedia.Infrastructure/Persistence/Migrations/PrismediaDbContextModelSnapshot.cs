@@ -5525,6 +5525,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("completion_count");
 
+                    b.Property<DateTimeOffset?>("ContinueDismissedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("continue_dismissed_at");
+
                     b.Property<bool>("IsFavorite")
                         .HasColumnType("boolean")
                         .HasColumnName("is_favorite");

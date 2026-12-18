@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Contracts.Entities;
 using Prismedia.Domain.Entities;
+using Prismedia.Infrastructure.Consumption;
 using Prismedia.Infrastructure.Entities;
+using static Prismedia.Infrastructure.Tests.EntityConcurrencyTestSupport;
 using Prismedia.Infrastructure.Entities.Mappers;
 using Prismedia.Infrastructure.Entities.Thumbnails;
 using Prismedia.Infrastructure.Persistence;
@@ -119,6 +121,54 @@ public sealed class EfEntityShelfReadTests {
         Assert.Equal([bookId, listenedBookId, olderBookId], shelf.Items.Select(item => item.Id));
         Assert.Null(shelf.NextCursor);
         Assert.Equal(0, contributor.InvocationCount);
+
+        // A separate listening checkpoint can advance without touching the reading cursor.
+        var state = await db.UserEntityStates.SingleAsync(row => row.EntityId == listenedBookId);
+        state.ContinueDismissedAt = now;
+        await db.SaveChangesAsync();
+        var hidden = new EntityListQuery {
+            Status = EntityListStatus.InProgress.ToCode(), Sort = EntityListSort.LastActive, Dismissed = true
+        };
+        Assert.Equal(listenedBookId, Assert.Single((await service.ListShelfAsync(hidden, default)).Items).Id);
+        var checkpoint = await db.UserProgressCheckpoints.SingleAsync();
+        checkpoint.UpdatedAt = now.AddMinutes(1);
+        await db.SaveChangesAsync();
+        Assert.Empty((await service.ListShelfAsync(hidden, default)).Items);
+    }
+
+    [Fact]
+    [Trait("Category", "PostgreSQL")]
+    public async Task ContinueDismissalPreservesProgressUntilRestoredOrResumed() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var userId = Guid.NewGuid();
+        var entityId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await SeedAsync(database, userId, entityId, EntityKind.Video, includeState: true);
+        await SetPlaybackStateAsync(database, userId, entityId, 300, now.AddMinutes(-1), null);
+        await using var db = database.CreateContext();
+        var user = TestUserContext.Admin(userId);
+        var activity = new EfConsumptionStatisticsService(db, user);
+        var other = new EfConsumptionStatisticsService(db, TestUserContext.Admin(Guid.NewGuid()));
+        var service = new EfEntityReadService(db, user, CreateRepository(db, userId), [], new EfEntityProgressTopologyResolver(db));
+        var query = new EntityListQuery {
+            Status = EntityListStatus.InProgress.ToCode(),
+            Sort = EntityListSort.LastActive,
+            SortDirection = EntitySortDirection.Descending
+        };
+        var dismissed = query with { Dismissed = true };
+        Assert.False(await other.SetContinueDismissedAsync(entityId, now, true, default));
+        Assert.Equal(entityId, Assert.Single((await service.ListShelfAsync(query, default)).Items).Id);
+        Assert.True(await activity.SetContinueDismissedAsync(entityId, now, true, default));
+        await TouchStateAsync(database, userId, entityId, default);
+        Assert.Empty((await service.ListShelfAsync(query, default)).Items);
+        Assert.Equal(entityId, Assert.Single((await service.ListShelfAsync(dismissed, default)).Items).Id);
+        Assert.True(await activity.SetContinueDismissedAsync(entityId, null, true, default));
+        Assert.Equal(300, (await db.UserEntityStates.AsNoTracking().SingleAsync()).ResumeSeconds);
+        Assert.Equal(entityId, Assert.Single((await service.ListShelfAsync(query, default)).Items).Id);
+        Assert.True(await activity.SetContinueDismissedAsync(entityId, now, true, default));
+        await SetPlaybackStateAsync(database, userId, entityId, 310, now.AddSeconds(1), null);
+        Assert.Empty((await service.ListShelfAsync(dismissed, default)).Items);
+        Assert.Equal(entityId, Assert.Single((await service.ListShelfAsync(query, default)).Items).Id);
     }
 
     private sealed class CountingContributor : IThumbnailContributor {

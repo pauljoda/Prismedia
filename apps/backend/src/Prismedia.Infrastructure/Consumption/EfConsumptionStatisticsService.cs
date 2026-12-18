@@ -15,7 +15,7 @@ namespace Prismedia.Infrastructure.Consumption;
 public sealed class EfConsumptionStatisticsService(
     PrismediaDbContext db,
     ICurrentUserContext currentUser,
-    EfEntityLibraryVisibilityFilter? libraryVisibility = null) : IConsumptionStatisticsService {
+    EfEntityLibraryVisibilityFilter? libraryVisibility = null) : IConsumptionStatisticsService, IPersonalActivityService {
     private const int TopEntityLimit = 12;
     private const int RecentEventLimit = 30;
     private const int MaxUtcOffsetMinutes = 16 * 60;
@@ -39,10 +39,12 @@ public sealed class EfConsumptionStatisticsService(
         var eventEntities = eventRows.Select(row => new EntityKey(row.EntityId, row.EntityKindCode, row.EntityTitle));
         var dayEntities = dayRows.Select(row => new EntityKey(row.EntityId, row.EntityKindCode, row.EntityTitle));
         var entityKeys = eventEntities.Concat(dayEntities).Distinct().ToArray();
+        var eventsByEntity = eventRows.ToLookup(row => row.EntityId);
+        var daysByEntity = dayRows.ToLookup(row => row.EntityId);
         var topRows = entityKeys
             .Select(key => {
-                var events = eventRows.Where(row => row.EntityId == key.EntityId).ToArray();
-                var days = dayRows.Where(row => row.EntityId == key.EntityId).ToArray();
+                var events = eventsByEntity[key.EntityId].ToArray();
+                var days = daysByEntity[key.EntityId].ToArray();
                 var first = EventBoundary(events, days, latest: false);
                 var last = EventBoundary(events, days, latest: true);
                 return new ConsumptionStatisticsEntityFold(
@@ -81,16 +83,7 @@ public sealed class EfConsumptionStatisticsService(
             row.ActiveSeconds,
             row.FirstEventAt,
             row.LastEventAt)).ToArray();
-        var recentEvents = recentEventRows.Select(row => new ConsumptionStatisticsEvent(
-            row.EventId,
-            row.EntityId,
-            row.EntityKindCode.DecodeAs<EntityKind>(),
-            row.EntityTitle,
-            coverByEntity.GetValueOrDefault(row.EntityId),
-            row.Kind,
-            row.OccurredAt,
-            row.PositionSeconds,
-            row.DurationSeconds)).ToArray();
+        var recentEvents = recentEventRows.Select(row => ToEvent(row, coverByEntity)).ToArray();
 
         var eventDays = eventRows.GroupBy(row => DateOnly.FromDateTime(row.OccurredAt.ToOffset(offset).Date))
             .ToDictionary(group => group.Key, group => group.ToArray());
@@ -158,9 +151,47 @@ public sealed class EfConsumptionStatisticsService(
             rhythm);
     }
 
+    /// <inheritdoc />
+    public async Task<ConsumptionHistoryResponse> GetHistoryAsync(
+        ConsumptionHistoryQuery query, CancellationToken cancellationToken) {
+        var restrict = await _libraryVisibility.RequiresCurrentUserVisibilityAsync(cancellationToken);
+        var window = new ConsumptionStatisticsQuery(query.From, query.To, query.Kind, query.EventKind, query.HideNsfw);
+        var events = QueryEvents(window, restrict, includeArchived: false);
+        if (!string.IsNullOrWhiteSpace(query.Search)) {
+            var term = query.Search.Trim().ToLowerInvariant();
+            events = events.Where(row => row.EntityTitle.ToLower().Contains(term));
+        }
+
+        var limit = Math.Clamp(query.Limit, 1, 100);
+        var rows = await events.Skip(Math.Max(0, query.Offset)).Take(limit + 1).ToArrayAsync(cancellationToken);
+        var page = rows.Take(limit).ToArray();
+        var covers = await LoadCoverPathsAsync(page.Select(row => row.EntityId).Distinct().ToArray(), cancellationToken);
+        return new ConsumptionHistoryResponse(page.Select(row => ToEvent(row, covers)).ToArray(), rows.Length > limit);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SetContinueDismissedAsync(
+        Guid entityId, DateTimeOffset? dismissedAt, bool hideNsfw, CancellationToken cancellationToken) {
+        var restrict = await _libraryVisibility.RequiresCurrentUserVisibilityAsync(cancellationToken);
+        var visible = db.Entities.AsNoTracking().Where(entity =>
+            entity.Id == entityId && !entity.IsLibraryArchived && (!hideNsfw || !entity.IsNsfw));
+        if (restrict) visible = _libraryVisibility.ApplyCurrentUserVisibility(visible);
+        // Only touch this preference. A simultaneous player heartbeat can update the same
+        // state row without losing the viewer's latest position or invalidating this write.
+        var updated = await db.UserEntityStates
+            .Where(row => row.EntityId == entityId && row.UserId == currentUser.UserId && visible.Any())
+            .ExecuteUpdateAsync(set => set.SetProperty(row => row.ContinueDismissedAt, dismissedAt), cancellationToken);
+        return updated == 1;
+    }
+
+    private static ConsumptionStatisticsEvent ToEvent(
+        ConsumptionStatisticsEventRow row, IReadOnlyDictionary<Guid, string> covers) =>
+        new(row.EventId, row.EntityId, row.EntityKindCode.DecodeAs<EntityKind>(), row.EntityTitle,
+            covers.GetValueOrDefault(row.EntityId), row.Kind, row.OccurredAt, row.PositionSeconds, row.DurationSeconds);
+
     private IQueryable<ConsumptionStatisticsEventRow> QueryEvents(
         ConsumptionStatisticsQuery query,
-        bool enforceLibraryVisibility) {
+        bool enforceLibraryVisibility, bool includeArchived = true) {
         var events = db.EntityConsumptionEvents.AsNoTracking()
             .Where(evt => evt.OccurredAt >= query.From && evt.OccurredAt < query.To);
         if (!query.AllUsers) {
@@ -171,7 +202,7 @@ public sealed class EfConsumptionStatisticsService(
             events = events.Where(evt => evt.Kind == eventKind);
         }
 
-        var entities = VisibleEntities(query.HideNsfw, enforceLibraryVisibility);
+        var entities = VisibleEntities(query.HideNsfw, enforceLibraryVisibility, includeArchived);
         var rows = from evt in events
                    join entity in entities on evt.EntityId equals entity.Id
                    select new ConsumptionStatisticsEventRow {
@@ -223,10 +254,10 @@ public sealed class EfConsumptionStatisticsService(
         return rows;
     }
 
-    private IQueryable<Persistence.Entities.EntityRow> VisibleEntities(bool hideNsfw, bool enforceLibraryVisibility) {
+    private IQueryable<Persistence.Entities.EntityRow> VisibleEntities(bool hideNsfw, bool enforceLibraryVisibility, bool includeArchived = true) {
         var all = db.Entities.AsNoTracking();
         // Removal from the current library must not erase the viewer's historical activity totals.
-        var entities = EntityCatalogQueryPolicy.Apply(all, all, EntityCatalogSurface.Statistics, includeArchived: true);
+        var entities = EntityCatalogQueryPolicy.Apply(all, all, EntityCatalogSurface.Statistics, includeArchived: includeArchived);
         if (enforceLibraryVisibility) {
             entities = _libraryVisibility.ApplyCurrentUserVisibility(entities);
         }

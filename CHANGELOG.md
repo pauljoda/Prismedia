@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Search your personal viewing, reading and listening history, revisit titles from Stats, and dismiss or restore Continue items without losing your place.
+
 - In Account, you can automatically sign out inactive devices after a period you choose. This is off by default.
 
 - Account shows your permissions and signed-in devices together. You can switch accounts on the same server, and administrators can find users by name, permission or library and review their access before saving.

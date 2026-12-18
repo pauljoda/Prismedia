@@ -237,7 +237,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                 .ToArray();
         } else if (sortKey == EntityListSort.LastActive) {
             var ordered = activityShelfStatus is { } shelfStatus
-                ? ApplyActivityShelfOrdering(entityQuery, shelfStatus, descending)
+                ? ApplyActivityShelfOrdering(entityQuery, shelfStatus, descending, request.Dismissed)
                 : ApplyLastActiveOrdering(entityQuery, descending);
             rows = await ordered
                 .Skip(offset)
@@ -515,7 +515,8 @@ public sealed partial class EfEntityReadService : IEntityReadService {
     private IQueryable<EntityRow> ApplyActivityShelfOrdering(
         IQueryable<EntityRow> query,
         EntityListStatus status,
-        bool descending) {
+        bool descending,
+        bool dismissed) {
         var userId = CurrentUserId;
         var states = _db.UserEntityStates.Where(state => state.UserId == userId);
         // A Book read and listened to separately keeps its listening position only as a checkpoint, so a
@@ -530,6 +531,16 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                 state.ProgressIndex < state.ProgressTotal ||
                 state.CompletedAt == null && state.ProgressCompletedAt == null &&
                 checkpoints.Any(checkpoint => checkpoint.EntityId == state.EntityId));
+        // A new play or reading signal brings a dismissed title back. Edits to ratings,
+        // favorites or metadata must leave the dismissal and the saved position alone.
+        if (status == EntityListStatus.InProgress) {
+            states = states.Where(state =>
+                (state.ContinueDismissedAt != null &&
+                 (state.LastActiveAt == null || state.LastActiveAt <= state.ContinueDismissedAt) &&
+                 (state.ProgressUpdatedAt == null || state.ProgressUpdatedAt <= state.ContinueDismissedAt) &&
+                 !checkpoints.Any(checkpoint => checkpoint.EntityId == state.EntityId &&
+                     checkpoint.UpdatedAt > state.ContinueDismissedAt)) == dismissed);
+        }
         var keyed =
             from state in states
             join entity in query on state.EntityId equals entity.Id

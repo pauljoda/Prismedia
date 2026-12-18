@@ -20,11 +20,12 @@ internal static class EntityListEndpoint {
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 
         group.MapGet("/shelf", async (
+            bool? dismissed,
             [AsParameters] EntityListParameters request,
             HttpContext httpContext,
             IEntityReadService entities,
             CancellationToken cancellationToken) =>
-            await ShelfAsync(request, httpContext, entities, cancellationToken))
+            await ShelfAsync(request, httpContext, entities, cancellationToken, dismissed))
             .WithName("ListEntityShelf")
             .WithSummary("List a compact, count-free Entity shelf.")
             .Produces<EntityShelfResponse>()
@@ -47,9 +48,10 @@ internal static class EntityListEndpoint {
         EntityListParameters request,
         HttpContext httpContext,
         IEntityReadService entities,
-        CancellationToken cancellationToken) {
+        CancellationToken cancellationToken,
+        bool? dismissed = null) {
         if (!TryBuildQuery(request, httpContext, null, out var query, out var error)) return error;
-        return Results.Ok(await entities.ListShelfAsync(query, cancellationToken));
+        return Results.Ok(await entities.ListShelfAsync(query with { Dismissed = dismissed == true }, cancellationToken));
     }
 
     private static bool TryBuildQuery(
