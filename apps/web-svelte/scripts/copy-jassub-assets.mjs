@@ -30,15 +30,22 @@ const distDir = path.join(path.dirname(pkgJsonPath), "dist");
 const outDir = path.join(__dirname, "..", "static", "jassub");
 await mkdir(outDir, { recursive: true });
 
-await esbuild.build({
-  entryPoints: [path.join(distDir, "jassub.js")],
-  outfile: path.join(outDir, "jassub-client.js"),
+// Both inputs are compiled vendor JS. Keep them independent of the app's
+// generated SvelteKit tsconfig, which doesn't exist yet on a clean build.
+const browserBundle = {
+  tsconfigRaw: {},
   bundle: true,
   format: "esm",
   platform: "browser",
   target: "es2022",
   minify: true,
   sourcemap: false,
+};
+
+await esbuild.build({
+  ...browserBundle,
+  entryPoints: [path.join(distDir, "jassub.js")],
+  outfile: path.join(outDir, "jassub-client.js"),
   loader: {
     ".wasm": "copy",
     ".woff2": "copy",
@@ -46,14 +53,9 @@ await esbuild.build({
 });
 
 await esbuild.build({
+  ...browserBundle,
   entryPoints: [path.join(distDir, "worker", "worker.js")],
   outfile: path.join(outDir, "jassub-worker.js"),
-  bundle: true,
-  format: "esm",
-  platform: "browser",
-  target: "es2022",
-  minify: true,
-  sourcemap: false,
   loader: { ".wasm": "empty" },
 });
 
