@@ -7,6 +7,7 @@ export const appShellSections = [
     accent: colors.materialSpectrum.red,
     items: [
       { label: "Home", href: "/", icon: "house" },
+      { label: "Favorites", href: "/favorites", icon: "heart" },
       { label: "Search", href: "/search", icon: "search" },
       { label: "Stats", href: "/stats", icon: "chart-no-axes-combined" },
     ],

@@ -1,14 +1,16 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import type { AudioTrackCollectionResult } from "$lib/entities/audio-track-collections";
-  import { DropdownMenu, buttonVariants } from "@prismedia/ui-svelte";
+  import { Button, DropdownMenu, buttonVariants } from "@prismedia/ui-svelte";
   import MusicQueueItems from "./MusicQueueItems.svelte";
   import { Ellipsis, Pause, Play, Shuffle } from "@lucide/svelte";
   import EntityActionButton from "./entities/EntityActionButton.svelte";
   import type { AudioTrackListItemDto } from "$lib/entities/media-view-models";
   import { useAudioPlayback, type PlaybackContext } from "$lib/stores/audio-playback.svelte";
 
-  let { tracks = [], context = {}, startTrackId, loadQueue }: {
+  let { tracks = [], context = {}, startTrackId, loadQueue, quickPlayTitle }: {
+    /** Compact play/pause action when the queue belongs to a single grid item. */
+    quickPlayTitle?: string;
     tracks?: AudioTrackListItemDto[];
     context?: PlaybackContext;
     /** Large grids resolve their current page only when playback is requested. */
@@ -38,7 +40,7 @@
         const result = await loadQueue(controller.signal);
         if (controller.signal.aborted) return;
         if (!result.tracks.length) {
-          message = "No playable tracks on this page.";
+          message = quickPlayTitle ? "No playable tracks." : "No playable tracks on this page.";
           return;
         }
         loaded = result;
@@ -72,7 +74,14 @@
   }
 </script>
 
-{#if loadQueue || tracks.length > 0}
+{#if quickPlayTitle && (loadQueue || tracks.length > 0)}
+  <Button size="icon-sm" variant="ghost" disabled={loading}
+    title={message || (playing ? "Pause" : "Play")} aria-label={`${playing ? "Pause" : "Play"} ${quickPlayTitle}`}
+    onclick={() => play(false)}>
+    {#if playing}<Pause />{:else}<Play />{/if}
+  </Button>
+  {#if message}<span class="text-caption text-error-text" role="alert">{message}</span>{/if}
+{:else if loadQueue || tracks.length > 0}
   <div class="music-controls" class:can-queue={playback.canEditQueue}>
     <EntityActionButton
       disabled={loading}

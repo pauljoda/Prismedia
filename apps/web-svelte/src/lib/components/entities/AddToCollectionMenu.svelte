@@ -13,11 +13,13 @@
   interface Props {
     /** Collection-eligible members resolved from the current selection. */
     items: { entityType: CollectionEntityType; entityId: string }[];
+    /** Render an icon when embedded in a thumbnail action strip. */
+    compact?: boolean;
     /** What the page calls a collection. */
     noun?: "collection" | "album";
   }
 
-  let { items, noun = "collection" }: Props = $props();
+  let { items, noun = "collection", compact = false }: Props = $props();
 
   type LoadState = "idle" | "loading" | "ready" | "error";
 
@@ -103,9 +105,9 @@
 </script>
 
 <Popover.Root {open} onOpenChange={setOpen}>
-  <Popover.Trigger class={buttonVariants({ variant: "outline", size: "sm" })} aria-label={`Add selection to ${noun === "album" ? "an album" : "a collection"}`}>
+  <Popover.Trigger class={buttonVariants(compact ? { variant: "ghost", size: "icon-sm" } : { variant: "outline", size: "sm" })} title={compact ? "Add to collection" : undefined} aria-label={`Add ${compact ? "item" : "selection"} to ${noun === "album" ? "an album" : "a collection"}`}>
     <FolderPlus />
-    <span class="hidden min-[520px]:inline">{noun === "album" ? "Add to album" : "Add to Collection"}</span>
+    {#if !compact}<span class="hidden min-[520px]:inline">{noun === "album" ? "Add to album" : "Add to Collection"}</span>{/if}
   </Popover.Trigger>
   <Popover.Content align="end" class="w-72 p-0">
     <Command.Root shouldFilter={false}>

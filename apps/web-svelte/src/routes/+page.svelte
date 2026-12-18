@@ -31,6 +31,7 @@
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import EntityShelf from "$lib/components/entities/EntityShelf.svelte";
   import HomeSearchPins from "$lib/components/HomeSearchPins.svelte";
+  import DiscoveryShelves from "$lib/favorites/DiscoveryShelves.svelte";
   import LogoMark from "$lib/components/LogoMark.svelte";
   import PrismediaLoadingMark from "$lib/components/PrismediaLoadingMark.svelte";
 
@@ -308,6 +309,8 @@
     {#if recentCards.length > 0}
       <EntityShelf home href="/stats?view=history" label="Recent" icon={History} cards={recentCards} sizing="height" />
     {/if}
+
+    <DiscoveryShelves home hideNsfw={nsfw.mode === "off"} />
 
     {#each sections as section (section.kind)}
       {#if section.status === "ready" && section.cards.length === 0}

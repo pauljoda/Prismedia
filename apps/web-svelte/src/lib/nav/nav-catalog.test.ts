@@ -28,7 +28,7 @@ describe("defaultNavPrefs", () => {
     expect(video?.accent).toBe("#b76337");
 
     const overview = prefs.sections.find((s) => s.id === "overview");
-    expect(overview?.items).toEqual(["/", "/search", "/stats"]);
+    expect(overview?.items).toEqual(["/", "/favorites", "/search", "/stats"]);
 
     const audio = prefs.sections.find((s) => s.id === "audio");
     expect(audio?.items).toEqual(["/audio", "/artists", "/tracks", "/playlists"]);

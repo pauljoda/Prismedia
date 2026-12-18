@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { SearchX } from "@lucide/svelte";
   import { Button } from "@prismedia/ui-svelte";
   import PrismediaLoadingMark from "$lib/components/PrismediaLoadingMark.svelte";
@@ -14,6 +15,8 @@
     emptyTitle: string;
     hasVisibleCards: boolean;
     hoverPreviewSuppressed: () => boolean;
+    /** Optional thumbnail renderer for grids with domain-specific card controls. */
+    item?: Snippet<[EntityThumbnailCard]>;
     loading: boolean;
     mediaWall: boolean;
     onCardActivate?: (card: EntityThumbnailCard, visibleCards: EntityThumbnailCard[]) => void;
@@ -33,6 +36,7 @@
     emptyTitle,
     hasVisibleCards,
     hoverPreviewSuppressed,
+    item,
     loading,
     mediaWall,
     onCardActivate,
@@ -67,21 +71,25 @@
     aria-label="Entities"
   >
     {#each cards as card (card.entity.id)}
-      <EntityThumbnail
-        artworkReactive={false}
-        {card}
-        imageFetchPriority="auto"
-        imageLoading="lazy"
-        layout={viewMode === "feed" ? "grid" : viewMode}
-        linkable={cardLinks && !onCardActivate}
-        mediaOnly={mediaWall}
-        onActivate={onCardActivate ? (activatedCard) => onCardActivate(activatedCard, cards) : undefined}
-        {hoverPreviewSuppressed}
-        selectable={selectable && selectionActive}
-        selectMode={selectionActive}
-        selected={selectedIds.includes(card.entity.id)}
-        onSelectedChange={(selected) => onCardSelectedChange(card.entity.id, selected)}
-      />
+      {#if item}
+        {@render item(card)}
+      {:else}
+        <EntityThumbnail
+          artworkReactive={false}
+          {card}
+          imageFetchPriority="auto"
+          imageLoading="lazy"
+          layout={viewMode === "feed" ? "grid" : viewMode}
+          linkable={cardLinks && !onCardActivate}
+          mediaOnly={mediaWall}
+          onActivate={onCardActivate ? (activatedCard) => onCardActivate(activatedCard, cards) : undefined}
+          {hoverPreviewSuppressed}
+          selectable={selectable && selectionActive}
+          selectMode={selectionActive}
+          selected={selectedIds.includes(card.entity.id)}
+          onSelectedChange={(selected) => onCardSelectedChange(card.entity.id, selected)}
+        />
+      {/if}
     {/each}
   </div>
 {:else}

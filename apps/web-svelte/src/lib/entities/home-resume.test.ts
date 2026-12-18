@@ -58,6 +58,8 @@ describe("Home resume", () => {
     expect(route.goto).toHaveBeenCalledWith("/movies/title", { state: { homeResumeId: "title" } });
     route.page.state = route.goto.mock.calls[0]![1].state;
     expect(homePlaybackId()).toBe("title");
+    route.navigating.from.url.pathname = "/favorites";
+    expect(homePlaybackId()).toBe("title");
     for (const type of ["link", "popstate", "enter"]) {
       route.navigating.type = type;
       expect(homePlaybackId()).toBeNull();

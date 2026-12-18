@@ -18,13 +18,13 @@ export function homeBookUsesAudio(item: EntityCard | EntityCardFull, detail?: En
 
 /** Capture at route creation only. A history traversal, reload or ordinary detail link has no play intent. */
 export function homePlaybackId(): string | null {
-  return navigating?.type === "goto" && ["/", "/stats"].includes(navigating.from?.url.pathname ?? "")
+  return navigating?.type === "goto" && ["/", "/stats", "/favorites"].includes(navigating.from?.url.pathname ?? "")
     ? page.state.homeResumeId ?? null
     : null;
 }
 
 function activityReturn() {
-  return page.url?.pathname === "/stats" ? page.url.pathname + page.url.search : "/";
+  return (page.url?.pathname === "/stats" || page.url?.pathname === "/favorites") ? page.url.pathname + page.url.search : "/";
 }
 
 /** Open the original reader directly. The reader loads its own current, authoritative bookmark. */

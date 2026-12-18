@@ -13,7 +13,7 @@ Prismedia has two complementary views of your library:
 
 ## Dashboard
 
-The dashboard opens with **Continue** so you can pick up where you left off. Your pinned searches appear next, followed by **Recent** and shelves of new additions by media type.
+The dashboard opens with **Continue** so you can pick up where you left off. Home also includes your pinned searches, recent activity, personal suggestions and new additions by media type.
 
 <DocScreenshot src="/img/screenshots/dashboard.webp" alt="The web dashboard with a resume action, Continue shelf, and recent media." width={2430} height={1920} />
 
@@ -36,6 +36,16 @@ Your History and Continue follow your account. Choosing a different viewer for a
 Your shelves follow your account across devices. When you return to Home, Prismedia checks the library again. For example, a film leaves **Movie night** once you finish it, and newly added films can join it. You can also pin a search before anything matches.
 
 Use the shelf’s **…** menu to rename it or choose **Remove from Home**. Removing a shelf leaves your media and progress intact. Changing filters in Search leaves the original shelf alone, so you can pin another version.
+
+## Favorites, ratings and discovery
+
+Open **Favorites** in Overview. The heart saves an item to your account. A star rating is independent, so you can rate a title without saving it as a favorite.
+
+- **Favorites** starts with your most recently saved items. Favorites saved before Prismedia recorded save dates appear after dated items. Playing or rating a favorite keeps its original place in this order.
+- **Rated** includes everything you have given one to five stars. Search by title or filter by media type, minimum rating and file availability. Select the star on the web or open the item's actions menu on iPhone or iPad to change or clear your rating.
+- **Discover** explains its picks. **Because you liked** uses the tags, credits and studios of favorites and titles rated four stars or higher. **More from** finds work linked to creators and other people you like. **Rediscover** brings back older favorites with no recorded activity in the last 30 days.
+
+Prismedia uses your own library and account for these suggestions. A shelf appears only when there are matches you can access. To hide personal suggestions on Home, turn off **Show on Home** in Discover on the web, or **Show Suggestions on Home** in the Favorites options menu on iPhone, Duo or iPad. Each browser or device remembers this choice for your account. Discover remains available.
 
 ## Movies, series, and videos
 

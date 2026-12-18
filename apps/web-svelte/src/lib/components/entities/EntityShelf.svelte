@@ -133,7 +133,7 @@
       {#if Icon}
         <span class="shelf-icon"><Icon class="w-4.5 h-4.5" /></span>
       {/if}
-      <span class="truncate" title={label}>{label}</span>
+      <span class="min-w-0 [overflow-wrap:anywhere]">{label}</span>
       {#if compact}<Badge variant="secondary">{cards.length}</Badge>{/if}
     </h2>
     {#if home}{@render headerAccessory?.()}{/if}

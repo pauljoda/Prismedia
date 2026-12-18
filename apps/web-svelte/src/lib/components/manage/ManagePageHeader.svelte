@@ -9,10 +9,12 @@
     status?: Snippet;
     actions?: Snippet;
     actionsClass?: string;
+    /** Use when the compact navigation bar already names this page. */
+    compactTitleHidden?: boolean;
     class?: string;
   }
 
-  let { title, icon: Icon, status, actions, actionsClass, class: className }: Props = $props();
+  let { title, icon: Icon, status, actions, actionsClass, compactTitleHidden = false, class: className }: Props = $props();
 </script>
 
 <!--
@@ -21,7 +23,7 @@
 -->
 <header class={cn("relative flex flex-col gap-4 pb-5", className)}>
   <div class="flex flex-wrap items-start justify-between gap-4">
-    <div class="flex min-w-0 items-center gap-3.5">
+    <div class={cn("flex min-w-0 items-center gap-3.5", compactTitleHidden && "max-sm:sr-only")}>
       {#if Icon}
         <span
           class="grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)] text-text-secondary shadow-[var(--shadow-card)]"

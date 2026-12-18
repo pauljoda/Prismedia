@@ -14,7 +14,7 @@ The sidebar groups destinations into sections. Out of the box:
 
 | Section | Destinations |
 | --- | --- |
-| **Overview** | Dashboard, Search |
+| **Overview** | Home, [Favorites](./browsing.md#favorites-ratings-and-discovery), Search, Stats |
 | **Video** | Movies, Series, Videos |
 | **Images** | Photos, Galleries, Images |
 | **Audio** | Artists, Audio |
