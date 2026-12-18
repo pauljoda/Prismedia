@@ -3,6 +3,7 @@ using Prismedia.Application.Acquisition;
 using Prismedia.Contracts.Acquisition;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Persistence;
+using Prismedia.Infrastructure.Entities;
 
 namespace Prismedia.Infrastructure.Acquisition;
 
@@ -13,7 +14,19 @@ public sealed class EfReleaseCalendarService(PrismediaDbContext db, TimeProvider
         DateOnly start,
         DateOnly end,
         bool hideNsfw,
-        CancellationToken cancellationToken) {
+        CancellationToken cancellationToken,
+        bool includeRequests = false) {
+        var dateCodes = ReleaseCalendarDateTypes.All.Select(type => type.ToCode()).ToArray();
+        var month = DatePrecision.Month.ToCode();
+        var year = DatePrecision.Year.ToCode();
+        var monthStart = new DateOnly(start.Year, start.Month, 1);
+        var yearStart = new DateOnly(start.Year, 1, 1);
+        var inRangeIds = db.EntityDates.AsNoTracking()
+            .Where(date => dateCodes.Contains(date.Code) && date.SortableValue <= end
+                && (date.SortableValue >= start || (includeRequests &&
+                    ((date.Precision == month && date.SortableValue >= monthStart) ||
+                     (date.Precision == year && date.SortableValue >= yearStart)))))
+            .Select(date => date.EntityId);
         var targets = await (
             from monitor in db.Monitors.AsNoTracking()
             where monitor.Status == MonitorStatus.Active
@@ -21,24 +34,33 @@ public sealed class EfReleaseCalendarService(PrismediaDbContext db, TimeProvider
                 on monitor.AcquisitionId equals acquisition.Id into joinedAcquisitions
             from acquisition in joinedAcquisitions.DefaultIfEmpty()
             let entityId = monitor.EntityId ?? (acquisition == null ? null : acquisition.EntityId)
-            where entityId != null
+            where entityId != null && inRangeIds.Contains(entityId.Value)
             select new CalendarTarget(
                 monitor.Id,
                 entityId!.Value,
                 monitor.AcquisitionId,
                 monitor.Kind,
-                monitor.Title,
+                monitor.UpdatedAt,
                 monitor.ProfileId ?? (acquisition == null ? null : acquisition.ProfileId),
                 acquisition == null ? null : acquisition.Status,
                 acquisition == null ? null : acquisition.PosterUrl))
-            .ToArrayAsync(cancellationToken);
-        if (targets.Length == 0) {
+            .ToListAsync(cancellationToken);
+        if (includeRequests) {
+            targets.AddRange(await db.Acquisitions.AsNoTracking()
+                .Where(request => request.EntityId != null && inRangeIds.Contains(request.EntityId.Value)
+                    && request.Status != AcquisitionStatus.Cancelled && request.Status != AcquisitionStatus.Stopping)
+                .Select(request => new CalendarTarget(
+                    null, request.EntityId!.Value, request.Id, request.Kind, request.UpdatedAt,
+                    request.ProfileId, request.Status, request.PosterUrl))
+                .ToListAsync(cancellationToken));
+        }
+        if (targets.Count == 0) {
             return [];
         }
 
         var entityIds = targets.Select(target => target.EntityId).Distinct().ToArray();
         var entities = await db.Entities.AsNoTracking()
-            .Where(entity => entityIds.Contains(entity.Id) && (!hideNsfw || !entity.IsNsfw))
+            .Where(entity => entityIds.Contains(entity.Id) && !entity.IsLibraryArchived && (!hideNsfw || !entity.IsNsfw))
             .Select(entity => new CalendarEntity(
                 entity.Id,
                 entity.KindCode,
@@ -57,7 +79,7 @@ public sealed class EfReleaseCalendarService(PrismediaDbContext db, TimeProvider
         var parents = parentIds.Length == 0
             ? new Dictionary<Guid, CalendarParent>()
             : await db.Entities.AsNoTracking()
-                .Where(entity => parentIds.Contains(entity.Id) && (!hideNsfw || !entity.IsNsfw))
+                .Where(entity => parentIds.Contains(entity.Id) && !entity.IsLibraryArchived && (!hideNsfw || !entity.IsNsfw))
                 .Select(entity => new CalendarParent(entity.Id, entity.KindCode, entity.Title, entity.ParentEntityId))
                 .ToDictionaryAsync(entity => entity.Id, cancellationToken);
 
@@ -69,11 +91,25 @@ public sealed class EfReleaseCalendarService(PrismediaDbContext db, TimeProvider
         var grandparents = grandparentIds.Length == 0
             ? new Dictionary<Guid, string>()
             : await db.Entities.AsNoTracking()
-                .Where(entity => grandparentIds.Contains(entity.Id) && (!hideNsfw || !entity.IsNsfw))
+                .Where(entity => grandparentIds.Contains(entity.Id) && !entity.IsLibraryArchived && (!hideNsfw || !entity.IsNsfw))
                 .ToDictionaryAsync(entity => entity.Id, entity => entity.Title, cancellationToken);
 
-        var visibleIds = entities.Keys.ToArray();
-        var dateCodes = ReleaseCalendarDateTypes.All.Select(type => type.ToCode()).ToArray();
+        // Suppress children of hidden series and seasons, including their artwork and titles.
+        var visibleIds = entities.Values
+            .Where(entity => entity.ParentEntityId is not { } parentId ||
+                (parents.TryGetValue(parentId, out var parent) &&
+                 (parent.ParentEntityId is not { } ancestor || grandparents.ContainsKey(ancestor))))
+            .Select(entity => entity.Id)
+            .ToArray();
+        var available = await new EfEntitySourceOwnershipProjection(db).ResolveAsync(visibleIds, cancellationToken);
+        var artIds = visibleIds.Concat(parents.Keys).Concat(grandparents.Keys).Distinct().ToArray();
+        var coverFiles = await db.EntityFiles.AsNoTracking()
+            .Where(file => artIds.Contains(file.EntityId) && EntityCoverSelection.CoverRoles.Contains(file.Role))
+            .ToArrayAsync(cancellationToken);
+        var covers = coverFiles.GroupBy(file => file.EntityId)
+            .ToDictionary(group => group.Key, group => EntityCoverSelection.Select(group)?.Path);
+
+        // Search timing can depend on a different milestone outside the displayed window.
         var dates = await db.EntityDates.AsNoTracking()
             .Where(date => visibleIds.Contains(date.EntityId)
                 && dateCodes.Contains(date.Code)
@@ -82,6 +118,7 @@ public sealed class EfReleaseCalendarService(PrismediaDbContext db, TimeProvider
             .ThenBy(date => date.Code)
             .ToArrayAsync(cancellationToken);
 
+        var milestones = dates.Select(date => (date.EntityId, date.Code)).ToHashSet();
         var profiles = await db.BookAcquisitionProfiles.AsNoTracking().ToArrayAsync(cancellationToken);
         var targetByEntity = targets
             .Where(target => entities.ContainsKey(target.EntityId))
@@ -89,13 +126,19 @@ public sealed class EfReleaseCalendarService(PrismediaDbContext db, TimeProvider
             .ToDictionary(
                 group => group.Key,
                 group => group
-                    .OrderByDescending(target => target.AcquisitionStatus == AcquisitionStatus.WaitingForRelease)
+                    .OrderByDescending(target => target.MonitorId.HasValue)
+                    .ThenByDescending(target => target.MonitorId.HasValue && target.AcquisitionStatus == AcquisitionStatus.WaitingForRelease)
+                    .ThenByDescending(target => target.UpdatedAt)
+                    .ThenBy(target => target.AcquisitionId)
                     .ThenBy(target => target.MonitorId)
                     .First());
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         var result = new List<ReleaseCalendarEvent>(dates.Length);
         foreach (var date in dates) {
-            if (date.SortableValue < start || date.SortableValue > end) {
+            var windowEnd = includeRequests
+                ? AcquisitionReleaseTimingService.EndOfPrecision(date.SortableValue!.Value, date.Precision)
+                : date.SortableValue;
+            if (windowEnd < start || date.SortableValue > end) {
                 continue;
             }
             if (!targetByEntity.TryGetValue(date.EntityId, out var target)
@@ -116,10 +159,7 @@ public sealed class EfReleaseCalendarService(PrismediaDbContext db, TimeProvider
                 ?? AcquisitionReleaseTimingService.DefaultAutomaticDateType(target.Kind);
             var resolvedGateType = configuredGate is { } gate
                 ? AcquisitionReleaseTimingService.ResolutionOrder(gate)
-                    .Where(candidateType => dates.Any(candidate =>
-                        candidate.EntityId == date.EntityId
-                        && candidate.Code == candidateType.ToCode()
-                        && candidate.SortableValue != null))
+                    .Where(candidateType => milestones.Contains((date.EntityId, candidateType.ToCode())))
                     .Select(candidateType => (EntityDateType?)candidateType)
                     .FirstOrDefault()
                 : (EntityDateType?)null;
@@ -161,18 +201,22 @@ public sealed class EfReleaseCalendarService(PrismediaDbContext db, TimeProvider
                 isSearchGate,
                 searchNotBefore,
                 isSearchGate ? today >= searchNotBefore : null,
-                target.PosterUrl));
+                covers.GetValueOrDefault(target.EntityId)
+                    ?? (parent == null ? null : covers.GetValueOrDefault(parent.Id))
+                    ?? (parent?.ParentEntityId is { } ancestorId ? covers.GetValueOrDefault(ancestorId) : null)
+                    ?? target.PosterUrl,
+                available.Contains(target.EntityId)));
         }
 
         return result;
     }
 
     private sealed record CalendarTarget(
-        Guid MonitorId,
+        Guid? MonitorId,
         Guid EntityId,
         Guid? AcquisitionId,
         EntityKind Kind,
-        string Title,
+        DateTimeOffset UpdatedAt,
         Guid? ProfileId,
         AcquisitionStatus? AcquisitionStatus,
         string? PosterUrl);

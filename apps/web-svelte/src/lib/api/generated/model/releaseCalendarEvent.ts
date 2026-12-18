@@ -11,7 +11,8 @@ import type { EntityKind } from './entityKind';
 
 export interface ReleaseCalendarEvent {
   entityId: string;
-  monitorId: string;
+  /** @nullable */
+  monitorId: string | null;
   /** @nullable */
   acquisitionId: string | null;
   kind: EntityKind;
@@ -35,4 +36,5 @@ export interface ReleaseCalendarEvent {
   isSearchEligible: boolean | null;
   /** @nullable */
   posterUrl?: string | null;
+  hasSourceMedia?: boolean;
 }

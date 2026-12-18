@@ -2,13 +2,16 @@ using Prismedia.Contracts.Acquisition;
 
 namespace Prismedia.Application.Acquisition;
 
-/// <summary>Lists release and availability milestones across actively monitored requests.</summary>
+/// <summary>Lists release and availability milestones across monitored titles and requests.</summary>
 public interface IReleaseCalendarService {
+    /// <summary>Lists milestones in the inclusive range. Opt in to also show non-cancelled requests
+    /// without monitors and partial dates whose possible release window overlaps the range.</summary>
     Task<IReadOnlyList<ReleaseCalendarEvent>> ListAsync(
         DateOnly start,
         DateOnly end,
         bool hideNsfw,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        bool includeRequests = false);
 }
 
 /// <summary>The release-oriented date types shown on the monitoring calendar.</summary>

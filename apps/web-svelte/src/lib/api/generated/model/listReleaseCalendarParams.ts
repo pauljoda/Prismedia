@@ -8,4 +8,6 @@
 export type ListReleaseCalendarParams = {
 start: string;
 end: string;
+includeRequests?: boolean;
+hideNsfw?: boolean;
 };

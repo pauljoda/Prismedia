@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Calendar brings requests and monitored titles together in Month, Week and Upcoming views, with artwork, download status and library availability. Releases with only a month or year stay separate until a date is confirmed.
+
 - Search your personal viewing, reading and listening history, revisit titles from Stats, and dismiss or restore Continue items without losing your place.
 
 - In Account, you can automatically sign out inactive devices after a period you choose. This is off by default.

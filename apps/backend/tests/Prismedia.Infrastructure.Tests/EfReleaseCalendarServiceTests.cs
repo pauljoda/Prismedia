@@ -9,6 +9,56 @@ namespace Prismedia.Infrastructure.Tests;
 
 public sealed class EfReleaseCalendarServiceTests {
     [Fact]
+    public async Task IncludesUnmonitoredRequestsOnceWithRealAvailabilityAndOverlappingPartialDates() {
+        await using var db = CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        var start = new DateOnly(2026, 8, 18);
+        var service = new EfReleaseCalendarService(db, new FixedTimeProvider(now));
+        var request = new AcquisitionRow {
+            Id = Guid.NewGuid(), EntityId = Guid.NewGuid(), Title = "North Star", Kind = EntityKind.Movie,
+            Status = AcquisitionStatus.Pending, UpdatedAt = now
+        };
+        var id = request.EntityId.Value;
+        var entity = new EntityRow { Id = id, Title = request.Title, KindCode = request.Kind.ToCode() };
+        var release = Date(id, EntityDateType.Release, "2026-08", new DateOnly(2026, 8, 1), now);
+        release.Precision = DatePrecision.Month.ToCode();
+        db.AddRange(entity, request, release);
+        await db.SaveChangesAsync();
+
+        Assert.Empty(await service.ListAsync(start.AddMonths(-1), start, true, default));
+        var entry = Assert.Single(await service.ListAsync(start, start, true, default, includeRequests: true));
+        Assert.Null(entry.MonitorId);
+        Assert.Equal(request.Id, entry.AcquisitionId);
+        Assert.False(entry.HasSourceMedia);
+        Assert.Equal(DatePrecision.Month, entry.Precision);
+        Assert.Empty(await service.ListAsync(start.AddMonths(1), start.AddMonths(1), true, default, true));
+
+        request.Status = AcquisitionStatus.Cancelled;
+        await db.SaveChangesAsync();
+        Assert.Empty(await service.ListAsync(start, start, true, default, true));
+        request.Status = AcquisitionStatus.Imported;
+        var monitor = new MonitorRow {
+            Id = Guid.NewGuid(), EntityId = id, AcquisitionId = request.Id, Title = request.Title,
+            Kind = request.Kind, Status = MonitorStatus.Active
+        };
+        var poster = new EntityFileRow { Id = Guid.NewGuid(), EntityId = id, Role = EntityFileRole.Poster, Path = "/assets/star.jpg" };
+        db.AddRange(monitor, poster, new EntityFileRow { Id = Guid.NewGuid(), EntityId = id, Role = EntityFileRole.Source, Path = "/assets/star.mp4" });
+        await db.SaveChangesAsync();
+        entry = Assert.Single(await service.ListAsync(start, start, true, default, true));
+        Assert.Equal(monitor.Id, entry.MonitorId);
+        Assert.Equal(poster.Path, entry.PosterUrl);
+        Assert.True(entry.HasSourceMedia);
+
+        entity.IsNsfw = true;
+        await db.SaveChangesAsync();
+        Assert.Empty(await service.ListAsync(start, start, true, default, true));
+        Assert.Single(await service.ListAsync(start, start, false, default, true));
+        entity.IsLibraryArchived = true;
+        await db.SaveChangesAsync();
+        Assert.Empty(await service.ListAsync(start, start, false, default, true));
+    }
+
+    [Fact]
     public async Task ListsReleaseMilestonesAndMarksTheProfileGate() {
         await using var db = CreateContext();
         var now = new DateTimeOffset(2026, 8, 15, 12, 0, 0, TimeSpan.Zero);

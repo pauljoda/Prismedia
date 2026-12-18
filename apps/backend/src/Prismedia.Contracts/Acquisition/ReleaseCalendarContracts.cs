@@ -3,12 +3,14 @@ using Prismedia.Domain.Entities;
 namespace Prismedia.Contracts.Acquisition;
 
 /// <summary>
-/// One semantic release milestone for an actively monitored request. Calendar consumers can distinguish
+/// One semantic release milestone for a monitored title or request. Calendar consumers can distinguish
 /// informational dates from the profile-selected search gate and show when automatic searching unlocks.
+/// MonitorId is absent for requests without active monitoring. HasSourceMedia reflects actual library
+/// source files on the entity or a structural descendant, independent of release or acquisition dates.
 /// </summary>
 public sealed record ReleaseCalendarEvent(
     Guid EntityId,
-    Guid MonitorId,
+    Guid? MonitorId,
     Guid? AcquisitionId,
     EntityKind Kind,
     string Title,
@@ -24,4 +26,5 @@ public sealed record ReleaseCalendarEvent(
     bool IsSearchGate,
     DateOnly? SearchNotBefore,
     bool? IsSearchEligible,
-    string? PosterUrl = null);
+    string? PosterUrl = null,
+    bool HasSourceMedia = false);

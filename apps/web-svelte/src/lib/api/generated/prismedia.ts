@@ -17902,7 +17902,7 @@ export const getListReleaseCalendarUrl = (params: ListReleaseCalendarParams,) =>
 }
 
 /**
- * @summary Lists typed release milestones for actively monitored requests.
+ * @summary Lists typed release milestones for monitored titles and optionally other requests.
  */
 export const listReleaseCalendar = async (params: ListReleaseCalendarParams, options?: RequestInit): Promise<listReleaseCalendarResponse> => {
 
