@@ -331,7 +331,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
             var knownKindCode = kindCodes.Length == 1 ? kindCodes[0] : null;
             entityQuery = ApplyEnabledLibraryVisibility(entityQuery, knownKindCode);
         }
-        entityQuery = ApplyNsfwVisibility(entityQuery, request.HideNsfw == true);
+        entityQuery = _libraryVisibility.ApplyCatalogNsfwVisibility(entityQuery, request.HideNsfw == true);
         if (request.DurationMaxSeconds is { } seconds) {
             entityQuery = entityQuery.Where(entity => _db.EntityTechnical.Any(technical =>
                 technical.EntityId == entity.Id && technical.DurationSeconds > 0 && technical.DurationSeconds <= seconds));

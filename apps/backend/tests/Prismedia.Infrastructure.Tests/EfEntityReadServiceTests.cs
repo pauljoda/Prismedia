@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Prismedia.Application.Consumption;
 using Prismedia.Application.Entities;
 using Prismedia.Contracts.Entities;
 using Prismedia.Contracts.Media;
 using Prismedia.Contracts.Playback;
 using Prismedia.Domain.Entities;
+using Prismedia.Infrastructure.Consumption;
 using Prismedia.Infrastructure.Entities;
 using Prismedia.Infrastructure.Entities.Mappers;
 using Prismedia.Infrastructure.Entities.Thumbnails;
@@ -2374,6 +2376,58 @@ public sealed class EfEntityReadServiceTests {
         var shelves = (await service.DiscoverAsync(true, default)).Shelves;
         Assert.Equal(new[] { "Because you liked Seed", "More from Creator", "Rediscover" }, shelves.Select(shelf => shelf.Title));
         Assert.Equal(new[] { suggestion.Id, linked.Id, old.Id }, shelves.SelectMany(shelf => shelf.Items).Select(item => item.Id));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PersonalShelvesAndHistoryRespectInheritedNsfwFlags(bool postgres) {
+        await using var database = postgres ? await PostgresTestDatabase.CreateAsync() : null;
+        await using var db = database?.CreateContext() ?? CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        var userId = TestUserContext.UserId;
+        db.Users.Add(new UserRow { Id = userId, Username = "viewer", NormalizedUsername = "viewer",
+            DisplayName = "Viewer", Role = UserRole.Admin });
+        var root = Root(Guid.NewGuid(), true, now);
+        db.LibraryRoots.Add(root);
+        var series = new EntityRow { Id = Guid.NewGuid(), KindCode = EntityKind.VideoSeries.ToCode(),
+            Title = "Series", CreatedAt = now, UpdatedAt = now };
+        var season = new EntityRow { Id = Guid.NewGuid(), KindCode = EntityKind.VideoSeason.ToCode(),
+            ParentEntityId = series.Id, Title = "Season", CreatedAt = now, UpdatedAt = now };
+        var episode = new EntityRow { Id = Guid.NewGuid(), KindCode = EntityKind.VideoEpisode.ToCode(),
+            ParentEntityId = season.Id, Title = "Episode", CreatedAt = now, UpdatedAt = now };
+        db.Entities.AddRange(series, season, episode);
+        db.EntityLibraryRoots.Add(new EntityLibraryRootRow { EntityId = series.Id, LibraryRootId = root.Id });
+        db.EntityFiles.Add(File(episode.Id, EntityFileRole.Source, "/media/episode.mp4", now));
+        db.UserEntityStates.Add(new UserEntityStateRow { UserId = userId, EntityId = episode.Id,
+            IsFavorite = true, FavoritedAt = now.AddDays(-60), UpdatedAt = now });
+        db.EntityConsumptionEvents.Add(new EntityConsumptionEventRow { Id = Guid.NewGuid(), EntityId = episode.Id,
+            UserId = userId, Kind = ConsumptionEventKind.Accessed, OccurredAt = now, CreatedAt = now });
+        await db.SaveChangesAsync();
+
+        var reader = CreateService(db);
+        var activity = new EfConsumptionStatisticsService(db, TestUserContext.Admin());
+        async Task AssertVisible(bool hideNsfw, bool expected) {
+            var favorites = await reader.ListShelfAsync(new EntityListQuery { Favorite = true, HideNsfw = hideNsfw }, default);
+            Assert.Equal(expected, favorites.Items.Any(item => item.Id == episode.Id));
+            var discovery = await reader.DiscoverAsync(hideNsfw, default);
+            Assert.Equal(expected, discovery.Shelves.SelectMany(shelf => shelf.Items).Any(item => item.Id == episode.Id));
+            var history = await activity.GetHistoryAsync(
+                new ConsumptionHistoryQuery(now.AddHours(-1), now.AddHours(1), null, null, hideNsfw, null, 0, 1), default);
+            Assert.Equal(expected, history.Items.Any(item => item.EntityId == episode.Id));
+            if (postgres) Assert.Equal(expected, await activity.SetContinueDismissedAsync(episode.Id, now, hideNsfw, default));
+        }
+
+        await AssertVisible(hideNsfw: true, expected: true);
+        series.IsNsfw = true;
+        await db.SaveChangesAsync();
+        await AssertVisible(hideNsfw: true, expected: false);
+        await AssertVisible(hideNsfw: false, expected: true);
+        series.IsNsfw = false;
+        root.IsNsfw = true;
+        await db.SaveChangesAsync();
+        await AssertVisible(hideNsfw: true, expected: false);
+        await AssertVisible(hideNsfw: false, expected: true);
     }
 
     [Fact]

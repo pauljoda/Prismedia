@@ -21,11 +21,7 @@ public sealed class EfVisualFilterStore(
         if (kindCode != null) items = items.Where(row => row.KindCode == kindCode);
         if (await visibility.RequiresCurrentUserVisibilityAsync(token))
             items = visibility.ApplyCurrentUserVisibility(items, kindCode);
-        if (!hideNsfw && user.AllowNsfw) return items;
-
-        var hiddenRoots = db.LibraryRoots.Where(root => root.IsNsfw).Select(root => root.Id);
-        return items.Where(item => !item.IsNsfw && !db.EntityRollups.Any(row => row.EntityId == item.Id &&
-            (row.EffectiveIsNsfw || row.EffectiveLibraryRootId != null && hiddenRoots.Contains(row.EffectiveLibraryRootId.Value))));
+        return visibility.ApplyCatalogNsfwVisibility(items, hideNsfw || !user.AllowNsfw);
     }
 
     // Only the three supported parent links are followed. A missing or invisible parent must not

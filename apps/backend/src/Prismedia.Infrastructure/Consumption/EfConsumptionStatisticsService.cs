@@ -173,8 +173,8 @@ public sealed class EfConsumptionStatisticsService(
     public async Task<bool> SetContinueDismissedAsync(
         Guid entityId, DateTimeOffset? dismissedAt, bool hideNsfw, CancellationToken cancellationToken) {
         var restrict = await _libraryVisibility.RequiresCurrentUserVisibilityAsync(cancellationToken);
-        var visible = db.Entities.AsNoTracking().Where(entity =>
-            entity.Id == entityId && !entity.IsLibraryArchived && (!hideNsfw || !entity.IsNsfw));
+        var visible = db.Entities.AsNoTracking().Where(entity => entity.Id == entityId && !entity.IsLibraryArchived);
+        visible = _libraryVisibility.ApplyCatalogNsfwVisibility(visible, hideNsfw);
         if (restrict) visible = _libraryVisibility.ApplyCurrentUserVisibility(visible);
         // Only touch this preference. A simultaneous player heartbeat can update the same
         // state row without losing the viewer's latest position or invalidating this write.
@@ -261,7 +261,7 @@ public sealed class EfConsumptionStatisticsService(
         if (enforceLibraryVisibility) {
             entities = _libraryVisibility.ApplyCurrentUserVisibility(entities);
         }
-        return hideNsfw ? entities.Where(entity => !entity.IsNsfw) : entities;
+        return _libraryVisibility.ApplyCatalogNsfwVisibility(entities, hideNsfw);
     }
 
     private async Task<IReadOnlyDictionary<Guid, string>> LoadCoverPathsAsync(

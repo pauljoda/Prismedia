@@ -42,6 +42,33 @@ public sealed class EfEntityLibraryVisibilityFilter(
         ApplyVisibility(query, _currentScope ?? throw new InvalidOperationException(
             "Library visibility must be resolved before applying the filter."), knownKindCode);
 
+    /// <summary>
+    /// Keep hidden subtrees out of catalog and activity results before ranking, counting or paging.
+    /// An ancestor's explicit flag always applies. Library flags follow the nearest assigned root.
+    /// </summary>
+    internal IQueryable<EntityRow> ApplyCatalogNsfwVisibility(IQueryable<EntityRow> query, bool hideNsfw) {
+        if (!hideNsfw) return query;
+        var hiddenRoots = db.LibraryRoots.Where(root => root.IsNsfw).Select(root => root.Id);
+        if (db.Database.IsNpgsql()) {
+            return query.Where(item => !item.IsNsfw && !db.EntityRollups.Any(row => row.EntityId == item.Id &&
+                (row.EffectiveIsNsfw || row.EffectiveLibraryRootId != null && hiddenRoots.Contains(row.EffectiveLibraryRootId.Value))));
+        }
+
+        // Providers without rollup triggers use the same ancestor depth as the library grant filter.
+        var flagged = db.Entities.Where(entity => entity.IsNsfw).Select(entity => entity.Id);
+        query = ApplyInherited(query, db.Entities, flagged);
+        var assigned = db.EntityLibraryRoots.Where(root => root.LibraryRootId != null);
+        var frontier = assigned.Where(root => hiddenRoots.Contains(root.LibraryRootId!.Value)).Select(root => root.EntityId);
+        var hidden = frontier;
+        for (var depth = 1; depth <= 3; depth++) {
+            var previous = frontier;
+            frontier = db.Entities.Where(child => child.ParentEntityId != null && previous.Contains(child.ParentEntityId.Value) &&
+                !assigned.Any(root => root.EntityId == child.Id)).Select(child => child.Id);
+            hidden = hidden.Concat(frontier);
+        }
+        return query.Where(entity => !hidden.Contains(entity.Id));
+    }
+
     /// <summary>Filters entity identifiers for an explicit collection owner identity.</summary>
     internal async Task<IReadOnlySet<Guid>> FilterVisibleIdsAsync(
         IReadOnlyCollection<Guid> ids,
