@@ -79,14 +79,20 @@ public sealed partial class EfEntityReadService : IPersonalDiscoveryReader {
             foreach (var seed in liked) {
                 var shared = interests.Where(edge => edge.EntityId == seed.Id).Select(edge => edge.TargetEntityId).Order().Take(64).ToArray();
                 if (shared.Length == 0) continue;
-                var matching = links.Where(edge => shared.Contains(edge.TargetEntityId));
-                var suggestions = await unseen
-                    .Where(row => !fromCreator.Contains(row.Id) && matching.Any(edge => edge.EntityId == row.Id))
-                    .OrderByDescending(row => matching.Where(edge => edge.EntityId == row.Id)
-                        .Select(edge => edge.TargetEntityId).Distinct().Count())
-                    .ThenByDescending(row => row.KindCode == seed.KindCode)
-                    .ThenByDescending(row => row.CreatedAt).ThenBy(row => row.Id)
-                    .Take(DiscoveryShelfSize).ToArrayAsync(cancellationToken);
+                // Score each candidate once, even when a popular tag matches most of the library.
+                var scores = links.Where(edge => shared.Contains(edge.TargetEntityId))
+                    .GroupBy(edge => edge.EntityId)
+                    .Select(group => new {
+                        EntityId = group.Key,
+                        Count = group.Select(edge => edge.TargetEntityId).Distinct().Count()
+                    });
+                var suggestions = await (
+                    from score in scores
+                    join row in unseen on score.EntityId equals row.Id
+                    where !fromCreator.Contains(row.Id)
+                    orderby score.Count descending, row.KindCode == seed.KindCode descending,
+                        row.CreatedAt descending, row.Id
+                    select row).Take(DiscoveryShelfSize).ToArrayAsync(cancellationToken);
                 if (suggestions.Length == 0) continue;
                 shelves.Insert(0, ($"Because you liked {seed.Title}", suggestions));
                 break;

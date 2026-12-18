@@ -2352,6 +2352,12 @@ public sealed class EfEntityReadServiceTests {
         var hiddenTag = Add("Hidden", EntityKind.Tag, false, true);
         var person = Add("Creator", EntityKind.Person, false);
         var seed = Add("Seed");
+        // Two shared subjects must outrank a same-kind match on just one.
+        var secondTag = Add("Travel", EntityKind.Tag, false);
+        var closest = Add("Closest", EntityKind.Video);
+        Link(seed, secondTag);
+        Link(closest, secondTag);
+        Link(closest, tag);
         var suggestion = Add("New");
         var known = Add("Rated");
         var old = Add("Revisit");
@@ -2375,7 +2381,7 @@ public sealed class EfEntityReadServiceTests {
         await db.SaveChangesAsync();
         var shelves = (await service.DiscoverAsync(true, default)).Shelves;
         Assert.Equal(new[] { "Because you liked Seed", "More from Creator", "Rediscover" }, shelves.Select(shelf => shelf.Title));
-        Assert.Equal(new[] { suggestion.Id, linked.Id, old.Id }, shelves.SelectMany(shelf => shelf.Items).Select(item => item.Id));
+        Assert.Equal(new[] { closest.Id, suggestion.Id, linked.Id, old.Id }, shelves.SelectMany(shelf => shelf.Items).Select(item => item.Id));
     }
 
     [Theory]

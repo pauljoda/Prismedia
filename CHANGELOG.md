@@ -335,6 +335,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Recommendations load faster in libraries where many titles share tags or credits.
+
 - When mature content is hidden, titles flagged through their parent or library stay out of browsing, recommendations, history and statistics.
 
 - Resuming an adaptive video stream in Chromium keeps the saved position when playback starts.
