@@ -162,6 +162,7 @@ import type {
   GetOpdsTagBooksParams,
   GetOpdsTagsParams,
   GetOrganizePlanParams,
+  GetPersonalDiscoveryParams,
   GetPhotoAlbumParams,
   GetPhotoMapParams,
   GetPhotoTimelineParams,
@@ -286,6 +287,7 @@ import type {
   OrganizeNewPhotosParams,
   OrganizePlanRequest,
   OrganizePlanResponse,
+  PersonalDiscovery,
   PhotoAlbum,
   PhotoAlbumsResponse,
   PhotoBackupFile,
@@ -3040,6 +3042,49 @@ export const getListEntityShelfUrl = (params?: ListEntityShelfParams,) => {
 export const listEntityShelf = async (params?: ListEntityShelfParams, options?: RequestInit): Promise<listEntityShelfResponse> => {
 
   return orvalFetch<listEntityShelfResponse>(getListEntityShelfUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getPersonalDiscoveryResponse200 = {
+  data: PersonalDiscovery
+  status: 200
+}
+
+export type getPersonalDiscoveryResponseSuccess = (getPersonalDiscoveryResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getPersonalDiscoveryResponse = (getPersonalDiscoveryResponseSuccess)
+
+export const getGetPersonalDiscoveryUrl = (params?: GetPersonalDiscoveryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/entities/personal-discovery?${stringifiedParams}` : `/api/entities/personal-discovery`
+}
+
+/**
+ * @summary Suggests titles from the current viewer's favorites and ratings.
+ */
+export const getPersonalDiscovery = async (params?: GetPersonalDiscoveryParams, options?: RequestInit): Promise<getPersonalDiscoveryResponse> => {
+
+  return orvalFetch<getPersonalDiscoveryResponse>(getGetPersonalDiscoveryUrl(params),
   {
     ...options,
     method: 'GET'

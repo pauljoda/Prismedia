@@ -282,9 +282,9 @@ public sealed class EfEntityRepository : IEntityWriteRepository {
             _db.UserEntityStates.Add(state);
         }
 
-        state.IsFavorite = isFavorite;
-        state.RatingValue = rating;
         state.UpdatedAt = DateTimeOffset.UtcNow;
+        state.SetFavorite(isFavorite, state.UpdatedAt);
+        state.RatingValue = rating;
     }
 
     private async Task HydrateUniversalPropertiesAsync(

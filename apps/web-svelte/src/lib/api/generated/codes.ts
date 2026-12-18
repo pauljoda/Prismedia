@@ -922,6 +922,7 @@ export const ENTITY_LIST_SORT = {
   title: "title",
   dateAdded: "date-added",
   dateTaken: "date-taken",
+  favoritedAt: "favorited-at",
   rating: "rating",
   random: "random",
   lastActive: "last-active",

@@ -41,6 +41,7 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.UserId).HasColumnName("user_id");
             entity.Property(row => row.EntityId).HasColumnName("entity_id");
             entity.Property(row => row.IsFavorite).HasColumnName("is_favorite");
+            entity.Property(row => row.FavoritedAt).HasColumnName("favorited_at");
             entity.Property(row => row.RatingValue).HasColumnName("rating_value");
             entity.Property(row => row.AccessCount).HasColumnName("access_count");
             entity.Property(row => row.CompletionCount).HasColumnName("completion_count");

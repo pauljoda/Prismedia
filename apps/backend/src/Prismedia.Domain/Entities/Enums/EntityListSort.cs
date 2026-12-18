@@ -14,6 +14,10 @@ public enum EntityListSort {
     [Code("date-taken")]
     DateTaken,
 
+    /// <summary>When the current user saved a favorite. Unknown dates sort last.</summary>
+    [Code("favorited-at")]
+    FavoritedAt,
+
     /// <summary>Current user's rating.</summary>
     [Code("rating")]
     Rating,

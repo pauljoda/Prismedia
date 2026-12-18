@@ -18,6 +18,20 @@ public sealed class UserEntityStateRow {
     public Guid UserId { get; set; }
     public Guid EntityId { get; set; }
     public bool IsFavorite { get; set; }
+
+    /// <summary>When this favorite was saved. Unknown for favorites saved before date tracking.</summary>
+    public DateTimeOffset? FavoritedAt { get; set; }
+
+    /// <summary>Track only a change of heart. Rating edits and playback must not reorder favorites.</summary>
+    public void SetFavorite(bool favorite, DateTimeOffset now) {
+        if (IsFavorite == favorite) {
+            return;
+        }
+
+        IsFavorite = favorite;
+        FavoritedAt = favorite ? now : null;
+    }
+
     public int? RatingValue { get; set; }
     public int AccessCount { get; set; }
     public int CompletionCount { get; set; }

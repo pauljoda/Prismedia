@@ -6,6 +6,7 @@ public static class EntityEndpoints {
             .WithTags("Entities");
 
         group.MapEntityListEndpoint();
+        group.MapPersonalDiscoveryEndpoint();
         group.MapBulkEditEndpoints();
         group.MapEntityDetailEndpoint();
         group.MapVisualFilterEndpoints();

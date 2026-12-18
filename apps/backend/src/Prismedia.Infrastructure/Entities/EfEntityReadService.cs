@@ -412,6 +412,20 @@ public sealed partial class EfEntityReadService : IEntityReadService {
     /// user-state table.
     /// </summary>
     private IQueryable<EntityRow> ApplyOrdering(IQueryable<EntityRow> query, EntityListSort sort, bool descending) {
+        if (sort == EntityListSort.FavoritedAt) {
+            var userId = _currentUser.UserId;
+            var keyed = query.Select(entity => new {
+                entity,
+                saved = _db.UserEntityStates
+                    .Where(state => state.UserId == userId && state.EntityId == entity.Id && state.IsFavorite)
+                    .Select(state => state.FavoritedAt)
+                    .FirstOrDefault()
+            });
+            var dated = keyed.OrderBy(item => item.saved == null);
+            var ordered = descending ? dated.ThenByDescending(item => item.saved) : dated.ThenBy(item => item.saved);
+            return ordered.ThenBy(item => item.entity.SortName).ThenBy(item => item.entity.Id).Select(item => item.entity);
+        }
+
         if (sort == EntityListSort.Rating) {
             var states = _db.UserEntityStates;
             var userId = CurrentUserId;

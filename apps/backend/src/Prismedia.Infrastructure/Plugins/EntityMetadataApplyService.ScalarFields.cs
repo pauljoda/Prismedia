@@ -255,7 +255,7 @@ public sealed partial class EntityMetadataApplyService {
                     _db.UserEntityStates.Add(state);
                 }
 
-                state.IsFavorite = isFavorite;
+                state.SetFavorite(isFavorite, now);
                 state.UpdatedAt = now;
             }
         }

@@ -2301,6 +2301,82 @@ public sealed class EfEntityReadServiceTests {
     }
 
     [Fact]
+    public async Task SavingAgainChangesFavoriteOrderButEditingAnExistingFavoriteDoesNot() {
+        await using var db = CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        var legacy = new EntityRow { Id = Guid.NewGuid(), KindCode = EntityKind.Movie.ToCode(), Title = "A" };
+        var first = new EntityRow { Id = Guid.NewGuid(), KindCode = EntityKind.Movie.ToCode(), Title = "B" };
+        var second = new EntityRow { Id = Guid.NewGuid(), KindCode = EntityKind.Movie.ToCode(), Title = "C" };
+        db.Entities.AddRange(legacy, first, second);
+        var state = new UserEntityStateRow { UserId = TestUserContext.UserId, EntityId = first.Id };
+        state.SetFavorite(true, now.AddDays(-1));
+        state.SetFavorite(true, now.AddMinutes(1));
+        db.UserEntityStates.AddRange(state,
+            new UserEntityStateRow { UserId = TestUserContext.UserId, EntityId = second.Id, IsFavorite = true, FavoritedAt = now },
+            new UserEntityStateRow { UserId = TestUserContext.UserId, EntityId = legacy.Id, IsFavorite = true });
+        await db.SaveChangesAsync();
+        var service = CreateService(db);
+        var query = new EntityListQuery { Favorite = true, Sort = EntityListSort.FavoritedAt, SortDirection = EntitySortDirection.Descending };
+        var page = await service.ListShelfAsync(query, default);
+        Assert.Equal(new[] { second.Id, first.Id, legacy.Id }, page.Items.Select(item => item.Id));
+        state.SetFavorite(false, now);
+        Assert.Null(state.FavoritedAt);
+        state.SetFavorite(true, now.AddMinutes(2));
+        await db.SaveChangesAsync();
+        Assert.Equal(first.Id, (await service.ListShelfAsync(query, default)).Items.First().Id);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DiscoveryUsesOnlyVisiblePersonalSignalsAndAvailableUnratedSuggestions(bool postgres) {
+        await using var database = postgres ? await PostgresTestDatabase.CreateAsync() : null;
+        await using var db = database?.CreateContext() ?? CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        db.Users.Add(new UserRow { Id = TestUserContext.UserId, Username = "curator", NormalizedUsername = "curator",
+            DisplayName = "Curator", Role = UserRole.Admin });
+        EntityRow Add(string title, EntityKind kind = EntityKind.Movie, bool source = true, bool hidden = false) {
+            var row = new EntityRow { Id = Guid.NewGuid(), KindCode = kind.ToCode(), Title = title, IsNsfw = hidden,
+                CreatedAt = now, UpdatedAt = now };
+            db.Entities.Add(row);
+            if (source) db.EntityFiles.Add(File(row.Id, EntityFileRole.Source, $"/media/{row.Id}.mp4", now));
+            return row;
+        }
+        void Link(EntityRow item, EntityRow subject) => db.EntityRelationshipLinks.Add(new EntityRelationshipLinkRow {
+            EntityId = item.Id, TargetEntityId = subject.Id, TargetKindCode = subject.KindCode,
+            RelationshipCode = (subject.KindCode == EntityKind.Tag.ToCode() ? RelationshipKind.Tags : RelationshipKind.Cast).ToCode()
+        });
+        var tag = Add("Adventure", EntityKind.Tag, false);
+        var hiddenTag = Add("Hidden", EntityKind.Tag, false, true);
+        var person = Add("Creator", EntityKind.Person, false);
+        var seed = Add("Seed");
+        var suggestion = Add("New");
+        var known = Add("Rated");
+        var old = Add("Revisit");
+        var linked = Add("Another work");
+        Link(linked, person);
+        Link(seed, tag);
+        Link(seed, hiddenTag);
+        Link(Add("Private signal"), hiddenTag);
+        Link(suggestion, tag);
+        Link(known, tag);
+        Link(Add("Hidden result", hidden: true), tag);
+        Link(Add("Missing", source: false), tag);
+        await db.SaveChangesAsync();
+        var service = CreateService(db);
+        Assert.Empty((await service.DiscoverAsync(true, default)).Shelves);
+        db.UserEntityStates.AddRange(
+            new UserEntityStateRow { UserId = TestUserContext.UserId, EntityId = seed.Id, RatingValue = 5, UpdatedAt = now },
+            new UserEntityStateRow { UserId = TestUserContext.UserId, EntityId = known.Id, RatingValue = 1, UpdatedAt = now },
+            new UserEntityStateRow { UserId = TestUserContext.UserId, EntityId = person.Id, IsFavorite = true, UpdatedAt = now },
+            new UserEntityStateRow { UserId = TestUserContext.UserId, EntityId = old.Id, IsFavorite = true, LastAccessedAt = now.AddDays(-60), UpdatedAt = now });
+        await db.SaveChangesAsync();
+        var shelves = (await service.DiscoverAsync(true, default)).Shelves;
+        Assert.Equal(new[] { "Because you liked Seed", "More from Creator", "Rediscover" }, shelves.Select(shelf => shelf.Title));
+        Assert.Equal(new[] { suggestion.Id, linked.Id, old.Id }, shelves.SelectMany(shelf => shelf.Items).Select(item => item.Id));
+    }
+
+    [Fact]
     public async Task ListAsyncSortsByRatingPushingUnratedLast() {
         await using var db = CreateContext();
         var now = DateTimeOffset.UtcNow;
