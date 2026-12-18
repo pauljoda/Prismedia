@@ -31,9 +31,6 @@
     buttonVariants,
     Slider,
     cn,
-    findFrameAtTime,
-    loadTrickplayFrames,
-    type TrickplayFrame,
   } from "@prismedia/ui-svelte";
   import {
     isHLSProvider,
@@ -42,8 +39,6 @@
     type MediaErrorEvent,
     type MediaProviderChangeEvent,
     type MediaTimeUpdateEvent,
-    TextTrack,
-    type VTTCueInit,
     type VideoQuality,
   } from "vidstack";
   import type { MediaPlayerElement } from "vidstack/elements";
@@ -85,10 +80,8 @@
     resolveSubtitleAppearance,
     writeLocalSubtitleAppearance,
   } from "$lib/player/subtitle-appearance";
-  import {
-    buildTimelineChapterCues,
-    findTimelineChapterTitle,
-  } from "$lib/player/timeline-chapters";
+  import { createVideoCasting } from "./video-player-cast";
+  import { createVideoTimeline } from "./video-player-timeline.svelte";
   import {
     formatTime,
     formatBandwidth,
@@ -98,12 +91,9 @@
     languageLabel,
   } from "./video-player-format";
   import {
-    GOOGLE_CAST_SENDER_URL,
     HLS_RETRY_AFTER_SECONDS,
-    MARKER_CHAPTERS_TRACK_ID,
     type ActiveCue,
     type AudioTrackOption,
-    type CastWindow,
     type HlsStatus,
     type PlaybackMode,
     type PlayerQualityRung,
@@ -280,7 +270,7 @@
   let pendingAutoPlay = $state(false);
   let autoPlayBlocked = $state(false);
   const autoPlay = $derived(requestAutoPlay && !autoPlayBlocked);
-  let markerChaptersTrack: TextTrack | null = null;
+
   let hlsReadySrc: string | undefined = $state();
   let failedDirectSrc = $state<string | null>(null);
   // Last-resort transcode URL obtained via onForceTranscode after direct↔HLS fallback fails.
@@ -314,14 +304,6 @@
   let audioTracks = $state<AudioTrackOption[]>([]);
   let selectedAudioTrackLabel = $state<string | null>(null);
   let playerNotice = $state<string | null>(null);
-  let timelineHover = $state<{
-    chapterTitle: string | null;
-    markerTitles: string[];
-    percent: number;
-    time: number;
-  } | null>(null);
-  let timelineTrickplayFrames = $state<TrickplayFrame[] | null>(null);
-  let timelineTrickplayError = $state(false);
   let fullscreen = $state(false);
   let fullscreenButton: HTMLButtonElement | null = $state(null);
   let rotation = $state(0);
@@ -335,8 +317,10 @@
   let localAppearance = $state<Partial<SubtitleAppearance> | null>(null);
   let autoSelected = false;
   let autoSelectionKey = "";
-  let googleCastFrameworkPromise: Promise<boolean> | null = null;
-  let googleCastFrameworkAvailable = false;
+  const { loadGoogleCastFramework, requestCast } = createVideoCasting(
+    () => player,
+    (notice) => (playerNotice = notice),
+  );
 
   const directPlayable = $derived.by(() => {
     const video = (videoEl ?? directCapabilityProbe) as HTMLVideoElement | null;
@@ -365,28 +349,9 @@
     resolveMediaLoadStrategy({ effectiveMode, hasPlayIntent: autoPlay || pendingAutoPlay || playing }),
   );
   const hasFilmStrip = $derived(Boolean(trickplayPlaylist && duration > 0));
-  const markerChapterCues = $derived(buildTimelineChapterCues(markers, duration));
   const currentMarker = $derived.by(() => {
     const marker = orderedMarkers.findLast(item => item.time <= currentTime);
     return marker && (marker.endTime == null || currentTime < marker.endTime) ? marker : null;
-  });
-  const timelinePreviewFrame = $derived.by(() => {
-    if (
-      timelineTrickplayError ||
-      !timelineHover ||
-      !timelineTrickplayFrames ||
-      timelineTrickplayFrames.length === 0
-    ) {
-      return null;
-    }
-    return timelineTrickplayFrames[findFrameAtTime(timelineTrickplayFrames, timelineHover.time)] ?? null;
-  });
-  const timelinePreviewSpriteDims = $derived.by(() => {
-    if (!timelineTrickplayFrames) return { width: 0, height: 0 };
-    return {
-      width: timelineTrickplayFrames.reduce((max, frame) => Math.max(max, frame.x + frame.width), 0),
-      height: timelineTrickplayFrames.reduce((max, frame) => Math.max(max, frame.y + frame.height), 0),
-    };
   });
   const activeSubtitleId = $derived(
     controlledSubtitleId !== undefined ? controlledSubtitleId : internalSubtitleId,
@@ -931,109 +896,6 @@
     closeMenus();
   }
 
-  function castWindow(): CastWindow | null {
-    if (typeof window === "undefined") return null;
-    return window as CastWindow;
-  }
-
-  function isGoogleCastFrameworkAvailable(): boolean {
-    const target = castWindow();
-    return Boolean(googleCastFrameworkAvailable || target?.chrome?.cast?.isAvailable);
-  }
-
-  function loadGoogleCastFramework(): Promise<boolean> {
-    const target = castWindow();
-    if (!target || typeof document === "undefined") return Promise.resolve(false);
-    if (isGoogleCastFrameworkAvailable()) {
-      googleCastFrameworkAvailable = true;
-      return Promise.resolve(true);
-    }
-    if (googleCastFrameworkPromise) return googleCastFrameworkPromise;
-
-    googleCastFrameworkPromise = new Promise<boolean>((resolve) => {
-      let settled = false;
-      let timeoutId: number;
-      const finish = (available: boolean) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timeoutId);
-        googleCastFrameworkAvailable = available;
-        resolve(available);
-      };
-      const previousCallback = target.__onGCastApiAvailable;
-      target.__onGCastApiAvailable = (available: boolean) => {
-        previousCallback?.(available);
-        finish(Boolean(available));
-      };
-      timeoutId = window.setTimeout(
-        () => finish(Boolean(target.chrome?.cast?.isAvailable)),
-        10000,
-      );
-      let script = document.querySelector<HTMLScriptElement>(
-        `script[src="${GOOGLE_CAST_SENDER_URL}"]`,
-      );
-      if (!script) {
-        script = document.createElement("script");
-        script.src = GOOGLE_CAST_SENDER_URL;
-        script.async = true;
-        document.head.appendChild(script);
-      }
-      script.addEventListener("error", () => finish(false), { once: true });
-      script.addEventListener(
-        "load",
-        () => {
-          if (target.chrome?.cast?.isAvailable) finish(true);
-        },
-        { once: true },
-      );
-    }).finally(() => {
-      googleCastFrameworkPromise = null;
-    });
-
-    return googleCastFrameworkPromise;
-  }
-
-  async function requestCast(event: MouseEvent) {
-    if (!player) return;
-    const remote = (player as unknown as {
-      remoteControl?: {
-        requestAirPlay?: (trigger?: Event) => void;
-        requestGoogleCast?: (trigger?: Event) => void;
-      };
-    }).remoteControl;
-    if (!remote?.requestAirPlay && !remote?.requestGoogleCast) {
-      playerNotice = "Casting is not available for this player.";
-      return;
-    }
-    if ("WebKitPlaybackTargetAvailabilityEvent" in window) {
-      if (remote.requestAirPlay) {
-        playerNotice = null;
-        remote.requestAirPlay(event);
-        return;
-      }
-      playerNotice = "AirPlay is not available for this player.";
-      return;
-    }
-
-    if (!remote.requestGoogleCast) {
-      playerNotice = "Google Cast is not available for this player.";
-      return;
-    }
-
-    if (!(await loadGoogleCastFramework())) {
-      playerNotice = "Google Cast is not available for this browser.";
-      return;
-    }
-    try {
-      remote.requestGoogleCast(event);
-      playerNotice = null;
-      return;
-    } catch (error) {
-      console.error("ERROR MediaPlayer [vidstack] Google Cast request failed", error);
-      playerNotice = "Google Cast is not available for this browser.";
-    }
-  }
-
   function openSettings(view: SettingsView = "root") {
     settingsView = view;
     settingsMenuRendered = true;
@@ -1109,49 +971,6 @@
     const entered = await enterMediaFullscreen(containerEl, mediaElement());
     syncFullscreen();
     playerNotice = entered ? null : "Fullscreen is not available for this browser.";
-  }
-
-  function updateTimelineHover(clientX: number, rect: DOMRect) {
-    if (duration <= 0) {
-      timelineHover = null;
-      return;
-    }
-    const percent = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    const time = percent * duration;
-    const windowSec = Math.max(duration * 0.01, 1.5);
-    const markerTitles = markers
-      .filter((marker) => Math.abs(marker.time - time) <= windowSec)
-      .map((marker) => marker.title);
-    const chapterTitle = findTimelineChapterTitle(markerChapterCues, time);
-    timelineHover = { chapterTitle, markerTitles, percent: percent * 100, time };
-  }
-
-  function removeMarkerChapterTrack(target: MediaPlayerElement) {
-    const existing = markerChaptersTrack ?? target.textTracks.getById(MARKER_CHAPTERS_TRACK_ID);
-    if (existing) target.textTracks.remove(existing);
-    markerChaptersTrack = null;
-  }
-
-  function setMarkerChapterTrack(target: MediaPlayerElement, cues: readonly VTTCueInit[]) {
-    removeMarkerChapterTrack(target);
-    if (cues.length === 0) return;
-
-    const track = new TextTrack({
-      id: MARKER_CHAPTERS_TRACK_ID,
-      kind: "chapters",
-      label: "Markers",
-      default: true,
-    });
-    for (const cue of cues) {
-      track.addCue(new window.VTTCue(cue.startTime, cue.endTime, cue.text));
-    }
-    target.textTracks.add(track);
-    markerChaptersTrack = track;
-  }
-
-  function syncMarkerChapterTrack() {
-    if (!player?.textTracks) return;
-    setMarkerChapterTrack(player, markerChapterCues);
   }
 
   function handleFilmStripInteraction(active: boolean) {
@@ -1285,33 +1104,11 @@
     if (propDuration && propDuration > duration) duration = propDuration;
   });
 
-  $effect(() => {
-    const el = player;
-    const cues = markerChapterCues;
-    if (!el?.textTracks) return;
-
-    setMarkerChapterTrack(el, cues);
-    return () => removeMarkerChapterTrack(el);
-  });
-
-  $effect(() => {
-    const playlist = trickplayPlaylist;
-    timelineTrickplayFrames = null;
-    timelineTrickplayError = false;
-    if (!playlist) return;
-
-    let cancelled = false;
-    loadTrickplayFrames(playlist)
-      .then((frames) => {
-        if (!cancelled) timelineTrickplayFrames = frames;
-      })
-      .catch(() => {
-        if (!cancelled) timelineTrickplayError = true;
-      });
-
-    return () => {
-      cancelled = true;
-    };
+  const timeline = createVideoTimeline({
+    get player() { return player; },
+    get duration() { return duration; },
+    get markers() { return markers; },
+    get playlist() { return trickplayPlaylist; },
   });
 
   $effect(() => {
@@ -1554,7 +1351,7 @@
     scheduleInitialMutedSync();
     refreshQualities();
     refreshAudioTracks();
-    syncMarkerChapterTrack();
+    timeline.syncMarkerChapterTrack();
     updateBuffered();
     onCanPlay?.();
     if (pendingSeekTime !== null) {
@@ -1739,13 +1536,13 @@
         <VideoTimeline
           {bufferedProgressPercent}
           {fullChrome}
-          onHover={updateTimelineHover}
-          onHoverEnd={() => (timelineHover = null)}
+          onHover={timeline.updateTimelineHover}
+          onHoverEnd={timeline.clearHover}
           {playbackProgressPercent}
           {showControls}
-          {timelineHover}
-          {timelinePreviewFrame}
-          {timelinePreviewSpriteDims}
+          timelineHover={timeline.hover}
+          timelinePreviewFrame={timeline.previewFrame}
+          timelinePreviewSpriteDims={timeline.spriteDims}
         />
       </media-player>
     {:else if requestedPlayerSrc}
