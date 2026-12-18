@@ -18,19 +18,23 @@ export function homeBookUsesAudio(item: EntityCard | EntityCardFull, detail?: En
 
 /** Capture at route creation only. A history traversal, reload or ordinary detail link has no play intent. */
 export function homePlaybackId(): string | null {
-  return navigating?.type === "goto" && navigating.from?.url.pathname === "/"
+  return navigating?.type === "goto" && ["/", "/stats"].includes(navigating.from?.url.pathname ?? "")
     ? page.state.homeResumeId ?? null
     : null;
 }
 
+function activityReturn() {
+  return page.url?.pathname === "/stats" ? page.url.pathname + page.url.search : "/";
+}
+
 /** Open the original reader directly. The reader loads its own current, authoritative bookmark. */
 export function resumeComicFromHome(id: string, replaceState = false): Promise<void> {
-  return goto(`/entities/${encodeURIComponent(id)}/reader?returnTo=%2F`, { replaceState });
+  return goto(`/entities/${encodeURIComponent(id)}/reader?returnTo=${encodeURIComponent(activityReturn())}`, { replaceState });
 }
 
 /** Let the book reader resolve both exact PDF/EPUB positions and linked listening checkpoints. */
 export function resumeBookFromHome(id: string, replaceState = false): Promise<void> {
-  return goto(bookReaderHref({ bookId: id, kind: "book", id, command: "resume", returnHome: true }), { replaceState });
+  return goto(bookReaderHref({ bookId: id, kind: "book", id, command: "resume", returnTo: activityReturn() }), { replaceState });
 }
 
 /** Only explicit resume actions pass an entity-bound play intent to the destination. */

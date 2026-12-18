@@ -17,6 +17,16 @@ The dashboard opens with **Continue** so you can pick up where you left off. You
 
 <DocScreenshot src="/img/screenshots/dashboard.webp" alt="The web dashboard with a resume action, Continue shelf, and recent media." width={2430} height={1920} />
 
+### Find something you started
+
+Open **Stats** in Overview. **Your Activity** brings together three views.
+
+- **Stats** shows how you spend time in your library. On the web, select a period on your activity chart and choose **View history** to see which titles you opened, finished or skipped.
+- **History** groups your activity by day. Search by title, narrow the results by media or event type, and select a title to revisit it. Resume uses your current saved position, even when you open an older entry.
+- **Continue** lists unfinished titles. Use a title’s menu to dismiss it without losing progress. Choose **Dismissed** to restore it, or start it again from the library to bring it back automatically.
+
+Your History and Continue follow your account. Choosing a different viewer for an administrator’s Stats report leaves both personal lists unchanged.
+
 ### Pin a search to Home
 
 1. Open **Search** and choose **Movie night**, enter a title, or set your own filters.

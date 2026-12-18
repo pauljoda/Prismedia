@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { page } from "$app/state";
+  import ManagePageHeader from "$lib/components/manage/ManagePageHeader.svelte";
+  import ActivityList from "$lib/components/stats/ActivityList.svelte";
+  import { historyHref } from "$lib/stats/personal-activity";
   import { onMount } from "svelte";
   import {
     Activity,
@@ -16,7 +20,7 @@
     Trophy,
     UsersRound,
   } from "@lucide/svelte";
-  import { Button, Select, cn, type SelectOption } from "@prismedia/ui-svelte";
+  import { Button, Select, buttonVariants, cn, type SelectOption } from "@prismedia/ui-svelte";
   import ActivityTimeline from "$lib/components/stats/ActivityTimeline.svelte";
   import PrismDispersion from "$lib/components/stats/PrismDispersion.svelte";
   import RecentEventTimeline from "$lib/components/stats/RecentEventTimeline.svelte";
@@ -35,8 +39,8 @@
     type EntityThumbnailCard,
   } from "$lib/entities/entity-thumbnail";
   import {
-    ENTITY_KIND,
     CONSUMPTION_EVENT_KIND,
+    labelForEntityKind,
     resolveEntityHref,
     type EntityKindCode,
     type ConsumptionEventKindCode,
@@ -89,10 +93,16 @@
     { value: CONSUMPTION_EVENT_KIND.skipped, label: "Skips" },
   ];
 
+  const tabs = [
+    { label: "Stats", href: "/stats", key: "stats" },
+    { label: "History", href: "/stats?view=history", key: "history" },
+    { label: "Continue", href: "/stats?view=continue", key: "continue" },
+  ];
+  const view = $derived(tabs.find(tab => tab.key === page.url.searchParams.get("view")) ?? tabs[0]);
   const nsfw = useNsfw();
   const session = useSession();
 
-  let timeframe = $state<TimeframeKey>("year");
+  let timeframe = $state<TimeframeKey>("30d");
   let kindFilter = $state<KindFilter>(ALL_FILTER);
   let eventFilter = $state<EventFilter>(ALL_FILTER);
   let selectedScope = $state(session.user?.id ?? "");
@@ -109,6 +119,11 @@
   // with the query instead of being reconstructed from UTC buckets in the browser.
   const utcOffsetMinutes = localUtcOffsetMinutes();
 
+  const ownStats = $derived(!session.isAdmin || selectedScope === session.user?.id);
+  const historyFilters = $derived({
+    kind: kindFilter === ALL_FILTER ? undefined : kindFilter,
+    eventKind: eventFilter === ALL_FILTER ? undefined : eventFilter,
+  });
   const totalEvents = $derived(statNumber(stats?.totalEvents));
   const accessedCount = $derived(statNumber(stats?.accessedCount));
   const completedCount = $derived(statNumber(stats?.completedCount));
@@ -120,6 +135,15 @@
   const listeningSeconds = $derived(statNumber(stats?.listeningSeconds));
 
   const dispersionBands = $derived(buildDispersion(stats?.kindBreakdown ?? []));
+  const focus = $derived.by(() => {
+    if (!stats || stats.kindBreakdown.length < 2) return null;
+    const measure = (item: ConsumptionStatisticsResponse["kindBreakdown"][number]) =>
+      statNumber(activeSeconds ? item.activeSeconds : item.totalEvents);
+    const leader = stats.kindBreakdown.reduce((a, b) => measure(a) >= measure(b) ? a : b);
+    const fraction = measure(leader) / (activeSeconds || totalEvents);
+    if (!(fraction > 0)) return null;
+    return `${labelForEntityKind(leader.kind)} · ${Math.round(fraction * 100)}% of ${activeSeconds ? "active time" : "events"}`;
+  });
   const rhythm = $derived(buildRhythm(stats?.rhythm ?? []));
   const dailySeries = $derived(
     stats ? buildDailySeries(stats.dailyEvents, stats.from, stats.to, utcOffsetMinutes) : [],
@@ -179,6 +203,9 @@
   });
 
   $effect(() => {
+    if (view !== tabs[0]) return;
+    stats = null;
+    thumbnailCardsById = new Map();
     const params = buildQuery(
       timeframe,
       kindFilter,
@@ -195,7 +222,7 @@
 
     loadStatistics(params, nsfw.mode === "off", controller.signal)
       .then(({ response, thumbnails }) => {
-        if (requestId !== activeRequest) return;
+        if (requestId !== activeRequest || controller.signal.aborted) return;
         stats = response;
         thumbnailCardsById = thumbnails;
       })
@@ -218,7 +245,7 @@
     signal: AbortSignal,
   ): Promise<{ response: ConsumptionStatisticsResponse; thumbnails: Map<string, EntityThumbnailCard> }> {
     const response = await fetchConsumptionStatistics(params, { signal });
-    const thumbnails = await fetchEntityThumbnails(entityIdsForStatistics(response), { hideNsfw, signal });
+    const thumbnails = await fetchEntityThumbnails(entityIdsForStatistics(response), { hideNsfw, signal }).catch(() => []);
     return {
       response,
       thumbnails: new Map(
@@ -327,19 +354,29 @@
 </script>
 
 <svelte:head>
-  <title>Consumption Stats · Prismedia</title>
+  <title>{view.label} · Your Activity · Prismedia</title>
 </svelte:head>
 
-<section class="space-y-3 pb-6">
+<section class="space-y-4 pb-6">
+  <ManagePageHeader title="Your Activity" icon={Activity} actionsClass="max-sm:w-full">
+    {#snippet actions()}
+      <nav class="surface-well flex w-full flex-wrap gap-1 p-1" aria-label="Your activity">
+        {#each tabs as tab}
+          <a href={tab.href} aria-current={view === tab ? "page" : undefined}
+            class={cn(buttonVariants({ variant: view === tab ? "primary" : "ghost", size: "sm" }), "max-sm:flex-1")}>{tab.label}</a>
+        {/each}
+      </nav>
+    {/snippet}
+  </ManagePageHeader>
+  {#if view !== tabs[0]}
+    {#key [page.url.search, nsfw.mode, session.user?.id]}
+      <ActivityList history={view.key === "history"} hideNsfw={nsfw.mode === "off"} />
+    {/key}
+  {:else}
   <header class="stats-head">
-    <div class="min-w-0">
-      <h1 class="stats-title">
-        <Activity class="h-5 w-5 text-text-muted" aria-hidden="true" />
-        Consumption Stats
-      </h1>
       <p class="stats-subtitle">
         {#if loading && !stats}
-          Reading consumption history
+          Loading activity…
         {:else if windowLabel}
           {windowLabel} · {totalEvents.toLocaleString()} events across {cadence.activeDays.toLocaleString()} active
           {cadence.activeDays === 1 ? "day" : "days"}
@@ -347,8 +384,6 @@
           No consumption history in this window
         {/if}
       </p>
-    </div>
-
     <div class="stats-controls">
       {#if session.isAdmin}
         <div class="surface-well flex min-w-44 items-center gap-1 p-0.5 pl-2">
@@ -369,7 +404,7 @@
           <Button
             variant={timeframe === option.key ? "primary" : "ghost"}
             size="sm"
-            class="h-6 px-2 text-[0.7rem]"
+            aria-pressed={timeframe === option.key}
             onclick={() => selectTimeframe(option.key)}
           >
             {option.label}
@@ -382,7 +417,7 @@
           <Button
             variant={eventFilter === option.value ? "primary" : "ghost"}
             size="sm"
-            class="h-6 px-2 text-[0.7rem]"
+            aria-pressed={eventFilter === option.value}
             onclick={() => selectEvent(option.value)}
           >
             {option.label}
@@ -400,7 +435,7 @@
 
   {#if scopeError}
     <div class="surface-panel border-l-2 border-warning px-3 py-2 text-sm text-warning-text" role="status">
-      {scopeError} — showing your activity.
+      {scopeError} Showing your activity.
     </div>
   {/if}
 
@@ -432,36 +467,7 @@
       {/if}
     </div>
   {:else}
-    <!--
-      The dispersion is this page's single accent moment: one library of consumption entering the
-      prism and separating into its media families. Everything below it stays neutral.
-    -->
-    <section class={cn("surface-panel overflow-hidden", loading && "stats-refreshing")}>
-      <div class="panel-head">
-        <div>
-          <h2 class="panel-title">
-            <Triangle class="h-3.5 w-3.5 text-text-muted" aria-hidden="true" />
-            Spectrum
-          </h2>
-          <p class="panel-subtitle">
-            {dispersionBands.length === 1
-              ? "Filtered to one media family"
-              : `Consumption separated across ${dispersionBands.length} media families`} · select a
-            family to filter the page
-          </p>
-        </div>
-        {#if kindFilter !== ALL_FILTER}
-          <Button variant="ghost" size="sm" class="h-6 px-2 text-[0.7rem]" onclick={() => selectKind(null)}>
-            Clear family
-          </Button>
-        {/if}
-      </div>
-      <div class="px-3 py-3 sm:px-4">
-        <PrismDispersion bands={dispersionBands} activeKind={kindFilter === ALL_FILTER ? null : kindFilter} onSelect={selectKind} />
-      </div>
-    </section>
-
-    <section class={cn("surface-panel overflow-hidden", loading && "stats-refreshing")}>
+    <section class="surface-panel overflow-hidden">
       <div class="stats-figures">
         <StatFigure
           label="Activity time"
@@ -472,27 +478,6 @@
           icon={Timer}
           emphasis
         />
-        {#if viewingSeconds > 0}
-          <StatFigure
-            label="Watching"
-            value={formatActiveDuration(viewingSeconds)}
-            icon={Clock3}
-          />
-        {/if}
-        {#if readingSeconds > 0}
-          <StatFigure
-            label="Reading"
-            value={formatActiveDuration(readingSeconds)}
-            icon={BookOpen}
-          />
-        {/if}
-        {#if listeningSeconds > 0}
-          <StatFigure
-            label="Audiobooks"
-            value={formatActiveDuration(listeningSeconds)}
-            icon={Headphones}
-          />
-        {/if}
         <StatFigure
           label="Opened"
           value={accessedCount.toLocaleString()}
@@ -501,7 +486,7 @@
         />
         <StatFigure
           label="Completion"
-          value={`${Math.round(completion * 100)}%`}
+          value={completedCount + skippedCount ? `${Math.round(completion * 100)}%` : "N/A"}
           hint={`${completedCount.toLocaleString()} completed · ${skippedCount.toLocaleString()} skipped`}
           icon={Gauge}
           ratio={completion}
@@ -530,11 +515,58 @@
       </div>
     </section>
 
-    <section class={cn("surface-panel overflow-hidden", loading && "stats-refreshing")}>
+    <section class="surface-panel overflow-hidden">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">
+            <Triangle class="h-3.5 w-3.5 text-text-muted" aria-hidden="true" />
+            Spectrum
+          </h2>
+          <p class="panel-subtitle">
+            {focus ?? "Activity by media type"} · select to filter
+          </p>
+        </div>
+        {#if kindFilter !== ALL_FILTER}
+          <Button variant="ghost" size="sm"  onclick={() => selectKind(null)}>
+            Clear family
+          </Button>
+        {/if}
+      </div>
+      <div class="px-3 py-3 sm:px-4">
+        <PrismDispersion bands={dispersionBands} activeKind={kindFilter === ALL_FILTER ? null : kindFilter} onSelect={selectKind} />
+      </div>
+      {#if viewingSeconds + readingSeconds + listeningSeconds > 0}
+        <div class="stats-figures border-t border-border-subtle">
+        {#if viewingSeconds > 0}
+          <StatFigure
+            label="Watching"
+            value={formatActiveDuration(viewingSeconds)}
+            icon={Clock3}
+          />
+        {/if}
+        {#if readingSeconds > 0}
+          <StatFigure
+            label="Reading"
+            value={formatActiveDuration(readingSeconds)}
+            icon={BookOpen}
+          />
+        {/if}
+        {#if listeningSeconds > 0}
+          <StatFigure
+            label="Listening"
+            value={formatActiveDuration(listeningSeconds)}
+            icon={Headphones}
+          />
+        {/if}
+        </div>
+      {/if}
+    </section>
+
+    <section class="surface-panel overflow-hidden">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">Activity</h2>
-          <p class="panel-subtitle">Events per day across the selected window</p>
+          <p class="panel-subtitle">Select a column to inspect activity</p>
         </div>
       </div>
       <div class="px-3 py-3 sm:px-4">
@@ -545,19 +577,20 @@
           {showSkipped}
           {selectedDate}
           onSelect={(date) => (selectedDate = date)}
+          historyLink={ownStats && stats ? span => historyHref(stats!, historyFilters, span, utcOffsetMinutes) : undefined}
         />
       </div>
     </section>
 
     <div class="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <section class={cn("surface-panel overflow-hidden", loading && "stats-refreshing")}>
+      <section class="surface-panel overflow-hidden">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">
               <Clock3 class="h-3.5 w-3.5 text-text-muted" aria-hidden="true" />
               Rhythm
             </h2>
-            <p class="panel-subtitle">Which hours of the week the library gets used</p>
+            <p class="panel-subtitle">Activity by weekday and hour</p>
           </div>
         </div>
         <div class="px-3 py-3 sm:px-4">
@@ -565,7 +598,7 @@
         </div>
       </section>
 
-      <section class={cn("surface-panel overflow-hidden", loading && "stats-refreshing")}>
+      <section class="surface-panel overflow-hidden">
         <div class="panel-head">
           <div>
             <h2 class="panel-title">
@@ -579,7 +612,7 @@
       </section>
     </div>
 
-    <section class={cn("surface-panel overflow-hidden", loading && "stats-refreshing")}>
+    <section class="surface-panel overflow-hidden">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">
@@ -588,6 +621,9 @@
           </h2>
           <p class="panel-subtitle">The most recent consumption events</p>
         </div>
+        {#if ownStats && stats}
+          <a href={historyHref(stats, historyFilters)} class={buttonVariants({ variant: "outline", size: "sm" })}>View history</a>
+        {/if}
       </div>
       <RecentEventTimeline
         events={recentEvents}
@@ -596,46 +632,12 @@
       />
     </section>
   {/if}
+  {/if}
 </section>
 
 <style>
-  .stats-head {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--color-border-subtle);
-  }
-
-  @media (min-width: 64rem) {
-    .stats-head {
-      flex-direction: row;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-  }
-
-  .stats-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin: 0;
-    font-family: var(--font-heading);
-    font-size: 1.55rem;
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    line-height: 1.05;
-  }
-
-  .stats-subtitle {
-    margin: 0.35rem 0 0;
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-text-muted);
-  }
-
+  .stats-head { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+  .stats-subtitle { font-size: .8125rem; color: var(--color-text-muted); }
   .stats-controls {
     display: flex;
     flex-wrap: wrap;
@@ -681,66 +683,15 @@
     color: var(--color-text-muted);
   }
 
-  .stats-figures {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .stats-figures { display: flex; flex-wrap: wrap; gap: 1px; background: var(--color-border-subtle); }
+  .stats-figures > :global(*) { flex: 1 1 10rem; background: var(--color-surface-1); }
+  @media (max-width: 40rem) {
+    .stats-figures > :global(*) { flex-basis: 43%; }
+    .stats-controls { flex: 1; }
+    .stats-controls > div { flex: auto; }
+    .stats-controls :global(button) { flex: auto; }
   }
-
-  .stats-figures > :global(*) {
-    border-top: 1px solid var(--color-border-subtle);
-    border-left: 1px solid var(--color-border-subtle);
-  }
-
-  .stats-figures > :global(:nth-child(-n + 2)) {
-    border-top: none;
-  }
-
-  .stats-figures > :global(:nth-child(2n + 1)) {
-    border-left: none;
-  }
-
-  @media (min-width: 48rem) {
-    .stats-figures {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .stats-figures > :global(:nth-child(-n + 3)) {
-      border-top: none;
-    }
-
-    .stats-figures > :global(:nth-child(2n + 1)) {
-      border-left: 1px solid var(--color-border-subtle);
-    }
-
-    .stats-figures > :global(:nth-child(3n + 1)) {
-      border-left: none;
-    }
-  }
-
-  @media (min-width: 80rem) {
-    .stats-figures {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-
-    .stats-figures > :global(*) {
-      border-top: none;
-      border-left: 1px solid var(--color-border-subtle);
-    }
-
-    .stats-figures > :global(:first-child) {
-      border-left: none;
-    }
-  }
-
-  /* A refresh keeps the previous window on screen at reduced contrast instead of blanking it. */
-  .stats-refreshing {
-    opacity: 0.6;
-    transition: opacity var(--duration-normal, 200ms) var(--ease-default, ease);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .stats-refreshing {
-      transition: none;
-    }
+  @media (max-width: 23rem) {
+    .stats-controls :global(button) { padding-inline: .35rem; }
   }
 </style>

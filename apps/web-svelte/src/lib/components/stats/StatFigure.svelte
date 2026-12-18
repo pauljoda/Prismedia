@@ -77,18 +77,17 @@
 
   .stat-figure-label {
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.675rem;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--color-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   .stat-figure-value {
     font-family: var(--font-heading);
+    overflow-wrap: anywhere;
     font-size: 1.5rem;
     font-weight: 600;
     line-height: 1.05;
@@ -103,10 +102,10 @@
 
   .stat-figure-hint {
     font-family: var(--font-mono);
-    font-size: 0.64rem;
+    font-size: 0.72rem;
     font-variant-numeric: tabular-nums;
     line-height: 1.3;
-    color: var(--color-text-disabled);
+    color: var(--color-text-muted);
   }
 
   .stat-figure-rail {

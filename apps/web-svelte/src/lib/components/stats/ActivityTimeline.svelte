@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn } from "@prismedia/ui-svelte";
+  import { buttonVariants, cn } from "@prismedia/ui-svelte";
   import { PRISM_HEAT_STOPS } from "$lib/stats/prism-scale";
   import {
     aggregateDaySeries,
@@ -21,6 +21,7 @@
     /** Start date of the selected column. */
     selectedDate?: string | null;
     onSelect?: (date: string | null) => void;
+    historyLink?: (span: ConsumptionSpanSample) => string;
     class?: string;
   }
 
@@ -31,6 +32,7 @@
     showSkipped = true,
     selectedDate = null,
     onSelect,
+    historyLink,
     class: className,
   }: Props = $props();
 
@@ -210,8 +212,12 @@
     {:else}
       <span class="timeline-readout-detail">
         Peak {peakEvents.toLocaleString()} {peakEvents === 1 ? "event" : "events"} per {granularityLabel} ·
-        hover or use arrow keys to inspect
+        tap or use arrow keys to inspect
       </span>
+    {/if}
+    {#if historyLink && selectedIndex >= 0}
+      <a class={buttonVariants({ variant: "outline", size: "sm" })}
+        href={historyLink(columns[selectedIndex])}>View history</a>
     {/if}
   </p>
 

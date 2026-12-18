@@ -182,7 +182,7 @@
   }
 
   async function loadSection(kind: string) {
-    const request = activityRequest;
+    const mode = nsfw.mode;
     const index = sections.findIndex((s) => s.kind === kind);
     if (index < 0) return;
 
@@ -199,10 +199,10 @@
 
     try {
       const response = await read.fresh;
-      if (request !== activityRequest) return;
+      if (mode !== nsfw.mode) return;
       sections[index] = { ...sections[index], status: "ready", cards: toCards(response.items) };
     } catch {
-      if (!read.stale && request === activityRequest) {
+      if (!read.stale && mode === nsfw.mode) {
         sections[index] = { ...sections[index], status: "ready", cards: [] };
       }
     }
@@ -289,16 +289,24 @@
 {:else}
   <div class="home -mx-3" class:pb-16={!showEmptySplash}>
     {#if featured.length}
-      <HomeActivity entries={featured} hideNsfw={nsfw.mode === "off"} />
+      {#key nsfw.mode}
+        <HomeActivity entries={featured} hideNsfw={nsfw.mode === "off"} onChange={loadActivity} />
+      {/key}
+    {/if}
+    {#if !showEmptySplash}
+      <nav class="flex flex-wrap items-center gap-2 px-3" aria-label="Your activity">
+        <a href="/stats?view=continue" class={buttonVariants({ variant: "outline", size: "sm" })}><PlayCircle />Manage Continue</a>
+        <a href="/stats?view=history" class={buttonVariants({ variant: "ghost", size: "sm" })}><History />History</a>
+      </nav>
     {/if}
     {#key [nsfw.mode, bulkEditor.version]}
       <HomeSearchPins hideNsfw={nsfw.mode === "off"} />
     {/key}
     {#if remainingActivity.length}
-      <EntityShelf home label="More in progress" icon={PlayCircle} cards={remainingActivity} sizing="height" />
+      <EntityShelf home href="/stats?view=continue" label="More in progress" icon={PlayCircle} cards={remainingActivity} sizing="height" />
     {/if}
     {#if recentCards.length > 0}
-      <EntityShelf home label="Recent" icon={History} cards={recentCards} sizing="height" />
+      <EntityShelf home href="/stats?view=history" label="Recent" icon={History} cards={recentCards} sizing="height" />
     {/if}
 
     {#each sections as section (section.kind)}

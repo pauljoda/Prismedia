@@ -8,10 +8,11 @@
     /** Compact facts under the title: counts, and states that need attention. */
     status?: Snippet;
     actions?: Snippet;
+    actionsClass?: string;
     class?: string;
   }
 
-  let { title, icon: Icon, status, actions, class: className }: Props = $props();
+  let { title, icon: Icon, status, actions, actionsClass, class: className }: Props = $props();
 </script>
 
 <!--
@@ -31,7 +32,7 @@
       <h1 class="min-w-0 self-center font-heading text-2xl font-semibold tracking-tight text-text-primary">{title}</h1>
     </div>
     {#if actions}
-      <div class="flex flex-wrap items-center gap-2">{@render actions()}</div>
+      <div class={cn("flex flex-wrap items-center gap-2", actionsClass)}>{@render actions()}</div>
     {/if}
   </div>
   {#if status}

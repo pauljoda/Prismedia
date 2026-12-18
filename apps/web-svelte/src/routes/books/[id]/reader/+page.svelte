@@ -128,8 +128,9 @@
     loadState = "loading";
     errorMessage = null;
     surface = null;
-    const fromHome = url.searchParams.get("returnTo") === "/";
-    if (fromHome) returnHref = "/";
+    const origin = url.searchParams.get("returnTo");
+    const fromActivity = origin === "/" || origin === "/stats" || origin?.startsWith("/stats?");
+    if (fromActivity && origin) returnHref = origin;
     const nextContext = bookReaderContextFromUrl(url) ?? {
       kind: "book" as const,
       id: bookId,
@@ -146,7 +147,7 @@
       book = nextBook;
       context = nextContext;
       readerTitle = nextBook.title;
-      if (!fromHome) returnHref = await resolveReaderReturnHref(nextBook.id, nextContext);
+      if (!fromActivity) returnHref = await resolveReaderReturnHref(nextBook.id, nextContext);
       sourceUrl = `/entities/${nextBook.id}/files/source`;
       readablePositionTotal = Number(alignment.readablePositionTotal);
       // Reading resumes where the server says to continue: the exact reading checkpoint, or for a
