@@ -10,30 +10,9 @@ using Prismedia.Infrastructure.Persistence;
 namespace Prismedia.Infrastructure.Entities;
 
 /// <summary>Repairs one explicitly selected season with no file or download client operations.</summary>
-public sealed partial class TvCatalogRepair(PrismediaDbContext db, IEntityLifecycleMutationLease lifecycle) {
-    /// <summary>Identifies the series, retained season, and optional fileless duplicate to reconcile.</summary>
-    public sealed record Request(Guid SeriesId, Guid SeasonId, Guid? DuplicateSeasonId = null,
-        SourceMove? MoveSource = null, bool KeepReviewWithSeason = false);
-
-    /// <summary>Reassigns one explicitly reviewed source, backed by the checksum of its fully verified bytes.</summary>
-    public sealed record SourceMove(Guid FileId, Guid FromEpisodeId, Guid ToEpisodeId, string Sha256);
-
-    /// <summary>Moves a paused review to the surviving season with its existing acquisition and monitor IDs.</summary>
-    public sealed record ReviewMove(Guid AcquisitionId, Guid MonitorId, Guid FromSeasonId, Guid ToSeasonId);
-
-    /// <summary>Catalog state required to review a repair and record its original placement.</summary>
-    public sealed record State(Guid Id, string Kind, string Title, int? Order, Guid? ParentId, bool Wanted,
-        bool Archived, DateTimeOffset UpdatedAt);
-
-    /// <summary>A proposed change to one catalog row.</summary>
-    public sealed record Change(State Before, Guid? ParentId, bool Wanted, bool Archived);
-
-    /// <summary>Changes, or an explanation of the condition that prevented a safe repair.</summary>
-    public sealed record Result(string? Confirmation, IReadOnlyList<Change> Changes, string? Blocker = null,
-        SourceMove? Source = null, ReviewMove? Review = null);
-
+public sealed partial class TvCatalogRepair(PrismediaDbContext db, IEntityLifecycleMutationLease lifecycle) : TvCatalogRepairOperations {
     /// <summary>Previews the catalog changes, or applies an unchanged preview under the Entity lifecycle lease.</summary>
-    public async Task<Result> RunAsync(Request request, string? confirmation, CancellationToken token) {
+    public override async Task<Result> RunAsync(Request request, string? confirmation, CancellationToken token) {
         if (confirmation is null) return await ReadPlanAsync(request, token);
 
         var ids = await new EfEntityHierarchyReader(db).ListSubtreeIdsAsync(request.SeriesId, token);

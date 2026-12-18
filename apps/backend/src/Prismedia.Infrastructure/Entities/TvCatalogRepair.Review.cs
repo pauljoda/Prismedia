@@ -9,21 +9,8 @@ using Prismedia.Infrastructure.Persistence.Entities;
 namespace Prismedia.Infrastructure.Entities;
 
 public sealed partial class TvCatalogRepair {
-    /// <summary>Records the attached file and reviewed whole-file checksum for one covered episode.</summary>
-    public sealed record ReviewedEpisode(Guid EntityId, string Sha256);
-
-    /// <summary>An operator-reviewed alternate container covered by one of the attached episodes.</summary>
-    public sealed record RetainedVideo(string RelativePath, string Sha256, Guid AttachedEpisodeId);
-
-    /// <summary>Closes only the specified hold after the current catalog and exact reviewed bytes agree.</summary>
-    public sealed record ReviewRequest(Guid SeriesId, Guid AcquisitionId, IReadOnlyList<ReviewedEpisode> Episodes,
-        IReadOnlyList<RetainedVideo> Retained);
-
-    /// <summary>Reports the exact review token or the reason the hold could not safely be closed.</summary>
-    public sealed record ReviewResult(string? Confirmation, int Attached, int Retained, string? Blocker = null);
-
     /// <summary>Reconciles a hold without removing, resuming, or handing off its transfer.</summary>
-    public async Task<ReviewResult> ResolveReviewAsync(ReviewRequest request, string? confirmation, CancellationToken token) {
+    public override async Task<ReviewResult> ResolveReviewAsync(ReviewRequest request, string? confirmation, CancellationToken token) {
         var plan = await ReadHoldPlanAsync(request, token);
         if (confirmation is null || plan.Result.Blocker is not null) return plan.Result;
         if (confirmation != plan.Result.Confirmation) return ReviewBlocked("The review has changed since preview.");

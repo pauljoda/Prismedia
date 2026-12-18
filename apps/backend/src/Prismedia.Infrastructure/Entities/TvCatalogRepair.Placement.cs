@@ -9,22 +9,8 @@ using Prismedia.Infrastructure.Persistence.Entities;
 namespace Prismedia.Infrastructure.Entities;
 
 public sealed partial class TvCatalogRepair {
-    /// <summary>Matches verified bytes to an exact episode, with explicit owners for any existing file.</summary>
-    public sealed record ReviewedPlacement(Guid EpisodeId, int Number, string Title, string SourcePath, string Sha256,
-        string TargetName, Guid? ExistingFileId, Guid? ArchiveOwnerId);
-
-    /// <summary>Identifies a legacy source owner to archive without moving or deleting its file.</summary>
-    public sealed record LegacyOwner(Guid EntityId, Guid FileId, string Path);
-
-    /// <summary>Describes a completely reviewed season and its legacy files.</summary>
-    public sealed record PlacementRequest(Guid SeriesId, Guid SeasonId, Guid AcquisitionId,
-        IReadOnlyList<ReviewedPlacement> Episodes, IReadOnlyList<LegacyOwner> Archive);
-
-    /// <summary>Reports an exact preview or why placement was refused.</summary>
-    public sealed record PlacementResult(string? Confirmation, int Episodes, int LegacyOwners, string? Blocker = null);
-
     /// <summary>Places an explicitly mapped season while keeping every original path and acquisition record.</summary>
-    public async Task<PlacementResult> PlaceReviewedSeasonAsync(PlacementRequest request, string? confirmation,
+    public override async Task<PlacementResult> PlaceReviewedSeasonAsync(PlacementRequest request, string? confirmation,
         CancellationToken token) {
         var plan = await ReadPlacementAsync(request, token, verifyBytes: true);
         if (confirmation is null || plan.Result.Blocker is not null) return plan.Result;

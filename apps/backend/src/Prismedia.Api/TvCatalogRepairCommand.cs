@@ -1,9 +1,6 @@
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
-using Prismedia.Infrastructure.Database;
+using Prismedia.Application.Entities;
 using Prismedia.Infrastructure.Entities;
-using Prismedia.Infrastructure.Persistence;
 
 namespace Prismedia.Api;
 
@@ -17,7 +14,7 @@ internal static class TvCatalogRepairCommand {
         }
         // stdin keeps library identifiers and the confirmation out of process arguments.
         var input = (await Console.In.ReadToEndAsync()).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        TvCatalogRepair.ProbeRequest? probe = null;
+        TvCatalogRepairOperations.ProbeRequest? probe = null;
         if (input is ["probe", var probeFileId, var probeHash] && Guid.TryParse(probeFileId, out var probeId)
             && IsSha256(probeHash)) probe = new(seriesId, probeId, probeHash);
         var seasonId = Guid.Empty;
@@ -29,7 +26,7 @@ internal static class TvCatalogRepairCommand {
         }
         var keepReview = input.Length == 3 && input[2] == "keep-review";
         if (probe is null && input.Length == 3 && !keepReview) return Usage();
-        TvCatalogRepair.SourceMove? sourceMove = null;
+        TvCatalogRepairOperations.SourceMove? sourceMove = null;
         if (input.Length == 6) {
             if (!Guid.TryParse(input[2], out var fileId) || !Guid.TryParse(input[3], out var fromId)
                 || !Guid.TryParse(input[4], out var toId) || !IsSha256(input[5])) return Usage();
@@ -41,27 +38,23 @@ internal static class TvCatalogRepairCommand {
             Console.Error.WriteLine("Prismedia's database connection is unavailable.");
             return 2;
         }
-        var options = new DbContextOptionsBuilder<PrismediaDbContext>()
-            .UseNpgsql(PostgresConnectionString.Normalize(connection)).Options;
-        await using var db = new PrismediaDbContext(options);
-        var lease = new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db));
         try {
-            var repair = new TvCatalogRepair(db, lease);
-            var confirmation = args.Length == 3 ? args[2] : null;
-            if (probe is not null) {
-                var probeResult = await repair.ReconcileProbeAsync(probe, confirmation, CancellationToken.None);
-                Console.WriteLine(JsonSerializer.Serialize(probeResult, Json));
-                return probeResult.Blocker is null ? 0 : 1;
-            }
-            var result = await repair.RunAsync(new(seriesId, seasonId, duplicate, sourceMove, keepReview),
-                confirmation, CancellationToken.None);
-            Console.WriteLine(JsonSerializer.Serialize(result, Json));
-            return result.Blocker is null ? 0 : 1;
-        } catch (PostgresException exception) when (exception.SqlState is PostgresErrorCodes.LockNotAvailable
-                   or PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected) {
+            return await TvCatalogRepairSession.RunAsync(connection, async repair => {
+                var confirmation = args.Length == 3 ? args[2] : null;
+                if (probe is not null) {
+                    var probeResult = await repair.ReconcileProbeAsync(probe, confirmation, CancellationToken.None);
+                    Console.WriteLine(JsonSerializer.Serialize(probeResult, Json));
+                    return probeResult.Blocker is null ? 0 : 1;
+                }
+                var result = await repair.RunAsync(new(seriesId, seasonId, duplicate, sourceMove, keepReview),
+                    confirmation, CancellationToken.None);
+                Console.WriteLine(JsonSerializer.Serialize(result, Json));
+                return result.Blocker is null ? 0 : 1;
+            });
+        } catch (TvCatalogBusyException) {
             Console.Error.WriteLine("The queue or catalog is busy. Preview the repair again in a quiet window.");
             return 1;
-        } catch (DbUpdateConcurrencyException) {
+        } catch (EntityConcurrencyConflictException) {
             Console.Error.WriteLine("The catalog changed during the repair. Preview the repair again.");
             return 1;
         }

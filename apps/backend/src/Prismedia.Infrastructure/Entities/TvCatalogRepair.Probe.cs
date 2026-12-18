@@ -7,14 +7,8 @@ using Prismedia.Infrastructure.Persistence.Entities;
 namespace Prismedia.Infrastructure.Entities;
 
 public sealed partial class TvCatalogRepair {
-    /// <summary>Identifies one repaired episode file whose rename left a redundant technical probe.</summary>
-    public sealed record ProbeRequest(Guid SeriesId, Guid FileId, string Sha256);
-
-    /// <summary>Records which probe IDs can be consolidated without losing technical data.</summary>
-    public sealed record ProbeResult(string? Confirmation, Guid? Retain, Guid? Redundant, string? Blocker = null);
-
     /// <summary>Consolidates two equivalent probes after verifying the file and its current catalog owner.</summary>
-    public async Task<ProbeResult> ReconcileProbeAsync(ProbeRequest request, string? confirmation, CancellationToken token) {
+    public override async Task<ProbeResult> ReconcileProbeAsync(ProbeRequest request, string? confirmation, CancellationToken token) {
         if (confirmation is null) return (await ReadProbePlanAsync(request, token)).Result;
 
         var ids = await new EfEntityHierarchyReader(db).ListSubtreeIdsAsync(request.SeriesId, token);
