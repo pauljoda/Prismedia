@@ -1,12 +1,14 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import Hls from "hls.js";
+import { isHLSProvider } from "vidstack";
 import VideoPlayer from "./VideoPlayer.svelte";
 
 vi.mock("vidstack/player", () => ({}));
 vi.mock("vidstack/player/layouts", () => ({}));
 vi.mock("vidstack/player/ui", () => ({}));
 vi.mock("vidstack", () => ({
-  isHLSProvider: () => false,
+  isHLSProvider: vi.fn(() => false),
 }));
 
 beforeEach(() => {
@@ -56,6 +58,12 @@ describe("VideoPlayer streaming recovery", () => {
     await waitFor(() => {
       expect(document.querySelector("media-player")).not.toHaveAttribute("prefernativehls");
     });
+    // Delaying the engine until a remote script arrives lets native HLS consume the
+    // launch seek before Vidstack replaces the source and starts again at zero.
+    const provider = { library: undefined };
+    vi.mocked(isHLSProvider).mockReturnValueOnce(true);
+    document.querySelector("media-player")!.dispatchEvent(new CustomEvent("provider-change", { detail: provider }));
+    expect(provider.library).toBe(Hls);
     vendor.mockRestore();
     userAgent.mockRestore();
   });

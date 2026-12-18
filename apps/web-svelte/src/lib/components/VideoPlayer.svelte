@@ -10,6 +10,7 @@
 <script lang="ts">
   import "vidstack/player";
   import "vidstack/player/ui";
+  import Hls from "hls.js";
 
   import { onMount, untrack } from "svelte";
   import {
@@ -1534,6 +1535,9 @@
   function handleProviderChange(event: Event) {
     const provider = (event as MediaProviderChangeEvent).detail;
     if (isHLSProvider(provider)) {
+      // Attach the bundled engine synchronously. While a remote engine loads, Chromium
+      // can start native HLS and consume the bookmark before the provider replaces it.
+      provider.library = Hls;
       provider.config = {
         ...adaptiveHlsBufferConfig(),
       };
