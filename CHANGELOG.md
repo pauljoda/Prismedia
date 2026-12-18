@@ -796,6 +796,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Entity detail pages no longer report missing-resource errors while checking optional Identify, acquisition, and monitoring state.
 
 ### What's New
+- **Prismedia 4.0** brings faster search, personalized Home shelves, picture adjustments and clearer library management together. You can upgrade the server first and keep watching on existing Apple devices. Back up your data before upgrading, as returning to a previous server requires restoring its matching backup.
 - Downloads are now a dedicated navigation destination with an Entity-grouped, viewport-filling manager: selectable series and season summaries above their individual transfers, a dense sortable live table, resizable and persistent table columns and list/detail panes, group-aware bulk cleanup, and selected-transfer controls, files, peers, and history.
 - Installed plugins now update automatically when the worker starts and every six hours. The default-on behavior can be disabled under Settings → Generation Pipeline.
 - Consumption tracking is now shared across watching, listening, reading, and viewing. Prismedia records opens, completions, skips, active time, and timestamped history; daily active-time buckets power richer statistics without repeatedly summing an unbounded event log.

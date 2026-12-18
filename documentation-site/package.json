@@ -1,6 +1,6 @@
 {
   "name": "@prismedia/documentation-site",
-  "version": "3.23.2",
+  "version": "4.0.0",
   "private": true,
   "scripts": {
     "docusaurus": "docusaurus",

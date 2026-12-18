@@ -1,6 +1,6 @@
 {
   "name": "@prismedia/web-svelte",
-  "version": "3.23.2",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "scripts": {
