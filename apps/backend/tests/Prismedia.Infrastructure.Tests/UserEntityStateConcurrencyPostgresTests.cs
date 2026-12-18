@@ -16,6 +16,31 @@ namespace Prismedia.Infrastructure.Tests;
 public sealed class UserEntityStateConcurrencyPostgresTests {
     [Fact]
     [Trait("Category", "PostgreSQL")]
+    public async Task SimultaneousPlaybackReportsSaveEveryIntervalOnce() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var userId = Guid.NewGuid();
+        var entityId = Guid.NewGuid();
+        await SeedAsync(database, userId, entityId, EntityKind.Video, includeState: true);
+
+        const int reports = 9;
+        var gate = new SaveBarrier(reports);
+        var start = DateTimeOffset.Parse("2026-07-31T12:00:00Z");
+        await Task.WhenAll(Enumerable.Range(0, reports).Select(async index => {
+            await using var context = database.CreateContext();
+            var repository = new GatedEntityWriteRepository(CreateRepository(context, userId), gate);
+            var service = CreateService(context, userId, repository, new FixedTimeProvider(start.AddSeconds(index)));
+            await service.UpdateVideoPlaybackAsync(entityId, 30 + index, 180, null, 1, 0, CancellationToken.None);
+        }));
+
+        await using var verification = database.CreateContext();
+        var state = await verification.UserEntityStates.SingleAsync();
+        Assert.Equal(30 + reports - 1, state.ResumeSeconds);
+        Assert.Equal(reports, state.ActiveSeconds);
+        Assert.Equal(reports, (await verification.EntityConsumptionDays.SingleAsync()).DurationSeconds);
+    }
+
+    [Fact]
+    [Trait("Category", "PostgreSQL")]
     public async Task PlaybackRetriesAfterPreflightReadTracksAnOlderUserState() {
         await using var database = await PostgresTestDatabase.CreateAsync();
         var userId = Guid.NewGuid();

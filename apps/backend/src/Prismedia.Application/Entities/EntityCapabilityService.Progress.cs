@@ -31,6 +31,7 @@ public sealed partial class EntityCapabilityService {
         // every retry reloads topology and latest-cursor state from the database.
         var occurredAt = _timeProvider.GetUtcNow();
         return await ExecuteWriteAttemptAsync(
+            id,
             attemptCancellationToken => ReportProgressAttemptAsync(id, report, occurredAt, attemptCancellationToken),
             cancellationToken);
     }

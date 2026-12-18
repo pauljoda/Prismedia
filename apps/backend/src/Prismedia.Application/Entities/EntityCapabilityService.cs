@@ -37,6 +37,11 @@ public sealed partial class EntityCapabilityService {
     /// <summary>Maximum optimistic-concurrency retries for a single user-state mutation.</summary>
     private const int MaxConcurrencyRetries = 4;
 
+    // Only contended retries wait. A fixed pool avoids retaining a lock per library item.
+    // The database concurrency token remains authoritative across processes.
+    private static readonly SemaphoreSlim[] RetryGates =
+        Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+
     #endregion
 
     #region Variables
@@ -525,17 +530,29 @@ public sealed partial class EntityCapabilityService {
     /// or staged playback/activity events in the shared request unit of work.
     /// </summary>
     private async Task<TResult> ExecuteWriteAttemptAsync<TResult>(
+        Guid entityId,
         Func<CancellationToken, Task<TResult>> executeAttemptAsync,
         CancellationToken cancellationToken) {
         for (var attempt = 0; ; attempt++) {
-            using var writeAttempt = _entities.BeginAttempt();
+            // When multiple clients report together, simultaneous reloads would all observe
+            // the same version again and only one could succeed on each retry.
+            var gate = attempt == 0 ? null : RetryGates[(uint)entityId.GetHashCode() % RetryGates.Length];
+            if (gate is not null) {
+                await gate.WaitAsync(cancellationToken);
+            }
+
             try {
-                return await executeAttemptAsync(cancellationToken);
-            } catch (EntityConcurrencyConflictException) {
-                await writeAttempt.RollbackAsync(cancellationToken);
-                if (attempt >= MaxConcurrencyRetries) {
-                    throw;
+                using var writeAttempt = _entities.BeginAttempt();
+                try {
+                    return await executeAttemptAsync(cancellationToken);
+                } catch (EntityConcurrencyConflictException) {
+                    await writeAttempt.RollbackAsync(cancellationToken);
+                    if (attempt >= MaxConcurrencyRetries) {
+                        throw;
+                    }
                 }
+            } finally {
+                gate?.Release();
             }
         }
     }
@@ -555,6 +572,7 @@ public sealed partial class EntityCapabilityService {
         // milliseconds) race to write the same entity's state, and a lost optimistic-concurrency
         // write must be retried against the latest row rather than surfaced as a 500.
         return await ExecuteWriteAttemptAsync(
+            id,
             async attemptCancellationToken => {
                 var entity = await _entities.FindShallowAsync(id, attemptCancellationToken);
                 if (entity is null || !mutate(entity)) {
@@ -579,6 +597,7 @@ public sealed partial class EntityCapabilityService {
         // Consumption counters and history describe the same user action. Stage the
         // event before saving so EF persists both inside the entity repository transaction.
         return await ExecuteWriteAttemptAsync(
+            id,
             async attemptCancellationToken => {
                 if (accessSessionId is not null &&
                     await _consumptionEvents.ContainsSessionEventAsync(
@@ -695,6 +714,7 @@ public sealed partial class EntityCapabilityService {
         var occurredAt = _timeProvider.GetUtcNow();
 
         await ExecuteWriteAttemptAsync(
+            scope.OwnerId,
             async attemptCancellationToken => {
                 var owner = await _entities.FindShallowAsync(scope.OwnerId, attemptCancellationToken);
                 if (owner is null) {
