@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Attachment } from "svelte/attachments";
   import type { Component, Snippet } from "svelte";
   import { usePageSnapshots } from "$lib/stores/page-snapshots.svelte";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
@@ -38,9 +39,11 @@
     home?: boolean;
     headerAccessory?: Snippet;
     item?: Snippet<[EntityThumbnailCard]>;
+    /** Observe individual cards without replacing the shared thumbnail renderer. */
+    itemAttachment?: Attachment<HTMLDivElement>;
   }
 
-  const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, restoreKey, compact = false, home = false, headerAccessory, item }: Props = $props();
+  const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, restoreKey, compact = false, home = false, headerAccessory, item, itemAttachment }: Props = $props();
   const snapshots = usePageSnapshots();
   const shelfAccent = $derived(entityAccentForKind(cards[0]?.entity.kind));
   const singleKind = $derived(cards.every(card => card.entity.kind === cards[0]?.entity.kind));
@@ -167,7 +170,7 @@
     style:--shelf-h={sizing === "height" ? "clamp(216px, 16vw, 228px)" : undefined}
   >
     {#each cards as card (`${card.entity.kind}:${card.entity.id}:${card.subtitle ?? ""}`)}
-      <div class="flex-none snap-start" style:width={itemWidthStyle(card)}>
+      <div {@attach itemAttachment} class="flex-none snap-start" style:width={itemWidthStyle(card)}>
         {#if item}
           {@render item(card)}
         {:else}

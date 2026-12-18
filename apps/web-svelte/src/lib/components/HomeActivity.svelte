@@ -5,20 +5,20 @@
   import { resolve } from "$app/paths";
   import { BookOpen, Headphones, Info, Play } from "@lucide/svelte";
   import { Button, Progress } from "@prismedia/ui-svelte";
-  import { paletteFromImage } from "$lib/entities/artwork-palette";
+  import type { HomeGlow } from "$lib/entities/home-glow";
   import { activityContext, describeActivity, type HomeActivity } from "$lib/entities/home-activity";
   import { resumeFromHome } from "$lib/entities/home-resume";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
 
-  let { entries, hideNsfw, onChange, shortcuts }: {
+  let { entries, hideNsfw, onChange, shortcuts, glow }: {
     entries: HomeActivity[];
     hideNsfw: boolean;
     onChange: () => void;
     shortcuts: Snippet;
+    glow: HomeGlow;
   } = $props();
   type Activity = ReturnType<typeof describeActivity>;
   let context = $state.raw<Awaited<ReturnType<typeof activityContext>>>();
-  let artworkColor = $state<string>();
   const unavailableCovers = new SvelteSet<string>();
   let failedBackdrop = $state<string>();
   let error = $state("");
@@ -30,7 +30,6 @@
   $effect(() => {
     const controller = new AbortController();
     context = undefined;
-    artworkColor = undefined;
     unavailableCovers.clear();
     void activityContext(entries, hideNsfw, controller.signal).then(result => {
       if (!controller.signal.aborted) context = result;
@@ -58,9 +57,7 @@
     {#if src}
       <img src={src} alt="" decoding="async" fetchpriority={large ? "high" : "auto"}
         onerror={() => unavailableCovers.add(src)}
-        onload={event => {
-          if (large && event.currentTarget instanceof HTMLImageElement) artworkColor = paletteFromImage(event.currentTarget)?.background;
-        }} />
+        {@attach glow(large ? "cover" : "companion")} />
     {:else}
       <Icon class="size-1/2 text-text-muted" />
     {/if}
@@ -90,10 +87,10 @@
 {/snippet}
 
 <section aria-label="Continue" class="activity">
-  <div class="feature" class:cinema={!!wide} class:solo={cards.length === 1} style:--wash={artworkColor ?? "transparent"}>
+  <div class="feature" class:cinema={!!wide} class:solo={cards.length === 1}>
     {#if wide}
       {@const url = wide}
-      <img class="backdrop" src={url} fetchpriority="high" alt="" onerror={() => failedBackdrop = url} />
+      <img {@attach glow("backdrop")} class="backdrop" src={url} fetchpriority="high" alt="" onerror={() => failedBackdrop = url} />
     {:else}
       <a class="portrait" href={resolve(lead.href as "/")} aria-label={`Details for ${lead.title}`}>
         {@render artwork(lead, true)}
@@ -149,11 +146,12 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
     align-items: center; column-gap: 5cqi; row-gap: 1.75rem;
     padding: 2rem var(--home-inset) 0;
-    background: radial-gradient(ellipse at 14% 30%, var(--wash), transparent 53%);
   }
   .cinema { display: flex; flex-direction: column; align-items: stretch; background: none; padding-top: 0; }
   .backdrop, .cinema::before { position: absolute; inset: 0; width: 100%; height: clamp(21rem, 75cqi, 25rem); z-index: -2; object-fit: cover; }
+  .backdrop { mask-image: linear-gradient(black 41%, transparent 99%); }
   .cinema::before {
+    mask-image: linear-gradient(black 63%, transparent);
     content: ""; z-index: -1;
     background: linear-gradient(to top, #000 2%, #000c 30%, transparent 75%),
       linear-gradient(to right, #0005, transparent 90%);
