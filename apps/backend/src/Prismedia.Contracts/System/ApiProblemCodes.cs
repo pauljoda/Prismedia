@@ -245,6 +245,9 @@ public static class ApiProblemCodes {
     /// <summary>Problem code <c>root_not_found</c>.</summary>
     public const string RootNotFound = "root_not_found";
 
+    /// <summary>The selected device inactivity period is outside the allowed range.</summary>
+    public const string InvalidDeviceCleanupDays = "invalid_device_cleanup_days";
+
     /// <summary>Problem code <c>session_not_found</c>.</summary>
     public const string SessionNotFound = "session_not_found";
 

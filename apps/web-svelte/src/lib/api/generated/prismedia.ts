@@ -92,6 +92,7 @@ import type {
   DeleteFileParams,
   DeleteVisualFiltersParams,
   DescribePhotoSelectionParams,
+  DeviceCleanupSettings,
   DiscoveryPageResponse,
   DownloadClientSaveRequest,
   DownloadClientSummary,
@@ -2428,6 +2429,50 @@ export const listOwnSessions = async ( options?: RequestInit): Promise<listOwnSe
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type updateOwnDeviceCleanupResponse200 = {
+  data: UserSessionsResponse
+  status: 200
+}
+
+export type updateOwnDeviceCleanupResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type updateOwnDeviceCleanupResponseSuccess = (updateOwnDeviceCleanupResponse200) & {
+  headers: Headers;
+};
+export type updateOwnDeviceCleanupResponseError = (updateOwnDeviceCleanupResponse400) & {
+  headers: Headers;
+};
+
+export type updateOwnDeviceCleanupResponse = (updateOwnDeviceCleanupResponseSuccess | updateOwnDeviceCleanupResponseError)
+
+export const getUpdateOwnDeviceCleanupUrl = () => {
+
+
+
+
+  return `/api/auth/sessions/cleanup`
+}
+
+/**
+ * @summary Sets the signed-in user's device inactivity limit and returns active sessions.
+ */
+export const updateOwnDeviceCleanup = async (deviceCleanupSettings: DeviceCleanupSettings, options?: RequestInit): Promise<updateOwnDeviceCleanupResponse> => {
+
+  return orvalFetch<updateOwnDeviceCleanupResponse>(getUpdateOwnDeviceCleanupUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceCleanupSettings,)
   }
 );}
 

@@ -361,12 +361,20 @@ internal static class TestAuth {
             }
         }
 
-        public Task<IReadOnlyList<UserSession>> ListSessionsAsync(Guid userId, CancellationToken cancellationToken) {
+        private readonly Dictionary<Guid, DeviceCleanupPolicy> _policies = new();
+
+        public Task SetDeviceCleanupAsync(Guid userId, DeviceCleanupPolicy policy, CancellationToken cancellationToken) {
+            lock (_gate) { _policies[userId] = policy; }
+            return Task.CompletedTask;
+        }
+
+        public Task<AccountDevices> ListSessionsAsync(Guid userId, CancellationToken cancellationToken) {
             lock (_gate) {
-                return Task.FromResult<IReadOnlyList<UserSession>>(_sessions.Values
+                var items = _sessions.Values
                     .Where(session => session.UserId == userId && session.InvalidatedAt is null)
                     .OrderByDescending(session => session.LastSeenAt)
-                    .ToArray());
+                    .ToArray();
+                return Task.FromResult(new AccountDevices(items, _policies.GetValueOrDefault(userId) ?? new()));
             }
         }
 

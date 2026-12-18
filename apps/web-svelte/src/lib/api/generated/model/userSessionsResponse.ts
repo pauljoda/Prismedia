@@ -4,8 +4,10 @@
  * Prismedia.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { DeviceCleanupSettings } from './deviceCleanupSettings';
 import type { UserSessionResponse } from './userSessionResponse';
 
 export interface UserSessionsResponse {
   items: UserSessionResponse[];
+  deviceCleanup: DeviceCleanupSettings;
 }

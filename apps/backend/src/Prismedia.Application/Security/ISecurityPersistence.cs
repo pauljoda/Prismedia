@@ -78,7 +78,10 @@ public interface ISecurityPersistence {
         CancellationToken cancellationToken);
 
     /// <summary>Lists a user's sessions, most recently seen first (active only).</summary>
-    Task<IReadOnlyList<UserSession>> ListSessionsAsync(Guid userId, CancellationToken cancellationToken);
+    Task<AccountDevices> ListSessionsAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Apply a user's policy without reviving sessions expired under the previous window.</summary>
+    Task SetDeviceCleanupAsync(Guid userId, DeviceCleanupPolicy policy, CancellationToken cancellationToken);
 
     /// <summary>Invalidates one session owned by the given user.</summary>
     Task<bool> InvalidateSessionAsync(Guid sessionId, Guid userId, CancellationToken cancellationToken);

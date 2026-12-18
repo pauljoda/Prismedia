@@ -18,7 +18,7 @@ public sealed record CredentialVerificationResult(bool IsThrottled, User? User);
 /// </summary>
 public sealed class UserAuthService {
     /// <summary>Sliding session lifetime; a session dies after this long without activity.</summary>
-    public static readonly TimeSpan SessionSlidingWindow = TimeSpan.FromDays(90);
+    public static readonly TimeSpan SessionSlidingWindow = TimeSpan.FromDays(DeviceCleanupPolicy.MaximumDays);
 
     /// <summary>Last-seen refresh threshold, so resolution does not write on every request.</summary>
     public static readonly TimeSpan SessionTouchStaleness = TimeSpan.FromMinutes(5);
@@ -269,8 +269,17 @@ public sealed class UserAuthService {
     }
 
     /// <summary>Lists the caller's active sessions.</summary>
-    public Task<IReadOnlyList<UserSession>> ListOwnSessionsAsync(Guid userId, CancellationToken cancellationToken) =>
+    public Task<AccountDevices> ListOwnSessionsAsync(Guid userId, CancellationToken cancellationToken) =>
         _persistence.ListSessionsAsync(userId, cancellationToken);
+
+    /// <summary>Updates the caller's inactivity limit and returns the remaining devices.</summary>
+    public async Task<AccountDevices> UpdateOwnDeviceCleanupAsync(
+        Guid userId, bool enabled, int days, CancellationToken cancellationToken) {
+        var policy = new DeviceCleanupPolicy(enabled, days);
+        await _persistence.SetDeviceCleanupAsync(userId, policy, cancellationToken);
+        _sessionCache?.InvalidateUser(userId);
+        return await ListOwnSessionsAsync(userId, cancellationToken);
+    }
 
     /// <summary>Revokes one of the caller's sessions.</summary>
     public Task<bool> RevokeOwnSessionAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken) {

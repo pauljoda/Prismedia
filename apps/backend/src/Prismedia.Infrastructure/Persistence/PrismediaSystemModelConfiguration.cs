@@ -164,6 +164,9 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.CanCreateLibraries).HasColumnName("can_create_libraries");
             entity.Property(row => row.CanRequestContent).HasColumnName("can_request_content");
             entity.Property(row => row.Enabled).HasColumnName("enabled");
+            entity.Property(row => row.AutoClearStaleDevices).HasColumnName("auto_clear_stale_devices").HasDefaultValue(false);
+            entity.Property(row => row.StaleDeviceDays).HasColumnName("stale_device_days")
+                .HasDefaultValue(Application.Security.DeviceCleanupPolicy.DefaultDays);
             entity.Property(row => row.LastLoginAt).HasColumnName("last_login_at");
             entity.Property(row => row.CreatedAt).HasColumnName("created_at");
             entity.Property(row => row.UpdatedAt).HasColumnName("updated_at");

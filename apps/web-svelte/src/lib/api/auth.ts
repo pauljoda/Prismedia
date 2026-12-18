@@ -13,10 +13,12 @@ import {
   logout as logoutGenerated,
   revokeOwnSession,
   updateCurrentUser,
+  updateOwnDeviceCleanup,
 } from "$lib/api/generated/prismedia";
 import type {
   ChangeOwnPasswordRequest,
   CreateFirstAdminRequest,
+  DeviceCleanupSettings,
   LoginRequest,
   LoginResponse,
   SetupStatusResponse,
@@ -107,6 +109,13 @@ export async function fetchOwnSessions(): Promise<UserSessionsResponse> {
   return unwrapGenerated<UserSessionsResponse>(
     await listOwnSessions(),
     "Failed to load sessions",
+  );
+}
+
+export async function saveDeviceCleanup(settings: DeviceCleanupSettings): Promise<UserSessionsResponse> {
+  return unwrapGenerated<UserSessionsResponse>(
+    await updateOwnDeviceCleanup(settings),
+    "Failed to save device cleanup",
   );
 }
 

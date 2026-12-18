@@ -246,7 +246,7 @@ public sealed class EfSecurityPersistence : ISecurityPersistence {
             select new { Session = session, User = user })
             .AsNoTracking()
             .FirstOrDefaultAsync(cancellationToken);
-        if (result is null) {
+        if (result is null || result.Session.LastSeenAt < CleanupFor(result.User).Cutoff(now)) {
             return null;
         }
 
@@ -257,11 +257,12 @@ public sealed class EfSecurityPersistence : ISecurityPersistence {
         var touched = now - result.Session.LastSeenAt > touchStaleness;
         if (touched) {
             if (_db.Database.IsRelational()) {
-                await _db.UserSessions
-                    .Where(session => session.Id == result.Session.Id)
+                var refreshed = await _db.UserSessions
+                    .Where(session => session.Id == result.Session.Id && session.InvalidatedAt == null)
                     .ExecuteUpdateAsync(
                         setters => setters.SetProperty(session => session.LastSeenAt, now),
                         cancellationToken);
+                if (refreshed == 0) return null;
             } else {
                 var tracked = await _db.UserSessions
                     .FirstAsync(session => session.Id == result.Session.Id, cancellationToken);
@@ -276,12 +277,49 @@ public sealed class EfSecurityPersistence : ISecurityPersistence {
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<UserSession>> ListSessionsAsync(Guid userId, CancellationToken cancellationToken) =>
-        await _db.UserSessions.AsNoTracking()
-            .Where(row => row.UserId == userId && row.InvalidatedAt == null)
+    public async Task<AccountDevices> ListSessionsAsync(Guid userId, CancellationToken cancellationToken) {
+        var policy = await _db.Users.AsNoTracking().Where(user => user.Id == userId)
+            .Select(user => new DeviceCleanupPolicy(user.AutoClearStaleDevices, user.StaleDeviceDays))
+            .SingleAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var cutoff = policy.Cutoff(now);
+        var expiryFloor = now - UserAuthService.SessionSlidingWindow;
+        var sessions = await _db.UserSessions.AsNoTracking()
+            .Where(row => row.UserId == userId && row.InvalidatedAt == null &&
+                row.LastSeenAt >= cutoff && row.LastSeenAt > expiryFloor)
             .OrderByDescending(row => row.LastSeenAt)
             .Select(row => ToSession(row))
             .ToArrayAsync(cancellationToken);
+        return new AccountDevices(sessions, policy);
+    }
+
+    /// <inheritdoc />
+    public async Task SetDeviceCleanupAsync(Guid userId, DeviceCleanupPolicy policy, CancellationToken cancellationToken) {
+        // Lock the account while replacing its policy. A concurrent change must see the previous
+        // window before it can lengthen it. Never revive a session by turning cleanup off.
+        var relational = _db.Database.IsRelational();
+        await using var transaction = relational ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+        var user = relational
+            ? await _db.Users.FromSql($"SELECT * FROM users WHERE id = {userId} FOR UPDATE").SingleAsync(cancellationToken)
+            : await _db.Users.SingleAsync(row => row.Id == userId, cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var previous = CleanupFor(user).Cutoff(now);
+        var cutoff = previous > policy.Cutoff(now) ? previous : policy.Cutoff(now);
+        var expired = _db.UserSessions.Where(row =>
+            row.UserId == userId && row.InvalidatedAt == null && row.LastSeenAt < cutoff);
+        if (relational) {
+            await expired.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.InvalidatedAt, now), cancellationToken);
+        } else {
+            foreach (var session in await expired.ToListAsync(cancellationToken)) session.InvalidatedAt = now;
+        }
+
+        user.AutoClearStaleDevices = policy.Enabled;
+        user.StaleDeviceDays = policy.Days;
+        await _db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+    }
+
+    private static DeviceCleanupPolicy CleanupFor(UserRow user) => new(user.AutoClearStaleDevices, user.StaleDeviceDays);
 
     /// <inheritdoc />
     public async Task<bool> InvalidateSessionAsync(Guid sessionId, Guid userId, CancellationToken cancellationToken) {

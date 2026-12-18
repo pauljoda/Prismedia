@@ -166,21 +166,30 @@ public static class AuthEndpoints {
             CancellationToken cancellationToken) => {
             var auth0 = httpContext.GetPrismediaAuth()!;
             var sessions = await auth.ListOwnSessionsAsync(auth0.User.Id, cancellationToken);
-            return Results.Ok(new UserSessionsResponse(sessions
-                .Select(session => new UserSessionResponse(
-                    session.Id,
-                    session.Client,
-                    session.DeviceName,
-                    session.DeviceId,
-                    session.ApplicationVersion,
-                    session.CreatedAt,
-                    session.LastSeenAt,
-                    IsCurrent: session.Id == auth0.Session?.Id))
-                .ToArray()));
+            return Results.Ok(DevicesResponse(sessions, auth0.Session?.Id));
         })
             .WithName("ListOwnSessions")
             .WithSummary("Lists the signed-in user's active sessions (devices).")
             .Produces<UserSessionsResponse>();
+
+        group.MapPut("/sessions/cleanup", async (
+            DeviceCleanupSettings request,
+            HttpContext httpContext,
+            UserAuthService auth,
+            CancellationToken cancellationToken) => {
+            var caller = httpContext.GetPrismediaAuth()!;
+            try {
+                var devices = await auth.UpdateOwnDeviceCleanupAsync(
+                    caller.User.Id, request.Enabled, request.Days, cancellationToken);
+                return Results.Ok(DevicesResponse(devices, caller.Session?.Id));
+            } catch (SecurityProblemException ex) {
+                return ex.ToResult();
+            }
+        })
+            .WithName("UpdateOwnDeviceCleanup")
+            .WithSummary("Sets the signed-in user's device inactivity limit and returns active sessions.")
+            .Produces<UserSessionsResponse>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 
         group.MapDelete("/sessions/{sessionId:guid}", async (
             Guid sessionId,
@@ -205,6 +214,12 @@ public static class AuthEndpoints {
 
         return group;
     }
+
+    private static UserSessionsResponse DevicesResponse(AccountDevices devices, Guid? currentId) =>
+        new(devices.Items.Select(session => new UserSessionResponse(
+                session.Id, session.Client, session.DeviceName, session.DeviceId, session.ApplicationVersion,
+                session.CreatedAt, session.LastSeenAt, IsCurrent: session.Id == currentId)).ToArray(),
+            new DeviceCleanupSettings(devices.Cleanup.Enabled, devices.Cleanup.Days));
 
     private static IResult SignedInResult(HttpContext httpContext, UserAuthenticationResult result) {
         httpContext.AppendSessionCookie(result.AccessToken!);

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { MonitorSmartphone, RefreshCw } from "@lucide/svelte";
   import { Badge, Button, Panel } from "@prismedia/ui-svelte";
-  import { fetchOwnSessions, revokeSession } from "$lib/api/auth";
-  import type { UserSessionResponse } from "$lib/api/generated/model";
+  import { fetchOwnSessions, revokeSession, saveDeviceCleanup } from "$lib/api/auth";
+  import DeviceCleanup from "./DeviceCleanup.svelte";
+  import type { UserSessionResponse, UserSessionsResponse, DeviceCleanupSettings } from "$lib/api/generated/model";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
 
@@ -12,7 +13,29 @@
   let unavailable = $state(false);
   let target = $state<UserSessionResponse | null>(null);
   let message = $state("");
+  let cleanup = $state<DeviceCleanupSettings>();
+  let saving = $state(false);
   let generation = 0;
+
+  function apply({ items, deviceCleanup }: UserSessionsResponse) {
+    cleanup = deviceCleanup;
+    sessions = [...items].sort((a, b) =>
+      Number(b.isCurrent) - Number(a.isCurrent) || Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt));
+  }
+
+  async function save(settings: DeviceCleanupSettings) {
+    const request = generation;
+    saving = true;
+    message = "";
+    try {
+      const response = await saveDeviceCleanup(settings);
+      if (generation !== request) return;
+      apply(response);
+      message = "Device settings saved.";
+    } finally {
+      saving = false;
+    }
+  }
 
   $effect(() => {
     void refresh;
@@ -29,10 +52,8 @@
     unavailable = false;
     message = "";
     try {
-      const { items } = await fetchOwnSessions();
-      if (request !== generation) return;
-      sessions = [...items].sort((a, b) =>
-        Number(b.isCurrent) - Number(a.isCurrent) || Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt));
+      const response = await fetchOwnSessions();
+      if (request === generation) apply(response);
     } catch {
       if (request === generation) unavailable = true;
     } finally {
@@ -68,6 +89,11 @@
       <StatePlaceholder icon={MonitorSmartphone} title="Loading devices" busy />
     {:else}
       <div class="divide-y divide-border-subtle">
+        {#if cleanup}
+          {#key cleanup}
+            <DeviceCleanup settings={cleanup} {saving} {save} />
+          {/key}
+        {/if}
         {#each sessions as item (item.id)}
           {@const details = [item.deviceName && item.client !== item.deviceName && item.client, item.applicationVersion].filter(Boolean).join(" · ")}
           <div class="flex items-center gap-3 py-4">
@@ -80,7 +106,7 @@
               {#if details}<p class="text-xs text-text-secondary">{details}</p>{/if}
               <p class="text-xs leading-relaxed text-text-muted">Last active <time datetime={item.lastSeenAt}>{new Date(item.lastSeenAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time></p>
             </div>
-            <Button variant="secondary" size="sm" aria-label={"Sign out " + device(item)} onclick={() => target = item}>Sign out</Button>
+            <Button variant="secondary" size="sm" disabled={saving} aria-label={"Sign out " + device(item)} onclick={() => target = item}>Sign out</Button>
           </div>
         {:else}
           <p class="py-4 text-sm text-text-muted">No active sessions found.</p>

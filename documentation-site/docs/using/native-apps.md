@@ -33,7 +33,7 @@ The server must be running and reachable for server-backed browsing and streamin
 
 ## Back up photos from iPhone or iPad
 
-Open **Photos → Timeline** and tap **Photo Backup** above the photos. The same controls are available in **Account**. You need an administrator account or permission to create libraries, plus a writable library that scans images.
+Open **Photos → Timeline** and tap **Photo Backup** above the photos. Use the × to dismiss the setup suggestion for your account on this device. You can still open backup from the Photos toolbar or **Account**. Once you turn on backup, its status appears on the Timeline. You need an administrator account or permission to create libraries, plus a writable library that scans images.
 
 1. Choose a library and a new or existing folder.
 2. Choose whether to include videos and the motion portion of Live Photos. Cellular data is off by default.

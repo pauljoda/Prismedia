@@ -5715,6 +5715,12 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("allow_nsfw");
 
+                    b.Property<bool>("AutoClearStaleDevices")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("auto_clear_stale_devices");
+
                     b.Property<bool>("CanCreateLibraries")
                         .HasColumnType("boolean")
                         .HasColumnName("can_create_libraries");
@@ -5760,6 +5766,12 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("role");
+
+                    b.Property<int>("StaleDeviceDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(60)
+                        .HasColumnName("stale_device_days");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")

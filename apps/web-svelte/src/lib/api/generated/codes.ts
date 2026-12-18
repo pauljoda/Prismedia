@@ -1995,6 +1995,7 @@ export const PROBLEM_CODE = {
   invalidConsumptionEventKind: "invalid_consumption_event_kind",
   invalidConsumptionStatisticsWindow: "invalid_consumption_statistics_window",
   invalidCredentials: "invalid_credentials",
+  invalidDeviceCleanupDays: "invalid_device_cleanup_days",
   invalidEntity: "invalid_entity",
   invalidEntityImageUpload: "invalid_entity_image_upload",
   invalidEntityKind: "invalid_entity_kind",

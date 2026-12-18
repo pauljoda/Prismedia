@@ -27,6 +27,8 @@ In **Settings → Users**, search for a library to find members with access and 
 
 To change users, choose **Switch account** from **Account** on web, iPhone or iPad. Confirm to end the current session, then sign in to the same server with the other account’s credentials. Other devices stay signed in.
 
+Under **Account → Signed-in devices**, turn on **Auto clear stale devices** to sign out devices after 1 to 90 days of inactivity. The setting starts off and suggests 60 days. It applies across this account’s browsers and apps. Saving a shorter limit signs out devices already past it. Turning it off restores the standard 90-day session lifetime for active devices. Signed-out devices must sign in again.
+
 ## Web sessions
 
 Signing in at `/login` sets a same-origin, **HttpOnly** cookie named `prismedia-session`. It is marked `Secure` over HTTPS. Sessions use a sliding lifetime, so an active household browser remains signed in; users can inspect and revoke their own device sessions from the Account page.

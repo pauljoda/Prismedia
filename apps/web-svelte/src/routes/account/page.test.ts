@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { changePassword, fetchOwnSessions, logout, revokeSession } from "$lib/api/auth";
+import { changePassword, fetchOwnSessions, logout, revokeSession, saveDeviceCleanup } from "$lib/api/auth";
 import { resetUserPassword } from "$lib/api/users";
 import { loginDestination } from "$lib/components/auth/login-destination";
 import Account from "./+page.svelte";
@@ -12,7 +12,7 @@ const session = vi.hoisted(() => ({
 vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => session }));
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 vi.mock("$lib/api/auth", () => ({
-  fetchOwnSessions: vi.fn(), revokeSession: vi.fn(), logout: vi.fn(), updateProfile: vi.fn(), changePassword: vi.fn(),
+  fetchOwnSessions: vi.fn(), saveDeviceCleanup: vi.fn(), revokeSession: vi.fn(), logout: vi.fn(), updateProfile: vi.fn(), changePassword: vi.fn(),
 }));
 vi.mock("$lib/api/users", () => ({ resetUserPassword: vi.fn() }));
 
@@ -24,9 +24,24 @@ const device = {
 describe("Account", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(fetchOwnSessions).mockResolvedValue({ items: [device] });
+    vi.mocked(fetchOwnSessions).mockResolvedValue({ items: [device], deviceCleanup: { enabled: false, days: 60 } });
   });
   afterEach(cleanup);
+
+  it("stages the inactivity limit until confirmed and replaces the device list with the server result", async () => {
+    vi.mocked(saveDeviceCleanup).mockResolvedValue({ items: [], deviceCleanup: { enabled: true, days: 30 } });
+    render(Account);
+    await fireEvent.click(await screen.findByRole("switch", { name: "Auto clear stale devices" }));
+    const input = screen.getByRole("spinbutton", { name: "Inactivity limit in days" });
+    expect((input as HTMLInputElement).value).toBe("60");
+    await fireEvent.input(input, { target: { value: "30" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(saveDeviceCleanup).not.toHaveBeenCalled();
+    await fireEvent.click(await screen.findByRole("button", { name: "Apply limit" }));
+    expect(await screen.findByText("Device settings saved.")).toBeTruthy();
+    expect(saveDeviceCleanup).toHaveBeenCalledExactlyOnceWith({ enabled: true, days: 30 });
+    expect(screen.queryByText("Tablet")).toBeNull();
+  });
 
   it("keeps return routes local even after browser URL normalization", () => {
     const destination = (value: string) => loginDestination(new URL("http://localhost/login?returnTo=" + encodeURIComponent(value)));

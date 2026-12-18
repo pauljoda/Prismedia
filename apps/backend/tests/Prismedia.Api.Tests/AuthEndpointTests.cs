@@ -141,6 +141,28 @@ public sealed class AuthEndpointTests {
     }
 
     [Fact]
+    public async Task DeviceCleanupIsOptInAndRejectsInvalidPeriods() {
+        using var factory = CreateFactory();
+        using var client = factory.CreateAuthenticatedClient();
+        const string path = "/api/auth/sessions/cleanup";
+        var devices = await client.GetFromJsonAsync<UserSessionsResponse>("/api/auth/sessions");
+        Assert.Equal(new DeviceCleanupSettings(false, 60), devices!.DeviceCleanup);
+        var settings = new DeviceCleanupSettings(true, 30);
+        using var saved = await client.PutAsJsonAsync(path, settings);
+        saved.EnsureSuccessStatusCode();
+        Assert.Equal(settings, (await saved.Content.ReadFromJsonAsync<UserSessionsResponse>())!.DeviceCleanup);
+
+        foreach (var days in new[] { 0, 91 }) {
+            using var invalid = await client.PutAsJsonAsync(path, settings with { Days = days });
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        }
+
+        var updated = await client.GetFromJsonAsync<UserSessionsResponse>("/api/auth/sessions");
+        Assert.Equal(settings, updated!.DeviceCleanup);
+        Assert.Contains(updated.Items, device => device.IsCurrent);
+    }
+
+    [Fact]
     public async Task ProfileDisplayNameCanBeUpdated() {
         using var factory = CreateFactory();
         using var client = factory.CreateAuthenticatedClient();

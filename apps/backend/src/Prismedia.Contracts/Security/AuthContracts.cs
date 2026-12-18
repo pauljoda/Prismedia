@@ -47,8 +47,11 @@ public sealed record UserSessionResponse(
     DateTimeOffset LastSeenAt,
     bool IsCurrent);
 
-/// <summary>The current user's active sessions.</summary>
-public sealed record UserSessionsResponse(IReadOnlyList<UserSessionResponse> Items);
+/// <summary>The caller's device inactivity preference. Days is retained even while disabled.</summary>
+public sealed record DeviceCleanupSettings(bool Enabled, int Days);
+
+/// <summary>The current user's active sessions and account-wide device inactivity preference.</summary>
+public sealed record UserSessionsResponse(IReadOnlyList<UserSessionResponse> Items, DeviceCleanupSettings DeviceCleanup);
 
 /// <summary>A Prismedia user account as exposed to the web portal and admin screens.</summary>
 /// <param name="LibraryRootIds">

@@ -180,6 +180,7 @@ export * from './deleteEntityParams';
 export * from './deleteFileParams';
 export * from './deleteVisualFiltersParams';
 export * from './describePhotoSelectionParams';
+export * from './deviceCleanupSettings';
 export * from './discoveryItemResponse';
 export * from './discoveryPageResponse';
 export * from './downloadClientKind';

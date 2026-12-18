@@ -63,6 +63,8 @@ public sealed class UserRow {
     public bool CanCreateLibraries { get; set; }
     public bool CanRequestContent { get; set; }
     public bool Enabled { get; set; } = true;
+    public bool AutoClearStaleDevices { get; set; }
+    public int StaleDeviceDays { get; set; } = Application.Security.DeviceCleanupPolicy.DefaultDays;
     public DateTimeOffset? LastLoginAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

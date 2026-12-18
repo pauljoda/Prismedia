@@ -72,6 +72,43 @@ public sealed class SecurityServiceTests {
     }
 
     [Fact]
+    [Trait("Category", "PostgreSQL")]
+    public async Task ShorterInactivityLimitRejectsStaleSessionsAndNeverRestoresAccess() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var persistence = new EfSecurityPersistence(db);
+        var account = await CreateUserAsync(persistence, "first");
+        var other = await CreateUserAsync(persistence, "other");
+        var token = CancellationToken.None;
+        var client = new ClientIdentity(null, null, null, null);
+        var active = await persistence.CreateSessionAsync(account.Id, "active", client, token);
+        await persistence.CreateSessionAsync(account.Id, "older", client, token);
+        await persistence.CreateSessionAsync(other.Id, "independent", client, token);
+        foreach (var row in db.UserSessions.Where(row => row.Id != active.Id)) {
+            row.LastSeenAt = DateTimeOffset.UtcNow.AddDays(-61);
+        }
+        await db.SaveChangesAsync();
+        Assert.Equal(2, (await persistence.ListSessionsAsync(account.Id, token)).Items.Count);
+        await persistence.SetDeviceCleanupAsync(account.Id, new DeviceCleanupPolicy(true), token);
+        Assert.Equal(active.Id, Assert.Single((await persistence.ListSessionsAsync(account.Id, token)).Items).Id);
+        Assert.Single((await persistence.ListSessionsAsync(other.Id, token)).Items);
+        Assert.NotNull((await db.UserSessions.AsNoTracking().SingleAsync(row => row.TokenHash == "older")).InvalidatedAt);
+
+        // Expiry must also work when nobody opens Account after saving the policy.
+        var rowAfter = await db.UserSessions.SingleAsync(row => row.Id == active.Id);
+        rowAfter.LastSeenAt = DateTimeOffset.UtcNow.AddDays(-61);
+        await db.SaveChangesAsync();
+        Task<UserSessionResolution?> Resolve() => persistence.ResolveSessionAsync(
+            active.TokenHash, UserAuthService.SessionSlidingWindow, UserAuthService.SessionTouchStaleness, token);
+        Assert.Null(await Resolve());
+        Assert.Empty((await persistence.ListSessionsAsync(account.Id, token)).Items);
+        await persistence.SetDeviceCleanupAsync(account.Id, new DeviceCleanupPolicy(false, 60), token);
+        Assert.Null(await Resolve());
+        await db.Entry(rowAfter).ReloadAsync();
+        Assert.NotNull(rowAfter.InvalidatedAt);
+    }
+
+    [Fact]
     public async Task DisablingUserInvalidatesActiveSessions() {
         await using var db = CreateContext();
         var persistence = new EfSecurityPersistence(db);
