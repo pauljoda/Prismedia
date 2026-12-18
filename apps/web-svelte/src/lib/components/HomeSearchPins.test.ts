@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   listSearchPins: vi.fn(), fetchPinCards: vi.fn(), renameSearchPin: vi.fn(), deleteSearchPin: vi.fn(),
 }));
 vi.mock("$lib/search/pins", () => api);
+vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({ user: null }) }));
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 vi.mock("$lib/entities/shelf-cache", () => ({
   fetchEntityShelfCached: () => ({ fresh: Promise.resolve({ items: [] }) }),

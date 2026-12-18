@@ -43,6 +43,7 @@
   const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, restoreKey, compact = false, home = false, headerAccessory, item }: Props = $props();
   const snapshots = usePageSnapshots();
   const shelfAccent = $derived(entityAccentForKind(cards[0]?.entity.kind));
+  const singleKind = $derived(cards.every(card => card.entity.kind === cards[0]?.entity.kind));
   const shelfId = $props.id();
   let scroller: HTMLDivElement | undefined;
   let canScrollBack = $state(false);
@@ -124,6 +125,7 @@
 <section
   aria-label={label}
   class={cn("min-w-0", compact && "compact-shelf", home && "home-shelf")}
+  class:single-kind={home && singleKind}
   style:--entity-accent={shelfAccent.primary}
   style:--entity-accent-secondary={shelfAccent.secondary}
 >
@@ -142,6 +144,7 @@
       {#if href}
         <a
           {href}
+          class:with-arrows={canScrollBack || canScrollForward}
           class="shelf-link inline-flex items-center gap-1 text-xs text-text-muted transition-colors"
         >
           View all
@@ -197,18 +200,24 @@
     color: var(--color-text-primary);
   }
   .home-shelf { container-type: inline-size; }
-  .home-shelf .shelf-header { justify-content: flex-start; gap: .55rem; }
+  .home-shelf .shelf-header { justify-content: flex-start; gap: var(--spacing-control-gap); margin-bottom: .5rem; }
   .home-shelf .shelf-title { font-size: clamp(1.4rem,2.3cqi,2rem); line-height: 1.2; letter-spacing: -.025em; }
-  .home-shelf .shelf-icon { color: var(--color-text-primary); }
-  .home-shelf .shelf-link { font-size: .95rem; color: #c9c9ca; }
+  .home-shelf .shelf-icon { color: var(--color-text-secondary); }
+  .home-shelf.single-kind .shelf-icon { color: var(--entity-accent); }
+  @container (width > 24rem) {
+    .home-shelf .shelf-link.with-arrows :global(svg) { display: none; }
+  }
+  .home-shelf .shelf-link { font-size: var(--text-control); color: var(--color-text-secondary); min-height: var(--spacing-control); }
   .home-shelf .shelf-items { --home-height: clamp(13.5rem, calc(25cqi - 1.5rem), 22rem); scrollbar-width: none; }
-  .home-shelf :global(.thumbnail-caption h3) { font-size: 1rem; line-height: 1.3; }
-  .home-shelf :global(.thumbnail-caption .subtitle) { font-size: .91rem; color: #bbb; }
+  .home-shelf :global(.thumbnail-caption h3) {
+    font-size: 1rem; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty;
+  }
+  .home-shelf :global(.thumbnail-caption .subtitle) { font-size: var(--text-control); color: var(--color-text-secondary); }
   @container (max-width: 24rem) {
     .home-shelf .shelf-arrows { display: none; }
   }
   @container (max-width: 35rem) {
     .home-shelf .shelf-items { --home-height: clamp(12.5rem, 57cqi, 16rem); }
-    .home-shelf .shelf-link { font-size: .85rem; }
+    .home-shelf .shelf-link { min-height: var(--spacing-detail-action); }
   }
 </style>

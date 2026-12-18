@@ -87,7 +87,6 @@ export function describeActivity(entry: HomeActivity, context?: Awaited<ReturnTy
   const secondary = separateProgress && !listening && listeningProgress ? Math.round(listeningProgress * 100) : null;
   return {
     ...entry, detail, detailsOnly, title, subtitle, backdrop, reading, listening, percent, secondary,
-    bookByline: item.kind === ENTITY_KIND.book && !!position,
     position: position || remaining || (percent ? `${percent}%` : null),
     eyebrow: reading ? "Continue reading" : listening ? "Continue listening" : watching ? "Continue watching" : "Continue",
     action: detailsOnly ? "Details" : reading ? "Resume reading" : listening ? "Resume listening" : "Resume",

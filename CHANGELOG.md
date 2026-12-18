@@ -189,6 +189,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Home gives in-progress titles more room, aligns playback and reading controls, and makes shelf headings easier to scan.
+
 - Galleries open on Images or Subgalleries. View images follows the grid’s filters and order across pages. Tap an image or press F to hide the viewer controls, pinch to zoom, or jump to another image from the thumbnail strip.
 
 - Jump to a month or select a whole day directly on the photo timeline. Search albums, suggested trips and phone backups, and see a preview of each album above its photos.

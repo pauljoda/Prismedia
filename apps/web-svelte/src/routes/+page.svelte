@@ -289,16 +289,18 @@
   </div>
 {:else}
   <div class="home -mx-3" class:pb-16={!showEmptySplash}>
+    {#snippet shortcuts()}
+      <nav class="flex flex-wrap items-center gap-2" aria-label="Your activity">
+        <a href="/stats?view=continue" class={buttonVariants({ variant: "ghost", size: "detail" })}><PlayCircle />Manage Continue</a>
+        <a href="/stats?view=history" class={buttonVariants({ variant: "ghost", size: "detail" })}><History />History</a>
+      </nav>
+    {/snippet}
     {#if featured.length}
       {#key nsfw.mode}
-        <HomeActivity entries={featured} hideNsfw={nsfw.mode === "off"} onChange={loadActivity} />
+        <HomeActivity entries={featured} hideNsfw={nsfw.mode === "off"} onChange={loadActivity} {shortcuts} />
       {/key}
-    {/if}
-    {#if !showEmptySplash}
-      <nav class="flex flex-wrap items-center gap-2 px-3" aria-label="Your activity">
-        <a href="/stats?view=continue" class={buttonVariants({ variant: "outline", size: "sm" })}><PlayCircle />Manage Continue</a>
-        <a href="/stats?view=history" class={buttonVariants({ variant: "ghost", size: "sm" })}><History />History</a>
-      </nav>
+    {:else if !showEmptySplash}
+      <div class="px-3">{@render shortcuts()}</div>
     {/if}
     {#key [nsfw.mode, bulkEditor.version]}
       <HomeSearchPins hideNsfw={nsfw.mode === "off"} />
@@ -335,5 +337,5 @@
 
 
 <style>
-  .home { display: flex; flex-direction: column; gap: clamp(1.5rem, 2.3vw, 2.5rem); min-width: 0; }
+  .home { --home-inset: 1.25rem; display: flex; flex-direction: column; gap: clamp(1.5rem, 2.3vw, 2.5rem); min-width: 0; }
 </style>

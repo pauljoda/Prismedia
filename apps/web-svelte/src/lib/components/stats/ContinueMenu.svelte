@@ -33,7 +33,7 @@
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger disabled={busy} aria-label={`More actions for ${item.title}`}
-    class={buttonVariants({ variant: "ghost", size: "icon" })}>
+    class={buttonVariants({ variant: "ghost", size: "detail-icon" })}>
     <Ellipsis />
   </DropdownMenu.Trigger>
   <DropdownMenu.Content align="end">
