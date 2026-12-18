@@ -122,6 +122,9 @@ ARG PRISMEDIA_CHANNEL=dev
 # so no build can ship a stale placeholder version.
 ARG PRISMEDIA_VERSION=
 ARG PRISMEDIA_COMMIT=unknown
+# The packaged API and worker read appsettings at startup. Avoid allocating
+# inotify instances for immutable configuration on shared Docker hosts.
+ENV DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE=false
 ENV PRISMEDIA_CHANNEL=${PRISMEDIA_CHANNEL}
 ENV PRISMEDIA_VERSION=${PRISMEDIA_VERSION}
 ENV PRISMEDIA_COMMIT=${PRISMEDIA_COMMIT}
