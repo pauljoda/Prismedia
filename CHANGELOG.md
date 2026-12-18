@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Account shows your permissions and signed-in devices together. You can switch accounts on the same server, and administrators can find users by name, permission or library and review their access before saving.
+
 - Settings now includes search and a server health overview. Diagnostics shows individual checks, offers a shareable status summary, and asks for confirmation before queuing maintenance.
 
 - Administrators can search recent jobs, inspect individual runs and follow workflow progress. In-app notifications link failures and important completions back to their job details.

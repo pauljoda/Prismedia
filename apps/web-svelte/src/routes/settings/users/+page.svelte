@@ -1,55 +1,87 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Flame, FolderPlus, KeyRound, Pencil, Send, ShieldUser, Trash2, UserPlus, UsersRound } from "@lucide/svelte";
-  import { Badge, Button, Panel, StatusLed, cn } from "@prismedia/ui-svelte";
+  import { Ellipsis, KeyRound, Pencil, Power, ShieldUser, Trash2, UserPlus, UsersRound } from "@lucide/svelte";
+  import { Badge, Button, DropdownMenu, Panel, SearchInput, Select, StatusLed, buttonVariants } from "@prismedia/ui-svelte";
   import { USER_ROLE } from "$lib/api/generated/codes";
   import type { LibraryRoot, UserResponse } from "$lib/api/generated/model";
-  import { listLibraryRoots } from "$lib/api/generated/prismedia";
-  import { unwrapGenerated } from "$lib/api/generated-response";
+  import { fetchLibraryRoots } from "$lib/api/settings";
   import { deleteUser, fetchUsers, updateUser } from "$lib/api/users";
   import BackLink from "$lib/components/BackLink.svelte";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import NameInputDialog from "$lib/components/entities/NameInputDialog.svelte";
+  import ManagePageHeader from "$lib/components/manage/ManagePageHeader.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import UserAvatar from "$lib/components/auth/UserAvatar.svelte";
   import UserEditDialog from "$lib/components/settings/users/UserEditDialog.svelte";
   import UserPasswordDialog from "$lib/components/settings/users/UserPasswordDialog.svelte";
-  import { SETTING_SECTION, settingsSectionById } from "$lib/settings/settings-section-catalog";
   import { useSession } from "$lib/stores/session.svelte";
 
   const session = useSession();
-  const sectionAccent = settingsSectionById(SETTING_SECTION.users)?.accent;
-
   let users = $state<UserResponse[]>([]);
   let libraries = $state<LibraryRoot[]>([]);
   let loading = $state(true);
-  let busy = $state(false);
-  let error = $state<string | null>(null);
-  let message = $state<string | null>(null);
-
+  let error = $state("");
+  let message = $state("");
   let editDialogOpen = $state(false);
   let editTarget = $state<UserResponse | null>(null);
   let passwordTarget = $state<UserResponse | null>(null);
   let deleteTarget = $state<UserResponse | null>(null);
-
-  onMount(() => {
-    void load();
+  let statusTarget = $state<UserResponse | null>(null);
+  let query = $state("");
+  const filters = [
+    { label: "All accounts", matches: () => true },
+    { label: "Administrators", matches: (user: UserResponse) => user.role === USER_ROLE.admin },
+    { label: "Members", matches: (user: UserResponse) => user.role === USER_ROLE.member },
+    { label: "Disabled", matches: (user: UserResponse) => !user.enabled },
+    { label: "No libraries", matches: (user: UserResponse) => user.role === USER_ROLE.member && user.libraryRootIds?.length === 0 },
+  ];
+  const options = filters.map(({ label }) => ({ label, value: label }));
+  let selected = $state(filters[0].label);
+  const filtered = $derived.by(() => {
+    const filter = filters.find(item => item.label === selected) ?? filters[0];
+    const words = query.toLowerCase().trim().split(/\s+/);
+    return users.flatMap(user => {
+      if (!filter.matches(user)) return [];
+      const identity = [user.displayName, user.username, roleLabel(user), accessSummary(user)].join(" ").toLowerCase();
+      const remaining = words.filter(word => !identity.includes(word));
+      if (!remaining.length) return [{ user, libraryMatch: "" }];
+      const roots = libraries.filter(root =>
+        (!root.isNsfw || user.allowNsfw) &&
+        (user.role === USER_ROLE.admin || user.libraryRootIds?.includes(root.id)) &&
+        remaining.every(word => root.label.toLowerCase().includes(word)));
+      if (!roots.length) return [];
+      const libraryMatch = roots.map(root => root.label).join(", ");
+      return [{ user, libraryMatch }];
+    });
   });
 
+  function roleLabel(user: UserResponse) {
+    return user.role === USER_ROLE.admin ? "Administrator" : "Member";
+  }
+
+  function accessSummary(user: UserResponse) {
+    const admin = user.role === USER_ROLE.admin;
+    const count = user.libraryRootIds?.length;
+    const access = admin ? "Server settings" : count === undefined ? "Library access unavailable"
+      : count === 0 ? "No libraries" : count === 1 ? "1 library" : count + " libraries";
+    return [
+      access,
+      (admin || user.canCreateLibraries) && "Create libraries & Photo Backup",
+      (admin || user.canRequestContent) && "Requests",
+      user.allowNsfw && "NSFW",
+    ].filter(Boolean).join(" · ");
+  }
+
+  onMount(() => { if (session.isAdmin) void load(); });
+
   async function load() {
+    if (!session.isAdmin) return;
     loading = true;
     try {
-      const [userList, rootList] = await Promise.all([
-        fetchUsers(),
-        listLibraryRoots().then((response) =>
-          unwrapGenerated<LibraryRoot[]>(response, "Failed to load libraries"),
-        ),
-      ]);
-      users = userList;
-      libraries = rootList;
-      error = null;
+      [users, libraries] = await Promise.all([fetchUsers(), fetchLibraryRoots()]);
+      error = "";
     } catch (err) {
-      error = err instanceof Error ? err.message : "Failed to load users";
+      error = err instanceof Error ? err.message : "Failed to load users.";
     } finally {
       loading = false;
     }
@@ -57,183 +89,140 @@
 
   function flash(text: string) {
     message = text;
-    setTimeout(() => {
-      if (message === text) message = null;
-    }, 2500);
+    setTimeout(() => { if (message === text) message = ""; }, 3000);
   }
 
-  function openCreate() {
-    editTarget = null;
-    editDialogOpen = true;
-  }
-
-  function openEdit(user: UserResponse) {
+  function openEditor(user: UserResponse | null) {
     editTarget = user;
     editDialogOpen = true;
   }
 
-  function onSaved(saved: UserResponse) {
-    editDialogOpen = false;
-    const existing = users.some((user) => user.id === saved.id);
-    users = existing
-      ? users.map((user) => (user.id === saved.id ? saved : user))
+  function remember(saved: UserResponse) {
+    users = users.some(user => user.id === saved.id)
+      ? users.map(user => user.id === saved.id ? saved : user)
       : [...users, saved].sort((a, b) => a.username.localeCompare(b.username));
-    flash(existing ? "User saved." : "User created.");
-    if (saved.id === session.user?.id) void session.refresh();
   }
 
-  async function toggleEnabled(user: UserResponse) {
-    busy = true;
-    error = null;
-    try {
-      const updated = await updateUser(user.id, { enabled: !user.enabled });
-      users = users.map((item) =>
-        item.id === user.id ? { ...updated, libraryRootIds: item.libraryRootIds } : item,
-      );
-      flash(updated.enabled ? "User enabled." : "User disabled — sessions signed out.");
-    } catch (err) {
-      error = err instanceof Error ? err.message : "Failed to update the user";
-    } finally {
-      busy = false;
+  function onSaved(saved: UserResponse) {
+    editDialogOpen = false;
+    remember(saved);
+    flash(editTarget ? "User saved." : "User created.");
+    if (saved.id === session.user?.id) {
+      // Browser visibility is initialized once from the account permission.
+      if (session.user.allowNsfw !== saved.allowNsfw) window.location.reload();
+      else session.user = saved;
     }
   }
 
-  function removeUser(user: UserResponse) {
-    deleteTarget = user;
+  async function toggleEnabled() {
+    const user = statusTarget;
+    if (!user || user.id === session.user?.id) return;
+    const updated = await updateUser(user.id, { enabled: !user.enabled });
+    remember({ ...updated, libraryRootIds: user.libraryRootIds });
+    flash(updated.enabled ? "User enabled." : "User disabled. All sessions were signed out.");
   }
 
   async function confirmRemoveUser(typedUsername?: string) {
     const user = deleteTarget;
-    if (!user) return;
+    if (!user || user.id === session.user?.id) return;
     if (user.role === USER_ROLE.admin && typedUsername !== user.username) {
-      throw new Error(`Type ${user.username} exactly to confirm.`);
+      throw new Error("Type " + user.username + " exactly to confirm.");
     }
-    busy = true;
-    error = null;
-    try {
-      await deleteUser(user.id);
-      users = users.filter((item) => item.id !== user.id);
-      deleteTarget = null;
-      flash("User deleted.");
-    } catch (err) {
-      error = err instanceof Error ? err.message : "Failed to delete the user";
-    } finally {
-      busy = false;
-    }
-  }
-
-  function accessSummary(user: UserResponse): string {
-    if (user.role === USER_ROLE.admin) return "All libraries";
-    const count = user.libraryRootIds?.length ?? 0;
-    if (count === 0) return "No libraries";
-    if (count === libraries.length && libraries.length > 0) return "All libraries";
-    return `${count} ${count === 1 ? "library" : "libraries"}`;
+    await deleteUser(user.id);
+    users = users.filter(item => item.id !== user.id);
+    flash("User deleted.");
   }
 </script>
 
-<svelte:head>
-  <title>Users · Settings · Prismedia</title>
-</svelte:head>
+<svelte:head><title>Users · Settings · Prismedia</title></svelte:head>
 
 {#if !session.isAdmin}
   <StatePlaceholder icon={ShieldUser} title="Administrator access required" description="Ask an administrator to manage user accounts." />
 {:else}
-  <div class="space-y-6" style:--settings-accent={sectionAccent}>
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <BackLink fallback="/settings" label="Settings" variant="text" />
-        <h1 class="mt-1 flex items-center gap-2.5">
-          <UsersRound class="settings-page-icon h-5 w-5" />
-          Users
-        </h1>
-        <p class="mt-1 text-[0.78rem] text-text-muted">
-          Accounts for Prismedia apps and OPDS readers
-        </p>
-      </div>
-      <Button variant="primary" onclick={openCreate}>
-        <UserPlus class="size-4" />
-        Add user
-      </Button>
+  <div class="min-w-0 space-y-5">
+    <div class="space-y-2">
+      <BackLink fallback="/settings" label="Settings" variant="text" />
+      <ManagePageHeader title="Users" icon={UsersRound}>
+        {#snippet actions()}
+          <Button variant="primary" disabled={loading || !!error} onclick={() => openEditor(null)}>
+            <UserPlus />Add user
+          </Button>
+        {/snippet}
+      </ManagePageHeader>
     </div>
-
-    {#if error}
-      <div class="surface-panel border-l-2 border-status-error px-4 py-2.5 text-sm text-status-error-text">{error}</div>
-    {/if}
-    {#if message && !error}
-      <div class="surface-panel border-l-2 border-status-success px-4 py-2.5 text-sm text-status-success-text">{message}</div>
-    {/if}
-
-    <Panel>
-      <div class="divide-y divide-border-subtle">
-        {#if loading}
-          <StatePlaceholder icon={UsersRound} title="Loading users" busy />
-        {:else}
-          {#each users as user (user.id)}
-            {@const isSelf = user.id === session.user?.id}
-            <div class={cn("flex flex-wrap items-center gap-3 px-5 py-4", !user.enabled && "opacity-50")}>
-              <UserAvatar displayName={user.displayName} username={user.username} size="md" />
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="truncate text-sm font-medium text-text-primary">{user.displayName}</span>
-                  {#if user.role === USER_ROLE.admin}
-                    <Badge variant="warning">Admin</Badge>
-                  {/if}
-                  {#if user.allowNsfw}
-                    <span title="NSFW allowed"><Flame class="size-3.5 text-warning" /></span>
-                  {/if}
-                  {#if user.canCreateLibraries && user.role !== USER_ROLE.admin}
-                    <span title="Can create libraries"><FolderPlus class="size-3.5 text-text-muted" /></span>
-                  {/if}
-                  {#if user.canRequestContent && user.role !== USER_ROLE.admin}
-                    <span title="Can request content"><Send class="size-3.5 text-text-muted" /></span>
+    {#if loading}
+      <StatePlaceholder icon={UsersRound} title="Loading users" busy />
+    {:else if error}
+      <StatePlaceholder icon={UsersRound} title="Couldn’t load users and libraries" description={error}>
+        <Button variant="secondary" onclick={() => void load()}>Retry</Button>
+      </StatePlaceholder>
+    {:else}
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="min-w-0 flex-[1_1_14rem]">
+          <SearchInput ariaLabel="Search users" placeholder="Search names, permissions or libraries" bind:value={query} />
+        </div>
+        <div class="min-w-0 flex-[1_1_10rem] sm:flex-none sm:w-48">
+          <Select ariaLabel="Filter users" {options} bind:value={selected} />
+        </div>
+      </div>
+      {#if message}<p role="status" class="text-sm text-status-success-text">{message}</p>{/if}
+      <section class="space-y-2.5">
+        <h2 class="text-kicker text-text-secondary" aria-live="polite">Accounts · {filtered.length === users.length ? users.length : filtered.length + " of " + users.length}</h2>
+        {#if filtered.length}
+          <Panel class="@container divide-y divide-border-subtle">
+            {#each filtered as { user, libraryMatch } (user.id)}
+              {@const isSelf = user.id === session.user?.id}
+              <article aria-label={user.username} class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 @2xl:grid-cols-[1fr_1.2fr_auto] @2xl:gap-x-6">
+                <div class="flex min-w-0 items-center gap-3">
+                  <UserAvatar displayName={user.displayName} username={user.username} size="md" />
+                  <div class="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+                    <h3 class="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+                      <span>{user.displayName}</span>
+                      {#if isSelf}<Badge>You</Badge>{/if}
+                    </h3>
+                    <p class="text-xs text-text-muted">{user.username} · {roleLabel(user)}</p>
+                  </div>
+                </div>
+                <div class="col-span-full space-y-1 text-xs leading-relaxed @2xl:col-span-1">
+                  <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-text-secondary">
+                    <span class="flex items-center gap-1.5"><StatusLed status={user.enabled ? "active" : "idle"} size="sm" />{user.enabled ? "Enabled" : "Disabled"}</span>
+                    <span class="text-text-muted">{user.lastLoginAt ? "Last sign-in " + new Date(user.lastLoginAt).toLocaleDateString() : "Never signed in"}</span>
+                  </div>
+                  <p class="text-text-muted">{accessSummary(user)}</p>
+                  {#if libraryMatch}
+                    <p class="text-text-secondary [overflow-wrap:anywhere]">
+                      {libraryMatch} · {user.role === USER_ROLE.admin ? "Administrator access" : "Library grant"}
+                    </p>
                   {/if}
                 </div>
-                <p class="flex flex-wrap items-center gap-x-2 font-mono text-[0.68rem] text-text-muted">
-                  <span class="truncate">{user.username}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{accessSummary(user)}</span>
-                  {#if user.lastLoginAt}
-                    <span aria-hidden="true">·</span>
-                    <span>last sign-in {new Date(user.lastLoginAt).toLocaleDateString()}</span>
-                  {/if}
-                </p>
-              </div>
-              <div class="flex items-center gap-1">
-                <StatusLed status={user.enabled ? "active" : "idle"} size="sm" />
-                <Button variant="ghost" size="icon" aria-label={`Edit ${user.username}`} disabled={busy} onclick={() => openEdit(user)}>
-                  <Pencil class="size-4" />
-                </Button>
-                <Button variant="ghost" size="icon" aria-label={`Reset password for ${user.username}`} disabled={busy} onclick={() => (passwordTarget = user)}>
-                  <KeyRound class="size-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy || isSelf}
-                  title={isSelf ? "You cannot disable your own account" : undefined}
-                  onclick={() => void toggleEnabled(user)}
-                >
-                  {user.enabled ? "Disable" : "Enable"}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${user.username}`}
-                  disabled={busy || isSelf}
-                  title={isSelf ? "You cannot delete your own account" : undefined}
-                  class="text-status-error-text hover:bg-error-muted/20"
-                  onclick={() => void removeUser(user)}
-                >
-                  <Trash2 class="size-4" />
-                </Button>
-              </div>
-            </div>
-          {:else}
-            <StatePlaceholder icon={UsersRound} title="No users yet" description="Add the first account to share this library." />
-          {/each}
+                <div class="col-start-2 row-start-1 flex items-center gap-1 @2xl:col-start-3">
+                  <Button variant="secondary" size="sm" aria-label={"Edit " + user.username} onclick={() => openEditor(user)}>
+                    <Pencil />Edit
+                  </Button>
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label={"More actions for " + user.username}>
+                      <Ellipsis />
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Content align="end">
+                      <DropdownMenu.Group>
+                        <DropdownMenu.Item onSelect={() => passwordTarget = user}><KeyRound />Reset password</DropdownMenu.Item>
+                        <DropdownMenu.Item disabled={isSelf} onSelect={() => statusTarget = user}><Power />{user.enabled ? "Disable" : "Enable"} user</DropdownMenu.Item>
+                        <DropdownMenu.Separator />
+                        <DropdownMenu.Item disabled={isSelf} onSelect={() => deleteTarget = user} class="text-status-error-text"><Trash2 />Delete user</DropdownMenu.Item>
+                      </DropdownMenu.Group>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Root>
+                </div>
+              </article>
+            {/each}
+          </Panel>
+        {:else}
+          <StatePlaceholder icon={UsersRound} title="No matching users">
+            <Button variant="secondary" onclick={() => { query = ""; selected = filters[0].label; }}>Clear filters</Button>
+          </StatePlaceholder>
         {/if}
-      </div>
-    </Panel>
+      </section>
+    {/if}
   </div>
 
   <UserEditDialog
@@ -241,42 +230,49 @@
     user={editTarget}
     {libraries}
     isSelf={editTarget?.id === session.user?.id}
-    onSaved={onSaved}
+    {onSaved}
+    onPartial={remember}
     onClose={() => (editDialogOpen = false)}
   />
   <UserPasswordDialog
     open={passwordTarget !== null}
     user={passwordTarget}
     onDone={() => {
+      if (passwordTarget?.id === session.user?.id) window.location.replace("/login");
       passwordTarget = null;
-      flash("Password reset — the user was signed out everywhere.");
+      flash("Password reset. All sessions were signed out.");
     }}
     onClose={() => (passwordTarget = null)}
   />
+  {#if statusTarget}
+    <ConfirmDialog
+      open
+      title={(statusTarget.enabled ? "Disable " : "Enable ") + statusTarget.username + "?"}
+      message={statusTarget.enabled ? "All sessions will end. They won’t be able to sign in until you enable this account." : "They can sign in again with their existing permissions."}
+      confirmLabel={statusTarget.enabled ? "Disable user" : "Enable user"}
+      danger={statusTarget.enabled}
+      onConfirm={toggleEnabled}
+      onClose={() => statusTarget = null}
+    />
+  {/if}
   {#if deleteTarget?.role === USER_ROLE.admin}
     <NameInputDialog
       open
-      title={`Delete administrator ${deleteTarget.username}?`}
-      placeholder={`Type ${deleteTarget.username} to confirm`}
+      title={"Delete administrator " + deleteTarget.username + "?"}
+      placeholder={"Type " + deleteTarget.username + " to confirm"}
       confirmLabel="Delete administrator"
       onConfirm={confirmRemoveUser}
-      onClose={() => (deleteTarget = null)}
+      onClose={() => deleteTarget = null}
     />
-  {:else}
+  {:else if deleteTarget}
     <ConfirmDialog
-      open={deleteTarget !== null}
-      title={`Delete ${deleteTarget?.username ?? "user"}?`}
-      message="Their watch history, favorites, sessions, and library access will be removed."
+      open
+      title={"Delete " + deleteTarget.username + "?"}
+      message="Their watch history, favorites, sessions and library access will be removed."
       confirmLabel="Delete user"
       danger
       onConfirm={() => confirmRemoveUser()}
-      onClose={() => (deleteTarget = null)}
+      onClose={() => deleteTarget = null}
     />
   {/if}
 {/if}
-
-<style>
-  .settings-page-icon {
-    color: color-mix(in srgb, var(--settings-accent) 78%, #c7c9cc);
-  }
-</style>

@@ -23,6 +23,10 @@ There are two roles:
 
 Manage accounts in **Settings → Users**. Each user changes their own display name, password, content visibility, and connected devices on the **Account** page. The last enabled administrator cannot be demoted, disabled, or deleted.
 
+In **Settings → Users**, search for a library to find members with access and administrators. Open a member to review their assigned libraries and permissions. **Create libraries** also enables [Photo Backup on iPhone and iPad](../using/native-apps.md#back-up-photos-from-iphone-or-ipad). If an account saves but its library changes fail, retry the library update from the editor.
+
+To change users, choose **Switch account** from **Account** on web, iPhone or iPad. Confirm to end the current session, then sign in to the same server with the other account’s credentials. Other devices stay signed in.
+
 ## Web sessions
 
 Signing in at `/login` sets a same-origin, **HttpOnly** cookie named `prismedia-session`. It is marked `Secure` over HTTPS. Sessions use a sliding lifetime, so an active household browser remains signed in; users can inspect and revoke their own device sessions from the Account page.

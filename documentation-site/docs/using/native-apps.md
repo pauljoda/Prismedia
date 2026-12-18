@@ -31,6 +31,16 @@ The server must be running and reachable for server-backed browsing and streamin
 - [Play music and open the queue](./music-player.md) while browsing.
 - [Request media](./requests.md) when your account has request permission.
 
+## Back up photos from iPhone or iPad
+
+Open **Photos → Timeline** and tap **Photo Backup** above the photos. The same controls are available in **Account**. You need an administrator account or permission to create libraries, plus a writable library that scans images.
+
+1. Choose a library and a new or existing folder.
+2. Choose whether to include videos and the motion portion of Live Photos. Cellular data is off by default.
+3. Tap **Turn On Backup** and choose which photos Prismedia may read. With limited access, the backup covers only the photos you select.
+
+Return to **Timeline** to check progress or see why a transfer stopped. The backup belongs to this device, server and account. Signing out stops it. Turning off backup leaves the copies already on the server in place.
+
 ## Connection troubleshooting
 
 | Problem | Check |

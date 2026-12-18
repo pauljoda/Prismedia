@@ -1,3 +1,4 @@
+import { loginDestination } from "$lib/components/auth/login-destination";
 import { redirect } from "@sveltejs/kit";
 import { browser } from "$app/environment";
 import type { LayoutLoad } from "./$types";
@@ -12,12 +13,6 @@ export const ssr = false;
 /** Routes reachable without a session (rendered without the app shell). */
 function isPublicPath(pathname: string): boolean {
   return pathname === "/login" || pathname === "/setup" || pathname.startsWith("/setup/");
-}
-
-/** Only same-origin absolute paths survive as post-login destinations. */
-function safeReturnTo(url: URL): string {
-  const value = url.searchParams.get("returnTo");
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/";
 }
 
 export const load: LayoutLoad = async ({ url, untrack }) => {
@@ -54,7 +49,7 @@ export const load: LayoutLoad = async ({ url, untrack }) => {
   }
 
   if (user && pathname === "/login") {
-    redirect(307, untrack(() => safeReturnTo(url)));
+    redirect(307, untrack(() => loginDestination(url)));
   }
 
   // The NSFW store prefers the device cookie; the server default only matters on a
