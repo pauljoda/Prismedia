@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { settingTarget } from "$lib/settings/setting-target";
   import { Badge, Button, Field, Select, Slider, TextInput, Toggle, cn, type SelectOption } from "@prismedia/ui-svelte";
   import type { SettingDescriptor, SettingValue } from "$lib/api/settings";
   import {
@@ -22,6 +23,7 @@
   let draftNumber = $state(0);
   let draftIntText = $state("");
 
+  const targetKey = $derived(setting.key);
   const inputId = $derived(`setting-${setting.key.replace(/[^a-zA-Z0-9_-]+/g, "-")}`);
   const numericMin = $derived(setting.constraints?.min ?? (setting.type === "decimal" ? 0 : 1));
   const numericMax = $derived(setting.constraints?.max ?? (setting.type === "decimal" ? 100 : 9999));
@@ -72,6 +74,7 @@
 </script>
 
 <Field.Field
+  {@attach settingTarget(targetKey)}
   orientation={setting.type === "boolean" ? "horizontal" : setting.type === "integer" || setting.type === "select" ? "responsive" : "vertical"}
   data-disabled={disabled}
   class={cn("setting-row py-4", className)}

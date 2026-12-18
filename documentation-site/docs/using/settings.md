@@ -6,9 +6,13 @@ description: Watched libraries, visibility, playback, subtitles, generation, sto
 
 # Settings
 
-Settings is where Prismedia describes and edits app-wide behavior. Most controls are descriptor-driven so the UI, defaults, and persistence stay aligned.
+Open **Settings** to find controls for your libraries, playback and server. The directory only shows sections you can manage. A library manager can open **Watched Libraries**. Administrators also see server health and maintenance tools.
 
-<DocScreenshot src="/img/screenshots/settings.webp" alt="Settings sections for libraries, acquisition, playback, and maintenance." width={2430} height={1920} />
+### Find a setting
+
+Search by section or control name. On the web, search for **scan**, choose **Scan interval** and the Generation Pipeline opens with that setting highlighted. Use Back to return to your results. Opening a search result does not change the value.
+
+On iPhone, Duo and iPad, open **Operate → Settings**. Use the search field to narrow the list, or choose **Open Web Manager** from the actions menu for additional controls.
 
 ## Watched libraries
 
@@ -117,4 +121,19 @@ Manage user accounts: create, edit, disable, or delete users, reset passwords, s
 
 ## Diagnostics
 
-Diagnostics show build/version/channel information, runtime state, update checks, storage actions, and maintenance controls. Include this information when filing bugs.
+Administrators can open **Server health** from Settings to inspect four independent checks. Refresh for an up-to-date reading before troubleshooting.
+
+| Check | What to look for |
+| --- | --- |
+| Server | Can this client reach the API? Check the server version here. |
+| Worker | An offline worker has missed its heartbeat. Queued work waits for the worker to reconnect. |
+| Database backups | Check the latest attempt and review your completed backups before restoring. |
+| Database restore | Check for a pending or failed restore before starting new work. |
+
+An unavailable check means the client couldn't verify that part of the system. Other checks can still succeed. Use **Copy summary** on the web or the share action in the app to share a limited status report. The report omits worker identifiers, backup paths and raw error text.
+
+### Queue maintenance
+
+**Rebuild previews** queues regeneration across the library, including media that already has previews. **Backfill fingerprints** checks for missing fingerprints and uses the enabled algorithms. When both algorithms are off, no fingerprint work is queued.
+
+Review the scope before confirming. If a database restore is pending or failed, review **Database Backups** first. After queueing work, open [Jobs](./jobs.md) to follow progress.

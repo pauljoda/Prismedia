@@ -38,7 +38,15 @@ export const SETTINGS_SECTION_ACCESS = {
 
 export type SettingsSectionAccess = (typeof SETTINGS_SECTION_ACCESS)[keyof typeof SETTINGS_SECTION_ACCESS];
 
+export const settingsCategories = {
+  library: "Library & metadata",
+  player: "Playback & streaming",
+  server: "Server & access",
+} as const;
+
 export type SettingsSection = {
+  category: (typeof settingsCategories)[keyof typeof settingsCategories];
+  keywords: string;
   id: SettingsSectionId;
   title: string;
   description: string;
@@ -54,7 +62,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.libraries,
     title: "Watched Libraries",
-    description: "Add mounted folders, choose media types, and control per-library access.",
+    category: settingsCategories.library,
+    description: "Mounted folders, media types and access",
+    keywords: "roots storage permissions paths",
     href: "/settings/libraries",
     icon: icon(FolderOpen as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.red,
@@ -63,7 +73,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.users,
     title: "Users",
-    description: "Manage accounts, passwords, NSFW permissions, and library grants.",
+    category: settingsCategories.server,
+    description: "Accounts, passwords and library grants",
+    keywords: "NSFW permissions roles",
     href: "/settings/users",
     icon: icon(UsersRound as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.orange,
@@ -72,7 +84,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.acquisition,
     title: "Acquisition",
-    description: "Configure indexers, download clients, profiles, custom formats, and blocklists.",
+    category: settingsCategories.library,
+    description: "Indexers, download clients and profiles",
+    keywords: "remote path mappings custom formats blocklists requests quality",
     href: "/settings/acquisition",
     icon: icon(Send as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.yellow,
@@ -81,7 +95,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.connections,
     title: "Connections",
-    description: "Connect catalogs, download services, and external media managers through installed plugins.",
+    category: settingsCategories.server,
+    description: "Plugins, catalogs and external services",
+    keywords: "download media managers",
     href: "/settings/connections",
     icon: icon(Plug as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.yellow,
@@ -90,7 +106,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.playback,
     title: "Playback",
-    description: "Set player defaults and HLS behavior for video playback.",
+    category: settingsCategories.player,
+    description: "Player defaults, streaming and HLS",
+    keywords: "video transcoder",
     href: "/settings/playback",
     icon: icon(Film as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.green,
@@ -99,7 +117,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.subtitles,
     title: "Subtitles",
-    description: "Tune caption behavior, style, scale, opacity, and screen position.",
+    category: settingsCategories.player,
+    description: "Languages, downloads and caption styles",
+    keywords: "font scale opacity position",
     href: "/settings/subtitles",
     icon: icon(Captions as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.cyan,
@@ -108,7 +128,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.generation,
     title: "Generation Pipeline",
-    description: "Control scan cadence, collections, taxonomy, previews, and background jobs.",
+    category: settingsCategories.library,
+    description: "Scans, previews and background jobs",
+    keywords: "collections taxonomy thumbnails trickplay fingerprints",
     href: "/settings/generation",
     icon: icon(ScanSearch as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.blue,
@@ -117,7 +139,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.autoIdentify,
     title: "Metadata Identify",
-    description: "Choose default metadata providers and matching rules for automatic identification.",
+    category: settingsCategories.library,
+    description: "Providers and automatic matching",
+    keywords: "identification plugins",
     href: "/settings/auto-identify",
     icon: icon(Sparkles as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.violet,
@@ -126,7 +150,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.transcodeCache,
     title: "Transcode Cache",
-    description: "Review prepared video cache usage and set the cache size limit.",
+    category: settingsCategories.player,
+    description: "Video cache usage and storage limits",
+    keywords: "prepared HLS size",
     href: "/settings/transcode-cache",
     icon: icon(HardDrive as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.magenta,
@@ -135,7 +161,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.databaseBackups,
     title: "Database Backups",
-    description: "Create backups, inspect retention, and restore a known-good database snapshot.",
+    category: settingsCategories.server,
+    description: "Snapshots, retention and restores",
+    keywords: "recovery",
     href: "/settings/database-backups",
     icon: icon(Archive as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.red,
@@ -144,7 +172,9 @@ export const settingsSections: readonly SettingsSection[] = [
   {
     id: SETTING_SECTION.diagnostics,
     title: "Diagnostics",
-    description: "Run focused maintenance actions for troubleshooting generated assets and fingerprints.",
+    category: settingsCategories.server,
+    description: "Server health and maintenance",
+    keywords: "worker API database troubleshooting generated assets fingerprints",
     href: "/settings/diagnostics",
     icon: icon(Wrench as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.orange,

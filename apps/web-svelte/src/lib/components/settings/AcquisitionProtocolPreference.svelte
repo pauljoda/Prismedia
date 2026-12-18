@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { settingTarget } from "$lib/settings/setting-target";
+  import { settingKeys } from "$lib/settings/app-settings";
   import { Badge, Select } from "@prismedia/ui-svelte";
   import { DOWNLOAD_PROTOCOL, type DownloadProtocolCode } from "$lib/api/generated/codes";
 
@@ -33,7 +35,7 @@
   }
 </script>
 
-<section class="space-y-2">
+<section class="space-y-2" {@attach settingTarget(settingKeys.acquisitionPreferredProtocol)}>
   <div>
     <h3 class="text-kicker text-text-primary">Preferred download type</h3>
     <p class="mt-1 text-[0.72rem] leading-relaxed text-text-muted">

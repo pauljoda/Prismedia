@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { settingTarget } from "$lib/settings/setting-target";
+  import { page } from "$app/state";
   import { onMount } from "svelte";
   import {
     AlertTriangle,
@@ -68,6 +70,11 @@
   let providerError = $state<string | null>(null);
   let search = $state("");
 
+  const requestedKey = $derived(page.url.searchParams.get("setting") ?? "");
+  const dependentKeys: readonly string[] = [
+    settingKeys.autoIdentifyConfidenceThreshold, settingKeys.autoIdentifyUnorganizedOnly,
+    settingKeys.autoIdentifyEntityKinds, settingKeys.autoIdentifyProviders,
+  ];
   const enabledSetting = $derived(findSetting(catalog, settingKeys.autoIdentifyEnabled));
   const defaultProvidersSetting = $derived(
     findSetting(catalog, settingKeys.identifyDefaultProviders),
@@ -76,6 +83,7 @@
   const unorganizedSetting = $derived(findSetting(catalog, settingKeys.autoIdentifyUnorganizedOnly));
 
   const enabled = $derived(valueAsBoolean(enabledSetting?.value));
+  const needsEnable = $derived(!enabled && dependentKeys.includes(requestedKey));
   const selectedProviders = $derived(
     valueAsStringList(findSetting(catalog, settingKeys.autoIdentifyProviders)?.value),
   );
@@ -232,7 +240,7 @@
       </div>
     </div>
 
-    <div class="space-y-2.5">
+    <div class="space-y-2.5" {@attach settingTarget(settingKeys.identifyDefaultProviders)}>
       <div>
         <div class="text-label text-text-muted">Default metadata providers</div>
         <p class="mt-1 text-[0.68rem] leading-relaxed text-text-muted">
@@ -270,7 +278,7 @@
     </div>
 
     <!-- Master toggle -->
-    <div class="surface-well p-4">
+    <div class="surface-well p-4" {@attach settingTarget(needsEnable ? requestedKey : settingKeys.autoIdentifyEnabled)}>
       <div class="flex items-center justify-between gap-4">
         <div class="min-w-0 flex-1">
           <div class="text-[0.82rem] font-medium text-text-primary">
@@ -284,6 +292,9 @@
             <AlertTriangle class="h-3 w-3 shrink-0" />
             Identifying every item can noticeably increase library scan times.
           </p>
+          {#if needsEnable}
+            <p class="mt-2 text-xs text-text-secondary">Turn on automatic identification to edit {findSetting(catalog, requestedKey)?.label ?? "this setting"}.</p>
+          {/if}
           {#if !hasPlugins && !loadingProviders}
             <p class="mt-1 flex items-center gap-1.5 text-[0.66rem] text-text-disabled">
               <Puzzle class="h-3 w-3 shrink-0" />
@@ -311,7 +322,7 @@
       </div>
 
       <!-- Entity kinds -->
-      <div class="space-y-2">
+      <div class="space-y-2" {@attach settingTarget(settingKeys.autoIdentifyEntityKinds)}>
         <div class="text-label text-text-muted">Identify these kinds</div>
         <div class="flex flex-wrap gap-2">
           {#each ENTITY_KINDS as kind (kind.key)}
@@ -333,7 +344,7 @@
       </div>
 
       <!-- Provider checklist -->
-      <div class="space-y-2.5">
+      <div class="space-y-2.5" {@attach settingTarget(settingKeys.autoIdentifyProviders)}>
         <div class="flex items-center justify-between gap-3">
           <div class="text-label text-text-muted">
             Enabled plugins

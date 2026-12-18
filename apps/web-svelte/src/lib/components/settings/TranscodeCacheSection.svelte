@@ -9,12 +9,11 @@
     type SettingValue,
     type TranscodeCacheStatus,
   } from "$lib/api/settings";
-  import { findSetting } from "$lib/settings/app-settings";
+  import { findSetting, settingKeys } from "$lib/settings/app-settings";
   import SettingsControl from "$lib/components/settings/SettingsControl.svelte";
   import StorageStat from "$lib/components/settings/StorageStat.svelte";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
 
-  const MAX_CACHE_SETTING_KEY = "hls.maxCacheSizeGb";
   const BYTES_PER_GB = 1024 * 1024 * 1024;
 
   interface Props {
@@ -31,7 +30,7 @@
   let localMessage = $state<string | null>(null);
   let clearDialogOpen = $state(false);
 
-  const maxSetting = $derived(findSetting(catalog, MAX_CACHE_SETTING_KEY));
+  const maxSetting = $derived(findSetting(catalog, settingKeys.hlsMaxCacheSizeGb));
   const usagePercent = $derived(
     status && status.maxBytes > 0
       ? Math.min(100, Math.round((status.usedBytes / status.maxBytes) * 100))

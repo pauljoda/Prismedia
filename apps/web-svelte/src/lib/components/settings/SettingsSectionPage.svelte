@@ -1,13 +1,13 @@
 <script lang="ts">
+  import { settingTarget } from "$lib/settings/setting-target";
   import { onMount } from "svelte";
-  import { Captions, Film, Loader2, ScanSearch, Settings as SettingsIcon, ShieldUser } from "@lucide/svelte";
-  import { ToggleGroup, Dialog, Button, Panel, StatusLed, cn } from "@prismedia/ui-svelte";
+  import { Captions, Loader2, Search, Settings as SettingsIcon, ShieldUser } from "@lucide/svelte";
+  import { ToggleGroup, Dialog, Button, Field, Panel, StatusLed } from "@prismedia/ui-svelte";
   import {
     fetchLibraryConfig,
     fetchLibraryRoots,
     updateSetting,
     type LibraryRoot,
-    type SettingDescriptor,
     type SettingsCatalogResponse,
     type SettingValue,
   } from "$lib/api/settings";
@@ -24,6 +24,8 @@
   import { useSession } from "$lib/stores/session.svelte";
   import BackLink from "$lib/components/BackLink.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
+  import SettingsHeader from "$lib/components/settings/SettingsHeader.svelte";
+  import { editorSettingsGroups, matchesSetting } from "$lib/settings/settings-directory";
   import SettingsControl from "$lib/components/settings/SettingsControl.svelte";
   import WeightedTermListControl from "$lib/components/settings/WeightedTermListControl.svelte";
   import AcquisitionSection from "$lib/components/settings/AcquisitionSection.svelte";
@@ -65,6 +67,11 @@
   const SectionIcon = $derived(section?.icon ?? SettingsIcon);
   let catalog = $state<SettingsCatalogResponse | null>(null);
   let roots = $state<LibraryRoot[]>([]);
+  let filter = $state("");
+  const editorGroups = $derived(section ? editorSettingsGroups(catalog, section.id) : []);
+  const visibleKeys = $derived(new Set(editorGroups.flatMap(group =>
+    group.settings.filter(setting => matchesSetting(setting, filter)).map(setting => setting.key),
+  )));
 
   let savedMetadataStorageDedicated = $state(defaultLibrarySettings.metadataStorageDedicated);
   let pendingMetadataStorageDedicated = $state<boolean | null>(null);
@@ -111,16 +118,6 @@
   function normalizeSubtitleStyle(value: string): SubtitleDisplayStyle {
     if (value === "classic" || value === "outline") return value;
     return "stylized";
-  }
-
-  function generationControls(): SettingDescriptor[] {
-    return [
-      ...settingsInGroup(catalog, "scan"),
-      ...settingsInGroup(catalog, "collections"),
-      ...settingsInGroup(catalog, "taxonomy"),
-      ...settingsInGroup(catalog, "generation"),
-      ...settingsInGroup(catalog, "jobs"),
-    ];
   }
 
   function canOpenSection(): boolean {
@@ -301,14 +298,15 @@
     description="Ask an administrator to manage this settings section."
   />
 {:else}
-<div class="space-y-6" style:--settings-accent={section.accent}>
-  <div>
+<div class="settings-editor min-w-0 space-y-5" style:--settings-accent={section.accent}>
+  <div class="space-y-2">
     <BackLink fallback="/settings" label="Settings" variant="text" />
-    <h1 class="mt-1 flex items-center gap-2.5">
-      <SectionIcon class="settings-page-icon h-5 w-5" />
-      {section.title}
-    </h1>
-    <p class="mt-1 text-[0.78rem] text-text-muted">{section.description}</p>
+    <SettingsHeader
+      title={section.title}
+      icon={SectionIcon}
+      searchLabel={editorGroups.length ? "Filter settings" : undefined}
+      bind:query={filter}
+    />
   </div>
 
   <!-- Toast messages -->
@@ -333,30 +331,31 @@
   {:else if section.id === SETTING_SECTION.acquisition}
     <!-- ── Acquisition ── -->
     <AcquisitionSection onError={setError} onMessage={flashMessage} />
-  {:else if section.id === SETTING_SECTION.playback}
-    <!-- ── Playback ── -->
-    <Panel>
-      <div class="p-5 space-y-5">
-        <div class="flex items-center gap-2.5">
-          <Film class="settings-section-icon h-4 w-4" />
-          <div>
-            <h2 class="text-kicker text-text-primary">Playback</h2>
-            <p class="text-[0.68rem] text-text-muted">
-              Defaults applied to the video player when a video loads
-            </p>
-          </div>
-        </div>
-
-        <div class="divide-y divide-border-subtle px-1">
-          {#each settingsInGroup(catalog, "playback") as setting (setting.key)}
-            <SettingsControl {setting} onCommit={handleSettingCommit} />
-          {/each}
-          {#each settingsInGroup(catalog, "hls") as setting (setting.key)}
-            <SettingsControl {setting} onCommit={handleSettingCommit} />
-          {/each}
-        </div>
-      </div>
-    </Panel>
+  {:else if section.id === SETTING_SECTION.playback || section.id === SETTING_SECTION.generation}
+    {#if !catalog && !error}
+      <StatePlaceholder icon={SectionIcon} title="Loading settings" busy />
+    {:else if catalog && !visibleKeys.size}
+      <StatePlaceholder icon={Search} title="No matching settings">
+        {#if filter}
+          <Button variant="secondary" onclick={() => filter = ""}>Clear filter</Button>
+        {/if}
+      </StatePlaceholder>
+    {/if}
+    <!-- Filtering changes visibility only. Keep each editor and its draft mounted. -->
+    {#each editorGroups as group (group.key)}
+      <section class="space-y-2.5" hidden={!group.settings.some(setting => visibleKeys.has(setting.key))}>
+        <h2 class="text-kicker text-text-secondary">{group.label}</h2>
+        <Panel class="px-4">
+          <Field.Group class="gap-0 divide-y divide-border-subtle">
+            {#each group.settings as setting (setting.key)}
+              <div hidden={!visibleKeys.has(setting.key)}>
+                <SettingsControl {setting} onCommit={handleSettingCommit} />
+              </div>
+            {/each}
+          </Field.Group>
+        </Panel>
+      </section>
+    {/each}
   {:else if section.id === SETTING_SECTION.subtitles}
     <!-- ── Subtitles ── -->
     <SubtitleAcquisitionSection
@@ -383,10 +382,12 @@
             <SettingsControl {setting} onCommit={handleSettingCommit} />
           {/each}
           {#if subtitlePreferenceTermsSetting}
-            <WeightedTermListControl
-              setting={subtitlePreferenceTermsSetting}
-              onSave={autoSaveSetting}
-            />
+            <div {@attach settingTarget(settingKeys.subtitlesPreferredLanguages)}>
+              <WeightedTermListControl
+                setting={subtitlePreferenceTermsSetting}
+                onSave={autoSaveSetting}
+              />
+            </div>
           {/if}
         </div>
 
@@ -396,7 +397,7 @@
           <div class="space-y-4">
             <!-- Style selector (expressive buttons) -->
             {#if subtitleStyleSetting}
-              <div>
+              <div {@attach settingTarget(settingKeys.subtitlesStyle)}>
                 <div class="text-label text-text-muted mb-2">{subtitleStyleSetting.label}</div>
                 <ToggleGroup.Root type="single" bind:value={() => valueAsString(subtitleStyleSetting.value), value => { if (value) handleSettingCommit(subtitleStyleSetting.key, value); }} aria-label={subtitleStyleSetting.label} variant="outline" class="grid grid-cols-3 gap-2">
                   {#each subtitleStyleSetting.options as option (option.value)}
@@ -445,27 +446,6 @@
         </div>
       </div>
     </Panel>
-  {:else if section.id === SETTING_SECTION.generation}
-    <!-- ── Generation Pipeline ── -->
-    <Panel>
-      <div class="p-5 space-y-5">
-        <div class="flex items-center gap-2.5">
-          <ScanSearch class="settings-section-icon h-4 w-4" />
-          <div>
-            <h2 class="text-kicker text-text-primary">Generation Pipeline</h2>
-            <p class="text-[0.68rem] text-text-muted">
-              Control automatic scanning and how new files are enriched
-            </p>
-          </div>
-        </div>
-
-        <div class="divide-y divide-border-subtle px-1">
-          {#each generationControls() as setting (setting.key)}
-            <SettingsControl {setting} onCommit={handleSettingCommit} />
-          {/each}
-        </div>
-      </div>
-    </Panel>
   {:else if section.id === SETTING_SECTION.autoIdentify}
     <!-- ── Auto Identify ── -->
     <AutoIdentifySection {catalog} onCommit={handleSettingCommit} />
@@ -480,13 +460,6 @@
     <DiagnosticsSection />
   {/if}
 </div>
-
-<style>
-  .settings-page-icon,
-  .settings-section-icon {
-    color: color-mix(in srgb, var(--settings-accent) 78%, #c7c9cc);
-  }
-</style>
 
 <!-- Metadata storage relocation dialog -->
 {#if metadataStorageDialogOpen}
@@ -538,3 +511,27 @@
   </Dialog>
 {/if}
 {/if}
+
+<style>
+  .settings-editor :global([data-setting-target]) {
+    position: relative;
+    border-radius: var(--radius-sm);
+    background-color: color-mix(in srgb, var(--settings-accent) 8%, var(--color-surface-1));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--settings-accent) 8%, var(--color-surface-1));
+    outline-offset: 4px;
+  }
+
+  .settings-editor :global([data-setting-target])::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.375rem;
+    inset-inline-start: -0.625rem;
+    width: 3px;
+    border-radius: var(--radius-xs);
+    background: color-mix(in srgb, var(--settings-accent) 70%, var(--color-text-secondary));
+  }
+
+  .settings-editor :global(.settings-section-icon) {
+    color: color-mix(in srgb, var(--settings-accent) 78%, var(--color-text-secondary));
+  }
+</style>

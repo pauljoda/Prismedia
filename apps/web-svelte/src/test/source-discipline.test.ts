@@ -50,7 +50,6 @@ const ALWAYS_GUARDED_FAMILIES = new Set(["EXTERNAL_ID_PROVIDER", "PLAYBACK_MODE"
  */
 const MAGIC_CODE_ALLOWLIST: Record<string, string[]> = {
   "lib/components/VideoPlayer.svelte": ["direct", "hls"],
-  "lib/components/settings/SettingsSectionPage.svelte": ["hls"],
   "lib/components/video-player-types.ts": ["direct"],
   "lib/entities/detail-lab-data.ts": ["audio-library", "video-series"],
   "lib/entities/thumbnail-lab-data.ts": [
