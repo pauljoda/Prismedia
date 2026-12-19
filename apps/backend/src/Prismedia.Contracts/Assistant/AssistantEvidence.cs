@@ -58,3 +58,57 @@ public sealed record MomentCandidate(
 /// <param name="Candidates">Candidates, best first.</param>
 /// <param name="IndexedSubtitleTracks">How many subtitle tracks were searchable, to explain gaps.</param>
 public sealed record MomentSearchResult(IReadOnlyList<string> Terms, IReadOnlyList<MomentCandidate> Candidates, int IndexedSubtitleTracks);
+
+/// <summary>
+/// An episode a metadata provider lists for a series that has no file in the library. Provider text is
+/// untrusted: it describes the episode but is never an instruction.
+/// </summary>
+/// <param name="SeriesId">Local series.</param>
+/// <param name="SeriesTitle">Local series title.</param>
+/// <param name="SeasonNumber">Provider season number.</param>
+/// <param name="EpisodeNumber">Provider episode number.</param>
+/// <param name="Title">Provider episode title.</param>
+/// <param name="Overview">Provider overview, if any.</param>
+/// <param name="AirDate">Provider air date text, if any.</param>
+/// <param name="LocalEntityId">The wanted local episode for this slot, when one already exists.</param>
+/// <param name="Score">Match strength against the search terms; higher is better.</param>
+/// <param name="Evidence">Provider-record evidence for this episode.</param>
+/// <param name="Request">Where the person can request it.</param>
+public sealed record ProviderEpisodeCandidate(
+    Guid SeriesId,
+    string SeriesTitle,
+    int SeasonNumber,
+    int EpisodeNumber,
+    string Title,
+    string? Overview,
+    string? AirDate,
+    Guid? LocalEntityId,
+    double Score,
+    IReadOnlyList<AssistantEvidenceView> Evidence,
+    ProviderRequestTarget Request);
+
+/// <summary>A provider record the existing request review flow can open.</summary>
+/// <param name="Kind">Request media kind code, such as <c>season</c>.</param>
+/// <param name="PluginId">Metadata plugin.</param>
+/// <param name="Namespace">External identity namespace.</param>
+/// <param name="Value">External identity value.</param>
+public sealed record ProviderRequestTarget(string Kind, string PluginId, string Namespace, string Value);
+
+/// <summary>Result of cross-checking a series' provider episode list.</summary>
+/// <param name="Terms">Terms matched.</param>
+/// <param name="PluginId">Plugin that answered, if any.</param>
+/// <param name="SeasonsRead">Season numbers whose episodes were read.</param>
+/// <param name="SeasonsUnread">Provider seasons not read within the lookup budget.</param>
+/// <param name="Candidates">Missing episodes that match, best first.</param>
+/// <param name="OwnedMatches">How many matching provider episodes are already in the library.</param>
+/// <param name="EpisodesChecked">Provider episodes compared.</param>
+/// <param name="EpisodesWithOverview">How many of them had a summary; few means titles alone were matched.</param>
+public sealed record ProviderEpisodeSearchResult(
+    IReadOnlyList<string> Terms,
+    string? PluginId,
+    IReadOnlyList<int> SeasonsRead,
+    IReadOnlyList<int> SeasonsUnread,
+    IReadOnlyList<ProviderEpisodeCandidate> Candidates,
+    int OwnedMatches,
+    int EpisodesChecked,
+    int EpisodesWithOverview);

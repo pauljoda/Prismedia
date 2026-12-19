@@ -26,7 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
-- Assistant (preview): ask where a moment happens, such as "the episode where Pikachu is sick", and get ranked episodes, films and videos with quoted dialogue, timestamps and a confidence label based on the evidence found. Dialogue from existing subtitle tracks is indexed automatically. Administrators can connect any OpenAI-compatible or Anthropic model, local or hosted. Without a model, the assistant still answers from the search index. Answers stream live and continue in the background if you navigate away.
+- Assistant (preview): ask where a moment happens, such as "the episode where Pikachu is sick", and get ranked episodes, films and videos with quoted dialogue, timestamps and a confidence label based on the evidence found. Dialogue from existing subtitle tracks is indexed automatically. Administrators can connect any OpenAI-compatible or Anthropic model, local or hosted. Without a model, the assistant still answers from the search index. Answers stream live and continue in the background if you navigate away. When your library has no match, the assistant can check the series' metadata provider for missing episodes that fit the description and offer to request them.
 
 - Browse favorites and ratings across your library, sort newly saved favorites by date, and discover titles from favorite creators, shared interests and past favorites. Personal shelves can be hidden on Home.
 

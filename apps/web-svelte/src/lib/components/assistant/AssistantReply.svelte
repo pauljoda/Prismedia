@@ -13,6 +13,7 @@
     evidenceByRef,
     isRunActive,
     momentCandidates,
+    providerCandidates,
     runData,
     splitCitations,
     toolView,
@@ -22,6 +23,7 @@
   import { playEpisode } from "$lib/entities/play-episode";
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import AssistantAnswer from "./AssistantAnswer.svelte";
+  import MissingEpisodeCard from "./MissingEpisodeCard.svelte";
   import MomentCandidateCard from "./MomentCandidateCard.svelte";
 
   interface Props {
@@ -65,6 +67,7 @@
     [ASSISTANT_TOOL_KIND.getEntity]: "Read details",
     [ASSISTANT_TOOL_KIND.listChildren]: "Listed episodes",
     [ASSISTANT_TOOL_KIND.readTranscript]: "Read dialogue",
+    [ASSISTANT_TOOL_KIND.searchProviderEpisodes]: "Checked the provider for missing episodes",
   };
 
   function toolLabel(view: AssistantToolView) {
@@ -76,8 +79,10 @@
 
   function toolDetail(view: AssistantToolView) {
     if (view.state === "error") return view.errorText ?? undefined;
-    const count = momentCandidates(view).length;
-    return view.tool === ASSISTANT_TOOL_KIND.searchMoments && view.state === "done" ? `${count} found` : undefined;
+    if (view.state !== "done") return undefined;
+    if (view.tool === ASSISTANT_TOOL_KIND.searchMoments) return `${momentCandidates(view).length} found`;
+    if (view.tool === ASSISTANT_TOOL_KIND.searchProviderEpisodes) return `${providerCandidates(view).length} missing`;
+    return undefined;
   }
 
   function citationNumber(ref: string) {
@@ -113,6 +118,14 @@
         <div class="flex flex-col gap-2">
           {#each candidates as candidate, rank (candidate.entityId)}
             <MomentCandidateCard {candidate} rank={rank + 1} {onnavigate} />
+          {/each}
+        </div>
+      {/if}
+      {@const missing = providerCandidates(view)}
+      {#if missing.length}
+        <div class="flex flex-col gap-2">
+          {#each missing as candidate, rank (`${candidate.seasonNumber}-${candidate.episodeNumber}`)}
+            <MissingEpisodeCard {candidate} rank={rank + 1} {onnavigate} />
           {/each}
         </div>
       {/if}

@@ -60,3 +60,14 @@ public sealed record AssistantStatus(bool ModelConfigured, string? ProviderName,
 /// <param name="Limit">Most candidates, 1 to 25.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record MomentSearchRequest(string? Question, IReadOnlyList<string>? Terms, Guid? ScopeEntityId, bool ShowNsfw, int? Limit);
+
+/// <summary>Asks a series' metadata provider for missing episodes that match a described moment.</summary>
+/// <param name="SeriesId">Series, or one of its seasons or episodes.</param>
+/// <param name="Question">Free-text description; used when <paramref name="Terms"/> is empty.</param>
+/// <param name="Terms">Explicit terms or phrases.</param>
+/// <param name="SeasonNumbers">Seasons to check; empty checks seasons missing from the library first.</param>
+/// <param name="ShowNsfw">The browser's adult-content mode; the account ceiling still applies.</param>
+/// <param name="Limit">Most candidates, 1 to 25.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record ProviderEpisodeSearchRequest(
+    Guid SeriesId, string? Question, IReadOnlyList<string>? Terms, IReadOnlyList<int>? SeasonNumbers, bool ShowNsfw, int? Limit);

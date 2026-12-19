@@ -30,6 +30,9 @@ public static class MomentSearchTerms {
         return result;
     }
 
+    /// <summary>Lower-cased words of <paramref name="text"/>, punctuation removed.</summary>
+    public static IReadOnlyList<string> Words(string text) => Split(text).ToArray();
+
     private static IEnumerable<string> Split(string text) =>
         new string(text.Select(ch => char.IsLetterOrDigit(ch) || ch == '\'' ? char.ToLowerInvariant(ch) : ' ').ToArray())
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)

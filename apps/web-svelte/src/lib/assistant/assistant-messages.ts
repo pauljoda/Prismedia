@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import type { AssistantEvidenceView, MomentCandidate } from "$lib/api/generated/model";
+import type { AssistantEvidenceView, MomentCandidate, ProviderEpisodeCandidate } from "$lib/api/generated/model";
 import { ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, type AssistantRunStatusCode } from "$lib/api/generated/codes";
 
 /** Message metadata sent with the stream's first chunk. */
@@ -69,6 +69,13 @@ export function toolView(part: AssistantPart): AssistantToolView | null {
 export function momentCandidates(view: AssistantToolView): MomentCandidate[] {
   if (view.tool !== ASSISTANT_TOOL_KIND.searchMoments || view.state !== "done") return [];
   const output = view.output as { candidates?: MomentCandidate[] } | null | undefined;
+  return Array.isArray(output?.candidates) ? output.candidates : [];
+}
+
+/** Missing episodes a provider cross-check returned, best first. */
+export function providerCandidates(view: AssistantToolView): ProviderEpisodeCandidate[] {
+  if (view.tool !== ASSISTANT_TOOL_KIND.searchProviderEpisodes || view.state !== "done") return [];
+  const output = view.output as { candidates?: ProviderEpisodeCandidate[] } | null | undefined;
   return Array.isArray(output?.candidates) ? output.candidates : [];
 }
 

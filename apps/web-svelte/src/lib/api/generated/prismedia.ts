@@ -345,6 +345,8 @@ import type {
   PreviewCollectionRulesParams,
   PreviewManagedControlsParams,
   ProblemDetails,
+  ProviderEpisodeSearchRequest,
+  ProviderEpisodeSearchResult,
   ProviderLibraryConnection,
   PutVisualFiltersParams,
   RatingUpdateRequest,
@@ -4907,6 +4909,52 @@ export const searchMoments = async (momentSearchRequest: MomentSearchRequest, op
   {
     ...options,
     ...jsonRequestOptions('POST', momentSearchRequest, options?.headers)
+  }
+);}
+
+
+
+export type searchProviderEpisodesResponse200 = {
+  data: ProviderEpisodeSearchResult
+  status: 200
+}
+
+export type searchProviderEpisodesResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type searchProviderEpisodesResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type searchProviderEpisodesResponseSuccess = (searchProviderEpisodesResponse200) & {
+  headers: Headers;
+};
+export type searchProviderEpisodesResponseError = (searchProviderEpisodesResponse400 | searchProviderEpisodesResponse404) & {
+  headers: Headers;
+};
+
+export type searchProviderEpisodesResponse = (searchProviderEpisodesResponseSuccess | searchProviderEpisodesResponseError)
+
+export const getSearchProviderEpisodesUrl = () => {
+
+
+
+
+  return `/api/assistant/episodes/provider-search`
+}
+
+/**
+ * @summary List episodes a series' metadata provider knows that are not in the library and match a described moment.
+ */
+export const searchProviderEpisodes = async (providerEpisodeSearchRequest: ProviderEpisodeSearchRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<searchProviderEpisodesResponse> => {
+
+  return orvalFetch<searchProviderEpisodesResponse>(getSearchProviderEpisodesUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', providerEpisodeSearchRequest, options?.headers)
   }
 );}
 

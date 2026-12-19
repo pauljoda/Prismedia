@@ -33,6 +33,10 @@ Select a timestamp to play from that line, or **Play from** to start a few secon
 
 Dialogue comes from subtitle tracks that Prismedia already has: embedded tracks, sidecar files and downloaded subtitles. New and changed tracks are indexed in the background, usually within ten minutes. **Settings › Assistant** shows how many tracks are searchable. Videos without subtitles can still be found by title and overview.
 
+### Episodes you do not have
+
+When nothing in your library matches a series well, and your account may request content, the assistant can check the series' metadata provider for episodes you are missing. These appear separately as **Not in your library**, with the provider's summary. **Request** searches for a missing episode that Prismedia already tracks as wanted; **Request season** opens the season in Request so you can choose what to add. The series must be identified with a metadata plugin that lists episodes. Some providers list episodes without summaries, which leaves only titles to match.
+
 ## Connect a model
 
 Without a model, the assistant answers with direct dialogue search, which works well for quoted lines. A language model lets it interpret a description, search with related words (sick → fever, Nurse Joy), and explain its answer.

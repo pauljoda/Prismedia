@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Prismedia.Application.Assistant.Moments;
+using Prismedia.Application.Assistant.ProviderEpisodes;
 using Prismedia.Application.Assistant.Tools;
 
 namespace Prismedia.Application.Assistant;
@@ -15,11 +16,14 @@ public static class AssistantRegistration {
         services.AddScoped<AssistantAgentLoop>();
         services.AddScoped<AssistantRunExecutor>();
         services.AddScoped<AssistantToolRegistry>();
+        services.AddScoped<ProviderEpisodeSearchService>();
+        services.AddScoped<IProviderEpisodeReader, PluginProviderEpisodeReader>();
 
         services.AddScoped<IAssistantTool, SearchMomentsTool>();
         services.AddScoped<IAssistantTool, FindTitlesTool>();
         services.AddScoped<IAssistantTool, GetEntityTool>();
         services.AddScoped<IAssistantTool, ListChildrenTool>();
         services.AddScoped<IAssistantTool, ReadTranscriptTool>();
+        services.AddScoped<IAssistantTool, SearchProviderEpisodesTool>();
     }
 }

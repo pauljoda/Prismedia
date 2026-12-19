@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Prismedia.Api.Security;
 using Prismedia.Application.Assistant;
 using Prismedia.Application.Assistant.Moments;
+using Prismedia.Application.Assistant.ProviderEpisodes;
 using Prismedia.Application.Security;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Contracts.System;
@@ -36,6 +37,24 @@ internal static class AssistantEndpoints {
             .WithName("SearchMoments")
             .WithSummary("Find the episode, film or video where a described moment happens, from dialogue, overviews and titles.")
             .Produces<MomentSearchResult>();
+
+        group.MapPost("/episodes/provider-search", async (ProviderEpisodeSearchRequest request, ProviderEpisodeSearchService search,
+            ICurrentUserContext user, CancellationToken token) => {
+            var terms = request.Terms is { Count: > 0 } explicitTerms
+                ? MomentSearchTerms.Normalize(explicitTerms)
+                : MomentSearchTerms.FromQuestion(request.Question ?? string.Empty);
+            if (terms.Count == 0) return Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, "Provide at least one search term."));
+            var seasons = request.SeasonNumbers?.Where(number => number >= 0).Distinct().Take(ProviderEpisodeSearchService.MaxSeasons).ToArray();
+            var found = await search.SearchAsync(request.SeriesId, terms, seasons, !request.ShowNsfw || !user.AllowNsfw,
+                Math.Clamp(request.Limit ?? 8, 1, 25), token);
+            return found.Result is { } result ? Results.Ok(result) : Missing(found.Error ?? "The provider lookup failed.");
+        })
+            .RequireRequestPermission()
+            .WithName("SearchProviderEpisodes")
+            .WithSummary("List episodes a series' metadata provider knows that are not in the library and match a described moment.")
+            .Produces<ProviderEpisodeSearchResult>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
         group.MapGet("/conversations", async (AssistantConversationService chats, CancellationToken token) =>
             Results.Ok(await chats.ListAsync(token)))
