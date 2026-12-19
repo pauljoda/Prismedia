@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Prismedia.Contracts.Assistant;
 
 /// <summary>One title an assistant proposal would change.</summary>
@@ -15,12 +17,59 @@ public sealed record AssistantProposalTarget(Guid EntityId, string Kind, string 
 /// <param name="Rating">For <c>rate</c>: stars 1 to 5, or null to clear.</param>
 /// <param name="CollectionId">For <c>add-to-collection</c>: an existing collection of the person's.</param>
 /// <param name="CollectionTitle">For <c>add-to-collection</c>: the collection's title, or the title of the one to create.</param>
+/// <param name="Command">For <c>app-command</c>: the command to run.</param>
 public sealed record AssistantProposalValues(
     bool? Watched = null,
     bool? Favorite = null,
     int? Rating = null,
     Guid? CollectionId = null,
-    string? CollectionTitle = null);
+    string? CollectionTitle = null,
+    AssistantAppCommand? Command = null);
+
+/// <summary>
+/// One of the app's own commands, resolved and ready to run as the person who approves it.
+/// </summary>
+/// <param name="ActionId">The command's name in the app action catalog.</param>
+/// <param name="Method">HTTP method, such as <c>PUT</c> or <c>DELETE</c>.</param>
+/// <param name="Path">Resolved path and query string under <c>/api</c>.</param>
+/// <param name="ActionSummary">What the app says the command does. Written by Prismedia, not the model.</param>
+/// <param name="Body">JSON request body, if the command takes one.</param>
+public sealed record AssistantAppCommand(string ActionId, string Method, string Path, string ActionSummary, JsonElement? Body);
+
+/// <summary>One parameter an app command takes in its path or query string.</summary>
+/// <param name="Name">Parameter name.</param>
+/// <param name="Location">Code from <c>AssistantAppParameterLocation</c>.</param>
+/// <param name="Type">JSON type: string, integer, number or boolean.</param>
+/// <param name="Required">Whether it must be supplied.</param>
+/// <param name="Values">Allowed values, when it is a closed set.</param>
+public sealed record AssistantAppActionParameter(string Name, string Location, string Type, bool Required, IReadOnlyList<string>? Values);
+
+/// <summary>
+/// One command the app exposes, as the assistant sees it. The same command runs, with the same
+/// permission checks, as when a screen in the app uses it.
+/// </summary>
+/// <param name="Id">Stable command name.</param>
+/// <param name="Method">HTTP method.</param>
+/// <param name="Route">Path template with <c>{name}</c> placeholders.</param>
+/// <param name="Summary">What it does.</param>
+/// <param name="Area">The app area it belongs to, such as Settings or Collections.</param>
+/// <param name="AdminOnly">Only administrators may run it.</param>
+/// <param name="NeedsRequestPermission">Only people allowed to request content may run it.</param>
+/// <param name="Parameters">Path and query parameters.</param>
+/// <param name="BodySchema">JSON schema of the request body, if it takes one.</param>
+public sealed record AssistantAppAction(
+    string Id,
+    string Method,
+    string Route,
+    string Summary,
+    string? Area,
+    bool AdminOnly,
+    bool NeedsRequestPermission,
+    IReadOnlyList<AssistantAppActionParameter> Parameters,
+    JsonElement? BodySchema);
+
+/// <summary>Every app command the assistant may look up.</summary>
+public sealed record AssistantAppActionCatalog(IReadOnlyList<AssistantAppAction> Actions);
 
 /// <summary>
 /// A change the assistant proposed. Nothing happens until the person who ran the chat approves
@@ -34,6 +83,7 @@ public sealed record AssistantProposalValues(
 /// <param name="Values">What it sets.</param>
 /// <param name="Status">Code from <c>AssistantProposalStatus</c>.</param>
 /// <param name="Result">What happened once decided, such as a failure reason.</param>
+/// <param name="CanUndo">True when it was applied and Prismedia kept what it needs to reverse it.</param>
 public sealed record AssistantProposalView(
     Guid Id,
     Guid RunId,
@@ -42,7 +92,8 @@ public sealed record AssistantProposalView(
     IReadOnlyList<AssistantProposalTarget> Targets,
     AssistantProposalValues Values,
     string Status,
-    string? Result);
+    string? Result,
+    bool CanUndo = false);
 
 /// <summary>Approve or decline a proposal.</summary>
 /// <param name="Approve">True applies the change; false declines it.</param>

@@ -38,5 +38,12 @@ public enum AssistantToolRisk {
 
     /// <summary>Proposes requesting content. Only people allowed to request content may be offered it.</summary>
     [Code("request-content")]
-    RequestContent
+    RequestContent,
+
+    /// <summary>
+    /// Proposes one of the app's own commands. The command runs only after the person approves it,
+    /// and then with exactly their permissions.
+    /// </summary>
+    [Code("command")]
+    Command
 }

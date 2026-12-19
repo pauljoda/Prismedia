@@ -23,5 +23,12 @@ public enum AssistantActionKind {
 
     /// <summary>Requests titles the library knows about but does not have yet.</summary>
     [Code("request")]
-    Request
+    Request,
+
+    /// <summary>
+    /// Runs one of the app's own commands, such as changing a setting, exactly as the matching
+    /// screen would, with the person's own permissions.
+    /// </summary>
+    [Code("app-command")]
+    AppCommand
 }

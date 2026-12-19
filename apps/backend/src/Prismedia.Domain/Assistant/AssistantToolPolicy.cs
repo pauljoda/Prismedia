@@ -33,7 +33,7 @@ public static class AssistantToolPolicy {
     /// the person later approves. Only these tools run when the decision is
     /// <see cref="AssistantToolDecision.RequireApproval"/>.
     /// </summary>
-    public static bool OnlyProposes(AssistantToolRisk risk) => risk is AssistantToolRisk.Personal or AssistantToolRisk.RequestContent;
+    public static bool OnlyProposes(AssistantToolRisk risk) => risk is AssistantToolRisk.Personal or AssistantToolRisk.RequestContent or AssistantToolRisk.Command;
 
     /// <summary>Decides how a call at <paramref name="risk"/> is handled for a run with <paramref name="authority"/>.</summary>
     /// <param name="risk">Declared risk of the tool being called.</param>
@@ -69,6 +69,7 @@ public static class AssistantToolPolicy {
                 ? AssistantToolDecision.RequireApproval
                 : AssistantToolDecision.Refuse,
             AssistantToolRisk.Personal => AssistantToolDecision.RequireApproval,
+            AssistantToolRisk.Command => AssistantToolDecision.RequireApproval,
             AssistantToolRisk.RequestContent => authority.IsAdmin || authority.CanRequestContent
                 ? AssistantToolDecision.RequireApproval
                 : AssistantToolDecision.Refuse,

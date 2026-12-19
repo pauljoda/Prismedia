@@ -11,7 +11,7 @@ namespace Prismedia.Api.Security;
 internal static class AuthorizationEndpointFilters {
     /// <summary>Restricts the endpoint(s) to admin users.</summary>
     internal static TBuilder RequireAdmin<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
-        builder.AddEndpointFilterFactory((_, next) => async context => {
+        builder.WithMetadata(AdminOnlyEndpointMetadata.Instance).AddEndpointFilterFactory((_, next) => async context => {
             var user = context.HttpContext.GetCurrentUser();
             if (user is null) {
                 return Results.Json(
@@ -49,7 +49,7 @@ internal static class AuthorizationEndpointFilters {
 
     /// <summary>Restricts the endpoint(s) to admins or members granted content-request access.</summary>
     internal static TBuilder RequireRequestPermission<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
-        builder.AddEndpointFilterFactory((_, next) => async context => {
+        builder.WithMetadata(RequestPermissionEndpointMetadata.Instance).AddEndpointFilterFactory((_, next) => async context => {
             var user = context.HttpContext.GetCurrentUser();
             if (user is null) {
                 return Results.Json(
@@ -67,4 +67,14 @@ internal static class AuthorizationEndpointFilters {
 
             return await next(context);
         });
+}
+
+/// <summary>Marks an endpoint that only administrators may call, so the assistant can tell before trying.</summary>
+internal sealed class AdminOnlyEndpointMetadata {
+    internal static readonly AdminOnlyEndpointMetadata Instance = new();
+}
+
+/// <summary>Marks an endpoint that needs permission to request content.</summary>
+internal sealed class RequestPermissionEndpointMetadata {
+    internal static readonly RequestPermissionEndpointMetadata Instance = new();
 }

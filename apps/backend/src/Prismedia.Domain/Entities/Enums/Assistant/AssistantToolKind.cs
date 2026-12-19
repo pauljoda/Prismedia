@@ -79,5 +79,33 @@ public enum AssistantToolKind {
 
     /// <summary>Proposes requesting wanted titles.</summary>
     [Code("request_titles")]
-    RequestTitles
+    RequestTitles,
+
+    /// <summary>Lists what the person is part-way through.</summary>
+    [Code("continue_watching")]
+    ContinueWatching,
+
+    /// <summary>Lists what the person finished most recently.</summary>
+    [Code("recently_watched")]
+    RecentlyWatched,
+
+    /// <summary>Lists what was added to the library most recently.</summary>
+    [Code("recently_added")]
+    RecentlyAdded,
+
+    /// <summary>Searches the app's own commands and views by what they do.</summary>
+    [Code("find_app_actions")]
+    FindAppActions,
+
+    /// <summary>Reads one app command's parameters and request shape.</summary>
+    [Code("describe_app_action")]
+    DescribeAppAction,
+
+    /// <summary>Reads app state through one of the app's own read commands, as the person.</summary>
+    [Code("read_app")]
+    ReadApp,
+
+    /// <summary>Proposes running one of the app's own commands that changes something.</summary>
+    [Code("propose_app_action")]
+    ProposeAppAction
 }

@@ -147,6 +147,7 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.TargetsJson).HasColumnName("targets_json").HasColumnType("jsonb").IsRequired();
             entity.Property(row => row.ValuesJson).HasColumnName("values_json").HasColumnType("jsonb").IsRequired();
             entity.Property(row => row.Result).HasColumnName("result");
+            entity.Property(row => row.UndoJson).HasColumnName("undo_json").HasColumnType("jsonb");
             entity.Property(row => row.CreatedAt).HasColumnName("created_at");
             entity.Property(row => row.DecidedAt).HasColumnName("decided_at");
             entity.HasIndex(row => row.RunId);

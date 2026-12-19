@@ -16,5 +16,9 @@ public enum AssistantProposalStatus {
 
     /// <summary>Approved, but applying it failed.</summary>
     [Code("failed")]
-    Failed
+    Failed,
+
+    /// <summary>Applied, then reversed by the person.</summary>
+    [Code("undone")]
+    Undone
 }

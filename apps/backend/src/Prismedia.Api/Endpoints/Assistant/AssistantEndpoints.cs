@@ -180,6 +180,25 @@ internal static class AssistantEndpoints {
             .Produces<ApiProblem>(StatusCodes.Status404NotFound)
             .Produces<ApiProblem>(StatusCodes.Status409Conflict);
 
+        group.MapPost("/proposals/{id:guid}/undo", async (Guid id, AssistantProposalService proposals, CancellationToken token) => {
+            var (outcome, proposal) = await proposals.UndoAsync(id, token);
+            return outcome switch {
+                AssistantDecisionOutcome.Decided => Results.Ok(proposal),
+                AssistantDecisionOutcome.AlreadyDecided => Results.Conflict(new ApiProblem(ApiProblemCodes.AssistantProposalDecided, "This change cannot be undone now.")),
+                _ => Missing("Proposal not found.")
+            };
+        })
+            .WithName("UndoAssistantProposal")
+            .WithSummary("Reverse a change I approved from the assistant, restoring what it replaced.")
+            .Produces<AssistantProposalView>()
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound)
+            .Produces<ApiProblem>(StatusCodes.Status409Conflict);
+
+        group.MapGet("/app-actions", (AssistantAppActionCatalogBuilder catalog) => Results.Ok(catalog.Catalog))
+            .WithName("ListAssistantAppActions")
+            .WithSummary("Every app command the assistant can look up, read through or propose, with its parameters and body schema.")
+            .Produces<AssistantAppActionCatalog>();
+
         var providers = group.MapGroup("/providers").RequireAdmin();
         providers.MapGet("/", async (AssistantProviderService service, CancellationToken token) => Results.Ok(await service.ListAsync(token)))
             .WithName("ListAssistantProviders")

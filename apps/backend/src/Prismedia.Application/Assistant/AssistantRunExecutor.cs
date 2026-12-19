@@ -43,6 +43,12 @@ public sealed class AssistantRunExecutor(
         } finally {
             await cancellation.CancelAsync();
             await watcher;
+            // The run's access to the app ends with the run.
+            try {
+                await services.GetRequiredService<IAssistantAppGateway>().ReleaseAsync(CancellationToken.None);
+            } catch (Exception exception) {
+                logger.LogWarning(exception, "Could not end assistant run {RunId}'s app access.", run.RunId);
+            }
         }
     }
 

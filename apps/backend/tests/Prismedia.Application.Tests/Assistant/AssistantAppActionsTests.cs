@@ -1,0 +1,67 @@
+using System.Text.Json;
+using Prismedia.Application.Assistant;
+using Prismedia.Contracts.Assistant;
+using Prismedia.Domain.Assistant;
+using Prismedia.Domain.Entities;
+
+namespace Prismedia.Application.Tests.Assistant;
+
+/// <summary>
+/// Guards how the assistant reaches the app's own commands: what each person may see, how paths
+/// are built from model values, and what of a response reaches the model.
+/// </summary>
+public sealed class AssistantAppActionsTests {
+    private static readonly AssistantAppAction Settings = Action("GetSubtitleSettings", "GET", "/api/settings/subtitles", "Read subtitle settings.", admin: true);
+    private static readonly AssistantAppAction Collection = new("DeleteCollection", "DELETE", "/api/collections/{id}", "Delete a collection.", "Collections", false, false,
+        [new AssistantAppActionParameter("id", AssistantAppParameterLocation.Route.ToCode(), "string", true, null),
+         new AssistantAppActionParameter("hideNsfw", AssistantAppParameterLocation.Query.ToCode(), "boolean", false, null)], null);
+
+    [Fact]
+    public void MembersDoNotSeeAdministratorCommands() {
+        var member = new AssistantRunAuthority(AssistantAutonomyLevel.Investigate, IsAdmin: false, CanRequestContent: true);
+
+        Assert.False(AssistantAppActions.IsAvailable(Settings, member));
+        Assert.True(AssistantAppActions.IsAvailable(Collection, member));
+    }
+
+    [Fact]
+    public void SearchMatchesWordsInNamesAndSummaries() {
+        var found = AssistantAppActions.Search([Collection, Settings], "subtitle settings", 5);
+
+        Assert.Equal(Settings, Assert.Single(found));
+    }
+
+    [Fact]
+    public void SearchIgnoresSharedRouteWordsAndPutsWritesFirstForChanges() {
+        var update = Action("UpdateSubtitleSettings", "PATCH", "/api/settings/subtitles", "Update subtitle settings.", admin: true);
+
+        Assert.Empty(AssistantAppActions.Search([Collection, Settings], "api", 5));
+        Assert.Equal(update, AssistantAppActions.Search([Settings, update], "change subtitle settings", 5)[0]);
+        Assert.Equal(Settings, AssistantAppActions.Search([Settings, update], "subtitle settings", 5)[0]);
+    }
+
+    [Fact]
+    public void PathsEscapeValuesNeedRouteValuesAndKeepAdultContentHidden() {
+        var routeValues = new Dictionary<string, JsonElement> { ["id"] = JsonSerializer.SerializeToElement("a/b") };
+        var query = new Dictionary<string, JsonElement> { ["hideNsfw"] = JsonSerializer.SerializeToElement(false), ["extra"] = JsonSerializer.SerializeToElement(1) };
+
+        var (path, _) = AssistantAppActions.BuildPath(Collection, routeValues, query, hideNsfw: true);
+        var (missing, error) = AssistantAppActions.BuildPath(Collection, null, null, hideNsfw: false);
+
+        Assert.Equal("/api/collections/a%2Fb?hideNsfw=true", path);
+        Assert.Null(missing);
+        Assert.NotNull(error);
+    }
+
+    [Fact]
+    public void SecretsAreBlankedBeforeTheModelSeesAResponse() {
+        var shaped = AssistantAppActions.Shape("""{"name":"qBittorrent","password":"hunter2","nested":{"apiKey":"k"},"outputTokens":12}""");
+
+        Assert.DoesNotContain("hunter2", shaped);
+        Assert.DoesNotContain("\"k\"", shaped);
+        Assert.Contains("\"outputTokens\":12", shaped);
+    }
+
+    private static AssistantAppAction Action(string id, string method, string route, string summary, bool admin) =>
+        new(id, method, route, summary, "Settings", admin, false, [], null);
+}

@@ -104,6 +104,10 @@ builder.Services.AddCors(options => {
 });
 builder.Services.AddPrismediaApplication();
 builder.Services.AddPrismediaInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
+// Approved assistant commands run through this API as the approving person.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<Prismedia.Api.Endpoints.Assistant.AssistantAppActionCatalogBuilder>();
+builder.Services.AddScoped<Prismedia.Application.Assistant.IAssistantCommandExecutor, Prismedia.Api.Endpoints.Assistant.LoopbackAssistantCommandExecutor>();
 // Reap abandoned transcode/remux ffmpeg jobs (closed tabs, crashed clients, runaway encodes) so they
 // cannot accumulate and saturate the host. Runs in the API process, where playback encodes are spawned.
 builder.Services.AddHostedService<TranscodeReaperService>();

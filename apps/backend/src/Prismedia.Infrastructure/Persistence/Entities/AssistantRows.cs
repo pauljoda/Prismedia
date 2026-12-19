@@ -126,6 +126,9 @@ public sealed class AssistantProposalRow {
     /// <summary>Outcome text once decided.</summary>
     public string? Result { get; set; }
 
+    /// <summary>What applying it replaced, as JSON, when it can be undone.</summary>
+    public string? UndoJson { get; set; }
+
     /// <summary>When it was proposed.</summary>
     public DateTimeOffset CreatedAt { get; set; }
 

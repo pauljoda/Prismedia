@@ -36,15 +36,24 @@ public sealed class EfAssistantProposalStore(PrismediaDbContext db, TimeProvider
             : new AssistantProposal(row.Id, row.RunId, row.UserId, row.Action, row.Summary,
                 JsonSerializer.Deserialize<AssistantProposalTarget[]>(row.TargetsJson, AssistantJson.Options) ?? [],
                 JsonSerializer.Deserialize<AssistantProposalValues>(row.ValuesJson, AssistantJson.Options) ?? new AssistantProposalValues(),
-                row.Status, row.Result);
+                row.Status, row.Result,
+                row.UndoJson is null ? null : JsonSerializer.Deserialize<AssistantProposalUndo>(row.UndoJson, AssistantJson.Options));
     }
 
     /// <inheritdoc />
-    public async Task<bool> TransitionAsync(Guid id, AssistantProposalStatus from, AssistantProposalStatus to, string? result, CancellationToken cancellationToken) {
+    public async Task<bool> TransitionAsync(
+        Guid id,
+        AssistantProposalStatus from,
+        AssistantProposalStatus to,
+        string? result,
+        CancellationToken cancellationToken,
+        AssistantProposalUndo? undo = null) {
         var now = clock.GetUtcNow();
+        var undoJson = undo is null ? null : JsonSerializer.Serialize(undo, AssistantJson.Options);
         return await db.AssistantProposals.Where(item => item.Id == id && item.Status == from).ExecuteUpdateAsync(update => update
             .SetProperty(item => item.Status, to)
             .SetProperty(item => item.Result, result)
+            .SetProperty(item => item.UndoJson, item => undoJson ?? item.UndoJson)
             .SetProperty(item => item.DecidedAt, now), cancellationToken) == 1;
     }
 }

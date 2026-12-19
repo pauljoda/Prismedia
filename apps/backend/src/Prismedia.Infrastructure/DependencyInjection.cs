@@ -815,6 +815,10 @@ public static class DependencyInjection {
         services.AddSingleton<Application.Assistant.IOpenRouterConnector, Assistant.OpenRouterConnector>();
         services.AddScoped<Application.Assistant.IAssistantRunStore, Assistant.EfAssistantRunStore>();
         services.AddScoped<Application.Assistant.IAssistantProposalStore, Assistant.EfAssistantProposalStore>();
+        services.AddScoped<Application.Assistant.IAssistantUserStateReader, Assistant.EfAssistantUserStateReader>();
+        services.AddScoped<Application.Assistant.IAssistantAppGateway, Assistant.LoopbackAssistantAppGateway>();
+        // Approved app commands run in the API, which replaces this with its own executor.
+        services.AddScoped<Application.Assistant.IAssistantCommandExecutor, Assistant.UnavailableAssistantCommandExecutor>();
         services.AddScoped<Application.Assistant.IAssistantConversationStore, Assistant.EfAssistantConversationStore>();
         services.AddScoped<Assistant.EfAssistantCatalogReader>();
         services.AddScoped<Application.Assistant.IAssistantCatalogReader>(sp => sp.GetRequiredService<Assistant.EfAssistantCatalogReader>());

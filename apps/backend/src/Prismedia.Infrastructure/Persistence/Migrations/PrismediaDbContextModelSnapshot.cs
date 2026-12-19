@@ -725,6 +725,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("targets_json");
 
+                    b.Property<string>("UndoJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("undo_json");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")
                         .HasColumnName("user_id");

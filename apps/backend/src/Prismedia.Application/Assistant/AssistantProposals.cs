@@ -21,6 +21,7 @@ namespace Prismedia.Application.Assistant;
 /// <param name="Values">What it sets.</param>
 /// <param name="Status">Where it stands.</param>
 /// <param name="Result">Outcome text once decided.</param>
+/// <param name="Undo">What applying it replaced, kept so the person can reverse it.</param>
 public sealed record AssistantProposal(
     Guid Id,
     Guid RunId,
@@ -30,9 +31,53 @@ public sealed record AssistantProposal(
     IReadOnlyList<AssistantProposalTarget> Targets,
     AssistantProposalValues Values,
     AssistantProposalStatus Status,
-    string? Result) {
+    string? Result,
+    AssistantProposalUndo? Undo = null) {
+    /// <summary>True when it was applied and can be reversed.</summary>
+    public bool CanUndo => Status == AssistantProposalStatus.Applied && Undo is not null;
+
     /// <summary>The client view of this proposal.</summary>
-    public AssistantProposalView ToView() => new(Id, RunId, Action.ToCode(), Summary, Targets, Values, Status.ToCode(), Result);
+    public AssistantProposalView ToView() => new(Id, RunId, Action.ToCode(), Summary, Targets, Values, Status.ToCode(), Result, CanUndo);
+}
+
+/// <summary>One person's state on one title, as it was before a proposal changed it.</summary>
+/// <param name="EntityId">The title.</param>
+/// <param name="IsFavorite">Whether it was a favorite.</param>
+/// <param name="Rating">Its rating, if any.</param>
+/// <param name="Completed">Whether it was finished.</param>
+/// <param name="ResumeSeconds">Where playback would have resumed.</param>
+public sealed record AssistantTitleState(Guid EntityId, bool IsFavorite, int? Rating, bool Completed, double ResumeSeconds);
+
+/// <summary>What an applied proposal replaced.</summary>
+/// <param name="Before">Each target's state before the change, for watched, favorite and rating changes.</param>
+/// <param name="CollectionId">For collection changes: the collection the titles went into.</param>
+/// <param name="CreatedCollection">True when the proposal created that collection.</param>
+/// <param name="AddedEntityIds">Titles that were not already in the collection.</param>
+public sealed record AssistantProposalUndo(
+    IReadOnlyList<AssistantTitleState>? Before = null,
+    Guid? CollectionId = null,
+    bool CreatedCollection = false,
+    IReadOnlyList<Guid>? AddedEntityIds = null);
+
+/// <summary>Reads one person's own state on titles.</summary>
+public interface IAssistantUserStateReader {
+    /// <summary>Reads <paramref name="userId"/>'s state on each title. Titles with no state read as defaults.</summary>
+    Task<IReadOnlyList<AssistantTitleState>> ReadAsync(Guid userId, IReadOnlyCollection<Guid> entityIds, CancellationToken cancellationToken);
+}
+
+/// <summary>Result of running one app command.</summary>
+/// <param name="Succeeded">True for a 2xx response.</param>
+/// <param name="StatusCode">HTTP status.</param>
+/// <param name="Message">Problem message or a short description of the response.</param>
+public sealed record AssistantCommandResult(bool Succeeded, int StatusCode, string? Message);
+
+/// <summary>
+/// Runs an approved app command exactly as the app's own screens would, with the approving
+/// person's credentials, so every permission check of that command applies.
+/// </summary>
+public interface IAssistantCommandExecutor {
+    /// <summary>Runs <paramref name="command"/> as the person making the current request.</summary>
+    Task<AssistantCommandResult> ExecuteAsync(AssistantAppCommand command, CancellationToken cancellationToken);
 }
 
 /// <summary>Persistence for assistant proposals.</summary>
@@ -47,18 +92,30 @@ public interface IAssistantProposalStore {
     /// Moves a proposal from <paramref name="from"/> to <paramref name="to"/> atomically. Returns false
     /// when it was no longer in <paramref name="from"/>, so two decisions can never both apply.
     /// </summary>
-    Task<bool> TransitionAsync(Guid id, AssistantProposalStatus from, AssistantProposalStatus to, string? result, CancellationToken cancellationToken);
+    /// <param name="id">Proposal id.</param>
+    /// <param name="from">Status it must still have.</param>
+    /// <param name="to">Status to set.</param>
+    /// <param name="result">Outcome text.</param>
+    /// <param name="undo">Undo data to keep; null leaves what is stored.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> TransitionAsync(
+        Guid id,
+        AssistantProposalStatus from,
+        AssistantProposalStatus to,
+        string? result,
+        CancellationToken cancellationToken,
+        AssistantProposalUndo? undo = null);
 }
 
-/// <summary>Outcome of deciding a proposal.</summary>
+/// <summary>Outcome of deciding or undoing a proposal.</summary>
 public enum AssistantDecisionOutcome {
-    /// <summary>Decided now.</summary>
+    /// <summary>Done now.</summary>
     Decided,
 
     /// <summary>No proposal of the caller's has that id.</summary>
     NotFound,
 
-    /// <summary>It was already decided.</summary>
+    /// <summary>It is no longer in a state that allows this.</summary>
     AlreadyDecided,
 
     /// <summary>The caller may no longer make this change.</summary>
@@ -66,8 +123,8 @@ public enum AssistantDecisionOutcome {
 }
 
 /// <summary>
-/// Applies or declines proposals. It runs in the person's own request, so every change goes
-/// through the same Application services and visibility checks as the buttons elsewhere in the
+/// Applies, declines and undoes proposals. It runs in the person's own request, so every change
+/// goes through the same Application services, endpoints and visibility checks as the rest of the
 /// app. Authority is checked again here; what the run was allowed when it proposed does not count.
 /// </summary>
 public sealed class AssistantProposalService(
@@ -77,7 +134,10 @@ public sealed class AssistantProposalService(
     ICurrentUserContext user,
     EntityCapabilityService entities,
     ICollectionCommandService collections,
+    ICollectionItemReadService collectionItems,
     RequestCommitService requests,
+    IAssistantUserStateReader states,
+    IAssistantCommandExecutor commands,
     ILogger<AssistantProposalService> logger) {
     /// <summary>Approves (applies) or declines proposal <paramref name="id"/> for the current person.</summary>
     public async Task<(AssistantDecisionOutcome Outcome, AssistantProposalView? Proposal)> DecideAsync(
@@ -96,87 +156,171 @@ public sealed class AssistantProposalService(
 
         var decided = proposal with { Status = claimed };
         if (approve) {
-            string? failure;
-            string? applied;
+            Applied applied;
             try {
-                (applied, failure) = await ApplyAsync(proposal, cancellationToken);
+                applied = await ApplyAsync(proposal, cancellationToken);
             } catch (Exception exception) when (exception is not OperationCanceledException) {
                 logger.LogWarning(exception, "Applying assistant proposal {ProposalId} failed.", id);
-                (applied, failure) = (null, "Something went wrong while applying this.");
+                applied = Applied.Failed("Something went wrong while applying this.");
             }
-            decided = failure is null
-                ? decided with { Result = applied }
-                : decided with { Status = AssistantProposalStatus.Failed, Result = failure };
-            await proposals.TransitionAsync(id, AssistantProposalStatus.Applied, decided.Status, decided.Result, cancellationToken);
+            decided = applied.Failure is null
+                ? decided with { Result = applied.Result, Undo = applied.Undo }
+                : decided with { Status = AssistantProposalStatus.Failed, Result = applied.Failure };
+            await proposals.TransitionAsync(id, AssistantProposalStatus.Applied, decided.Status, decided.Result, cancellationToken, decided.Undo);
         }
 
-        var view = decided.ToView();
-        await runs.AppendAsync(proposal.RunId, [AssistantRunEventDraft.Of(AssistantEventKind.Decision, new AssistantProposalEvent(view))], cancellationToken);
-        await signal.NotifyChangedAsync(proposal.RunId, cancellationToken);
-        return (AssistantDecisionOutcome.Decided, view);
+        return (AssistantDecisionOutcome.Decided, await RecordAsync(decided, cancellationToken));
     }
 
-    /// <summary>Applies one approved proposal. Returns a result line, or a failure reason.</summary>
-    private async Task<(string? Applied, string? Failure)> ApplyAsync(AssistantProposal proposal, CancellationToken cancellationToken) {
+    /// <summary>Reverses an applied proposal, restoring what it replaced.</summary>
+    public async Task<(AssistantDecisionOutcome Outcome, AssistantProposalView? Proposal)> UndoAsync(Guid id, CancellationToken cancellationToken) {
+        var proposal = await proposals.GetAsync(id, cancellationToken);
+        if (proposal is null || proposal.UserId != user.UserId) return (AssistantDecisionOutcome.NotFound, null);
+        if (!proposal.CanUndo) return (AssistantDecisionOutcome.AlreadyDecided, proposal.ToView());
+        if (!await proposals.TransitionAsync(id, AssistantProposalStatus.Applied, AssistantProposalStatus.Undone, "Undone.", cancellationToken)) {
+            return (AssistantDecisionOutcome.AlreadyDecided, (await proposals.GetAsync(id, cancellationToken))?.ToView());
+        }
+
+        string? failure;
+        try {
+            failure = await RestoreAsync(proposal, proposal.Undo!, cancellationToken);
+        } catch (Exception exception) when (exception is not OperationCanceledException) {
+            logger.LogWarning(exception, "Undoing assistant proposal {ProposalId} failed.", id);
+            failure = "Something went wrong while undoing this.";
+        }
+        var undone = proposal with { Status = AssistantProposalStatus.Undone, Result = "Undone." };
+        if (failure is not null) {
+            undone = proposal with { Result = failure };
+            await proposals.TransitionAsync(id, AssistantProposalStatus.Undone, AssistantProposalStatus.Applied, failure, cancellationToken);
+        }
+        return (AssistantDecisionOutcome.Decided, await RecordAsync(undone, cancellationToken));
+    }
+
+    /// <summary>Records the proposal's new state on its run, so the conversation shows it after a reload.</summary>
+    private async Task<AssistantProposalView> RecordAsync(AssistantProposal proposal, CancellationToken cancellationToken) {
+        var view = proposal.ToView();
+        await runs.AppendAsync(proposal.RunId, [AssistantRunEventDraft.Of(AssistantEventKind.Decision, new AssistantProposalEvent(view))], cancellationToken);
+        await signal.NotifyChangedAsync(proposal.RunId, cancellationToken);
+        return view;
+    }
+
+    private sealed record Applied(string? Result, string? Failure, AssistantProposalUndo? Undo) {
+        public static Applied Failed(string failure) => new(null, failure, null);
+    }
+
+    /// <summary>Applies one approved proposal, keeping what it replaces when that can be restored.</summary>
+    private async Task<Applied> ApplyAsync(AssistantProposal proposal, CancellationToken cancellationToken) {
         var values = proposal.Values;
         var ids = proposal.Targets.Select(target => target.EntityId).ToArray();
         switch (proposal.Action) {
             case AssistantActionKind.SetWatched: {
+                var before = await states.ReadAsync(user.UserId, ids, cancellationToken);
                 var done = 0;
                 foreach (var id in ids) {
                     if (await entities.UpdateConsumptionAsync(id, null, null, values.Watched ?? true, cancellationToken) is not null) done++;
                 }
-                return Counted(done, ids.Length);
+                return Counted(done, ids.Length, new AssistantProposalUndo(before));
             }
             case AssistantActionKind.SetFavorite: {
+                var before = await states.ReadAsync(user.UserId, ids, cancellationToken);
                 var done = 0;
                 foreach (var id in ids) {
                     if (await entities.UpdateFlagsAsync(id, values.Favorite ?? true, null, null, cancellationToken) is not null) done++;
                 }
-                return Counted(done, ids.Length);
+                return Counted(done, ids.Length, new AssistantProposalUndo(before));
             }
             case AssistantActionKind.Rate: {
+                var before = await states.ReadAsync(user.UserId, ids, cancellationToken);
                 var done = 0;
                 foreach (var id in ids) {
                     if (await entities.RateAsync(id, values.Rating, cancellationToken) is not null) done++;
                 }
-                return Counted(done, ids.Length);
+                return Counted(done, ids.Length, new AssistantProposalUndo(before));
             }
-            case AssistantActionKind.AddToCollection: {
-                var collectionId = values.CollectionId;
-                if (collectionId is null) {
-                    var created = await collections.CreateAsync(
-                        new CollectionWriteRequest(values.CollectionTitle ?? "Collection", null, null, null, null, null, null), cancellationToken);
-                    if (created.Status != CollectionCommandStatus.Succeeded || created.Collection is null) {
-                        return (null, created.Message ?? "The collection could not be created.");
-                    }
-                    collectionId = created.Collection.Id;
-                }
-                var items = proposal.Targets
-                    .Select(target => new CollectionItemReference(target.Kind.DecodeAs<EntityKind>(), target.EntityId))
-                    .ToArray();
-                var added = await collections.AddItemsAsync(collectionId.Value, new CollectionAddItemsRequest(items), cancellationToken);
-                return added.Status == CollectionCommandStatus.Succeeded
-                    ? ($"Added to {values.CollectionTitle ?? "the collection"}.", null)
-                    : (null, added.Message ?? "The collection is no longer available.");
-            }
+            case AssistantActionKind.AddToCollection:
+                return await AddToCollectionAsync(proposal, cancellationToken);
             case AssistantActionKind.Request: {
                 var done = 0;
                 foreach (var id in ids) {
                     if (await requests.RequestEntityAsync(id, !user.AllowNsfw, cancellationToken) is not null) done++;
                 }
                 return done == 0
-                    ? (null, "Nothing could be requested. The titles may be gone or have no provider to search.")
-                    : (done == ids.Length ? "Requested." : $"Requested {done} of {ids.Length}.", null);
+                    ? Applied.Failed("Nothing could be requested. The titles may be gone or have no provider to search.")
+                    : new Applied(done == ids.Length ? "Requested." : $"Requested {done} of {ids.Length}.", null, null);
+            }
+            case AssistantActionKind.AppCommand when values.Command is { } command: {
+                var result = await commands.ExecuteAsync(command, cancellationToken);
+                return result.Succeeded
+                    ? new Applied(result.Message ?? "Done.", null, null)
+                    : Applied.Failed(result.Message ?? $"The app refused this ({result.StatusCode}).");
             }
             default:
-                return (null, "This action is not supported.");
+                return Applied.Failed("This action is not supported.");
         }
     }
 
-    private static (string? Applied, string? Failure) Counted(int done, int total) => done switch {
-        0 => (null, "None of these titles could be changed. They may be gone or hidden."),
-        _ when done == total => ("Done.", null),
-        _ => ($"Changed {done} of {total}; the rest are gone or hidden.", null)
+    private async Task<Applied> AddToCollectionAsync(AssistantProposal proposal, CancellationToken cancellationToken) {
+        var values = proposal.Values;
+        var collectionId = values.CollectionId;
+        var created = false;
+        IReadOnlySet<Guid> existing = new HashSet<Guid>();
+        if (collectionId is { } known) {
+            existing = (await collectionItems.ListItemsAsync(known, hideNsfw: false, cancellationToken)).Items
+                .Select(item => item.EntityId).ToHashSet();
+        } else {
+            var made = await collections.CreateAsync(
+                new CollectionWriteRequest(values.CollectionTitle ?? "Collection", null, null, null, null, null, null), cancellationToken);
+            if (made.Status != CollectionCommandStatus.Succeeded || made.Collection is null) {
+                return Applied.Failed(made.Message ?? "The collection could not be created.");
+            }
+            collectionId = made.Collection.Id;
+            created = true;
+        }
+        var items = proposal.Targets
+            .Select(target => new CollectionItemReference(target.Kind.DecodeAs<EntityKind>(), target.EntityId))
+            .ToArray();
+        var added = await collections.AddItemsAsync(collectionId.Value, new CollectionAddItemsRequest(items), cancellationToken);
+        if (added.Status != CollectionCommandStatus.Succeeded) return Applied.Failed(added.Message ?? "The collection is no longer available.");
+        var newlyAdded = items.Select(item => item.EntityId).Where(id => !existing.Contains(id)).ToArray();
+        return new Applied($"Added to {values.CollectionTitle ?? "the collection"}.", null,
+            new AssistantProposalUndo(CollectionId: collectionId, CreatedCollection: created, AddedEntityIds: newlyAdded));
+    }
+
+    /// <summary>Restores what an applied proposal replaced. Returns a failure reason, or null.</summary>
+    private async Task<string?> RestoreAsync(AssistantProposal proposal, AssistantProposalUndo undo, CancellationToken cancellationToken) {
+        switch (proposal.Action) {
+            case AssistantActionKind.SetWatched:
+                // Titles that already had the applied value were not changed, so leave them alone.
+                foreach (var state in (undo.Before ?? []).Where(state => state.Completed != (proposal.Values.Watched ?? true))) {
+                    await entities.UpdateConsumptionAsync(state.EntityId, state.Completed ? null : state.ResumeSeconds, null, state.Completed, cancellationToken);
+                }
+                return null;
+            case AssistantActionKind.SetFavorite:
+                foreach (var state in (undo.Before ?? []).Where(state => state.IsFavorite != (proposal.Values.Favorite ?? true))) {
+                    await entities.UpdateFlagsAsync(state.EntityId, state.IsFavorite, null, null, cancellationToken);
+                }
+                return null;
+            case AssistantActionKind.Rate:
+                foreach (var state in (undo.Before ?? []).Where(state => state.Rating != proposal.Values.Rating)) {
+                    await entities.RateAsync(state.EntityId, state.Rating, cancellationToken);
+                }
+                return null;
+            case AssistantActionKind.AddToCollection when undo.CollectionId is { } collectionId:
+                if (undo.CreatedCollection) {
+                    var deleted = await collections.DeleteAsync(collectionId, cancellationToken);
+                    return deleted.Status == CollectionCommandStatus.Succeeded ? null : deleted.Message ?? "The collection could not be removed.";
+                }
+                if (undo.AddedEntityIds is not { Count: > 0 } added) return null;
+                var removed = await collections.RemoveItemsAsync(collectionId, new CollectionRemoveItemsRequest(EntityIds: added), cancellationToken);
+                return removed.Status == CollectionCommandStatus.Succeeded ? null : removed.Message ?? "The titles could not be removed.";
+            default:
+                return "This change cannot be undone.";
+        }
+    }
+
+    private static Applied Counted(int done, int total, AssistantProposalUndo undo) => done switch {
+        0 => Applied.Failed("None of these titles could be changed. They may be gone or hidden."),
+        _ when done == total => new Applied("Done.", null, undo),
+        _ => new Applied($"Changed {done} of {total}; the rest are gone or hidden.", null, undo)
     };
 }

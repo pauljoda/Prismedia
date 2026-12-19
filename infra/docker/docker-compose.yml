@@ -45,6 +45,8 @@ services:
       DATABASE_URL: postgresql://prismedia:prismedia@postgres:5432/prismedia
       PRISMEDIA_CACHE_DIR: /data/cache
       PRISMEDIA_DATA_DIR: /data
+      # The assistant reads the app as the person it acts for through the API.
+      PRISMEDIA_INTERNAL_API_URL: http://backend:8008
     depends_on:
       - postgres
     volumes:
