@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Docs
 
+- The assistant guide explains finding moments by dialogue, connecting a local or hosted model, and what each provider may receive.
+
 - The browsing guide explains how to filter credits and find people, studios and tags on Apple TV.
 
 - The playback guide explains how to preview picture adjustments across episodes and restore inherited settings.

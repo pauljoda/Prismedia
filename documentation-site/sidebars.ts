@@ -22,6 +22,7 @@ const sidebars: SidebarsConfig = {
       collapsed: true,
       items: [
         'using/browsing',
+        'using/assistant',
         'using/playback',
         'using/native-apps',
         'using/read-and-listen',
