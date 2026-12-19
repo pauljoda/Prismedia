@@ -1524,3 +1524,180 @@ html[data-entity-artwork-transition]::view-transition-new(entity-artwork) {
     background: rgba(164, 172, 185, 0.25);
   }
 }
+
+/* ── Assistant: the prism made conversational ──
+   The assistant is a literal prism moment: white light (a question) in, a dispersed answer out.
+   Persistent chrome takes material spectrum hairlines; emitted spectrum light appears only while
+   the assistant is working, and stills under reduced motion. */
+:root {
+  --assistant-spectrum: linear-gradient(90deg, var(--color-spectrum-red), var(--color-spectrum-orange), var(--color-spectrum-yellow),
+    var(--color-spectrum-green), var(--color-spectrum-cyan), var(--color-spectrum-blue), var(--color-spectrum-violet),
+    var(--color-spectrum-magenta), var(--color-spectrum-red));
+  --assistant-material-spectrum: linear-gradient(90deg, var(--color-material-spectrum-red), var(--color-material-spectrum-orange),
+    var(--color-material-spectrum-yellow), var(--color-material-spectrum-green), var(--color-material-spectrum-cyan),
+    var(--color-material-spectrum-blue), var(--color-material-spectrum-violet), var(--color-material-spectrum-magenta));
+}
+
+/* A thin spectrum beam; set data-active while the assistant works and it flows. */
+.assistant-beam {
+  height: 2px;
+  background: var(--assistant-material-spectrum);
+  background-size: 100% 100%;
+  opacity: 0.55;
+  transition: opacity var(--duration-moderate, 240ms) ease;
+}
+.assistant-beam[data-active] {
+  background: var(--assistant-spectrum);
+  background-size: 200% 100%;
+  opacity: 1;
+  animation: assistant-beam-flow 2.4s linear infinite;
+}
+@keyframes assistant-beam-flow {
+  to { background-position: -200% 0; }
+}
+
+/* Vertical spectrum hairline on the side panel's inner edge. */
+.assistant-edge {
+  background: linear-gradient(180deg, var(--color-material-spectrum-red), var(--color-material-spectrum-yellow),
+    var(--color-material-spectrum-green), var(--color-material-spectrum-cyan), var(--color-material-spectrum-blue),
+    var(--color-material-spectrum-violet), var(--color-material-spectrum-magenta));
+  opacity: 0.5;
+}
+
+/* Composer: a neutral border that refracts into spectrum when focused, and flows while working. */
+.assistant-composer {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--color-surface-2), var(--color-surface-2)) padding-box,
+    linear-gradient(var(--color-border-subtle), var(--color-border-subtle)) border-box;
+}
+.assistant-composer:focus-within {
+  background:
+    linear-gradient(var(--color-surface-2), var(--color-surface-2)) padding-box,
+    var(--assistant-material-spectrum) border-box;
+}
+.assistant-composer[data-busy] {
+  background:
+    linear-gradient(var(--color-surface-2), var(--color-surface-2)) padding-box,
+    var(--assistant-spectrum) border-box;
+  background-size: 100% 100%, 200% 100%;
+  animation: assistant-composer-flow 2.4s linear infinite;
+}
+@keyframes assistant-composer-flow {
+  to { background-position: 0 0, -200% 0; }
+}
+
+/* Soft dispersed-light atmosphere for the full-page view and the empty state. */
+.assistant-aura {
+  background-image:
+    radial-gradient(ellipse 60% 42% at 18% -6%, color-mix(in srgb, var(--color-material-spectrum-red) 14%, transparent), transparent 70%),
+    radial-gradient(ellipse 52% 40% at 50% -10%, color-mix(in srgb, var(--color-material-spectrum-yellow) 10%, transparent), transparent 70%),
+    radial-gradient(ellipse 58% 44% at 84% -4%, color-mix(in srgb, var(--color-material-spectrum-cyan) 14%, transparent), transparent 72%),
+    radial-gradient(ellipse 60% 46% at 100% 30%, color-mix(in srgb, var(--color-material-spectrum-violet) 10%, transparent), transparent 72%);
+}
+
+/* The assistant's prism mark. While working, a dispersed fan of light turns behind it. */
+.assistant-mark {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.assistant-mark > img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.assistant-mark::before {
+  content: "";
+  position: absolute;
+  inset: -35%;
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, var(--color-spectrum-red), var(--color-spectrum-orange), var(--color-spectrum-yellow),
+    var(--color-spectrum-green), var(--color-spectrum-cyan), var(--color-spectrum-blue), var(--color-spectrum-violet),
+    var(--color-spectrum-magenta), var(--color-spectrum-red));
+  filter: blur(10px);
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+.assistant-mark[data-working]::before {
+  opacity: 0.45;
+  animation: assistant-mark-turn 3.2s linear infinite;
+}
+@keyframes assistant-mark-turn {
+  to { transform: rotate(360deg); }
+}
+
+/* Spectrum text for the rare brand moment on the empty state. */
+.assistant-spectrum-text {
+  background: var(--assistant-spectrum);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* The empty state's signature: light leaving the prism as a fan of flat spectrum paint. */
+.assistant-fan {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30rem;
+  height: 16rem;
+  translate: -50% 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: var(--assistant-material-spectrum);
+  opacity: 0.3;
+  mask-image: linear-gradient(180deg, black 10%, transparent 92%);
+  pointer-events: none;
+}
+.assistant-fan[data-working] {
+  background: var(--assistant-spectrum);
+  background-size: 200% 100%;
+  opacity: 0.32;
+  animation: assistant-beam-flow 2.4s linear infinite;
+}
+
+/* Your messages: a raised surface edged with a quiet spectrum hairline. */
+.assistant-prompt {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--color-surface-3), var(--color-surface-3)) padding-box,
+    linear-gradient(120deg,
+      color-mix(in srgb, var(--color-material-spectrum-red) 55%, var(--color-surface-3)),
+      color-mix(in srgb, var(--color-material-spectrum-yellow) 45%, var(--color-surface-3)),
+      color-mix(in srgb, var(--color-material-spectrum-cyan) 55%, var(--color-surface-3)),
+      color-mix(in srgb, var(--color-material-spectrum-violet) 55%, var(--color-surface-3))) border-box;
+}
+
+/* Suggestions each take one hue of the spectrum as a short rail. */
+.assistant-suggestion {
+  position: relative;
+  overflow: hidden;
+}
+.assistant-suggestion::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.6rem;
+  bottom: 0.6rem;
+  width: 2px;
+  border-radius: 9999px;
+  background: var(--assistant-hue, var(--color-material-spectrum-cyan));
+  transition: top 180ms ease, bottom 180ms ease;
+}
+.assistant-suggestion:hover::before,
+.assistant-suggestion:focus-visible::before {
+  top: 0;
+  bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-beam[data-active],
+  .assistant-composer[data-busy],
+  .assistant-fan[data-working],
+  .assistant-mark[data-working]::before {
+    animation: none;
+  }
+}

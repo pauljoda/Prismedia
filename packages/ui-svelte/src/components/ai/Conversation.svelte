@@ -15,10 +15,12 @@
     /** Latest completed reply, announced once to assistive technology. */
     announcement?: string;
     class?: string;
+    /** Classes for the inner column that holds the messages, such as a reading width. */
+    contentClass?: string;
     children: Snippet;
   }
 
-  let { label, announcement = "", class: className, children }: Props = $props();
+  let { label, announcement = "", class: className, contentClass, children }: Props = $props();
 
   let viewport: HTMLDivElement | undefined = $state();
   let content: HTMLDivElement | undefined = $state();
@@ -54,7 +56,7 @@
       if (viewport) following = atBottom(viewport);
     }}
   >
-    <div bind:this={content} class="flex flex-col gap-5 p-4">
+    <div bind:this={content} class={cn("flex flex-col gap-5 p-4", contentClass)}>
       {@render children()}
     </div>
   </div>

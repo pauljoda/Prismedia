@@ -17,7 +17,22 @@ The assistant is a preview in 4.0. It reads your library and does not change it.
 
 When you open the assistant from a series, episode, film or video page, that title is attached to your message as context. Select **×** on the context chip to send a message without it. On a video page, the current playback position is included too.
 
-Your conversations are private to your account. Use the history button to reopen or delete one, and **+** to start a new conversation.
+Drag the panel's inner edge to make it wider or narrower; double-click the edge to restore its width. With the edge focused, the arrow keys resize it too.
+
+Select **Full page** (the expand button) to move the conversation into the page. Your conversations are listed beside the chat, newest first, with a search box and **New chat**. Each conversation has its own address, so you can reload or bookmark it. Select **Side panel** to return to the page you came from with the panel open. On a phone, the conversation list opens from the button at the top left.
+
+Your conversations are private to your account. Use the history button in the panel, or the list on the full page, to reopen one. On the full page, each conversation's **⋯** menu renames or deletes it.
+
+### Work with messages
+
+- **Copy** copies a message without its citation numbers.
+- **Try again** answers your last message again, using the model now chosen.
+- **Edit** changes your last message and answers it again. The earlier answer is replaced.
+- Each answer shows the model that wrote it and the tokens it used.
+
+### Choose a model
+
+The menu under the message box chooses the model for this conversation, from the models an administrator offers in chat, with each model's provider, context size and price. Models that think before answering also offer a **reasoning effort**. The choice is saved with the conversation; a new conversation starts with the default.
 
 ## Find a moment
 
@@ -62,6 +77,8 @@ Each kind of work has its own model, provider, reasoning effort and longest repl
 | **Chat** | Tool calling. This is the model that answers questions. |
 | **Quick tasks** | Nothing extra. Uses the chat model when none is chosen. |
 | **Vision** | Image input. Reserved for frame checks in later releases. |
+
+**Chat menu**, under the Chat model, lists the models people can choose in a conversation. The Chat model is always offered and is the default. Add up to eleven more; each must support tool calling.
 
 The model list shows only models that can do that work, with what each can do, its context size and its price per million input and output tokens. Local OpenAI-compatible servers do not report what their models can do, so every model they list is offered; choose one that supports tool calling for chat. **Reasoning effort** lists only the efforts the chosen model accepts. Prismedia never falls back to a different provider on its own.
 

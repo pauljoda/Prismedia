@@ -6,15 +6,22 @@ import {
   deleteAssistantConversation,
   getAssistantConversation,
   getAssistantStatus,
+  getRetryAssistantMessageUrl,
   getSendAssistantMessageUrl,
   getStreamAssistantRunUrl,
+  listAssistantChatModels,
   listAssistantConversations,
+  renameAssistantConversation,
 } from "$lib/api/generated/prismedia";
 import type {
+  AssistantChatModelOption,
+  AssistantChatModelsView,
   AssistantContextRef,
   AssistantConversationDetail,
   AssistantConversationSummary,
+  AssistantModelChoice,
   AssistantStatus,
+  RetryAssistantMessageRequest,
   SendAssistantMessageRequest,
 } from "$lib/api/generated/model";
 import { apiPath } from "$lib/api/orval-fetch";
@@ -24,6 +31,9 @@ import type { AssistantContextEntity, AssistantContextStore } from "./assistant-
 import { isRunActive, type AssistantMessage } from "./assistant-messages";
 
 const OPEN_KEY = "prismedia-assistant-open";
+const WIDTH_KEY = "prismedia-assistant-width";
+/** Side panel width limits, in pixels. */
+export const PANEL_WIDTH = { min: 340, default: 416, max: 960 } as const;
 /** Per-tab memory of the active conversation, so a reload returns to it. */
 const CONVERSATION_KEY = "prismedia-assistant-conversation";
 
@@ -31,6 +41,14 @@ const CONVERSATION_KEY = "prismedia-assistant-conversation";
 interface SendBody {
   context: AssistantContextRef | null;
   showNsfw: boolean;
+  model: AssistantModelChoice | null;
+  /** Answer the last message again instead of adding one; `text` replaces it when editing. */
+  retry?: { text: string | null };
+}
+
+/** Identifies a chat model option. */
+export function modelKey(option: { providerId: string; model: string }): string {
+  return `${option.providerId}\u0000${option.model}`;
 }
 
 /**
@@ -44,6 +62,16 @@ export class AssistantSession {
 
   /** Whether the desktop side panel is open. */
   open = $state(false);
+  /** Side panel width in pixels. */
+  width = $state<number>(PANEL_WIDTH.default);
+  /** Where "Back to panel" returns from the full-page view. */
+  returnTo = $state<string | null>(null);
+  /** Models offered in chat, default first. */
+  models = $state.raw<AssistantChatModelsView | null>(null);
+  /** The model chosen for the next message, or null for the default. */
+  choice = $state.raw<AssistantModelChoice | null>(null);
+  /** The conversation's title, when one is open. */
+  title = $state<string | null>(null);
   /** Whether the next message carries the on-screen Entity as context. */
   includeContext = $state(true);
   status = $state.raw<AssistantStatus | null>(null);
@@ -61,6 +89,8 @@ export class AssistantSession {
     this.chat = this.createChat([]);
     if (browser) {
       this.open = window.localStorage.getItem(OPEN_KEY) === "1";
+      const width = Number(window.localStorage.getItem(WIDTH_KEY));
+      if (width >= PANEL_WIDTH.min && width <= PANEL_WIDTH.max) this.width = width;
       this.restoreId = window.sessionStorage.getItem(CONVERSATION_KEY);
     }
   }
@@ -79,6 +109,12 @@ export class AssistantSession {
       if (message.metadata?.conversationId) return message.metadata.conversationId;
     }
     return null;
+  }
+
+  /** The open conversation's title, once it has one. */
+  get heading(): string | null {
+    const id = this.conversationId;
+    return this.title ?? (id ? this.conversations.find((item) => item.id === id)?.title ?? null : null);
   }
 
   /** The run behind the newest reply. */
@@ -102,6 +138,40 @@ export class AssistantSession {
 
   toggle() {
     this.setOpen(!this.open);
+  }
+
+  setWidth(width: number) {
+    this.width = Math.round(Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, width)));
+    if (browser) window.localStorage.setItem(WIDTH_KEY, String(this.width));
+  }
+
+  /** The option the next message will use: the chosen one, else the default. */
+  get selectedModel(): AssistantChatModelOption | null {
+    const options = this.models?.options ?? [];
+    if (this.choice) return options.find((option) => modelKey(option) === modelKey(this.choice!)) ?? null;
+    return options.find((option) => option.isDefault) ?? null;
+  }
+
+  /** Reasoning effort the next message will use, or null for the model default. */
+  get selectedEffort(): string | null {
+    if (this.choice) return this.choice.reasoningEffort ?? null;
+    return this.models?.defaultReasoningEffort ?? null;
+  }
+
+  /** Chooses the model (and effort) for this conversation's next messages. */
+  choose(option: AssistantChatModelOption, reasoningEffort: string | null) {
+    const effort = reasoningEffort && option.reasoningEfforts.includes(reasoningEffort) ? reasoningEffort : null;
+    this.choice = option.isDefault && effort === (this.models?.defaultReasoningEffort ?? null)
+      ? null
+      : { providerId: option.providerId, model: option.model, reasoningEffort: effort };
+  }
+
+  async refreshModels() {
+    try {
+      this.models = unwrapGenerated<AssistantChatModelsView>(await listAssistantChatModels(), "Couldn’t load models.");
+    } catch {
+      this.models = null;
+    }
   }
 
   /** Reads whether a model is configured and how much dialogue is searchable. */
@@ -128,10 +198,38 @@ export class AssistantSession {
     const body: SendBody = {
       context: entity ? { entityId: entity.id, route: null, positionSeconds: this.context.positionSeconds() } : null,
       showNsfw: this.showNsfw(),
+      model: this.choice,
     };
     this.loadError = null;
     await this.chat.sendMessage({ text }, { body });
     void this.refreshConversations();
+  }
+
+  /** Answers the last message again, with the currently chosen model. */
+  async regenerate() {
+    if (this.busy || !this.conversationId) return;
+    this.loadError = null;
+    const body: SendBody = { context: null, showNsfw: this.showNsfw(), model: this.choice, retry: { text: null } };
+    await this.chat.regenerate({ body });
+  }
+
+  /** Replaces the last message's text and answers it again. */
+  async editLast(text: string) {
+    if (this.busy || !this.conversationId) return;
+    const messages = this.chat.messages;
+    const index = messages.findLastIndex((message) => message.role === "user");
+    if (index === -1) return;
+    this.loadError = null;
+    this.chat.messages = messages.slice(0, index);
+    const body: SendBody = { context: null, showNsfw: this.showNsfw(), model: this.choice, retry: { text } };
+    await this.chat.sendMessage({ text }, { body });
+  }
+
+  async rename(id: string, title: string) {
+    const response = await renameAssistantConversation(id, { title });
+    if (response.status !== 204) throw new Error("Couldn’t rename the conversation.");
+    if (this.conversationId === id) this.title = title;
+    await this.refreshConversations();
   }
 
   /** Stops the reply here and on the server. Partial output is kept. */
@@ -147,6 +245,8 @@ export class AssistantSession {
     this.storedConversationId = null;
     this.resumeRunId = null;
     this.loadError = null;
+    this.title = null;
+    this.choice = null;
     this.remember(null);
     this.chat = this.createChat([]);
   }
@@ -165,6 +265,8 @@ export class AssistantSession {
       const last = detail.messages.at(-1);
       const following = last?.role === "assistant" && last.runId && isRunActive(last.runStatus) ? last.runId : null;
       this.storedConversationId = detail.id;
+      this.title = detail.title;
+      this.choice = detail.model ?? null;
       this.resumeRunId = following;
       this.remember(detail.id);
       // A running reply is rebuilt from its event log, so its partial copy is left out.
@@ -189,6 +291,7 @@ export class AssistantSession {
     this.startNew();
     this.conversations = [];
     this.status = null;
+    this.models = null;
   }
 
   private remember(id: string | null | undefined) {
@@ -204,16 +307,28 @@ export class AssistantSession {
       transport: new DefaultChatTransport<AssistantMessage>({
         api: apiPath(getSendAssistantMessageUrl()),
         credentials: "same-origin",
-        prepareSendMessagesRequest: ({ messages: sent, body }) => {
+        prepareSendMessagesRequest: ({ messages: sent, body, trigger }) => {
+          const options = body as Partial<SendBody> | undefined;
+          const conversationId = this.conversationId;
+          if ((trigger === "regenerate-message" || options?.retry) && conversationId) {
+            return {
+              api: apiPath(getRetryAssistantMessageUrl(conversationId)),
+              body: {
+                text: options?.retry?.text ?? null,
+                model: options?.model ?? null,
+                showNsfw: options?.showNsfw ?? false,
+              } satisfies RetryAssistantMessageRequest,
+            };
+          }
           const last = sent.at(-1);
           const text = last?.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n") ?? "";
-          const options = body as Partial<SendBody> | undefined;
           return {
             body: {
-              conversationId: this.conversationId,
+              conversationId,
               text,
               context: options?.context ?? null,
               showNsfw: options?.showNsfw ?? false,
+              model: options?.model ?? null,
             } satisfies SendAssistantMessageRequest,
           };
         },

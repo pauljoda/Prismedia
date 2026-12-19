@@ -34,10 +34,11 @@
     OpenRouterConnectionStart,
     SaveAssistantProviderRequest,
   } from "$lib/api/generated/model";
-  import { ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
+  import { ASSISTANT_MODEL_ROLE, ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
   import { unwrapGenerated } from "$lib/api/generated-response";
   import { TextField } from "$lib/components/forms";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
+  import AssistantChatMenuCard from "./assistant/AssistantChatMenuCard.svelte";
   import AssistantModelRoleCard from "./assistant/AssistantModelRoleCard.svelte";
   import AssistantProviderForm from "./assistant/AssistantProviderForm.svelte";
   import { formatUsd } from "./assistant/assistant-models";
@@ -295,6 +296,9 @@
     <div class="flex flex-col gap-2">
       {#each assignments as assignment (assignment.role)}
         <AssistantModelRoleCard {assignment} {providers} {catalogs} {loadCatalog} onSave={saveAssignment} />
+        {#if assignment.role === ASSISTANT_MODEL_ROLE.chat}
+          <AssistantChatMenuCard {providers} {catalogs} {loadCatalog} required={assignment.requiredCapabilities} revision={assignment} />
+        {/if}
       {/each}
     </div>
   {/if}

@@ -118,7 +118,9 @@
       if (changed) assistant.reset();
     });
   });
-  const assistantPage = $derived(page.url.pathname === "/assistant");
+  const assistantPage = $derived(page.url.pathname === "/assistant" || page.url.pathname.startsWith("/assistant/"));
+  /** The panel's chosen width, never crowding the page below a usable canvas. */
+  const assistantWidth = $derived(`min(${assistant.width}px, max(340px, 100vw - 560px))`);
   const assistantPanelOpen = $derived(assistant.open && !assistantPage);
   onMount(() => {
     // ⌘J / Ctrl+J opens the assistant: the side panel on wide screens, its page on phones.
@@ -371,8 +373,8 @@
     style:--prismedia-mobile-nav-height="calc(3.65rem + max(1.25rem, env(safe-area-inset-bottom, 0px)))"
     style:--prismedia-mobile-bottom-clearance="calc(3.65rem + max(1.25rem, env(safe-area-inset-bottom, 0px)) + var(--prismedia-bottom-dock-padding))"
     style:--prismedia-desktop-bottom-clearance="var(--prismedia-bottom-dock-padding)"
-    style:--prismedia-assistant-width="26rem"
-    style:--prismedia-assistant-inset={assistantPanelOpen ? "26rem" : "0px"}
+    style:--prismedia-assistant-width={assistantWidth}
+    style:--prismedia-assistant-inset={assistantPanelOpen ? assistantWidth : "0px"}
   >
     <!-- Desktop sidebar -->
     <div class="hidden md:block">

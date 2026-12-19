@@ -56,6 +56,7 @@ export { default as Checkbox } from "./primitives/Checkbox.svelte";
 export { default as ColorInput } from "./primitives/ColorInput.svelte";
 export { default as Dialog } from "./primitives/Dialog.svelte";
 export { default as SearchInput } from "./primitives/SearchInput.svelte";
+export { default as ResizeHandle } from "./primitives/ResizeHandle.svelte";
 export { default as SearchableSelect, type SearchableSelectOption } from "./primitives/SearchableSelect.svelte";
 export { default as TextInput } from "./primitives/TextInput.svelte";
 export { textInputVariants, type TextInputSize, type TextInputVariant } from "./primitives/TextInput.svelte";
