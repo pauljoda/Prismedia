@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AssistantModelInfo } from "$lib/api/generated/model";
 import { ASSISTANT_MODEL_CAPABILITY } from "$lib/api/generated/codes";
-import { describeModel, isCompatible } from "./assistant-models";
+import { describeModel, groupByLab, isCompatible, modelLab } from "./assistant-models";
 import { openRouterCallback } from "./assistant-providers";
 
 const model = (overrides: Partial<AssistantModelInfo>): AssistantModelInfo => ({
@@ -36,5 +36,26 @@ describe("OpenRouter return address", () => {
     expect(openRouterCallback(at("https://media.example/settings/assistant"))).toBe("https://media.example/settings/assistant");
     expect(openRouterCallback(at("http://localhost:8008/settings/assistant"))).toBe("http://localhost:8008/settings/assistant");
     expect(openRouterCallback(at("http://192.168.1.20:8008/settings/assistant"))).toBeNull();
+  });
+});
+
+describe("model labs", () => {
+  const option = (model: string, name: string, providerName = "OpenRouter") => ({ model, name, providerName });
+
+  it("reads the lab from the routed id and display name", () => {
+    expect(modelLab(option("openai/gpt-5-mini", "OpenAI: GPT-5 Mini"))).toEqual({ key: "openai", label: "OpenAI", monogram: "OA" });
+    expect(modelLab(option("meta-llama/llama-4", "Llama 4"))).toMatchObject({ key: "meta-llama", label: "Meta Llama", monogram: "ML" });
+    expect(modelLab(option("llama3.1:8b", "llama3.1:8b", "Ollama"))).toMatchObject({ key: "ollama", label: "Ollama" });
+  });
+
+  it("groups models by lab in alphabetical order", () => {
+    const groups = groupByLab([
+      option("qwen/qwen3", "Qwen: Qwen3"),
+      option("anthropic/claude-sonnet", "Anthropic: Claude Sonnet"),
+      option("openai/gpt-5", "OpenAI: GPT-5"),
+      option("anthropic/claude-haiku", "Anthropic: Claude Haiku"),
+    ]);
+    expect(groups.map((group) => group.lab.label)).toEqual(["Anthropic", "OpenAI", "Qwen"]);
+    expect(groups[0].models.map((model) => model.model)).toEqual(["anthropic/claude-sonnet", "anthropic/claude-haiku"]);
   });
 });

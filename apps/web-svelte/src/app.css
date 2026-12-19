@@ -1704,24 +1704,118 @@ html[data-entity-artwork-transition]::view-transition-new(entity-artwork) {
 .assistant-proposal[data-status="applied"] .assistant-proposal-icon {
   color: var(--assistant-hue);
 }
-.assistant-proposal[data-status="declined"] {
+.assistant-proposal[data-status="declined"],
+.assistant-proposal[data-status="undone"] {
   opacity: 0.7;
 }
+.assistant-proposal[data-open][data-destructive] {
+  background:
+    linear-gradient(var(--color-surface-1), var(--color-surface-1)) padding-box,
+    linear-gradient(90deg, var(--color-material-spectrum-red), var(--color-material-spectrum-magenta)) border-box;
+}
+.assistant-proposal[data-destructive] .assistant-proposal-icon {
+  color: var(--assistant-hue);
+}
 
-/* Label lit by spectrum light passing through it while the assistant works. */
+/* HTTP verb chip on an app command: reads first, writes in their hue, deletes in red. */
+.assistant-method {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-3);
+}
+.assistant-method[data-method="POST"],
+.assistant-method[data-method="PUT"],
+.assistant-method[data-method="PATCH"] {
+  color: color-mix(in srgb, var(--color-material-spectrum-blue) 70%, white);
+  background: color-mix(in srgb, var(--color-material-spectrum-blue) 18%, transparent);
+}
+.assistant-method[data-method="DELETE"] {
+  color: color-mix(in srgb, var(--color-material-spectrum-red) 70%, white);
+  background: color-mix(in srgb, var(--color-material-spectrum-red) 18%, transparent);
+}
+
+/* Label lit by the whole spectrum passing through it while the assistant works. */
 .assistant-working-text {
-  background: linear-gradient(90deg, var(--color-text-muted) 0%, var(--color-text-muted) 35%,
-    var(--color-spectrum-cyan) 45%, var(--color-spectrum-violet) 52%, var(--color-spectrum-magenta) 58%,
-    var(--color-text-muted) 68%, var(--color-text-muted) 100%);
-  background-size: 250% 100%;
+  background: linear-gradient(90deg, var(--color-text-muted) 0%, var(--color-text-muted) 22%,
+    var(--color-spectrum-red) 28%, var(--color-spectrum-orange) 33%, var(--color-spectrum-yellow) 38%,
+    var(--color-spectrum-green) 43%, var(--color-spectrum-cyan) 48%, var(--color-spectrum-blue) 53%,
+    var(--color-spectrum-violet) 58%, var(--color-spectrum-magenta) 63%,
+    var(--color-text-muted) 70%, var(--color-text-muted) 100%);
+  background-size: 300% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: assistant-working-sweep 2s linear infinite;
+  animation: assistant-working-sweep 2.6s linear infinite;
 }
 @keyframes assistant-working-sweep {
   from { background-position: 100% 0; }
   to { background-position: -150% 0; }
+}
+
+/* The empty state's living light field: spectrum pools drift, swell and breathe slowly behind
+   the prism. Each pool owns one hue; together they read as dispersed light, never a solid wash. */
+.assistant-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+}
+.assistant-field::after {
+  /* Settles the field into the black ground at the edges. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 75% 70% at 50% 42%, transparent 40%, var(--assistant-field-ground, #000) 100%);
+}
+.assistant-field > span {
+  position: absolute;
+  width: var(--pool-size, 42%);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 50%, var(--pool-hue) 0%, transparent 68%);
+  filter: blur(42px);
+  opacity: 0.26;
+  mix-blend-mode: screen;
+  animation:
+    assistant-pool-drift var(--pool-drift, 26s) ease-in-out infinite alternate,
+    assistant-pool-breathe var(--pool-breathe, 9s) ease-in-out infinite;
+  animation-delay: var(--pool-delay, 0s), calc(var(--pool-delay, 0s) / 2);
+}
+.assistant-field[data-working] > span {
+  opacity: 0.4;
+  animation-duration: calc(var(--pool-drift, 26s) / 3), calc(var(--pool-breathe, 9s) / 3);
+}
+@keyframes assistant-pool-drift {
+  0% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(var(--pool-x, 12%), calc(var(--pool-y, 8%) * -1)) scale(1.15); }
+  66% { transform: translate(calc(var(--pool-x, 12%) * -0.6), var(--pool-y, 8%)) scale(0.92); }
+  100% { transform: translate(calc(var(--pool-x, 12%) * 0.4), calc(var(--pool-y, 8%) * 0.5)) scale(1.08); }
+}
+@keyframes assistant-pool-breathe {
+  0%, 100% { opacity: 0.22; }
+  50% { opacity: 0.42; }
+}
+
+/* A soft halo that pulses behind the prism mark on the empty state. */
+.assistant-halo {
+  position: absolute;
+  inset: -60%;
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, var(--color-spectrum-red), var(--color-spectrum-orange), var(--color-spectrum-yellow),
+    var(--color-spectrum-green), var(--color-spectrum-cyan), var(--color-spectrum-blue), var(--color-spectrum-violet),
+    var(--color-spectrum-magenta), var(--color-spectrum-red));
+  filter: blur(28px);
+  opacity: 0.22;
+  animation: assistant-mark-turn 24s linear infinite, assistant-halo-pulse 6s ease-in-out infinite;
+  pointer-events: none;
+}
+.assistant-halo[data-working] {
+  opacity: 0.4;
+  animation-duration: 4s, 2s;
+}
+@keyframes assistant-halo-pulse {
+  0%, 100% { scale: 0.9; opacity: 0.16; }
+  50% { scale: 1.08; opacity: 0.3; }
 }
 
 /* Artwork waiting for its thumbnail: a faint light sweep across the placeholder. */
@@ -1763,7 +1857,9 @@ html[data-entity-artwork-transition]::view-transition-new(entity-artwork) {
   .assistant-working-text,
   .assistant-artwork[data-loading]::after,
   .assistant-turn,
-  .assistant-mark[data-working]::before {
+  .assistant-mark[data-working]::before,
+  .assistant-field > span,
+  .assistant-halo {
     animation: none;
   }
 }

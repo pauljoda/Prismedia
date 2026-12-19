@@ -53,3 +53,55 @@ export function formatUsd(value: number): string {
 function trim(value: number, digits = 1): string {
   return Number(value.toFixed(digits)).toString();
 }
+
+/** The lab that made a model, used to group the model picker. */
+export interface ModelLab {
+  /** Stable grouping key, lower case. */
+  key: string;
+  /** Display name, such as "OpenAI". */
+  label: string;
+  /** Up to two letters for the lab's tile. */
+  monogram: string;
+}
+
+/**
+ * Reads the lab from a routed model id ("anthropic/claude-…") and its display name
+ * ("Anthropic: Claude …"). A local model with neither, such as "llama3.1:8b", is grouped under
+ * the provider that serves it.
+ */
+export function modelLab(model: { model: string; name: string; providerName: string }): ModelLab {
+  const slash = model.model.indexOf("/");
+  const colon = model.name.indexOf(": ");
+  const named = colon > 0 ? model.name.slice(0, colon).trim() : null;
+  const routed = slash > 0 ? model.model.slice(0, slash).replace(/^~/, "") : null;
+  const label = named ?? (routed ? titleCase(routed) : model.providerName);
+  const key = (routed ?? label).toLowerCase();
+  return { key, label, monogram: monogram(label) };
+}
+
+/** Groups models by lab, labs in alphabetical order, models in their given order. */
+export function groupByLab<T extends { model: string; name: string; providerName: string }>(
+  models: readonly T[],
+): { lab: ModelLab; models: T[] }[] {
+  const groups = new Map<string, { lab: ModelLab; models: T[] }>();
+  for (const model of models) {
+    const lab = modelLab(model);
+    const group = groups.get(lab.key) ?? { lab, models: [] };
+    group.models.push(model);
+    groups.set(lab.key, group);
+  }
+  return [...groups.values()].sort((a, b) => a.lab.label.localeCompare(b.lab.label));
+}
+
+function titleCase(slug: string): string {
+  return slug.split(/[-_]/).filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
+}
+
+function monogram(label: string): string {
+  const words = label.split(/[\s.-]+/).filter((word) => /[a-z0-9]/i.test(word));
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  const word = words[0] ?? "?";
+  const capitals = word.match(/[A-Z]/g);
+  if (capitals && capitals.length >= 2) return capitals.slice(0, 2).join("");
+  return word.slice(0, 2).replace(/^./, (c) => c.toUpperCase());
+}

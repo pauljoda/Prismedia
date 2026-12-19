@@ -17,4 +17,5 @@ export interface AssistantProposalView {
   status: string;
   /** @nullable */
   result: string | null;
+  canUndo?: boolean;
 }

@@ -4,6 +4,7 @@
  * Prismedia.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { AssistantAppCommand } from './assistantAppCommand.ts';
 
 export interface AssistantProposalValues {
   /** @nullable */
@@ -19,4 +20,5 @@ export interface AssistantProposalValues {
   collectionId?: string | null;
   /** @nullable */
   collectionTitle?: string | null;
+  command?: null | AssistantAppCommand;
 }

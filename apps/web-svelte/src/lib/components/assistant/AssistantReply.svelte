@@ -41,10 +41,12 @@
     streaming: boolean;
     /** Approves or declines a proposal card. */
     decide: (id: string, approve: boolean) => Promise<AssistantProposalView>;
+    /** Reverses an applied proposal. */
+    undo?: (id: string) => Promise<AssistantProposalView>;
     onnavigate?: () => void;
   }
 
-  let { message, streaming, decide, onnavigate }: Props = $props();
+  let { message, streaming, decide, undo, onnavigate }: Props = $props();
 
   const evidence = $derived(evidenceByRef(message));
   const run = $derived(runData(message));
@@ -105,6 +107,7 @@
     ASSISTANT_TOOL_KIND.rateTitles,
     ASSISTANT_TOOL_KIND.addToCollection,
     ASSISTANT_TOOL_KIND.requestTitles,
+    ASSISTANT_TOOL_KIND.proposeAppAction,
   ]);
 
   const TOOL_LABELS: Record<string, string> = {
@@ -120,7 +123,31 @@
     [ASSISTANT_TOOL_KIND.rateTitles]: "Prepared a rating",
     [ASSISTANT_TOOL_KIND.addToCollection]: "Prepared a collection change",
     [ASSISTANT_TOOL_KIND.requestTitles]: "Prepared a request",
+    [ASSISTANT_TOOL_KIND.continueWatching]: "Checked what you’re watching",
+    [ASSISTANT_TOOL_KIND.recentlyWatched]: "Checked what you watched recently",
+    [ASSISTANT_TOOL_KIND.recentlyAdded]: "Checked what’s new",
+    [ASSISTANT_TOOL_KIND.findAppActions]: "Searched app actions",
+    [ASSISTANT_TOOL_KIND.describeAppAction]: "Read how an action works",
+    [ASSISTANT_TOOL_KIND.readApp]: "Read from the app",
+    [ASSISTANT_TOOL_KIND.proposeAppAction]: "Prepared an app change",
   };
+
+  /** Shelf reads that return titles. */
+  const SHELF_TOOLS: ReadonlySet<string> = new Set([
+    ASSISTANT_TOOL_KIND.continueWatching,
+    ASSISTANT_TOOL_KIND.recentlyWatched,
+    ASSISTANT_TOOL_KIND.recentlyAdded,
+  ]);
+
+  function count(value: number, noun: string) {
+    return `${value} ${noun}${value === 1 ? "" : "s"}`;
+  }
+
+  /** App-action steps name the action they used. */
+  function actionSummary(view: AssistantToolView) {
+    const output = view.output as { summary?: unknown } | null | undefined;
+    return typeof output?.summary === "string" ? output.summary : undefined;
+  }
 
   function toolLabel(view: AssistantToolView) {
     const base = TOOL_LABELS[view.tool] ?? view.tool.replaceAll("_", " ");
@@ -142,6 +169,9 @@
     if (view.tool === ASSISTANT_TOOL_KIND.findTitles) return `${entityFacts(view).length} found`;
     if (view.tool === ASSISTANT_TOOL_KIND.listChildren) return `${entityFacts(view).length} items`;
     if (view.tool === ASSISTANT_TOOL_KIND.readTranscript) return `${dialogueLines(view).length} lines`;
+    if (SHELF_TOOLS.has(view.tool)) return count(entityFacts(view).length, "title");
+    if (view.tool === ASSISTANT_TOOL_KIND.findAppActions) return `${Array.isArray(view.output) ? view.output.length : 0} found`;
+    if (view.tool === ASSISTANT_TOOL_KIND.describeAppAction || view.tool === ASSISTANT_TOOL_KIND.readApp) return actionSummary(view);
     return undefined;
   }
 
@@ -204,7 +234,7 @@
       <AssistantAnswer text={segment.part.text} {citationNumber} oncite={focusSource}
         streaming={streaming && message.parts.indexOf(segment.part) === lastTextIndex} />
     {:else if segment.part.type === "data-proposal"}
-      <AssistantProposalCard proposal={segment.part.data} {decide} {onnavigate} />
+      <AssistantProposalCard proposal={segment.part.data} {decide} {undo} {onnavigate} />
     {:else if segment.part.type === "data-notice"}
       <p class="text-mono-sm text-text-muted">{segment.part.data.message}</p>
     {/if}

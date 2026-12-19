@@ -5,13 +5,13 @@
   centres the conversation in a reading column.
 -->
 <script lang="ts">
-  import { Check, Copy, History, Maximize2, PenLine, Plus, RotateCcw, X } from "@lucide/svelte";
+  import { Check, Copy, History, Maximize2, PenLine, Plus, RotateCcw, Settings2, X } from "@lucide/svelte";
   import { onMount, type Snippet } from "svelte";
   import { goto } from "$app/navigation";
-  import { Ai, Button, DropdownMenu, Textarea, cn } from "@prismedia/ui-svelte";
+  import { Ai, Button, DropdownMenu, Textarea, buttonVariants, cn } from "@prismedia/ui-svelte";
   import { runData, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
   import { demoProposal } from "$lib/assistant/assistant-demo";
-  import { ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
+  import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
   import type { AssistantProposalView } from "$lib/api/generated/model";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { useSession } from "$lib/stores/session.svelte";
@@ -61,6 +61,8 @@
   const contextEntity = $derived(assistant.pendingContext);
   const status = $derived(assistant.status);
   const page = $derived(layout === "page");
+  /** No model is connected: the empty state explains how to connect one. */
+  const needsSetup = $derived(!demo && status != null && !status.modelConfigured);
   const lastUserId = $derived(messages.findLast((message) => message.role === "user")?.id ?? null);
   const lastId = $derived(messages.at(-1)?.id ?? null);
   /** A failed reply already shows its own error; this covers failures before any reply exists. */
@@ -108,6 +110,25 @@
     "var(--color-material-spectrum-yellow)",
     "var(--color-material-spectrum-cyan)",
     "var(--color-material-spectrum-violet)",
+  ];
+
+  const SETTINGS_HREF = "/settings/assistant";
+  const SETUP_STEPS = [
+    "Open assistant settings and add a provider: sign in with OpenRouter, or point at a local server such as Ollama or LM Studio.",
+    "Choose a chat model, and allow titles and descriptions to be sent.",
+    "Come back here and ask.",
+  ];
+
+  /** Light pools of the empty state's field, one hue each, drifting on unrelated periods. */
+  const FIELD_POOLS = [
+    { hue: "var(--color-spectrum-red)", size: "46%", left: "-6%", top: "-8%", x: "18%", y: "10%", drift: "29s", breathe: "11s", delay: "-4s" },
+    { hue: "var(--color-spectrum-orange)", size: "38%", left: "30%", top: "-14%", x: "-14%", y: "12%", drift: "34s", breathe: "8s", delay: "-11s" },
+    { hue: "var(--color-spectrum-yellow)", size: "34%", left: "62%", top: "2%", x: "-10%", y: "-14%", drift: "26s", breathe: "13s", delay: "-7s" },
+    { hue: "var(--color-spectrum-green)", size: "40%", left: "68%", top: "38%", x: "-16%", y: "8%", drift: "31s", breathe: "10s", delay: "-15s" },
+    { hue: "var(--color-spectrum-cyan)", size: "44%", left: "36%", top: "48%", x: "12%", y: "-12%", drift: "37s", breathe: "9s", delay: "-2s" },
+    { hue: "var(--color-spectrum-blue)", size: "40%", left: "-4%", top: "46%", x: "16%", y: "-8%", drift: "28s", breathe: "12s", delay: "-19s" },
+    { hue: "var(--color-spectrum-violet)", size: "36%", left: "14%", top: "18%", x: "10%", y: "14%", drift: "33s", breathe: "7s", delay: "-9s" },
+    { hue: "var(--color-spectrum-magenta)", size: "32%", left: "50%", top: "22%", x: "-12%", y: "10%", drift: "24s", breathe: "14s", delay: "-13s" },
   ];
 
   function plainText(message: AssistantMessage) {
@@ -158,7 +179,15 @@
       ...proposal,
       status: approve ? ASSISTANT_PROPOSAL_STATUS.applied : ASSISTANT_PROPOSAL_STATUS.declined,
       result: approve ? "Done." : null,
+      canUndo: approve && proposal.action !== ASSISTANT_ACTION_KIND.appCommand && proposal.action !== ASSISTANT_ACTION_KIND.request,
     };
+  }
+
+  async function undo(id: string): Promise<AssistantProposalView> {
+    if (!demo) return assistant.undo(id);
+    const proposal = demoProposal(messages, id);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return { ...proposal, status: ASSISTANT_PROPOSAL_STATUS.undone, result: "Undone", canUndo: false };
   }
 
   /** Up on an empty composer edits the last message; Escape stops a reply. */
@@ -220,6 +249,12 @@
         disabled={messages.length === 0} onclick={() => { assistant.startNew(); input?.focus(); }}>
         <Plus class="size-4" />
       </Button>
+      {#if session.isAdmin}
+        <a href={SETTINGS_HREF} class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Assistant settings"
+          title="Assistant settings" onclick={() => onnavigate?.()}>
+          <Settings2 class="size-4" />
+        </a>
+      {/if}
       {#if onexpand}
         <Button variant="ghost" size="icon-sm" aria-label="Open full page" title="Full page" onclick={onexpand}>
           <Maximize2 class="size-4" />
@@ -235,11 +270,39 @@
   {/if}
 
   {#if messages.length === 0}
-    <div class={cn("flex min-h-0 flex-1 flex-col items-center justify-center gap-10 overflow-hidden px-5 py-8", !page && "assistant-aura")}>
+    <div class="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-10 overflow-y-auto px-5 py-8"
+      style:--assistant-field-ground={page ? "#000" : "var(--color-surface-1)"}>
+      <div class="assistant-field" data-working={streaming || undefined} aria-hidden="true">
+        {#each FIELD_POOLS as pool, index (index)}
+          <span style="--pool-hue: {pool.hue}; --pool-size: {pool.size}; left: {pool.left}; top: {pool.top}; --pool-x: {pool.x}; --pool-y: {pool.y}; --pool-drift: {pool.drift}; --pool-breathe: {pool.breathe}; --pool-delay: {pool.delay}"></span>
+        {/each}
+      </div>
       <div class="relative grid place-items-center">
-        <span class="assistant-fan" data-working={streaming || undefined} aria-hidden="true"></span>
+        <span class="assistant-halo" data-working={streaming || undefined} aria-hidden="true"></span>
         <AssistantMark size={page ? 88 : 64} working={streaming} />
       </div>
+      {#if needsSetup}
+        <div class={cn("relative w-full rounded-lg border border-border-subtle bg-surface-1/85 p-4 backdrop-blur-md", page ? "max-w-md" : "max-w-sm")}>
+          <h3 class="font-heading text-sm font-semibold text-text-primary">Connect a model</h3>
+          {#if session.isAdmin}
+            <ol class="mt-3 flex flex-col gap-2.5 text-sm text-text-secondary">
+              {#each SETUP_STEPS as step, index (step)}
+                <li class="flex gap-2.5">
+                  <span class="grid size-5 shrink-0 place-items-center rounded-full border border-border-subtle font-mono text-mono-sm text-text-muted"
+                    style:border-color={SUGGESTION_HUES[index]}>{index + 1}</span>
+                  <span>{step}</span>
+                </li>
+              {/each}
+            </ol>
+            <a href={SETTINGS_HREF} class={cn(buttonVariants({ size: "sm" }), "mt-4 w-full gap-1.5")} onclick={() => onnavigate?.()}>
+              <Settings2 class="size-3.5" />Open assistant settings
+            </a>
+          {:else}
+            <p class="mt-2 text-sm text-text-secondary">An administrator connects a model in Settings › Assistant.</p>
+          {/if}
+          <p class="mt-3 text-mono-sm text-text-muted">Dialogue search works without one.</p>
+        </div>
+      {/if}
       <div class={cn("relative grid w-full gap-2", page ? "max-w-2xl sm:grid-cols-3" : "max-w-sm")}>
         {#each suggestions as suggestion, index (suggestion)}
           <Button variant="outline" style="--assistant-hue: {SUGGESTION_HUES[index % SUGGESTION_HUES.length]}"
@@ -303,7 +366,7 @@
           <div class="assistant-turn flex gap-3">
             <span class="mt-0.5 hidden sm:block"><AssistantMark size={22} working={live} /></span>
             <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-              <AssistantReply {message} streaming={live} {decide} {onnavigate} />
+              <AssistantReply {message} streaming={live} {decide} {undo} {onnavigate} />
               {#if !live}
                 <div class="flex flex-wrap items-center gap-0.5">
                   {@render copyButton(message)}

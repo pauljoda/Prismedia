@@ -6,10 +6,11 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
-  import { Check, MessagesSquare, PanelLeft, PanelRight, PenLine } from "@lucide/svelte";
-  import { Button, Sheet, TextInput, cn } from "@prismedia/ui-svelte";
+  import { Check, MessagesSquare, PanelLeft, PanelRight, PenLine, Settings2 } from "@lucide/svelte";
+  import { Button, Sheet, TextInput, buttonVariants, cn } from "@prismedia/ui-svelte";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { useAppChrome } from "$lib/stores/app-chrome.svelte";
+  import { useSession } from "$lib/stores/session.svelte";
   import AssistantChat from "$lib/components/assistant/AssistantChat.svelte";
   import AssistantConversationList from "$lib/components/assistant/AssistantConversationList.svelte";
   import AssistantMark from "$lib/components/assistant/AssistantMark.svelte";
@@ -23,6 +24,7 @@
 
   const assistant = useAssistantSession();
   const chrome = useAppChrome();
+  const session = useSession();
   const LIST_KEY = "prismedia-assistant-list";
 
   let listOpen = $state(true);
@@ -114,6 +116,12 @@
         </Button>
       {/if}
       <span class="flex-1"></span>
+    {/if}
+    {#if session.isAdmin}
+      <a href="/settings/assistant" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Assistant settings"
+        title="Assistant settings">
+        <Settings2 class="size-4" />
+      </a>
     {/if}
     <Button variant="ghost" size="icon-sm" class="hidden md:inline-flex" aria-label="Open in side panel" title="Side panel" onclick={dock}>
       <PanelRight class="size-4" />

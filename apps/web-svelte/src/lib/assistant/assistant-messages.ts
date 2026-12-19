@@ -97,14 +97,26 @@ export interface AssistantEntityFacts {
   alternativeTitles?: string[];
 }
 
-/** Entities a catalog step returned: titles found, one Entity read, or children listed. */
+/** Catalog steps whose output is a list of Entities. */
+const ENTITY_LIST_TOOLS: ReadonlySet<string> = new Set([
+  ASSISTANT_TOOL_KIND.findTitles,
+  ASSISTANT_TOOL_KIND.listChildren,
+  ASSISTANT_TOOL_KIND.continueWatching,
+  ASSISTANT_TOOL_KIND.recentlyWatched,
+  ASSISTANT_TOOL_KIND.recentlyAdded,
+]);
+
+/**
+ * Entities a catalog step returned: titles found, one Entity read, children listed, or a shelf
+ * such as what the person is watching.
+ */
 export function entityFacts(view: AssistantToolView): AssistantEntityFacts[] {
   if (view.state !== "done") return [];
   if (view.tool === ASSISTANT_TOOL_KIND.getEntity) {
     const output = view.output as AssistantEntityFacts | null | undefined;
     return output && typeof output === "object" && "id" in output ? [output] : [];
   }
-  if (view.tool !== ASSISTANT_TOOL_KIND.findTitles && view.tool !== ASSISTANT_TOOL_KIND.listChildren) return [];
+  if (!ENTITY_LIST_TOOLS.has(view.tool)) return [];
   return Array.isArray(view.output) ? (view.output as AssistantEntityFacts[]) : [];
 }
 

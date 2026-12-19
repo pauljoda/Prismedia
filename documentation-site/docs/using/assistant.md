@@ -8,7 +8,7 @@ description: Find moments by dialogue, connect a model, and control what the ass
 
 The assistant answers questions about your library, such as *"Find me the episode where Pikachu is sick"*. Every answer is built from evidence that Prismedia found in your own library: subtitle lines with timestamps, episode overviews and titles. Each result shows that evidence, how strongly it supports the answer, and a button that plays from the matching moment.
 
-The assistant is a preview in 4.0. It reads your library and does not change it.
+The assistant is a preview in 4.0. It changes nothing on its own: every change it prepares waits for you to approve it.
 
 ## Open the assistant
 
@@ -21,6 +21,8 @@ When you open the assistant from a series, episode, film or video page, that tit
 Drag the panel's inner edge to make it wider or narrower; double-click the edge to restore its width. With the edge focused, the arrow keys resize it too.
 
 Select **Full page** (the expand button) to move the conversation into the page. Your conversations are listed beside the chat, newest first, with a search box and **New chat**. Each conversation has its own address, so you can reload or bookmark it. Select **Side panel** to return to the page you came from with the panel open. On a phone, the conversation list opens from the button at the top left.
+
+Administrators see a settings button in the assistant's header that opens **Settings › Assistant**. Until a model is connected, an empty conversation shows the steps to connect one.
 
 Your conversations are private to your account. Use the history button in the panel, or the list on the full page, to reopen one. On the full page, each conversation's **⋯** menu renames or deletes it.
 
@@ -37,14 +39,14 @@ Your conversations are private to your account. Use the history button in the pa
 The steps the assistant took fold into one line above the reply. Open it to see each step and the words it searched for. What the steps found appears with artwork:
 
 - **Moments** with the matching lines and a button that plays from each one.
-- **Titles** it looked up, as posters you can open.
+- **Titles** it looked up, or that you are partway through, watched recently or recently added, as posters you can open.
 - **Episodes** it listed, with which ones are in your library.
 - **Dialogue** it read, line by line with timestamps.
 - **Missing episodes** from the series' metadata provider, with **Request**.
 
 ### Choose a model
 
-The menu under the message box chooses the model for this conversation, from the models an administrator offers in chat, with each model's provider, context size and price. Models that think before answering also offer a **reasoning effort**. The choice is saved with the conversation; a new conversation starts with the default.
+The menu under the message box chooses the model for this conversation, from the models an administrator offers in chat, grouped by the lab that made them, with each model's context size and price. Models that think before answering also offer a **reasoning effort**. The choice is saved with the conversation; a new conversation starts with the default.
 
 ## Ask for changes
 
@@ -56,7 +58,15 @@ The assistant can prepare changes for you:
 - Add titles to one of your **collections**, or create a new one.
 - **Request** titles Prismedia tracks as wanted, if your account may request content.
 
-Each change appears as a card listing what it will affect. Nothing happens until you select **Approve**, which applies the change with the same permissions as doing it yourself elsewhere in Prismedia. **Decline** drops it. The card keeps its outcome, so reopening the conversation shows what was applied, declined or failed.
+Each change appears as a card listing what it will affect. Nothing happens until you select **Approve**, which applies the change with the same permissions as doing it yourself elsewhere in Prismedia. **Decline** drops it. The card keeps its outcome, so reopening the conversation shows what was applied, declined, undone or failed.
+
+Select **Undo** on an applied watched, favorite, rating or collection change to put back exactly what it replaced. Only titles the change actually altered are restored, and a collection the change created is removed again.
+
+### Anything else in the app
+
+The assistant can also reach the rest of Prismedia: settings, libraries, jobs, downloads, requests, playlists, collections, history and, for administrators, users and plugins. Ask in plain words, such as *"Scan libraries every 90 minutes"* or *"Delete the Rainy day collection"*.
+
+It reads what it needs first, then prepares the change as a card that shows the exact request it will send, with the request body available to expand. It can only do what your account can do in the app, and it cannot sign in, set up accounts or change the assistant itself. A change that deletes something is marked **Can't be undone**; app changes like these cannot be undone from the card.
 
 ## Find a moment
 

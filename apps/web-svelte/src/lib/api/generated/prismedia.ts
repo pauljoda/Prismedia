@@ -29,6 +29,7 @@ import type {
   ApplyBulkEditRequest,
   ApplyIdentifyProposalRequest,
   ApplyIdentifyQueueItemRequest,
+  AssistantAppActionCatalog,
   AssistantChatModelsView,
   AssistantConversationDetail,
   AssistantConversationSummary,
@@ -5446,6 +5447,90 @@ export const decideAssistantProposal = async (id: string,
   {
     ...options,
     ...jsonRequestOptions('POST', decideAssistantProposalRequest, options?.headers)
+  }
+);}
+
+
+
+export type undoAssistantProposalResponse200 = {
+  data: AssistantProposalView
+  status: 200
+}
+
+export type undoAssistantProposalResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type undoAssistantProposalResponse409 = {
+  data: ApiProblem
+  status: 409
+}
+
+export type undoAssistantProposalResponseSuccess = (undoAssistantProposalResponse200) & {
+  headers: Headers;
+};
+export type undoAssistantProposalResponseError = (undoAssistantProposalResponse404 | undoAssistantProposalResponse409) & {
+  headers: Headers;
+};
+
+export type undoAssistantProposalResponse = (undoAssistantProposalResponseSuccess | undoAssistantProposalResponseError)
+
+export const getUndoAssistantProposalUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/proposals/${id}/undo`
+}
+
+/**
+ * @summary Reverse a change I approved from the assistant, restoring what it replaced.
+ */
+export const undoAssistantProposal = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<undoAssistantProposalResponse> => {
+
+  return orvalFetch<undoAssistantProposalResponse>(getUndoAssistantProposalUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listAssistantAppActionsResponse200 = {
+  data: AssistantAppActionCatalog
+  status: 200
+}
+
+export type listAssistantAppActionsResponseSuccess = (listAssistantAppActionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listAssistantAppActionsResponse = (listAssistantAppActionsResponseSuccess)
+
+export const getListAssistantAppActionsUrl = () => {
+
+
+
+
+  return `/api/assistant/app-actions`
+}
+
+/**
+ * @summary Every app command the assistant can look up, read through or propose, with its parameters and body schema.
+ */
+export const listAssistantAppActions = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantAppActionsResponse> => {
+
+  return orvalFetch<listAssistantAppActionsResponse>(getListAssistantAppActionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

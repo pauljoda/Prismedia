@@ -1,10 +1,12 @@
 <!--
   A change the assistant proposed. Nothing has happened yet: Approve applies it as the person,
   through the same server checks as the equivalent button elsewhere; Decline drops it. The card
-  keeps the decision it receives, and a reloaded conversation shows the stored decision.
+  keeps the decision it receives, and a reloaded conversation shows the stored decision. An
+  applied change the server can reverse offers Undo. An app command shows the exact request it
+  will send, and a delete is marked as permanent.
 -->
 <script lang="ts">
-  import { Check, CircleAlert, Download, Eye, EyeOff, FolderPlus, Heart, HeartOff, LoaderCircle, Star, X } from "@lucide/svelte";
+  import { Check, ChevronRight, CircleAlert, Download, Eye, EyeOff, FolderPlus, Heart, HeartOff, LoaderCircle, Star, TerminalSquare, Trash2, Undo2, X } from "@lucide/svelte";
   import { Button } from "@prismedia/ui-svelte";
   import type { AssistantProposalView } from "$lib/api/generated/model";
   import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
@@ -15,15 +17,21 @@
     proposal: AssistantProposalView;
     /** Approves or declines; resolves with the decided proposal. */
     decide: (id: string, approve: boolean) => Promise<AssistantProposalView>;
+    /** Reverses an applied change; resolves with the undone proposal. */
+    undo?: (id: string) => Promise<AssistantProposalView>;
     onnavigate?: () => void;
   }
 
-  let { proposal, decide, onnavigate }: Props = $props();
+  let { proposal, decide, undo, onnavigate }: Props = $props();
+
+  /** HTTP verb of an app command that removes something; such a change cannot be undone. */
+  const DELETE_METHOD = "DELETE";
 
   const SHOWN = 4;
 
   let decided = $state<AssistantProposalView | null>(null);
-  let pending = $state<"approve" | "decline" | null>(null);
+  let pending = $state<"approve" | "decline" | "undo" | null>(null);
+  let bodyOpen = $state(false);
   let error = $state<string | null>(null);
 
   const current = $derived(decided ?? proposal);
@@ -31,6 +39,10 @@
   const open = $derived(status === ASSISTANT_PROPOSAL_STATUS.pending);
   const targets = $derived(current.targets);
   const more = $derived(Math.max(0, targets.length - SHOWN));
+  const command = $derived(current.action === ASSISTANT_ACTION_KIND.appCommand ? (current.values.command ?? null) : null);
+  const destructive = $derived(command?.method === DELETE_METHOD);
+  const body = $derived(command?.body == null ? null : JSON.stringify(command.body, null, 2));
+  const canUndo = $derived(Boolean(undo) && status === ASSISTANT_PROPOSAL_STATUS.applied && current.canUndo === true);
 
   const Icon = $derived.by(() => {
     const values = current.values;
@@ -40,6 +52,7 @@
       case ASSISTANT_ACTION_KIND.rate: return Star;
       case ASSISTANT_ACTION_KIND.addToCollection: return FolderPlus;
       case ASSISTANT_ACTION_KIND.request: return Download;
+      case ASSISTANT_ACTION_KIND.appCommand: return destructive ? Trash2 : TerminalSquare;
       default: return Check;
     }
   });
@@ -50,6 +63,7 @@
       case ASSISTANT_ACTION_KIND.setFavorite: return "var(--color-material-spectrum-magenta)";
       case ASSISTANT_ACTION_KIND.rate: return "var(--color-material-spectrum-yellow)";
       case ASSISTANT_ACTION_KIND.addToCollection: return "var(--color-material-spectrum-violet)";
+      case ASSISTANT_ACTION_KIND.appCommand: return destructive ? "var(--color-material-spectrum-red)" : "var(--color-material-spectrum-blue)";
       default: return "var(--color-material-spectrum-cyan)";
     }
   });
@@ -59,6 +73,7 @@
       case ASSISTANT_PROPOSAL_STATUS.applied: return current.result ?? "Done.";
       case ASSISTANT_PROPOSAL_STATUS.declined: return "Declined";
       case ASSISTANT_PROPOSAL_STATUS.failed: return current.result ?? "Couldn’t apply this.";
+      case ASSISTANT_PROPOSAL_STATUS.undone: return current.result ?? "Undone";
       default: return null;
     }
   });
@@ -75,6 +90,19 @@
       pending = null;
     }
   }
+
+  async function reverse() {
+    if (pending || !canUndo || !undo) return;
+    pending = "undo";
+    error = null;
+    try {
+      decided = await undo(current.id);
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : "Couldn’t reach the server.";
+    } finally {
+      pending = null;
+    }
+  }
 </script>
 
 <article
@@ -82,6 +110,7 @@
   class:border-border-subtle={!open}
   data-open={open ? "" : undefined}
   data-status={status}
+  data-destructive={destructive ? "" : undefined}
   style:--assistant-hue={hue}
   aria-label={`Proposed: ${current.summary}`}
 >
@@ -98,8 +127,32 @@
           {/each}
         </p>
       {/if}
+      {#if command}
+        <p class="mt-0.5 text-sm text-text-secondary">{command.actionSummary}</p>
+      {/if}
     </div>
   </div>
+
+  {#if command}
+    <div class="mt-2.5 overflow-hidden rounded-sm border border-border-subtle bg-surface-2/60">
+      <div class="flex min-w-0 items-center gap-2 px-2.5 py-1.5 font-mono text-mono-sm">
+        <span class="assistant-method shrink-0 rounded-xs px-1.5 py-0.5 font-semibold" data-method={command.method}>{command.method}</span>
+        <span class="min-w-0 truncate text-text-secondary" title={command.path}>{command.path}</span>
+      </div>
+      {#if body}
+        <Button variant="ghost" size="xs" class="h-7 w-full justify-start gap-1 rounded-none border-t border-border-subtle px-2.5 font-mono text-mono-sm text-text-muted"
+          aria-expanded={bodyOpen} onclick={() => (bodyOpen = !bodyOpen)}>
+          <ChevronRight class={`size-3 transition-transform ${bodyOpen ? "rotate-90" : ""}`} aria-hidden="true" />Request body
+        </Button>
+        {#if bodyOpen}
+          <pre class="max-h-60 overflow-auto border-t border-border-subtle px-2.5 py-2 font-mono text-mono-sm whitespace-pre-wrap text-text-secondary">{body}</pre>
+        {/if}
+      {/if}
+    </div>
+    {#if open && destructive}
+      <p class="mt-1.5 flex items-center gap-1.5 text-mono-sm text-error-text"><CircleAlert class="size-3.5" aria-hidden="true" />Can’t be undone</p>
+    {/if}
+  {/if}
 
   {#if targets.length}
     <ul class="mt-2.5 flex flex-col gap-1.5">
@@ -125,7 +178,7 @@
 
   <div class="mt-3 flex flex-wrap items-center gap-2">
     {#if open}
-      <Button size="sm" disabled={pending !== null} onclick={() => choose(true)}>
+      <Button size="sm" variant={destructive ? "destructive" : "default"} disabled={pending !== null} onclick={() => choose(true)}>
         {#if pending === "approve"}<LoaderCircle class="size-3.5 animate-spin" aria-hidden="true" />{:else}<Check class="size-3.5" aria-hidden="true" />{/if}
         Approve
       </Button>
@@ -136,15 +189,22 @@
       <span
         class="flex items-center gap-1.5 text-mono-sm"
         class:text-text-secondary={status === ASSISTANT_PROPOSAL_STATUS.applied}
-        class:text-text-muted={status === ASSISTANT_PROPOSAL_STATUS.declined}
+        class:text-text-muted={status === ASSISTANT_PROPOSAL_STATUS.declined || status === ASSISTANT_PROPOSAL_STATUS.undone}
         class:text-error-text={status === ASSISTANT_PROPOSAL_STATUS.failed}
         role="status"
       >
         {#if status === ASSISTANT_PROPOSAL_STATUS.applied}<Check class="size-3.5" aria-hidden="true" />
         {:else if status === ASSISTANT_PROPOSAL_STATUS.failed}<CircleAlert class="size-3.5" aria-hidden="true" />
+        {:else if status === ASSISTANT_PROPOSAL_STATUS.undone}<Undo2 class="size-3.5" aria-hidden="true" />
         {:else}<X class="size-3.5" aria-hidden="true" />{/if}
         {outcome}
       </span>
+      {#if canUndo}
+        <Button size="xs" variant="ghost" class="ml-auto gap-1 text-text-muted" disabled={pending !== null} onclick={reverse}>
+          {#if pending === "undo"}<LoaderCircle class="size-3 animate-spin" aria-hidden="true" />{:else}<Undo2 class="size-3" aria-hidden="true" />{/if}
+          Undo
+        </Button>
+      {/if}
     {/if}
   </div>
   {#if error}

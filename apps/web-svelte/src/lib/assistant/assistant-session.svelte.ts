@@ -6,6 +6,7 @@ import { invalidateAll } from "$app/navigation";
 import {
   cancelAssistantRun,
   decideAssistantProposal,
+  undoAssistantProposal,
   deleteAssistantConversation,
   getAssistantConversation,
   getAssistantStatus,
@@ -244,6 +245,13 @@ export class AssistantSession {
     );
     if (decided.status === ASSISTANT_PROPOSAL_STATUS.applied) void invalidateAll();
     return decided;
+  }
+
+  /** Reverses an applied change, restoring what it replaced; the page behind the chat reloads. */
+  async undo(id: string): Promise<AssistantProposalView> {
+    const undone = unwrapGenerated<AssistantProposalView>(await undoAssistantProposal(id), "Couldn’t undo this.");
+    if (undone.status === ASSISTANT_PROPOSAL_STATUS.undone) void invalidateAll();
+    return undone;
   }
 
   async rename(id: string, title: string) {

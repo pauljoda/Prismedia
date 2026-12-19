@@ -453,9 +453,18 @@ export const ASSISTANT_ACTION_KIND = {
   rate: "rate",
   addToCollection: "add-to-collection",
   request: "request",
+  appCommand: "app-command",
 } as const;
 
 export type AssistantActionKindCode = (typeof ASSISTANT_ACTION_KIND)[keyof typeof ASSISTANT_ACTION_KIND];
+
+// source: enum AssistantAppParameterLocation
+export const ASSISTANT_APP_PARAMETER_LOCATION = {
+  route: "route",
+  query: "query",
+} as const;
+
+export type AssistantAppParameterLocationCode = (typeof ASSISTANT_APP_PARAMETER_LOCATION)[keyof typeof ASSISTANT_APP_PARAMETER_LOCATION];
 
 // source: enum AssistantAutonomyLevel
 export const ASSISTANT_AUTONOMY_LEVEL = {
@@ -549,6 +558,7 @@ export const ASSISTANT_PROPOSAL_STATUS = {
   applied: "applied",
   declined: "declined",
   failed: "failed",
+  undone: "undone",
 } as const;
 
 export type AssistantProposalStatusCode = (typeof ASSISTANT_PROPOSAL_STATUS)[keyof typeof ASSISTANT_PROPOSAL_STATUS];
@@ -613,6 +623,13 @@ export const ASSISTANT_TOOL_KIND = {
   rateTitles: "rate_titles",
   addToCollection: "add_to_collection",
   requestTitles: "request_titles",
+  continueWatching: "continue_watching",
+  recentlyWatched: "recently_watched",
+  recentlyAdded: "recently_added",
+  findAppActions: "find_app_actions",
+  describeAppAction: "describe_app_action",
+  readApp: "read_app",
+  proposeAppAction: "propose_app_action",
 } as const;
 
 export type AssistantToolKindCode = (typeof ASSISTANT_TOOL_KIND)[keyof typeof ASSISTANT_TOOL_KIND];
@@ -627,6 +644,7 @@ export const ASSISTANT_TOOL_RISK = {
   destructive: "destructive",
   personal: "personal",
   requestContent: "request-content",
+  command: "command",
 } as const;
 
 export type AssistantToolRiskCode = (typeof ASSISTANT_TOOL_RISK)[keyof typeof ASSISTANT_TOOL_RISK];

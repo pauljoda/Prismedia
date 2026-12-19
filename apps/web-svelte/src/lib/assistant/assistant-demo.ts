@@ -84,9 +84,10 @@ function proposal(
   values: AssistantProposalValues,
   status: string = ASSISTANT_PROPOSAL_STATUS.pending,
   result: string | null = null,
+  canUndo = false,
 ) {
   const view: AssistantProposalView = {
-    id: fake("d", id), runId: fake("c", 1), action, summary, values, status, result,
+    id: fake("d", id), runId: fake("c", 1), action, summary, values, status, result, canUndo,
     targets: targets.map((target) => ({ entityId: target.id, kind: target.kind, title: target.title, detail: null })),
   };
   return { type: "data-proposal", id: view.id, data: view };
@@ -236,7 +237,7 @@ export function buildAssistantDemo(library: AssistantDemoLibrary, scene: Assista
       proposal(1, ASSISTANT_ACTION_KIND.setWatched, `Mark 6 episodes of \u201C${seriesTitle}\u201D watched`, episodes.slice(0, 6), { watched: true }),
       tool(ASSISTANT_TOOL_KIND.setFavorite, "t11", { entityIds: [film.id] }, {}),
       proposal(2, ASSISTANT_ACTION_KIND.setFavorite, `Add \u201C${film.title}\u201D to favorites`, [film], { favorite: true },
-        ASSISTANT_PROPOSAL_STATUS.applied, "Done."),
+        ASSISTANT_PROPOSAL_STATUS.applied, "Done.", true),
       tool(ASSISTANT_TOOL_KIND.addToCollection, "t12", { entityIds: [ep(1).id, ep(3).id], newCollectionTitle: "Rainy day" }, {}),
       proposal(3, ASSISTANT_ACTION_KIND.addToCollection, `Create \u201CRainy day\u201D with \u201C${ep(1).title}\u201D and \u201C${ep(3).title}\u201D`,
         [ep(1), ep(3)], { collectionTitle: "Rainy day" }),
@@ -247,6 +248,35 @@ export function buildAssistantDemo(library: AssistantDemoLibrary, scene: Assista
         "Nothing could be requested. The titles may be gone or have no provider to search."),
       { type: "text", text: "Each card applies when you approve it." },
       run(ASSISTANT_RUN_STATUS.completed, { inputTokens: 2410, outputTokens: 96 }),
+    ]),
+
+    user("u-shelf", "What am I in the middle of?"),
+    assistant("a-shelf", [
+      tool(ASSISTANT_TOOL_KIND.continueWatching, "t15", {}, titles.slice(0, 4)),
+      { type: "text", text: `You're partway through **${titles[0]?.title ?? seriesTitle}** and three others. Want me to pick up where you left off?` },
+      run(ASSISTANT_RUN_STATUS.completed, { inputTokens: 980, outputTokens: 48 }),
+    ]),
+
+    user("u-app", "Turn on automatic subtitle downloads, and delete the Rainy day collection"),
+    assistant("a-app", [
+      tool(ASSISTANT_TOOL_KIND.findAppActions, "t16", { query: "subtitle download setting" },
+        [{ id: "UpdateSettings", method: "PATCH", summary: "Update settings" }, { id: "GetSettings", method: "GET", summary: "Get settings" }]),
+      tool(ASSISTANT_TOOL_KIND.describeAppAction, "t17", { actionId: "UpdateSettings" }, { id: "UpdateSettings", method: "PATCH", summary: "Update settings" }),
+      tool(ASSISTANT_TOOL_KIND.readApp, "t18", { actionId: "GetSettings" }, { id: "GetSettings", summary: "Get settings", status: 200 }),
+      tool(ASSISTANT_TOOL_KIND.proposeAppAction, "t19", { actionId: "UpdateSettings" }, {}),
+      proposal(6, ASSISTANT_ACTION_KIND.appCommand, "Turn on automatic subtitle downloads", [], {
+        command: {
+          actionId: "UpdateSettings", method: "PATCH", path: "/api/settings", actionSummary: "Update settings",
+          body: { subtitles: { autoDownload: true, languages: ["en"] } },
+        },
+      }),
+      tool(ASSISTANT_TOOL_KIND.proposeAppAction, "t20", { actionId: "DeleteCollection" }, {}),
+      proposal(7, ASSISTANT_ACTION_KIND.appCommand, "Delete the \u201CRainy day\u201D collection", [], {
+        command: { actionId: "DeleteCollection", method: "DELETE", path: `/api/collections/${fake("f", 1)}`, actionSummary: "Delete collection", body: null },
+      }),
+      proposal(8, ASSISTANT_ACTION_KIND.rate, `Rate \u201C${ep(3).title}\u201D 4 stars`, [ep(3)], { rating: 4 }, ASSISTANT_PROPOSAL_STATUS.undone, "Undone"),
+      { type: "text", text: "Two changes are ready. The collection delete is permanent." },
+      run(ASSISTANT_RUN_STATUS.completed, { inputTokens: 5120, outputTokens: 188 }),
     ]),
 
     user("u5", "Check the provider for the holiday specials"),
