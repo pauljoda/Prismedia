@@ -64,4 +64,14 @@ public sealed class AssistantPolicyTests {
 
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(wrapped, "</untrusted>"));
     }
+
+    [Fact]
+    public void ProviderFailuresNameTheCauseInsideSdkWrappers() {
+        var refused = new AggregateException(new InvalidOperationException("client", new HttpRequestException("Connection refused")));
+        var rejected = new HttpRequestException("Unauthorized", null, System.Net.HttpStatusCode.Unauthorized);
+
+        Assert.Contains("could not be reached", AssistantAgentLoop.ProviderMessage(refused));
+        Assert.Contains("(401)", AssistantAgentLoop.ProviderMessage(rejected));
+        Assert.Contains("unexpected error", AssistantAgentLoop.ProviderMessage(new InvalidOperationException("boom")));
+    }
 }

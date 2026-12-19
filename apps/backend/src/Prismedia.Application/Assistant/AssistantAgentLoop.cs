@@ -82,17 +82,44 @@ public sealed class AssistantAgentLoop(
         // Terminal bookkeeping must survive the run's own cancellation.
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         await writer.FlushTextAsync(timeout.Token);
-        if (status == AssistantRunStatus.Failed) await writer.ErrorAsync(message, timeout.Token);
         await writer.UsageAsync(usage with { Elapsed = started.Elapsed }, profile, egressSent, timeout.Token);
         await runs.CompleteMessageAsync(writer.RunId, writer.Text, usage, timeout.Token);
         await writer.StatusAsync(status, message, timeout.Token);
     }
 
-    private static string ProviderMessage(Exception exception) => exception switch {
-        HttpRequestException http => $"The model provider could not be reached: {http.Message}",
-        TimeoutException => "The model provider did not respond in time.",
-        _ => "The assistant stopped because of an unexpected error. Details are in the server log."
-    };
+    /// <summary>
+    /// Explains a provider failure without leaking internals. SDKs wrap transport errors
+    /// (retry aggregates, client result exceptions), so the cause chain is searched.
+    /// </summary>
+    internal static string ProviderMessage(Exception exception) {
+        foreach (var cause in Causes(exception)) {
+            switch (cause) {
+                case HttpRequestException { StatusCode: { } status }:
+                    return $"The model provider returned an error ({(int)status}). Check the model name and API key in Assistant settings.";
+                case HttpRequestException http:
+                    return $"The model provider could not be reached: {http.Message}";
+                case TimeoutException or TaskCanceledException:
+                    return "The model provider did not respond in time.";
+            }
+            if (cause.GetType().GetProperty("Status")?.GetValue(cause) is int code && code >= 400) {
+                return $"The model provider returned an error ({code}). Check the model name and API key in Assistant settings.";
+            }
+        }
+        return "The assistant stopped because of an unexpected error. Details are in the server log.";
+    }
+
+    private static IEnumerable<Exception> Causes(Exception exception) {
+        var pending = new Stack<Exception>([exception]);
+        while (pending.Count > 0) {
+            var current = pending.Pop();
+            yield return current;
+            if (current is AggregateException aggregate) {
+                foreach (var inner in aggregate.InnerExceptions) pending.Push(inner);
+            } else if (current.InnerException is { } inner) {
+                pending.Push(inner);
+            }
+        }
+    }
 
     /// <summary>Answers from deterministic moment search when no provider is configured.</summary>
     private async Task<string> AnswerWithoutModelAsync(

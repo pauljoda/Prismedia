@@ -14,6 +14,7 @@ vi.mock("$lib/stores/app-chrome.svelte", () => ({
 }));
 vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({ canManageServer: false }) }));
 vi.mock("$lib/stores/search.svelte", () => ({ useSearch: () => ({ openPalette: vi.fn() }) }));
+vi.mock("$lib/assistant/assistant-session.svelte", () => ({ useAssistantSession: () => ({ open: false, toggle: vi.fn() }) }));
 
 describe("CanvasHeader", () => {
   it("opens an overflow menu outside the truncating nav and retains breadcrumb destinations", async () => {

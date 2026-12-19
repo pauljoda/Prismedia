@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { Ellipsis, History, Search, Settings } from "@lucide/svelte";
+  import { Ellipsis, History, Search, Settings, Sparkles } from "@lucide/svelte";
   import { page } from "$app/state";
+  import { goto } from "$app/navigation";
+  import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { Button, cn, DropdownMenu } from "@prismedia/ui-svelte";
   import { isLibraryPath } from "$lib/nav/library-landing";
   import { jobNotices } from "$lib/jobs/job-notices.svelte";
@@ -68,6 +70,15 @@
   });
 
   const searchShortcutKbd = $derived(appleMod ? "⌘K" : "Ctrl+K");
+  const assistantShortcutKbd = $derived(appleMod ? "⌘J" : "Ctrl+J");
+  const assistant = useAssistantSession();
+  const assistantPage = $derived(page.url.pathname === "/assistant");
+
+  /** Wide screens toggle the side panel; phones open the assistant page. */
+  function openAssistant() {
+    if (window.matchMedia("(min-width: 768px)").matches) assistant.toggle();
+    else void goto("/assistant");
+  }
 
   function resolveHref(href: string) {
     return href;
@@ -218,6 +229,13 @@
         <kbd class="hidden sm:inline-flex h-5 items-center rounded-xs border border-border-subtle px-1.5 text-[0.65rem] font-mono text-text-disabled bg-surface-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_1px_2px_rgba(0,0,0,0.2)]">
           {searchShortcutKbd}
         </kbd>
+      </Button>
+    {/if}
+    {#if !assistantPage}
+      <Button variant="ghost" size="icon-sm" onclick={openAssistant}
+        class={cn("text-text-muted hover:text-text-primary", assistant.open && "md:bg-surface-2 md:text-text-primary")}
+        aria-label="Assistant" aria-pressed={assistant.open} title={`Assistant (${assistantShortcutKbd})`}>
+        <Sparkles class="size-4" />
       </Button>
     {/if}
     {#if session.isAdmin && notices}

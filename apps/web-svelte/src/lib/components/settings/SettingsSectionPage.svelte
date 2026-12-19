@@ -29,6 +29,7 @@
   import SettingsControl from "$lib/components/settings/SettingsControl.svelte";
   import WeightedTermListControl from "$lib/components/settings/WeightedTermListControl.svelte";
   import AcquisitionSection from "$lib/components/settings/AcquisitionSection.svelte";
+  import AssistantSection from "$lib/components/settings/AssistantSection.svelte";
   import AutoIdentifySection from "$lib/components/settings/AutoIdentifySection.svelte";
   import DatabaseBackupsSection from "$lib/components/settings/DatabaseBackupsSection.svelte";
   import DiagnosticsSection from "$lib/components/settings/DiagnosticsSection.svelte";
@@ -458,6 +459,8 @@
   {:else if section.id === SETTING_SECTION.diagnostics}
     <!-- ── Diagnostics ── -->
     <DiagnosticsSection />
+  {:else if section.id === SETTING_SECTION.assistant}
+    <AssistantSection />
   {/if}
 </div>
 

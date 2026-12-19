@@ -20,6 +20,7 @@ import { CAPABILITY_KIND } from "$lib/api/generated/codes";
 import type { EntityCapability } from "$lib/api/generated/model";
 import { isManagedRequestInFlight } from "$lib/integrations/managed-labels";
 import { onMount, untrack } from "svelte";
+import { useAssistantContext } from "$lib/assistant/assistant-context.svelte";
 import type { EntityDetailPageLoadState } from "./EntityDetailPageState.svelte";
 
 export interface EntityDetailPageEntity extends EntityDetailStateTarget {
@@ -293,6 +294,14 @@ export function useEntityDetailPage<T extends EntityDetailPageEntity>(
     const entity = controller.entity;
     if (!entity || !options.breadcrumbs) return;
     return appChrome.setBreadcrumbs(options.breadcrumbs(entity));
+  });
+
+  // Offer the open Entity to the assistant as context for the next message.
+  const assistantContext = useAssistantContext();
+  $effect(() => {
+    const entity = controller.entity;
+    if (!entity || !assistantContext) return;
+    return assistantContext.publish({ id: entity.id, kind: entity.kind, title: entity.title });
   });
 
   onMount(() => {

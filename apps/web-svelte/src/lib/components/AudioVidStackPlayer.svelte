@@ -1115,7 +1115,7 @@
 {:else}
 <div
   bind:this={rootEl}
-  class="audio-player fixed bottom-[calc(3.65rem+max(1.25rem,env(safe-area-inset-bottom,0px))+1.1rem)] left-3 right-3 z-[55] rounded-xl border shadow-elevated md:bottom-4 md:left-64 md:right-4"
+  class="audio-player fixed bottom-[calc(3.65rem+max(1.25rem,env(safe-area-inset-bottom,0px))+1.1rem)] left-3 right-3 z-[55] rounded-xl border shadow-elevated md:bottom-4 md:left-64 md:right-[calc(1rem+var(--prismedia-assistant-inset,0px))]"
   class:invisible={queueOpen || confirmClose}
   style:--player-accent={playerPalette.primary}
   style:--player-secondary={playerPalette.secondary}

@@ -2,7 +2,8 @@
   import { onMount } from "svelte";
   import { beforeNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { episodePlayIntent } from "$lib/entities/play-episode";
+  import { episodePlayIntent, requestedStartSeconds } from "$lib/entities/play-episode";
+  import { useAssistantContext } from "$lib/assistant/assistant-context.svelte";
   import { episodeCode } from "$lib/entities/episode-playback";
   import { durationToSeconds, formatDuration, numberValue } from "$lib/utils/format";
   import MediaProgressPanel from "$lib/components/MediaProgressPanel.svelte";
@@ -116,6 +117,8 @@
 
   let playerHandle: VideoPlayerHandle | undefined = $state();
   let currentTime = $state(0);
+  const assistantContext = useAssistantContext();
+  $effect(() => assistantContext?.trackPosition(() => currentTime));
   let displayTime = $state(0);
   let activeSubtitleId = $state<string | null>(null);
   let selectedAudioStreamIndex = $state<number | null>(null);
@@ -285,11 +288,15 @@
     if (!video) return 0;
     return playerProps?.duration || durationToSeconds(getCapability(video.capabilities, CAPABILITY_KIND.technical)?.duration ?? null) || 0;
   });
-  const initialPlaybackTime = $derived(
-    !fromStart && playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 0
-      ? playbackState.resumeSeconds
-      : 0,
+  // A `?t=` link (for example from Assistant evidence) starts at that moment instead of the saved position.
+  const startAtSeconds = $derived(requestedStartSeconds(page.url));
+  const resumeTarget = $derived(
+    startAtSeconds ??
+      (!fromStart && playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 0
+        ? playbackState.resumeSeconds
+        : null),
   );
+  const initialPlaybackTime = $derived(resumeTarget ?? 0);
 
   let playbackBusy = $state(false);
   const playbackTime = $derived(resumeApplied || displayTime ? displayTime : initialPlaybackTime);
@@ -305,9 +312,9 @@
 
   /** Applies the saved position once, without replacing an explicit seek. */
   function handleResume() {
-    if (!playbackState) return;
+    if (resumeTarget === null) return;
     resumeApplied = true;
-    playerHandle?.seekTo(playbackState.resumeSeconds);
+    playerHandle?.seekTo(resumeTarget);
   }
 
   /** Marks the video watched or unwatched via the shared playback capability, then refreshes. */
@@ -507,16 +514,7 @@
     currentTime = t;
     displayTime = t;
 
-    if (
-      !resumeApplied &&
-      video &&
-      playbackState &&
-      !playbackState.completedAt &&
-      !fromStart && playbackState.resumeSeconds > 0
-    ) {
-      resumeApplied = true;
-      playerHandle?.seekTo(playbackState.resumeSeconds);
-    }
+    if (!resumeApplied && video && resumeTarget !== null) handleResume();
   }
 
   /**
@@ -542,9 +540,7 @@
     if (playTracked || !video || !playerProps) return;
     if (resumeId === video.id) {
       resumeId = null;
-      if (!fromStart && !resumeApplied && playbackState && !playbackState.completedAt && playbackState.resumeSeconds > 0) {
-        handleResume();
-      }
+      if (!resumeApplied && resumeTarget !== null) handleResume();
     }
     playTracked = true;
 

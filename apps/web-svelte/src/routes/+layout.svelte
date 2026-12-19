@@ -15,6 +15,9 @@
   import MobileNav from "$lib/components/MobileNav.svelte";
   import CommandPalette from "$lib/components/CommandPalette.svelte";
   import AudioVidStackPlayer from "$lib/components/AudioVidStackPlayer.svelte";
+  import AssistantPanel from "$lib/components/assistant/AssistantPanel.svelte";
+  import { provideAssistantContext } from "$lib/assistant/assistant-context.svelte";
+  import { provideAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { provideSession } from "$lib/stores/session.svelte";
 
   import { type NsfwMode, parseNsfwModeCookie } from "$lib/nsfw/cookie";
@@ -102,12 +105,32 @@
   }));
   const notices = new JobNotices(() => nsfw.mode === "off");
   provideJobNotices(notices);
+  const assistantContext = provideAssistantContext();
+  const assistant = provideAssistantSession(assistantContext, () => nsfw.mode !== "off");
+  let privacyScope: string | null = null;
   $effect(() => {
-    // Never carry a private target label across account or visibility changes.
-    void session.user?.id;
-    void session.isAdmin;
-    void nsfw.mode;
-    untrack(() => notices.reset());
+    // Never carry a private target label or conversation across account or visibility changes.
+    const scope = `${session.user?.id ?? ""}|${session.isAdmin}|${nsfw.mode}`;
+    const changed = privacyScope !== null && privacyScope !== scope;
+    privacyScope = scope;
+    untrack(() => {
+      notices.reset();
+      if (changed) assistant.reset();
+    });
+  });
+  const assistantPage = $derived(page.url.pathname === "/assistant");
+  const assistantPanelOpen = $derived(assistant.open && !assistantPage);
+  onMount(() => {
+    // ⌘J / Ctrl+J opens the assistant: the side panel on wide screens, its page on phones.
+    const handler = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "j" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+      if (session.status !== "authed") return;
+      event.preventDefault();
+      if (window.matchMedia("(min-width: 768px)").matches) assistant.toggle();
+      else void goto("/assistant");
+    };
+    window.addEventListener("keydown", handler, true);
+    return () => window.removeEventListener("keydown", handler, true);
   });
   const editor = provideBulkEditor(() => nsfw.mode === "off");
   onMount(() => {
@@ -348,6 +371,8 @@
     style:--prismedia-mobile-nav-height="calc(3.65rem + max(1.25rem, env(safe-area-inset-bottom, 0px)))"
     style:--prismedia-mobile-bottom-clearance="calc(3.65rem + max(1.25rem, env(safe-area-inset-bottom, 0px)) + var(--prismedia-bottom-dock-padding))"
     style:--prismedia-desktop-bottom-clearance="var(--prismedia-bottom-dock-padding)"
+    style:--prismedia-assistant-width="26rem"
+    style:--prismedia-assistant-inset={assistantPanelOpen ? "26rem" : "0px"}
   >
     <!-- Desktop sidebar -->
     <div class="hidden md:block">
@@ -363,6 +388,7 @@
         "h-[calc(100dvh-var(--prismedia-mobile-nav-height))] [scrollbar-gutter:stable] md:h-dvh",
         downloadsWorkspace ? "overflow-hidden" : "overflow-y-auto",
         chrome.sidebarCollapsed ? "md:ml-14" : "md:ml-60",
+        assistantPanelOpen && "md:mr-[var(--prismedia-assistant-width)]",
       )}
       style:transition-timing-function="var(--ease-mechanical)"
       style:padding-bottom="var(--prismedia-bottom-dock-padding)"
@@ -373,6 +399,9 @@
       </div>
     </main>
 
+    {#if assistantPanelOpen}
+      <AssistantPanel />
+    {/if}
     <MobileNav />
     <CommandPalette />
     {#if session.isAdmin && editor.visible}

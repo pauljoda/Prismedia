@@ -1,6 +1,7 @@
 import type { Component } from "svelte";
 import {
   Archive,
+  Bot,
   Captions,
   Film,
   FolderOpen,
@@ -27,6 +28,7 @@ export const SETTING_SECTION = {
   transcodeCache: "transcode-cache",
   databaseBackups: "database-backups",
   diagnostics: "diagnostics",
+  assistant: "assistant",
 } as const;
 
 export type SettingsSectionId = (typeof SETTING_SECTION)[keyof typeof SETTING_SECTION];
@@ -145,6 +147,17 @@ export const settingsSections: readonly SettingsSection[] = [
     href: "/settings/auto-identify",
     icon: icon(Sparkles as unknown as Component<Record<string, unknown>>),
     accent: PRISM_MATERIAL_SPECTRUM.violet,
+    access: SETTINGS_SECTION_ACCESS.admin,
+  },
+  {
+    id: SETTING_SECTION.assistant,
+    title: "Assistant",
+    category: settingsCategories.server,
+    description: "Model providers and what they may receive",
+    keywords: "AI LLM model OpenAI Anthropic Ollama local privacy chat",
+    href: "/settings/assistant",
+    icon: icon(Bot as unknown as Component<Record<string, unknown>>),
+    accent: PRISM_MATERIAL_SPECTRUM.cyan,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {

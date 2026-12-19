@@ -1,0 +1,111 @@
+import type { UIMessage } from "ai";
+import type { AssistantEvidenceView, MomentCandidate } from "$lib/api/generated/model";
+import { ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, type AssistantRunStatusCode } from "$lib/api/generated/codes";
+
+/** Message metadata sent with the stream's first chunk. */
+export interface AssistantMessageMetadata {
+  conversationId?: string | null;
+  runId?: string;
+}
+
+/** Progress and usage of the run behind a reply. */
+export interface AssistantRunData {
+  runId: string;
+  status: AssistantRunStatusCode;
+  message?: string | null;
+  provider?: string | null;
+  model?: string | null;
+  modelCalls?: number | null;
+  toolCalls?: number | null;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  egressSent?: string[] | null;
+}
+
+/** Custom data parts, keyed without their `data-` prefix. */
+export type AssistantDataParts = {
+  evidence: AssistantEvidenceView;
+  run: AssistantRunData;
+  notice: { message: string };
+};
+
+export type AssistantMessage = UIMessage<AssistantMessageMetadata, AssistantDataParts>;
+export type AssistantPart = AssistantMessage["parts"][number];
+
+/** A tool step as rendered in the transcript. */
+export interface AssistantToolView {
+  id: string;
+  tool: string;
+  state: "running" | "done" | "error";
+  input: unknown;
+  output: unknown;
+  errorText?: string;
+}
+
+const RUNNING_STATUSES: readonly string[] = [ASSISTANT_RUN_STATUS.queued, ASSISTANT_RUN_STATUS.running];
+
+/** True while a run can still produce output. */
+export function isRunActive(status: string | null | undefined): boolean {
+  return status != null && RUNNING_STATUSES.includes(status);
+}
+
+/** Reads a tool part into a view, or null when the part is not a tool step. */
+export function toolView(part: AssistantPart): AssistantToolView | null {
+  if (!part.type.startsWith("tool-")) return null;
+  const tool = part as unknown as {
+    type: string; toolCallId: string; state: string; input?: unknown; output?: unknown; errorText?: string;
+  };
+  return {
+    id: tool.toolCallId,
+    tool: tool.type.slice("tool-".length),
+    state: tool.state === "output-available" ? "done" : tool.state === "output-error" ? "error" : "running",
+    input: tool.input,
+    output: tool.output,
+    errorText: tool.errorText,
+  };
+}
+
+/** Moment candidates returned by a moment search step, best first. */
+export function momentCandidates(view: AssistantToolView): MomentCandidate[] {
+  if (view.tool !== ASSISTANT_TOOL_KIND.searchMoments || view.state !== "done") return [];
+  const output = view.output as { candidates?: MomentCandidate[] } | null | undefined;
+  return Array.isArray(output?.candidates) ? output.candidates : [];
+}
+
+/** Evidence recorded during a reply, by reference. */
+export function evidenceByRef(message: AssistantMessage): Map<string, AssistantEvidenceView> {
+  const evidence = new Map<string, AssistantEvidenceView>();
+  for (const part of message.parts) {
+    if (part.type === "data-evidence") evidence.set(part.data.ref, part.data);
+  }
+  return evidence;
+}
+
+/** The run part of a reply, if any. */
+export function runData(message: AssistantMessage): AssistantRunData | null {
+  const part = message.parts.find((candidate) => candidate.type === "data-run");
+  return part?.type === "data-run" ? part.data : null;
+}
+
+/** Whole-second clock for a timestamp, such as 1:04 or 1:02:03. */
+export function clock(seconds: number | string | null | undefined): string {
+  const value = Math.max(0, Math.floor(Number(seconds ?? 0)));
+  const hours = Math.floor(value / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+  const secs = String(value % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${secs}` : `${minutes}:${secs}`;
+}
+
+/** Splits answer text into plain runs and citation groups like `[e1, e2]`. */
+export function splitCitations(text: string): ({ text: string } | { refs: string[] })[] {
+  const pieces: ({ text: string } | { refs: string[] })[] = [];
+  const pattern = /\[(e\d+(?:\s*,\s*e\d+)*)\]/g;
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index > last) pieces.push({ text: text.slice(last, match.index) });
+    pieces.push({ refs: match[1].split(",").map((ref) => ref.trim()) });
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) pieces.push({ text: text.slice(last) });
+  return pieces;
+}

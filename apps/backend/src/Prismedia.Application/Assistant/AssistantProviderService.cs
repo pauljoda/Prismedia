@@ -96,7 +96,7 @@ public sealed class AssistantProviderService(
             }
             return new AssistantProviderTestResult(true, reply.ToString().Trim(), watch.ElapsedMilliseconds);
         } catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested) {
-            return new AssistantProviderTestResult(false, exception.Message, watch.ElapsedMilliseconds);
+            return new AssistantProviderTestResult(false, AssistantAgentLoop.ProviderMessage(exception), watch.ElapsedMilliseconds);
         }
     }
 }
