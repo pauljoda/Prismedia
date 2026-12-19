@@ -10,7 +10,8 @@
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import { episodeCode } from "$lib/entities/episode-playback";
   import { playEpisode } from "$lib/entities/play-episode";
-  import { clock } from "$lib/assistant/assistant-messages";
+  import { clock, episodeTitle } from "$lib/assistant/assistant-messages";
+  import AssistantArtwork from "./AssistantArtwork.svelte";
 
   interface Props {
     candidate: MomentCandidate;
@@ -30,20 +31,14 @@
   const href = $derived(resolveEntityHref(candidate.kind, candidate.entityId));
   const playable = $derived(candidate.owned && href?.startsWith("/videos/") === true);
   const code = $derived(episodeCode(numberOrNull(candidate.seasonNumber), numberOrNull(candidate.episodeNumber)));
-  const title = $derived(stripSeriesPrefix(candidate.title, candidate.seriesTitle, code));
+  const title = $derived(episodeTitle(candidate.title, candidate.seriesTitle, code));
+  const frame = $derived(candidate.evidence.find((item) => item.imageUrl)?.imageUrl ?? null);
   const lines = $derived(candidate.evidence.filter((item) => item.kind !== ASSISTANT_EVIDENCE_KIND.title).slice(0, 3));
 
   function numberOrNull(value: number | string | null): number | null {
     return value === null ? null : Number(value);
   }
 
-  /** Untidy file-derived titles repeat the series and code; show only what is new. */
-  function stripSeriesPrefix(value: string, series: string | null, episode: string) {
-    let result = value;
-    if (series && result.toLowerCase().startsWith(series.toLowerCase())) result = result.slice(series.length);
-    if (episode) result = result.replace(new RegExp(`^\\s*[-–:]?\\s*${episode}\\s*[-–:]?\\s*`, "i"), "");
-    return result.replace(/^\s*[-–:]\s*/, "").trim() || value;
-  }
 
   function play(seconds: number | string | null) {
     const at = seconds === null ? undefined : Number(seconds);
@@ -56,9 +51,10 @@
   }
 </script>
 
-<article class="rounded-md border border-border-subtle bg-surface-2 p-3" aria-label={`Result ${rank}: ${title}`}>
+<article class="assistant-result rounded-md border border-border-subtle bg-surface-2 p-3" aria-label={`Result ${rank}: ${title}`}>
   <div class="flex items-start gap-3">
     <span class="font-mono text-mono-sm text-text-disabled">{rank}</span>
+    <AssistantArtwork entityId={candidate.entityId} src={frame} class="w-24 sm:w-28" />
     <div class="min-w-0 flex-1">
       {#if candidate.seriesTitle}
         <p class="truncate text-mono-sm text-text-muted">

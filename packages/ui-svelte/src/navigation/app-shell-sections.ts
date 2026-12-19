@@ -9,6 +9,7 @@ export const appShellSections = [
       { label: "Home", href: "/", icon: "house" },
       { label: "Favorites", href: "/favorites", icon: "heart" },
       { label: "Search", href: "/search", icon: "search" },
+      { label: "Assistant", href: "/assistant", icon: "sparkles" },
       { label: "Stats", href: "/stats", icon: "chart-no-axes-combined" },
     ],
   },

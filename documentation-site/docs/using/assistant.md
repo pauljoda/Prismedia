@@ -12,6 +12,7 @@ The assistant is a preview in 4.0. It reads your library and does not change it.
 
 ## Open the assistant
 
+- **Sidebar:** select **Assistant** under Overview to open the full page.
 - **Desktop:** select the sparkle button in the header, or press **⌘J** (Mac) or **Ctrl+J**. The panel opens beside the page and stays open while you browse, so a reply keeps arriving after you navigate.
 - **Phone:** select the sparkle button to open the **Assistant** page.
 
@@ -29,6 +30,17 @@ Your conversations are private to your account. Use the history button in the pa
 - **Try again** answers your last message again, using the model now chosen.
 - **Edit** changes your last message and answers it again. The earlier answer is replaced.
 - Each answer shows the model that wrote it and the tokens it used.
+- In an empty message box, **↑** edits your last message. **Esc** stops a reply.
+
+### What a reply shows
+
+The steps the assistant took fold into one line above the reply. Open it to see each step and the words it searched for. What the steps found appears with artwork:
+
+- **Moments** with the matching lines and a button that plays from each one.
+- **Titles** it looked up, as posters you can open.
+- **Episodes** it listed, with which ones are in your library.
+- **Dialogue** it read, line by line with timestamps.
+- **Missing episodes** from the series' metadata provider, with **Request**.
 
 ### Choose a model
 

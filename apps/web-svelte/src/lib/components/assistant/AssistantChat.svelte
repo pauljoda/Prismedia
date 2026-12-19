@@ -7,15 +7,18 @@
 <script lang="ts">
   import { Check, Copy, History, Maximize2, PenLine, Plus, RotateCcw, X } from "@lucide/svelte";
   import { onMount, type Snippet } from "svelte";
+  import { goto } from "$app/navigation";
   import { Ai, Button, DropdownMenu, Textarea, cn } from "@prismedia/ui-svelte";
   import { runData, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { useSession } from "$lib/stores/session.svelte";
   import { formatTokens } from "$lib/components/settings/assistant/assistant-models";
   import { copyText } from "$lib/utils/clipboard";
+  import AssistantArtwork from "./AssistantArtwork.svelte";
   import AssistantMark from "./AssistantMark.svelte";
   import AssistantModelMenu from "./AssistantModelMenu.svelte";
   import AssistantReply from "./AssistantReply.svelte";
+  import AssistantWorking from "./AssistantWorking.svelte";
 
   interface Props {
     layout?: "panel" | "page";
@@ -27,10 +30,15 @@
     onnavigate?: () => void;
     /** Page layout: content for the top of the view, such as the route's header. */
     header?: Snippet;
+    /**
+     * Development gallery: shows these messages instead of the session's conversation. Sending,
+     * retrying and editing do nothing.
+     */
+    demo?: { messages: AssistantMessage[]; streaming: boolean } | null;
     class?: string;
   }
 
-  let { layout = "panel", onclose, onexpand, onnavigate, header, class: className }: Props = $props();
+  let { layout = "panel", onclose, onexpand, onnavigate, header, demo = null, class: className }: Props = $props();
 
   const assistant = useAssistantSession();
   const session = useSession();
@@ -42,8 +50,11 @@
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
   const chat = $derived(assistant.chat);
-  const messages = $derived(chat.messages);
-  const streaming = $derived(assistant.busy);
+  const messages = $derived(demo?.messages ?? chat.messages);
+  const streaming = $derived(demo ? demo.streaming : assistant.busy);
+  const lastMessage = $derived(messages.at(-1));
+  /** Retry and edit need a saved conversation (or the gallery, where they do nothing). */
+  const canRevise = $derived(Boolean(demo) || Boolean(assistant.conversationId));
   const contextEntity = $derived(assistant.pendingContext);
   const status = $derived(assistant.status);
   const page = $derived(layout === "page");
@@ -51,12 +62,12 @@
   const lastId = $derived(messages.at(-1)?.id ?? null);
   /** A failed reply already shows its own error; this covers failures before any reply exists. */
   const orphanError = $derived.by(() => {
-    if (!assistant.loadError || streaming) return null;
-    const last = chat.lastMessage;
+    if (demo || !assistant.loadError || streaming) return null;
+    const last = lastMessage;
     return last?.role === "assistant" && last.parts.some((part) => part.type === "data-run") ? null : assistant.loadError;
   });
   const announcement = $derived.by(() => {
-    const last = chat.lastMessage;
+    const last = lastMessage;
     if (streaming || last?.role !== "assistant") return "";
     return plainText(last);
   });
@@ -66,6 +77,14 @@
       ? [`Find a moment in ${assistant.context.entity.title}`, "Which episode is this scene from?", "What’s missing from this series?"]
       : ["Find the episode where…", "Which film has the line…", "What should I watch next?"],
   );
+
+  /** The last few conversations, to pick one back up from an empty chat. */
+  const recent = $derived(demo ? [] : assistant.conversations.slice(0, 3));
+
+  async function openRecent(id: string) {
+    if (layout === "page") await goto(`/assistant/${id}`);
+    else await assistant.openConversation(id);
+  }
 
   // A newly opened page offers its own context again.
   $effect(() => {
@@ -116,7 +135,28 @@
   function saveEdit() {
     const text = editDraft.trim();
     editing = null;
-    if (text) void assistant.editLast(text);
+    if (text && !demo) void assistant.editLast(text);
+  }
+
+  function send(text: string) {
+    if (!demo) void assistant.send(text);
+  }
+
+  function retry() {
+    if (!demo) void assistant.regenerate();
+  }
+
+  /** Up on an empty composer edits the last message; Escape stops a reply. */
+  function composerKeydown(event: KeyboardEvent) {
+    if (event.key === "Escape" && streaming) {
+      event.preventDefault();
+      if (!demo) void assistant.stop();
+    } else if (event.key === "ArrowUp" && !draft && !streaming && canRevise) {
+      const last = messages.findLast((message) => message.role === "user");
+      if (!last) return;
+      event.preventDefault();
+      startEdit(last);
+    }
   }
 
   function runSummary(run: AssistantRunData) {
@@ -194,6 +234,18 @@
           </Button>
         {/each}
       </div>
+      {#if recent.length}
+        <div class={cn("relative flex w-full flex-col gap-0.5", page ? "max-w-2xl" : "max-w-sm")}>
+          <p class="px-2 pb-1 font-mono text-mono-sm text-text-disabled">Recent</p>
+          {#each recent as conversation (conversation.id)}
+            <Button variant="ghost" size="sm" class="justify-start gap-2 font-normal text-text-secondary"
+              onclick={() => void openRecent(conversation.id)}>
+              <History class="size-3.5 shrink-0 text-text-muted" />
+              <span class="truncate">{conversation.title}</span>
+            </Button>
+          {/each}
+        </div>
+      {/if}
       {#if orphanError}<p class="text-sm text-error-text" role="alert">{orphanError}</p>{/if}
     </div>
   {:else}
@@ -216,13 +268,13 @@
               </div>
             </form>
           {:else}
-            <div class="group/message flex flex-col items-end gap-1">
+            <div class="assistant-turn group/message flex flex-col items-end gap-1">
               <Ai.ChatMessage from="user" class="assistant-prompt">
                 <p class="whitespace-pre-wrap text-sm">{plainText(message)}</p>
               </Ai.ChatMessage>
               <div class="flex gap-0.5">
                 {@render copyButton(message)}
-                {#if message.id === lastUserId && !streaming && assistant.conversationId}
+                {#if message.id === lastUserId && !streaming && canRevise}
                   <Button variant="ghost" size="icon-xs" class="text-text-muted" aria-label="Edit message" title="Edit" onclick={() => startEdit(message)}>
                     <PenLine class="size-3.5" />
                   </Button>
@@ -233,16 +285,16 @@
         {:else if message.role === "assistant"}
           {@const live = streaming && index === messages.length - 1}
           {@const run = runData(message)}
-          <div class="flex gap-3">
+          <div class="assistant-turn flex gap-3">
             <span class="mt-0.5 hidden sm:block"><AssistantMark size={22} working={live} /></span>
             <div class="flex min-w-0 flex-1 flex-col gap-1.5">
               <AssistantReply {message} streaming={live} {onnavigate} />
               {#if !live}
                 <div class="flex flex-wrap items-center gap-0.5">
                   {@render copyButton(message)}
-                  {#if message.id === lastId && assistant.conversationId}
+                  {#if message.id === lastId && canRevise}
                     <Button variant="ghost" size="icon-xs" class="text-text-muted" aria-label="Try again" title="Try again"
-                      onclick={() => void assistant.regenerate()}>
+                      onclick={retry}>
                       <RotateCcw class="size-3.5" />
                     </Button>
                   {/if}
@@ -255,10 +307,10 @@
           </div>
         {/if}
       {/each}
-      {#if streaming && chat.lastMessage?.role === "user"}
-        <div class="flex items-center gap-3">
+      {#if streaming && lastMessage?.role === "user"}
+        <div class="assistant-turn flex items-center gap-3">
           <span class="hidden sm:block"><AssistantMark size={22} working /></span>
-          <Ai.ToolStep label="Working" status="running" />
+          <AssistantWorking />
         </div>
       {/if}
       {#if orphanError}
@@ -275,14 +327,15 @@
         busy={streaming}
         class="assistant-composer"
         placeholder="Ask about your library"
-        onsubmit={(text) => void assistant.send(text)}
-        onstop={() => void assistant.stop()}
+        onsubmit={send}
+        onkeydown={composerKeydown}
+        onstop={() => { if (!demo) void assistant.stop(); }}
       >
         {#snippet header()}
           {#if contextEntity}
             <div class="flex items-center gap-1 px-1">
               <span class="inline-flex min-w-0 items-center gap-1.5 rounded-xs border border-border-subtle bg-surface-3 py-0.5 pr-0.5 pl-1.5 text-mono-sm text-text-secondary">
-                <span class="assistant-edge size-1.5 shrink-0 rounded-full opacity-100" aria-hidden="true"></span>
+                <AssistantArtwork entityId={contextEntity.id} shape="square" class="size-4 rounded-[3px]" />
                 <span class="min-w-0 truncate">{contextEntity.title}</span>
                 <Button variant="ghost" size="icon-xs" class="size-5" aria-label={`Don’t include ${contextEntity.title}`}
                   onclick={() => (assistant.includeContext = false)}>

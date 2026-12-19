@@ -1,12 +1,11 @@
 <!--
-  Full-page assistant. The app sidebar stays; the canvas becomes a conversation list beside a
-  centred chat column. Phones reach the list from a sheet. The URL follows the open
+  Full-page assistant, behind /assistant and /assistant/{id}. The app sidebar stays; the canvas
+  becomes a conversation list beside a centred chat column. Phones reach the list from a sheet. The URL follows the open
   conversation, so a conversation can be linked, reloaded and stepped through with Back.
 -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
   import { Check, MessagesSquare, PanelLeft, PanelRight, PenLine } from "@lucide/svelte";
   import { Button, Sheet, TextInput, cn } from "@prismedia/ui-svelte";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
@@ -14,6 +13,13 @@
   import AssistantChat from "$lib/components/assistant/AssistantChat.svelte";
   import AssistantConversationList from "$lib/components/assistant/AssistantConversationList.svelte";
   import AssistantMark from "$lib/components/assistant/AssistantMark.svelte";
+
+  interface Props {
+    /** The conversation named in the address, or null for /assistant. */
+    conversationId: string | null;
+  }
+
+  let { conversationId }: Props = $props();
 
   const assistant = useAssistantSession();
   const chrome = useAppChrome();
@@ -23,7 +29,7 @@
   let sheetOpen = $state(false);
   let renaming = $state<string | null>(null);
 
-  const routeId = $derived(page.params.conversationId ?? null);
+  const routeId = $derived(conversationId);
   const heading = $derived(assistant.heading ?? "New chat");
 
   // Opening a link or stepping with Back opens that conversation.

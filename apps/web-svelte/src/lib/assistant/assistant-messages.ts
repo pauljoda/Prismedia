@@ -72,6 +72,47 @@ export function momentCandidates(view: AssistantToolView): MomentCandidate[] {
   return Array.isArray(output?.candidates) ? output.candidates : [];
 }
 
+/**
+ * Facts about one Entity, as the catalog tools (find titles, read details, list episodes) return
+ * them. Tool outputs are not part of the OpenAPI document, so this mirrors the server's
+ * `AssistantEntityFacts` record; null fields are omitted on the wire.
+ */
+export interface AssistantEntityFacts {
+  id: string;
+  kind: string;
+  title: string;
+  parentId?: string | null;
+  parentTitle?: string | null;
+  seriesId?: string | null;
+  seriesTitle?: string | null;
+  seasonNumber?: number | null;
+  episodeNumber?: number | null;
+  absoluteNumber?: number | null;
+  overview?: string | null;
+  airDate?: string | null;
+  owned: boolean;
+  isWanted: boolean;
+  childCount: number;
+  alternativeTitles?: string[];
+}
+
+/** Entities a catalog step returned: titles found, one Entity read, or children listed. */
+export function entityFacts(view: AssistantToolView): AssistantEntityFacts[] {
+  if (view.state !== "done") return [];
+  if (view.tool === ASSISTANT_TOOL_KIND.getEntity) {
+    const output = view.output as AssistantEntityFacts | null | undefined;
+    return output && typeof output === "object" && "id" in output ? [output] : [];
+  }
+  if (view.tool !== ASSISTANT_TOOL_KIND.findTitles && view.tool !== ASSISTANT_TOOL_KIND.listChildren) return [];
+  return Array.isArray(view.output) ? (view.output as AssistantEntityFacts[]) : [];
+}
+
+/** Dialogue lines a transcript read returned, in order. */
+export function dialogueLines(view: AssistantToolView): AssistantEvidenceView[] {
+  if (view.tool !== ASSISTANT_TOOL_KIND.readTranscript || view.state !== "done") return [];
+  return Array.isArray(view.output) ? (view.output as AssistantEvidenceView[]) : [];
+}
+
 /** Missing episodes a provider cross-check returned, best first. */
 export function providerCandidates(view: AssistantToolView): ProviderEpisodeCandidate[] {
   if (view.tool !== ASSISTANT_TOOL_KIND.searchProviderEpisodes || view.state !== "done") return [];
@@ -92,6 +133,17 @@ export function evidenceByRef(message: AssistantMessage): Map<string, AssistantE
 export function runData(message: AssistantMessage): AssistantRunData | null {
   const part = message.parts.find((candidate) => candidate.type === "data-run");
   return part?.type === "data-run" ? part.data : null;
+}
+
+/**
+ * File-derived episode titles often repeat the series and code ("Show - S01E02 - Title"); this
+ * keeps only the part that is new, or the whole title when nothing is left.
+ */
+export function episodeTitle(title: string, seriesTitle: string | null | undefined, code: string): string {
+  let result = title;
+  if (seriesTitle && result.toLowerCase().startsWith(seriesTitle.toLowerCase())) result = result.slice(seriesTitle.length);
+  if (code) result = result.replace(new RegExp(`^\\s*[-–:]?\\s*${code}\\s*[-–:]?\\s*`, "i"), "");
+  return result.replace(/^\s*[-–:]\s*/, "").trim() || title;
 }
 
 /** Whole-second clock for a timestamp, such as 1:04 or 1:02:03. */

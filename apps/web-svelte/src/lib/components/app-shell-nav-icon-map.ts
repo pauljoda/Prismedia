@@ -1,6 +1,7 @@
 import type { Component } from "svelte";
 import {
   Activity,
+  Sparkles,
   Building2,
   BookCopy,
   BookMarked,
@@ -65,6 +66,7 @@ export const appShellNavIconMap: Record<string, Component<Record<string, unknown
   settings: Settings as unknown as Component<Record<string, unknown>>,
   search: Search as unknown as Component<Record<string, unknown>>,
   heart: Heart as unknown as Component<Record<string, unknown>>,
+  sparkles: Sparkles as unknown as Component<Record<string, unknown>>,
   "chart-no-axes-combined": ChartNoAxesCombined as unknown as Component<Record<string, unknown>>,
   "grid-2x2": Grid2x2 as unknown as Component<Record<string, unknown>>,
   "layout-list": LayoutList as unknown as Component<Record<string, unknown>>,

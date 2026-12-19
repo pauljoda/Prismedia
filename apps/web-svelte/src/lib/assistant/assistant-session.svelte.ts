@@ -1,3 +1,4 @@
+import { AssistantArtworkCache } from "./assistant-artwork.svelte";
 import { Chat } from "@ai-sdk/svelte";
 import { DefaultChatTransport } from "ai";
 import { browser } from "$app/env";
@@ -74,6 +75,8 @@ export class AssistantSession {
   title = $state<string | null>(null);
   /** Whether the next message carries the on-screen Entity as context. */
   includeContext = $state(true);
+  /** Artwork for Entities that replies mention. */
+  readonly artwork: AssistantArtworkCache;
   status = $state.raw<AssistantStatus | null>(null);
   conversations = $state.raw<AssistantConversationSummary[]>([]);
   chat = $state.raw<Chat<AssistantMessage>>(undefined!);
@@ -86,6 +89,7 @@ export class AssistantSession {
     readonly context: AssistantContextStore,
     private readonly showNsfw: () => boolean,
   ) {
+    this.artwork = new AssistantArtworkCache(() => !this.showNsfw());
     this.chat = this.createChat([]);
     if (browser) {
       this.open = window.localStorage.getItem(OPEN_KEY) === "1";
@@ -292,6 +296,7 @@ export class AssistantSession {
     this.conversations = [];
     this.status = null;
     this.models = null;
+    this.artwork.clear();
   }
 
   private remember(id: string | null | undefined) {

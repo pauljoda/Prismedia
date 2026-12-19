@@ -22,6 +22,8 @@
     header?: Snippet;
     /** Optional controls beside the send button, such as a model menu. */
     toolbar?: Snippet;
+    /** Runs first on each key press in the text box; preventDefault() skips the built-in handling. */
+    onkeydown?: (event: KeyboardEvent) => void;
     class?: string;
     ref?: HTMLTextAreaElement | null;
   }
@@ -37,6 +39,7 @@
     onstop,
     header,
     toolbar,
+    onkeydown,
     class: className,
     ref = $bindable(null),
   }: Props = $props();
@@ -71,6 +74,8 @@
       {disabled}
       class="max-h-60 min-h-9 resize-none border-0 bg-transparent px-1.5 py-1.5 [field-sizing:content] focus-visible:ring-0"
       onkeydown={(event: KeyboardEvent) => {
+        onkeydown?.(event);
+        if (event.defaultPrevented) return;
         if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
           event.preventDefault();
           submit();

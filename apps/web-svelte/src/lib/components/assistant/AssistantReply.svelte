@@ -10,6 +10,8 @@
   import { ASSISTANT_EVIDENCE_KIND, ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND } from "$lib/api/generated/codes";
   import {
     clock,
+    dialogueLines,
+    entityFacts,
     evidenceByRef,
     isRunActive,
     momentCandidates,
@@ -18,11 +20,18 @@
     splitCitations,
     toolView,
     type AssistantMessage,
+    type AssistantPart,
     type AssistantToolView,
   } from "$lib/assistant/assistant-messages";
   import { playEpisode } from "$lib/entities/play-episode";
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import AssistantAnswer from "./AssistantAnswer.svelte";
+  import AssistantArtwork from "./AssistantArtwork.svelte";
+  import AssistantDialogue from "./AssistantDialogue.svelte";
+  import AssistantEpisodeList from "./AssistantEpisodeList.svelte";
+  import AssistantSteps, { type AssistantStepView } from "./AssistantSteps.svelte";
+  import AssistantTitleResults from "./AssistantTitleResults.svelte";
+  import AssistantWorking from "./AssistantWorking.svelte";
   import MissingEpisodeCard from "./MissingEpisodeCard.svelte";
   import MomentCandidateCard from "./MomentCandidateCard.svelte";
 
@@ -47,7 +56,8 @@
     return refs;
   });
   const hasText = $derived(message.parts.some((part) => part.type === "text" && part.text.trim().length > 0));
-  const working = $derived(streaming && !hasText && (run === null || isRunActive(run.status)));
+  const toolRunning = $derived(message.parts.some((part) => toolView(part)?.state === "running"));
+  const working = $derived(streaming && !hasText && !toolRunning && (run === null || isRunActive(run.status)));
   /** Titles and routes of Entities found by search, for labelling cited sources. */
   const entities = $derived.by(() => {
     const found = new Map<string, { title: string; href: string | undefined }>();
@@ -61,6 +71,29 @@
     return found;
   });
 
+  type Segment =
+    | { type: "steps"; key: string; steps: AssistantStepView[] }
+    | { type: "part"; key: string; part: AssistantPart };
+
+  /** Consecutive steps fold into one line; their results follow it in order. */
+  const segments = $derived.by(() => {
+    const result: Segment[] = [];
+    message.parts.forEach((part, index) => {
+      const view = toolView(part);
+      if (!view) {
+        result.push({ type: "part", key: `${message.id}-${index}`, part });
+        return;
+      }
+      const step: AssistantStepView = { view, label: toolLabel(view), detail: toolDetail(view), terms: toolTerms(view) };
+      const last = result.at(-1);
+      if (last?.type === "steps") last.steps.push(step);
+      else result.push({ type: "steps", key: `${message.id}-steps-${index}`, steps: [step] });
+    });
+    return result;
+  });
+  /** The newest text part, which carries the streaming caret. */
+  const lastTextIndex = $derived(message.parts.findLastIndex((part) => part.type === "text"));
+
   const TOOL_LABELS: Record<string, string> = {
     [ASSISTANT_TOOL_KIND.searchMoments]: "Searched dialogue, overviews and titles",
     [ASSISTANT_TOOL_KIND.findTitles]: "Looked up titles",
@@ -72,9 +105,14 @@
 
   function toolLabel(view: AssistantToolView) {
     const base = TOOL_LABELS[view.tool] ?? view.tool.replaceAll("_", " ");
-    const input = view.input as { terms?: string[]; question?: string; query?: string } | null | undefined;
-    const subject = input?.terms?.join(", ") ?? input?.query;
-    return subject ? `${base}: ${subject}` : base;
+    const input = view.input as { query?: string } | null | undefined;
+    return input?.query ? `${base}: ${input.query}` : base;
+  }
+
+  function toolTerms(view: AssistantToolView) {
+    const input = view.input as { terms?: unknown; query?: unknown } | null | undefined;
+    if (Array.isArray(input?.terms)) return input.terms.filter((term): term is string => typeof term === "string");
+    return [];
   }
 
   function toolDetail(view: AssistantToolView) {
@@ -82,6 +120,9 @@
     if (view.state !== "done") return undefined;
     if (view.tool === ASSISTANT_TOOL_KIND.searchMoments) return `${momentCandidates(view).length} found`;
     if (view.tool === ASSISTANT_TOOL_KIND.searchProviderEpisodes) return `${providerCandidates(view).length} missing`;
+    if (view.tool === ASSISTANT_TOOL_KIND.findTitles) return `${entityFacts(view).length} found`;
+    if (view.tool === ASSISTANT_TOOL_KIND.listChildren) return `${entityFacts(view).length} items`;
+    if (view.tool === ASSISTANT_TOOL_KIND.readTranscript) return `${dialogueLines(view).length} lines`;
     return undefined;
   }
 
@@ -109,35 +150,47 @@
 </script>
 
 <Ai.ChatMessage from="assistant">
-  {#each message.parts as part, index (`${message.id}-${index}`)}
-    {@const view = toolView(part)}
-    {#if view}
-      <Ai.ToolStep label={toolLabel(view)} status={view.state} detail={toolDetail(view)} />
-      {@const candidates = momentCandidates(view)}
-      {#if candidates.length}
-        <div class="flex flex-col gap-2">
-          {#each candidates as candidate, rank (candidate.entityId)}
-            <MomentCandidateCard {candidate} rank={rank + 1} {onnavigate} />
-          {/each}
-        </div>
-      {/if}
-      {@const missing = providerCandidates(view)}
-      {#if missing.length}
-        <div class="flex flex-col gap-2">
-          {#each missing as candidate, rank (`${candidate.seasonNumber}-${candidate.episodeNumber}`)}
-            <MissingEpisodeCard {candidate} rank={rank + 1} {onnavigate} />
-          {/each}
-        </div>
-      {/if}
-    {:else if part.type === "text" && part.text.trim()}
-      <AssistantAnswer text={part.text} {citationNumber} oncite={focusSource} />
-    {:else if part.type === "data-notice"}
-      <p class="text-mono-sm text-text-muted">{part.data.message}</p>
+  {#each segments as segment (segment.key)}
+    {#if segment.type === "steps"}
+      <AssistantSteps steps={segment.steps} />
+      {#each segment.steps as { view } (view.id)}
+        {@const candidates = momentCandidates(view)}
+        {#if candidates.length}
+          <div class="flex flex-col gap-2">
+            {#each candidates as candidate, rank (candidate.entityId)}
+              <MomentCandidateCard {candidate} rank={rank + 1} {onnavigate} />
+            {/each}
+          </div>
+        {/if}
+        {@const missing = providerCandidates(view)}
+        {#if missing.length}
+          <div class="flex flex-col gap-2">
+            {#each missing as candidate, rank (`${candidate.seasonNumber}-${candidate.episodeNumber}`)}
+              <MissingEpisodeCard {candidate} rank={rank + 1} {onnavigate} />
+            {/each}
+          </div>
+        {/if}
+        {@const facts = entityFacts(view)}
+        {#if facts.length && view.tool === ASSISTANT_TOOL_KIND.listChildren}
+          <AssistantEpisodeList items={facts} {onnavigate} />
+        {:else if facts.length}
+          <AssistantTitleResults items={facts} {onnavigate} />
+        {/if}
+        {@const lines = dialogueLines(view)}
+        {#if lines.length}
+          <AssistantDialogue {lines} {onnavigate} />
+        {/if}
+      {/each}
+    {:else if segment.part.type === "text" && segment.part.text.trim()}
+      <AssistantAnswer text={segment.part.text} {citationNumber} oncite={focusSource}
+        streaming={streaming && message.parts.indexOf(segment.part) === lastTextIndex} />
+    {:else if segment.part.type === "data-notice"}
+      <p class="text-mono-sm text-text-muted">{segment.part.data.message}</p>
     {/if}
   {/each}
 
   {#if working}
-    <Ai.ToolStep label="Working" status="running" />
+    <AssistantWorking />
   {/if}
 
   {#if run?.status === ASSISTANT_RUN_STATUS.failed}
@@ -153,6 +206,7 @@
         {@const at = sourceTime(item)}
         <div id={sourceId(ref)} tabindex="-1" class="flex items-start gap-2 rounded-xs text-sm focus:outline-none focus-visible:shadow-focus-accent">
           <span class="w-5 shrink-0 pt-0.5 text-right font-mono text-mono-sm text-text-disabled">{index + 1}</span>
+          {#if item.entityId}<AssistantArtwork entityId={item.entityId} src={item.imageUrl} class="mt-0.5 w-12" />{/if}
           <div class="min-w-0 flex-1">
             <q class="text-text-secondary">{item.text}</q>
             {#if item.entityId && entities.get(item.entityId)}

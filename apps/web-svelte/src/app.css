@@ -1693,10 +1693,61 @@ html[data-entity-artwork-transition]::view-transition-new(entity-artwork) {
   bottom: 0;
 }
 
+/* Label lit by spectrum light passing through it while the assistant works. */
+.assistant-working-text {
+  background: linear-gradient(90deg, var(--color-text-muted) 0%, var(--color-text-muted) 35%,
+    var(--color-spectrum-cyan) 45%, var(--color-spectrum-violet) 52%, var(--color-spectrum-magenta) 58%,
+    var(--color-text-muted) 68%, var(--color-text-muted) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: assistant-working-sweep 2s linear infinite;
+}
+@keyframes assistant-working-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: -150% 0; }
+}
+
+/* Artwork waiting for its thumbnail: a faint light sweep across the placeholder. */
+.assistant-artwork[data-loading]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%,
+    color-mix(in srgb, var(--color-material-spectrum-cyan) 10%, transparent) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: assistant-working-sweep 1.6s linear infinite;
+}
+
+/* Dialogue excerpts carry a quiet spectrum rail, like a script margin. */
+.assistant-dialogue::before {
+  content: "";
+  position: absolute;
+  left: 0.45rem;
+  top: 0.6rem;
+  bottom: 0.6rem;
+  width: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, var(--color-material-spectrum-cyan), var(--color-material-spectrum-violet));
+  opacity: 0.7;
+}
+
+/* New turns settle in rather than pop. */
+.assistant-turn {
+  animation: assistant-turn-in 260ms var(--ease-mechanical, ease-out) both;
+}
+@keyframes assistant-turn-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .assistant-beam[data-active],
   .assistant-composer[data-busy],
   .assistant-fan[data-working],
+  .assistant-working-text,
+  .assistant-artwork[data-loading]::after,
+  .assistant-turn,
   .assistant-mark[data-working]::before {
     animation: none;
   }
