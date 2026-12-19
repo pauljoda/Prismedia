@@ -8,13 +8,20 @@ public sealed class AssistantProviderRow {
     public string Name { get; set; } = string.Empty;
     public AssistantProviderKind Kind { get; set; }
     public string? Endpoint { get; set; }
-    public string Model { get; set; } = string.Empty;
-    public string? VisionModel { get; set; }
     public bool Enabled { get; set; }
-    public bool IsDefault { get; set; }
     public string EgressJson { get; set; } = "[]";
     public string? ApiKeyEncrypted { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>The model chosen for one kind of assistant work.</summary>
+public sealed class AssistantModelAssignmentRow {
+    public AssistantModelRole Role { get; set; }
+    public Guid ProviderId { get; set; }
+    public string Model { get; set; } = string.Empty;
+    public AssistantReasoningEffort? ReasoningEffort { get; set; }
+    public int? MaxOutputTokens { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
 

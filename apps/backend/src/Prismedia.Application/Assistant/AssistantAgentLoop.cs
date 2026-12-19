@@ -36,7 +36,7 @@ public sealed class AssistantAgentLoop(
         AssistantModelProfile? profile = null;
         try {
             await writer.StatusAsync(AssistantRunStatus.Running, null, cancellationToken);
-            var resolved = await models.ResolveAsync(run.ProviderId, cancellationToken);
+            var resolved = await models.ResolveAsync(AssistantModelRole.Chat, cancellationToken);
             profile = resolved?.Profile;
             var context = new AssistantToolContext(run.RunId, authority, run.HideNsfw, run.ContextEntityId,
                 resolved?.Profile.Egress ?? new HashSet<AssistantEgressCategory>());

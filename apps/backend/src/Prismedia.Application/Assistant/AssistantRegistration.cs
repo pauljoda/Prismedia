@@ -13,6 +13,7 @@ public static class AssistantRegistration {
         services.AddScoped<SubtitleCueIndexer>();
         services.AddScoped<AssistantConversationService>();
         services.AddScoped<AssistantProviderService>();
+        services.AddScoped<AssistantModelSettingsService>();
         services.AddScoped<AssistantAgentLoop>();
         services.AddScoped<AssistantRunExecutor>();
         services.AddScoped<AssistantToolRegistry>();

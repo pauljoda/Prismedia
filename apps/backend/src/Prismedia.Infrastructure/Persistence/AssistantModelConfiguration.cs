@@ -14,14 +14,27 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.Kind).HasColumnName("kind").HasMaxLength(32)
                 .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantProviderKind>()).IsRequired();
             entity.Property(row => row.Endpoint).HasColumnName("endpoint").HasMaxLength(500);
-            entity.Property(row => row.Model).HasColumnName("model").HasMaxLength(200).IsRequired();
-            entity.Property(row => row.VisionModel).HasColumnName("vision_model").HasMaxLength(200);
             entity.Property(row => row.Enabled).HasColumnName("enabled");
-            entity.Property(row => row.IsDefault).HasColumnName("is_default");
             entity.Property(row => row.EgressJson).HasColumnName("egress_json").HasColumnType("jsonb").IsRequired();
             entity.Property(row => row.ApiKeyEncrypted).HasColumnName("api_key_encrypted");
             entity.Property(row => row.CreatedAt).HasColumnName("created_at");
             entity.Property(row => row.UpdatedAt).HasColumnName("updated_at");
+        });
+
+        modelBuilder.Entity<AssistantModelAssignmentRow>(entity => {
+            entity.ToTable("assistant_model_assignments");
+            entity.HasKey(row => row.Role);
+            entity.Property(row => row.Role).HasColumnName("role").HasMaxLength(32)
+                .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantModelRole>());
+            entity.Property(row => row.ProviderId).HasColumnName("provider_id");
+            entity.Property(row => row.Model).HasColumnName("model").HasMaxLength(200).IsRequired();
+            entity.Property(row => row.ReasoningEffort).HasColumnName("reasoning_effort").HasMaxLength(16)
+                .HasConversion(value => value.HasValue ? value.Value.ToCode() : null,
+                    value => value == null ? null : value.DecodeAs<AssistantReasoningEffort>());
+            entity.Property(row => row.MaxOutputTokens).HasColumnName("max_output_tokens");
+            entity.Property(row => row.UpdatedAt).HasColumnName("updated_at");
+            entity.HasIndex(row => row.ProviderId);
+            entity.HasOne<AssistantProviderRow>().WithMany().HasForeignKey(row => row.ProviderId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AssistantConversationRow>(entity => {

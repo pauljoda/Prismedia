@@ -41,14 +41,29 @@ When nothing in your library matches a series well, and your account may request
 
 Without a model, the assistant answers with direct dialogue search, which works well for quoted lines. A language model lets it interpret a description, search with related words (sick → fever, Nurse Joy), and explain its answer.
 
-Administrators add a model in **Settings › Assistant › Add provider**:
+Administrators connect a provider in **Settings › Assistant**, then choose a model for each kind of work.
+
+### Connections
 
 | Type | Use it for |
 | --- | --- |
-| **OpenAI-compatible** | Local servers such as Ollama, llama.cpp, LM Studio and vLLM, or hosted services such as OpenRouter and OpenAI. Enter the base URL of the API, for example `http://localhost:11434/v1` for Ollama. |
+| **OpenRouter** | Hundreds of hosted models with one account. Select **Connect OpenRouter** and approve the key on OpenRouter; no key is pasted. When Prismedia is opened over plain HTTP on a LAN address, OpenRouter shows a code instead of returning to Prismedia: paste it into **Code**. You can also paste an existing OpenRouter key with **Add connection**. |
+| **OpenAI-compatible** | Local servers such as Ollama, llama.cpp, LM Studio and vLLM, or hosted services such as OpenAI. Enter the base URL of the API, for example `http://localhost:11434/v1` for Ollama. |
 | **Anthropic** | The Anthropic API. The endpoint is optional. |
 
-Choose a model that supports tool calling. Select **Test** to send a one-line request that contains no library data. If you configure more than one provider, the one marked **Default** answers. Prismedia never falls back to a different provider on its own.
+**Test** reads the provider's model list, which sends no library data and costs nothing. An OpenRouter connection also shows what the key has spent and how much of its limit is left. **Sign in again** replaces a revoked or expired key.
+
+### Models
+
+Each kind of work has its own model, provider, reasoning effort and longest reply:
+
+| Work | Needs |
+| --- | --- |
+| **Chat** | Tool calling. This is the model that answers questions. |
+| **Quick tasks** | Nothing extra. Uses the chat model when none is chosen. |
+| **Vision** | Image input. Reserved for frame checks in later releases. |
+
+The model list shows only models that can do that work, with what each can do, its context size and its price per million input and output tokens. Local OpenAI-compatible servers do not report what their models can do, so every model they list is offered; choose one that supports tool calling for chat. **Reasoning effort** lists only the efforts the chosen model accepts. Prismedia never falls back to a different provider on its own.
 
 ## Privacy
 

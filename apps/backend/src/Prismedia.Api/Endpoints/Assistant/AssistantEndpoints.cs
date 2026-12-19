@@ -145,9 +145,50 @@ internal static class AssistantEndpoints {
         providers.MapPost("/{id:guid}/test", async (Guid id, AssistantProviderService service, CancellationToken token) =>
             await service.TestAsync(id, token) is { } result ? Results.Ok(result) : Missing("Provider not found or disabled."))
             .WithName("TestAssistantProvider")
-            .WithSummary("Send a one-line test request to a provider. No library data is sent.")
+            .WithSummary("Check a provider answers by reading its model list. No library data is sent.")
             .Produces<AssistantProviderTestResult>()
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+        providers.MapGet("/{id:guid}/models", async (Guid id, bool? refresh, IAssistantModelCatalog catalog, CancellationToken token) =>
+            await catalog.GetAsync(id, refresh ?? false, token) is { } models ? Results.Ok(models) : Missing("Provider not found."))
+            .WithName("ListAssistantProviderModels")
+            .WithSummary("List the models a provider offers, with what each can do and costs.")
+            .Produces<AssistantModelCatalogView>()
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+        providers.MapGet("/{id:guid}/account", async (Guid id, IAssistantModelCatalog catalog, CancellationToken token) =>
+            await catalog.GetAccountAsync(id, token) is { } account ? Results.Ok(account) : Results.NoContent())
+            .WithName("GetAssistantProviderAccount")
+            .WithSummary("Read spending on the provider account, when the provider reports it.")
+            .Produces<AssistantProviderAccountView>()
+            .Produces(StatusCodes.Status204NoContent);
+        providers.MapPost("/openrouter/connect", (StartOpenRouterConnectionRequest request, AssistantProviderService service) => {
+                var started = service.StartOpenRouterConnection(request);
+                return started.Start is { } start ? Results.Ok(start) : Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, started.Error!));
+            })
+            .WithName("StartOpenRouterConnection")
+            .WithSummary("Start signing in to OpenRouter. Returns the page where the person approves a key.")
+            .Produces<OpenRouterConnectionStart>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+        providers.MapPost("/openrouter/complete", async (CompleteOpenRouterConnectionRequest request, AssistantProviderService service, CancellationToken token) =>
+            ProviderResult(await service.CompleteOpenRouterConnectionAsync(request, token)))
+            .WithName("CompleteOpenRouterConnection")
+            .WithSummary("Finish signing in to OpenRouter and save the issued key.")
+            .Produces<AssistantProviderView>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        var models = group.MapGroup("/models").RequireAdmin();
+        models.MapGet("/", async (AssistantModelSettingsService service, CancellationToken token) => Results.Ok(await service.ListAsync(token)))
+            .WithName("ListAssistantModelAssignments")
+            .WithSummary("List the model chosen for each kind of work.")
+            .Produces<IReadOnlyList<AssistantModelAssignmentView>>();
+        models.MapPut("/{role}", async (string role, SaveAssistantModelAssignmentRequest request, AssistantModelSettingsService service, CancellationToken token) => {
+                var edit = await service.SaveAsync(role, request, token);
+                return edit.Error is { } error ? Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, error)) : Results.Ok(edit.Assignment);
+            })
+            .WithName("SaveAssistantModelAssignment")
+            .WithSummary("Choose or clear the model for one kind of work. The model must be able to do that work.")
+            .Produces<AssistantModelAssignmentView>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
     }
 
     /// <summary>

@@ -1,31 +1,27 @@
-using System.Diagnostics;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
 
 namespace Prismedia.Application.Assistant;
 
-/// <summary>A validated provider configuration ready to save.</summary>
+/// <summary>A validated provider connection ready to save.</summary>
 public sealed record AssistantProviderDraft(
     string Name,
     AssistantProviderKind Kind,
     Uri? Endpoint,
-    string Model,
-    string? VisionModel,
     string? ApiKey,
     bool ClearApiKey,
     bool Enabled,
-    bool IsDefault,
     IReadOnlySet<AssistantEgressCategory> Egress);
 
-/// <summary>Persistence of model provider configurations. API keys are encrypted at rest.</summary>
+/// <summary>Persistence of provider connections. API keys are encrypted at rest.</summary>
 public interface IAssistantProviderStore {
-    /// <summary>Lists providers, default first.</summary>
+    /// <summary>Lists providers by name.</summary>
     Task<IReadOnlyList<AssistantProviderView>> ListAsync(CancellationToken cancellationToken);
 
     /// <summary>Creates a provider when <paramref name="id"/> is null, otherwise replaces it. Returns null when it does not exist.</summary>
     Task<AssistantProviderView?> SaveAsync(Guid? id, AssistantProviderDraft draft, CancellationToken cancellationToken);
 
-    /// <summary>Removes a provider and its saved key.</summary>
+    /// <summary>Removes a provider, its saved key and every model choice that used it.</summary>
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken);
 }
 
@@ -33,18 +29,22 @@ public interface IAssistantProviderStore {
 public sealed record AssistantProviderEdit(AssistantProviderView? Provider, string? Error = null);
 
 /// <summary>
-/// Administrator configuration of model providers. Local and cloud providers are presented as
+/// Administrator configuration of provider connections. Local and cloud providers are presented as
 /// equal choices; what each may receive is configured explicitly per provider.
 /// </summary>
 public sealed class AssistantProviderService(
     IAssistantProviderStore store,
-    IAssistantModelResolver resolver,
+    IAssistantModelAssignmentStore assignments,
+    IAssistantModelCatalog catalog,
+    IOpenRouterConnector openRouter,
     Moments.ISubtitleCueIndexStore cueIndex) {
-    /// <summary>Reports whether a model is available, without exposing configuration.</summary>
+    /// <summary>Reports whether a chat model is chosen, without exposing configuration.</summary>
     public async Task<AssistantStatus> GetStatusAsync(CancellationToken cancellationToken) {
         var providers = await store.ListAsync(cancellationToken);
-        var active = providers.FirstOrDefault(provider => provider.Enabled && provider.IsDefault) ?? providers.FirstOrDefault(provider => provider.Enabled);
-        return new AssistantStatus(active is not null, active?.Name, active?.Model, await cueIndex.CountIndexedAsync(cancellationToken));
+        var chat = (await assignments.ListAsync(cancellationToken)).FirstOrDefault(item => item.Role == AssistantModelRole.Chat);
+        var provider = chat is null ? null : providers.FirstOrDefault(item => item.Id == chat.ProviderId && item.Enabled);
+        return new AssistantStatus(provider is not null, provider?.Name, provider is null ? null : chat!.Model,
+            await cueIndex.CountIndexedAsync(cancellationToken));
     }
 
     /// <summary>Lists providers.</summary>
@@ -62,10 +62,7 @@ public sealed class AssistantProviderService(
                 return new(null, "Enter the endpoint as an http or https URL without credentials.");
             }
         }
-        var model = request.Model?.Trim() ?? string.Empty;
-        if (model.Length is < 1 or > 200) return new(null, "Enter the model name.");
-        var vision = string.IsNullOrWhiteSpace(request.VisionModel) ? null : request.VisionModel.Trim();
-        if (vision is { Length: > 200 }) return new(null, "The vision model name is too long.");
+        if (kind == AssistantProviderKind.OpenAiCompatible && endpoint is null) return new(null, "Enter the endpoint of the OpenAI-compatible API.");
         var apiKey = string.IsNullOrWhiteSpace(request.ApiKey) ? null : request.ApiKey.Trim();
         if (apiKey is { Length: > 1000 }) return new(null, "The API key is too long.");
         var egress = new HashSet<AssistantEgressCategory>();
@@ -73,30 +70,60 @@ public sealed class AssistantProviderService(
             if (!code.TryDecodeAs<AssistantEgressCategory>(out var category)) return new(null, "One of the data-sharing choices is not recognised.");
             egress.Add(category);
         }
-        var saved = await store.SaveAsync(id, new AssistantProviderDraft(name, kind, endpoint, model, vision, apiKey, request.ClearApiKey,
-            request.Enabled, request.IsDefault, egress), cancellationToken);
+        var saved = await store.SaveAsync(id, new AssistantProviderDraft(name, kind, endpoint, apiKey, request.ClearApiKey,
+            request.Enabled, egress), cancellationToken);
         return new(saved);
     }
 
-    /// <summary>Deletes a provider.</summary>
+    /// <summary>Deletes a provider and the model choices that used it.</summary>
     public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken) => store.DeleteAsync(id, cancellationToken);
 
-    /// <summary>Sends one tiny request to check the provider answers. Sends no library data.</summary>
+    /// <summary>Checks the provider answers by reading its model list. Sends no library data and spends nothing.</summary>
     public async Task<AssistantProviderTestResult?> TestAsync(Guid id, CancellationToken cancellationToken) {
-        var resolved = await resolver.ResolveAsync(id, cancellationToken);
-        if (resolved is null) return null;
-        var watch = Stopwatch.StartNew();
-        try {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(60));
-            var reply = new System.Text.StringBuilder();
-            await foreach (var update in resolved.Chat.StreamAsync(new AssistantModelRequest(
-                               "Reply with the single word: ready", [new AssistantUserMessage("Are you ready?")], [], 16), timeout.Token)) {
-                if (update is AssistantTextDelta delta) reply.Append(delta.Text);
-            }
-            return new AssistantProviderTestResult(true, reply.ToString().Trim(), watch.ElapsedMilliseconds);
-        } catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested) {
-            return new AssistantProviderTestResult(false, AssistantAgentLoop.ProviderMessage(exception), watch.ElapsedMilliseconds);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var models = await catalog.GetAsync(id, refresh: true, cancellationToken);
+        if (models is null) return null;
+        return models.Error is { } error
+            ? new AssistantProviderTestResult(false, error, watch.ElapsedMilliseconds)
+            : new AssistantProviderTestResult(true, $"{models.Models.Count} models available", watch.ElapsedMilliseconds);
+    }
+
+    /// <summary>Starts connecting an OpenRouter account.</summary>
+    public AssistantProviderEditStart StartOpenRouterConnection(StartOpenRouterConnectionRequest request) {
+        Uri? callback = null;
+        if (!string.IsNullOrWhiteSpace(request.CallbackUrl) &&
+            (!Uri.TryCreate(request.CallbackUrl, UriKind.Absolute, out callback) || callback.Scheme is not ("http" or "https"))) {
+            return new(null, "The return address must be an http or https URL.");
         }
+        return new(openRouter.Start(callback));
+    }
+
+    /// <summary>
+    /// Finishes connecting an OpenRouter account: saves the issued key on a new or existing OpenRouter
+    /// provider. A new provider may receive library metadata only, so chat works; widen it in settings.
+    /// </summary>
+    public async Task<AssistantProviderEdit> CompleteOpenRouterConnectionAsync(CompleteOpenRouterConnectionRequest request,
+        CancellationToken cancellationToken) {
+        if (string.IsNullOrWhiteSpace(request.Code) || request.Code.Length > 500) return new(null, "Paste the code OpenRouter showed.");
+        string? key;
+        try {
+            key = await openRouter.ExchangeAsync(request.State ?? string.Empty, request.Code.Trim(), cancellationToken);
+        } catch (HttpRequestException exception) {
+            return new(null, exception.StatusCode is null ? "OpenRouter could not be reached." : exception.Message);
+        }
+        if (key is null) return new(null, "This connection attempt expired. Start again.");
+
+        if (request.ProviderId is { } existingId) {
+            var existing = (await store.ListAsync(cancellationToken)).FirstOrDefault(item => item.Id == existingId);
+            if (existing is null || existing.Kind != AssistantProviderKind.OpenRouter.ToCode()) return new(null, "That OpenRouter connection no longer exists.");
+            var egress = existing.EgressCategories.Select(code => code.DecodeAs<AssistantEgressCategory>()).ToHashSet();
+            return new(await store.SaveAsync(existingId, new AssistantProviderDraft(existing.Name, AssistantProviderKind.OpenRouter, null, key,
+                false, existing.Enabled, egress), cancellationToken));
+        }
+        return new(await store.SaveAsync(null, new AssistantProviderDraft("OpenRouter", AssistantProviderKind.OpenRouter, null, key, false, true,
+            new HashSet<AssistantEgressCategory> { AssistantEgressCategory.Metadata }), cancellationToken));
     }
 }
+
+/// <summary>Result of starting a provider connection.</summary>
+public sealed record AssistantProviderEditStart(OpenRouterConnectionStart? Start, string? Error = null);

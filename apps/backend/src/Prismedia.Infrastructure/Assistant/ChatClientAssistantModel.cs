@@ -13,19 +13,25 @@ namespace Prismedia.Infrastructure.Assistant;
 /// Adapts any <see cref="IChatClient"/> to Prismedia's model port. Tool calls are returned to the
 /// agent loop, never invoked here, so permission, approval and budget checks always run first.
 /// </summary>
-public sealed class ChatClientAssistantModel(IChatClient client) : IAssistantChatModel {
+public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelSettings settings) : IAssistantChatModel {
     /// <summary>Creates the adapter for a provider family. The client is not shared between runs.</summary>
     /// <param name="kind">Provider family.</param>
     /// <param name="endpoint">Endpoint, or null for the family's public default.</param>
     /// <param name="model">Model identifier.</param>
     /// <param name="apiKey">Decrypted API key, if one is saved.</param>
-    public static ChatClientAssistantModel Create(AssistantProviderKind kind, Uri? endpoint, string model, string? apiKey) => kind switch {
+    /// <param name="settings">Reasoning effort and reply length chosen for this kind of work.</param>
+    public static ChatClientAssistantModel Create(AssistantProviderKind kind, Uri? endpoint, string model, string? apiKey,
+        AssistantModelSettings settings) => kind switch {
         AssistantProviderKind.OpenAiCompatible => new(new OpenAI.Chat.ChatClient(
             model,
             // Local OpenAI-compatible servers accept any key; the SDK requires a non-empty one.
             new ApiKeyCredential(string.IsNullOrEmpty(apiKey) ? "not-required" : apiKey),
-            new OpenAIClientOptions { Endpoint = endpoint, NetworkTimeout = TimeSpan.FromMinutes(5) }).AsIChatClient()),
-        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model, 4096)),
+            new OpenAIClientOptions { Endpoint = endpoint, NetworkTimeout = TimeSpan.FromMinutes(5) }).AsIChatClient(), settings),
+        AssistantProviderKind.OpenRouter => new(new OpenAI.Chat.ChatClient(
+            model,
+            new ApiKeyCredential(apiKey ?? string.Empty),
+            OpenRouterApi.ClientOptions(endpoint)).AsIChatClient(), settings),
+        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model, 4096), settings),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported provider family.")
     };
 
@@ -42,7 +48,8 @@ public sealed class ChatClientAssistantModel(IChatClient client) : IAssistantCha
         var messages = new List<ChatMessage> { new(ChatRole.System, request.SystemPrompt) };
         foreach (var message in request.Messages) messages.Add(ToChatMessage(message));
         var options = new ChatOptions {
-            MaxOutputTokens = request.MaxOutputTokens,
+            MaxOutputTokens = settings.MaxOutputTokens ?? request.MaxOutputTokens,
+            Reasoning = settings.ReasoningEffort is { } effort ? new ReasoningOptions { Effort = ToEffort(effort) } : null,
             Tools = request.Tools.Count == 0 ? null : request.Tools
                 .Select(tool => (AITool)AIFunctionFactory.CreateDeclaration(tool.Name, tool.Description, tool.ParametersSchema))
                 .ToList()
@@ -66,6 +73,12 @@ public sealed class ChatClientAssistantModel(IChatClient client) : IAssistantCha
             }
         }
     }
+
+    private static ReasoningEffort ToEffort(AssistantReasoningEffort effort) => effort switch {
+        AssistantReasoningEffort.Low => ReasoningEffort.Low,
+        AssistantReasoningEffort.High => ReasoningEffort.High,
+        _ => ReasoningEffort.Medium
+    };
 
     private static ChatMessage ToChatMessage(AssistantModelMessage message) => message switch {
         AssistantUserMessage user => new ChatMessage(ChatRole.User, user.Text),

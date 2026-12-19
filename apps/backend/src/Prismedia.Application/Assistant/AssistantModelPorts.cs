@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
 
 namespace Prismedia.Application.Assistant;
@@ -50,11 +51,19 @@ public interface IAssistantChatModel {
     IAsyncEnumerable<AssistantModelUpdate> StreamAsync(AssistantModelRequest request, CancellationToken cancellationToken);
 }
 
+/// <summary>How a chosen model is called.</summary>
+/// <param name="ReasoningEffort">Reasoning effort, or null for the model default.</param>
+/// <param name="MaxOutputTokens">Longest reply, or null for Prismedia's default.</param>
+public sealed record AssistantModelSettings(AssistantReasoningEffort? ReasoningEffort, int? MaxOutputTokens) {
+    /// <summary>Model defaults.</summary>
+    public static AssistantModelSettings Default { get; } = new(null, null);
+}
+
 /// <summary>Identity and permissions of the provider serving a run.</summary>
 /// <param name="ProviderId">Configured provider.</param>
 /// <param name="ProviderName">Display name.</param>
 /// <param name="Kind">Adapter family.</param>
-/// <param name="Model">Chat model identifier.</param>
+/// <param name="Model">Model identifier.</param>
 /// <param name="Egress">Data categories this provider may receive.</param>
 public sealed record AssistantModelProfile(
     Guid ProviderId,
@@ -66,11 +75,56 @@ public sealed record AssistantModelProfile(
 /// <summary>A provider's profile together with a ready client.</summary>
 public sealed record ResolvedAssistantModel(AssistantModelProfile Profile, IAssistantChatModel Chat);
 
-/// <summary>Builds model clients from saved provider configuration.</summary>
+/// <summary>Builds model clients from the saved provider connections and model choices.</summary>
 public interface IAssistantModelResolver {
     /// <summary>
-    /// Returns the requested provider, or the default when <paramref name="providerId"/> is null.
-    /// Returns null when no enabled provider exists; there is never an implicit fallback to another provider.
+    /// Returns the model chosen for <paramref name="role"/>, or its fallback role's when it has none.
+    /// Returns null when nothing is chosen or the provider is disabled; there is never an implicit
+    /// fallback to another provider.
     /// </summary>
-    Task<ResolvedAssistantModel?> ResolveAsync(Guid? providerId, CancellationToken cancellationToken);
+    Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, CancellationToken cancellationToken);
+}
+
+/// <summary>The model chosen for one kind of work.</summary>
+public sealed record AssistantModelAssignment(
+    AssistantModelRole Role,
+    Guid ProviderId,
+    string Model,
+    AssistantReasoningEffort? ReasoningEffort,
+    int? MaxOutputTokens);
+
+/// <summary>Persistence of model choices per kind of work.</summary>
+public interface IAssistantModelAssignmentStore {
+    /// <summary>All saved choices.</summary>
+    Task<IReadOnlyList<AssistantModelAssignment>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>Saves the choice for its role, replacing any earlier one.</summary>
+    Task SaveAsync(AssistantModelAssignment assignment, CancellationToken cancellationToken);
+
+    /// <summary>Removes the choice for <paramref name="role"/>.</summary>
+    Task ClearAsync(AssistantModelRole role, CancellationToken cancellationToken);
+}
+
+/// <summary>Reads what a provider offers.</summary>
+public interface IAssistantModelCatalog {
+    /// <summary>
+    /// Lists the provider's models with their capabilities. Cached briefly; <paramref name="refresh"/>
+    /// reads again. Returns null when the provider does not exist.
+    /// </summary>
+    Task<AssistantModelCatalogView?> GetAsync(Guid providerId, bool refresh, CancellationToken cancellationToken);
+
+    /// <summary>Spending on the provider account, or null when the provider does not report it.</summary>
+    Task<AssistantProviderAccountView?> GetAccountAsync(Guid providerId, CancellationToken cancellationToken);
+}
+
+/// <summary>Connects an OpenRouter account by sign-in (OAuth with PKCE), so no key is pasted.</summary>
+public interface IOpenRouterConnector {
+    /// <summary>Starts a connection and returns OpenRouter's approval page.</summary>
+    OpenRouterConnectionStart Start(Uri? callbackUrl);
+
+    /// <summary>
+    /// Exchanges the approval code for a key. Returns null when <paramref name="state"/> is unknown or
+    /// expired; throws when OpenRouter refuses the code.
+    /// </summary>
+    Task<string?> ExchangeAsync(string state, string code, CancellationToken cancellationToken);
 }

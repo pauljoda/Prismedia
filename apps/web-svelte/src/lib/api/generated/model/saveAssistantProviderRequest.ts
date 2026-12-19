@@ -10,13 +10,9 @@ export interface SaveAssistantProviderRequest {
   kind: string;
   /** @nullable */
   endpoint: string | null;
-  model: string;
-  /** @nullable */
-  visionModel: string | null;
   /** @nullable */
   apiKey: string | null;
   clearApiKey: boolean;
   enabled: boolean;
-  isDefault: boolean;
   egressCategories: string[];
 }

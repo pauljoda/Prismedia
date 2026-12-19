@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Docs
 
-- The assistant guide explains finding moments by dialogue, connecting a local or hosted model, and what each provider may receive.
+- The assistant guide explains finding moments by dialogue, connecting OpenRouter or a local or hosted model, choosing a model for each kind of work, and what each provider may receive.
 
 - The browsing guide explains how to filter credits and find people, studios and tags on Apple TV.
 
@@ -26,7 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
-- Assistant (preview): ask where a moment happens, such as "the episode where Pikachu is sick", and get ranked episodes, films and videos with quoted dialogue, timestamps and a confidence label based on the evidence found. Dialogue from existing subtitle tracks is indexed automatically. Administrators can connect any OpenAI-compatible or Anthropic model, local or hosted. Without a model, the assistant still answers from the search index. Answers stream live and continue in the background if you navigate away. When your library has no match, the assistant can check the series' metadata provider for missing episodes that fit the description and offer to request them.
+- Assistant (preview): ask where a moment happens, such as "the episode where Pikachu is sick", and get ranked episodes, films and videos with quoted dialogue, timestamps and a confidence label based on the evidence found. Dialogue from existing subtitle tracks is indexed automatically. Administrators can connect OpenRouter by signing in, or any OpenAI-compatible or Anthropic model, local or hosted, and choose a model separately for chat, quick tasks and vision from a list that shows only models able to do that work, with their price and context size, plus a reasoning effort and reply length for each. Without a model, the assistant still answers from the search index. Answers stream live and continue in the background if you navigate away. When your library has no match, the assistant can check the series' metadata provider for missing episodes that fit the description and offer to request them.
 
 - Browse favorites and ratings across your library, sort newly saved favorites by date, and discover titles from favorite creators, shared interests and past favorites. Personal shelves can be hidden on Home.
 

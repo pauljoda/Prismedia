@@ -1,0 +1,30 @@
+import { ASSISTANT_EGRESS_CATEGORY, ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
+
+/** Provider families, none preferred. */
+export const KIND_OPTIONS = [
+  { value: ASSISTANT_PROVIDER_KIND.openRouter, label: "OpenRouter" },
+  { value: ASSISTANT_PROVIDER_KIND.openAiCompatible, label: "OpenAI-compatible", annotation: "Ollama, llama.cpp, LM Studio, vLLM, OpenAI" },
+  { value: ASSISTANT_PROVIDER_KIND.anthropic, label: "Anthropic" },
+];
+
+/** Data categories a provider may receive. */
+export const EGRESS_OPTIONS = [
+  { value: ASSISTANT_EGRESS_CATEGORY.metadata, label: "Titles and descriptions", detail: "Required to answer questions" },
+  { value: ASSISTANT_EGRESS_CATEGORY.transcriptExcerpts, label: "Dialogue excerpts", detail: "Short subtitle lines found by search" },
+  { value: ASSISTANT_EGRESS_CATEGORY.frames, label: "Video frames", detail: "Not used yet" },
+  { value: ASSISTANT_EGRESS_CATEGORY.audio, label: "Audio clips", detail: "Not used yet" },
+];
+
+/** Display name of a provider family code. */
+export function kindLabel(kind: string): string {
+  return KIND_OPTIONS.find((option) => option.value === kind)?.label ?? kind;
+}
+
+/**
+ * Where OpenRouter should send the person back, or null when it cannot: OpenRouter accepts https
+ * and localhost, so a plain-HTTP LAN address uses the paste-the-code flow instead.
+ */
+export function openRouterCallback(location: Pick<Location, "protocol" | "hostname" | "origin" | "pathname">): string | null {
+  const local = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname === "[::1]";
+  return location.protocol === "https:" || local ? `${location.origin}${location.pathname}` : null;
+}

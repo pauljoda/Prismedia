@@ -159,7 +159,7 @@ public sealed class AssistantAgentLoopTrajectoryTests {
     }
 
     private sealed class FixedResolver(ResolvedAssistantModel model) : IAssistantModelResolver {
-        public Task<ResolvedAssistantModel?> ResolveAsync(Guid? providerId, CancellationToken cancellationToken) => Task.FromResult<ResolvedAssistantModel?>(model);
+        public Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, CancellationToken cancellationToken) => Task.FromResult<ResolvedAssistantModel?>(model);
     }
 
     private sealed class NoSignal : IAssistantRunSignal {

@@ -11,12 +11,8 @@ export interface AssistantProviderView {
   kind: string;
   /** @nullable */
   endpoint: string | null;
-  model: string;
-  /** @nullable */
-  visionModel: string | null;
   hasApiKey: boolean;
   enabled: boolean;
-  isDefault: boolean;
   egressCategories: string[];
   updatedAt: string;
 }

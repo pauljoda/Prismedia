@@ -31,6 +31,9 @@ import type {
   ApplyIdentifyQueueItemRequest,
   AssistantConversationDetail,
   AssistantConversationSummary,
+  AssistantModelAssignmentView,
+  AssistantModelCatalogView,
+  AssistantProviderAccountView,
   AssistantProviderTestResult,
   AssistantProviderView,
   AssistantStatus,
@@ -72,6 +75,7 @@ import type {
   CommitRequestParams,
   CommitReviewedManagedRequestInput,
   CommitReviewedRequestParams,
+  CompleteOpenRouterConnectionRequest,
   ConnectionResponse,
   ConsumptionEventCreateRequest,
   ConsumptionHistoryResponse,
@@ -210,6 +214,7 @@ import type {
   LibraryRootUpdateRequest,
   ListAcquisitionHistoryParams,
   ListAcquisitionRulePresetsParams,
+  ListAssistantProviderModelsParams,
   ListAudioLibrariesParams,
   ListAudioTracksParams,
   ListBookAuthorsParams,
@@ -289,6 +294,7 @@ import type {
   MusicPlayerStateResponse,
   NavLayoutDocument,
   NavLayoutResponse,
+  OpenRouterConnectionStart,
   OpenSubtitlesConfigurationResponse,
   OrganizeApplyResponse,
   OrganizeNewPhotosParams,
@@ -379,6 +385,7 @@ import type {
   ReviewedManagedRequest,
   ReviewedManagedRequestCommitResponse,
   ReviewedRequestCommitRequest,
+  SaveAssistantModelAssignmentRequest,
   SaveAssistantProviderRequest,
   SaveIdentifyQueueProposalRequest,
   SearchIdentifyQueueItemParams,
@@ -397,6 +404,7 @@ import type {
   SettingsValuesResponse,
   SetupStatusResponse,
   StartBulkIdentifyParams,
+  StartOpenRouterConnectionRequest,
   StashScraperListing,
   Stream,
   SubtitleProviderTestResponse,
@@ -5409,7 +5417,7 @@ export const getTestAssistantProviderUrl = (id: string,) => {
 }
 
 /**
- * @summary Send a one-line test request to a provider. No library data is sent.
+ * @summary Check a provider answers by reading its model list. No library data is sent.
  */
 export const testAssistantProvider = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<testAssistantProviderResponse> => {
 
@@ -5419,6 +5427,264 @@ export const testAssistantProvider = async (id: string, options?: Parameters<typ
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type listAssistantProviderModelsResponse200 = {
+  data: AssistantModelCatalogView
+  status: 200
+}
+
+export type listAssistantProviderModelsResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type listAssistantProviderModelsResponseSuccess = (listAssistantProviderModelsResponse200) & {
+  headers: Headers;
+};
+export type listAssistantProviderModelsResponseError = (listAssistantProviderModelsResponse404) & {
+  headers: Headers;
+};
+
+export type listAssistantProviderModelsResponse = (listAssistantProviderModelsResponseSuccess | listAssistantProviderModelsResponseError)
+
+export const getListAssistantProviderModelsUrl = (id: string,
+    params?: ListAssistantProviderModelsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/providers/${id}/models?${stringifiedParams}` : `/api/assistant/providers/${id}/models`
+}
+
+/**
+ * @summary List the models a provider offers, with what each can do and costs.
+ */
+export const listAssistantProviderModels = async (id: string,
+    params?: ListAssistantProviderModelsParams, options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantProviderModelsResponse> => {
+
+  return orvalFetch<listAssistantProviderModelsResponse>(getListAssistantProviderModelsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAssistantProviderAccountResponse200 = {
+  data: AssistantProviderAccountView
+  status: 200
+}
+
+export type getAssistantProviderAccountResponse204 = {
+  data: void
+  status: 204
+}
+
+export type getAssistantProviderAccountResponseSuccess = (getAssistantProviderAccountResponse200 | getAssistantProviderAccountResponse204) & {
+  headers: Headers;
+};
+;
+
+export type getAssistantProviderAccountResponse = (getAssistantProviderAccountResponseSuccess)
+
+export const getGetAssistantProviderAccountUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/providers/${id}/account`
+}
+
+/**
+ * @summary Read spending on the provider account, when the provider reports it.
+ */
+export const getAssistantProviderAccount = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantProviderAccountResponse> => {
+
+  return orvalFetch<getAssistantProviderAccountResponse>(getGetAssistantProviderAccountUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startOpenRouterConnectionResponse200 = {
+  data: OpenRouterConnectionStart
+  status: 200
+}
+
+export type startOpenRouterConnectionResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type startOpenRouterConnectionResponseSuccess = (startOpenRouterConnectionResponse200) & {
+  headers: Headers;
+};
+export type startOpenRouterConnectionResponseError = (startOpenRouterConnectionResponse400) & {
+  headers: Headers;
+};
+
+export type startOpenRouterConnectionResponse = (startOpenRouterConnectionResponseSuccess | startOpenRouterConnectionResponseError)
+
+export const getStartOpenRouterConnectionUrl = () => {
+
+
+
+
+  return `/api/assistant/providers/openrouter/connect`
+}
+
+/**
+ * @summary Start signing in to OpenRouter. Returns the page where the person approves a key.
+ */
+export const startOpenRouterConnection = async (startOpenRouterConnectionRequest: StartOpenRouterConnectionRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<startOpenRouterConnectionResponse> => {
+
+  return orvalFetch<startOpenRouterConnectionResponse>(getStartOpenRouterConnectionUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', startOpenRouterConnectionRequest, options?.headers)
+  }
+);}
+
+
+
+export type completeOpenRouterConnectionResponse200 = {
+  data: AssistantProviderView
+  status: 200
+}
+
+export type completeOpenRouterConnectionResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type completeOpenRouterConnectionResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type completeOpenRouterConnectionResponseSuccess = (completeOpenRouterConnectionResponse200) & {
+  headers: Headers;
+};
+export type completeOpenRouterConnectionResponseError = (completeOpenRouterConnectionResponse400 | completeOpenRouterConnectionResponse404) & {
+  headers: Headers;
+};
+
+export type completeOpenRouterConnectionResponse = (completeOpenRouterConnectionResponseSuccess | completeOpenRouterConnectionResponseError)
+
+export const getCompleteOpenRouterConnectionUrl = () => {
+
+
+
+
+  return `/api/assistant/providers/openrouter/complete`
+}
+
+/**
+ * @summary Finish signing in to OpenRouter and save the issued key.
+ */
+export const completeOpenRouterConnection = async (completeOpenRouterConnectionRequest: CompleteOpenRouterConnectionRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<completeOpenRouterConnectionResponse> => {
+
+  return orvalFetch<completeOpenRouterConnectionResponse>(getCompleteOpenRouterConnectionUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', completeOpenRouterConnectionRequest, options?.headers)
+  }
+);}
+
+
+
+export type listAssistantModelAssignmentsResponse200 = {
+  data: AssistantModelAssignmentView[]
+  status: 200
+}
+
+export type listAssistantModelAssignmentsResponseSuccess = (listAssistantModelAssignmentsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listAssistantModelAssignmentsResponse = (listAssistantModelAssignmentsResponseSuccess)
+
+export const getListAssistantModelAssignmentsUrl = () => {
+
+
+
+
+  return `/api/assistant/models`
+}
+
+/**
+ * @summary List the model chosen for each kind of work.
+ */
+export const listAssistantModelAssignments = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantModelAssignmentsResponse> => {
+
+  return orvalFetch<listAssistantModelAssignmentsResponse>(getListAssistantModelAssignmentsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveAssistantModelAssignmentResponse200 = {
+  data: AssistantModelAssignmentView
+  status: 200
+}
+
+export type saveAssistantModelAssignmentResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type saveAssistantModelAssignmentResponseSuccess = (saveAssistantModelAssignmentResponse200) & {
+  headers: Headers;
+};
+export type saveAssistantModelAssignmentResponseError = (saveAssistantModelAssignmentResponse400) & {
+  headers: Headers;
+};
+
+export type saveAssistantModelAssignmentResponse = (saveAssistantModelAssignmentResponseSuccess | saveAssistantModelAssignmentResponseError)
+
+export const getSaveAssistantModelAssignmentUrl = (role: string,) => {
+
+
+
+
+  return `/api/assistant/models/${role}`
+}
+
+/**
+ * @summary Choose or clear the model for one kind of work. The model must be able to do that work.
+ */
+export const saveAssistantModelAssignment = async (role: string,
+    saveAssistantModelAssignmentRequest: SaveAssistantModelAssignmentRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<saveAssistantModelAssignmentResponse> => {
+
+  return orvalFetch<saveAssistantModelAssignmentResponse>(getSaveAssistantModelAssignmentUrl(role),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', saveAssistantModelAssignmentRequest, options?.headers)
   }
 );}
 

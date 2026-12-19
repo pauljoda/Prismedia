@@ -511,13 +511,44 @@ export const ASSISTANT_MESSAGE_ROLE = {
 
 export type AssistantMessageRoleCode = (typeof ASSISTANT_MESSAGE_ROLE)[keyof typeof ASSISTANT_MESSAGE_ROLE];
 
+// source: enum AssistantModelCapability
+export const ASSISTANT_MODEL_CAPABILITY = {
+  tools: "tools",
+  imageInput: "image-input",
+  audioInput: "audio-input",
+  videoInput: "video-input",
+  reasoning: "reasoning",
+  structuredOutput: "structured-output",
+} as const;
+
+export type AssistantModelCapabilityCode = (typeof ASSISTANT_MODEL_CAPABILITY)[keyof typeof ASSISTANT_MODEL_CAPABILITY];
+
+// source: enum AssistantModelRole
+export const ASSISTANT_MODEL_ROLE = {
+  chat: "chat",
+  utility: "utility",
+  vision: "vision",
+} as const;
+
+export type AssistantModelRoleCode = (typeof ASSISTANT_MODEL_ROLE)[keyof typeof ASSISTANT_MODEL_ROLE];
+
 // source: enum AssistantProviderKind
 export const ASSISTANT_PROVIDER_KIND = {
   openAiCompatible: "openai-compatible",
   anthropic: "anthropic",
+  openRouter: "openrouter",
 } as const;
 
 export type AssistantProviderKindCode = (typeof ASSISTANT_PROVIDER_KIND)[keyof typeof ASSISTANT_PROVIDER_KIND];
+
+// source: enum AssistantReasoningEffort
+export const ASSISTANT_REASONING_EFFORT = {
+  low: "low",
+  medium: "medium",
+  high: "high",
+} as const;
+
+export type AssistantReasoningEffortCode = (typeof ASSISTANT_REASONING_EFFORT)[keyof typeof ASSISTANT_REASONING_EFFORT];
 
 // source: enum AssistantRunOrigin
 export const ASSISTANT_RUN_ORIGIN = {
