@@ -31,7 +31,7 @@ public sealed class MomentSearchService(IMomentSearchReader reader) {
         bool hideNsfw,
         int limit,
         CancellationToken cancellationToken) {
-        var normalized = MomentSearchTerms.Normalize(terms);
+        var normalized = MomentSearchTerms.WithPhraseWords(MomentSearchTerms.Normalize(terms));
         if (normalized.Count == 0) return new MomentSearchResult([], [], 0);
         var hits = await reader.SearchAsync(new MomentSearchQuery(normalized, scopeEntityId, hideNsfw), cancellationToken);
         return Rank(normalized, hits, Math.Clamp(limit, 1, 25));

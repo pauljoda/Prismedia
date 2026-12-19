@@ -75,3 +75,23 @@ public sealed class AssistantPolicyTests {
         Assert.Contains("unexpected error", AssistantAgentLoop.ProviderMessage(new InvalidOperationException("boom")));
     }
 }
+
+/// <summary>Arguments from smaller models that send values as JSON text still parse.</summary>
+public sealed class AssistantArgumentRepairTests {
+    [Fact]
+    public void ParsesStringifiedArraysAndDropsNullText() {
+        using var json = System.Text.Json.JsonDocument.Parse("""{"terms":"[\"electric critter\", \"ill\"]","limit":"null","question":"[not json"}""");
+        var repaired = AssistantJson.Repair(json.RootElement);
+        Assert.Equal(System.Text.Json.JsonValueKind.Array, repaired.GetProperty("terms").ValueKind);
+        Assert.False(repaired.TryGetProperty("limit", out _));
+        Assert.Equal("[not json", repaired.GetProperty("question").GetString());
+    }
+}
+
+/// <summary>Phrases are also searched word by word so near wording still matches.</summary>
+public sealed class MomentPhraseWordTests {
+    [Fact]
+    public void AddsContentWordsAfterThePhrases() =>
+        Assert.Equal(["rival trainer", "sick", "the gym", "rival", "trainer", "gym"],
+            Prismedia.Application.Assistant.Moments.MomentSearchTerms.WithPhraseWords(["rival trainer", "sick", "the gym"]));
+}

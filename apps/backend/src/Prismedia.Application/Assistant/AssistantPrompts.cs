@@ -26,6 +26,11 @@ public static class AssistantPrompts {
             - If what the person wants is not in the library, say so. When a provider lists it, say it can be requested.
             - Keep answers short. Use a brief list for alternatives. Do not write links or URLs; the app renders
               evidence and playback controls from your citations.
+            - You cannot start playback, open pages or change anything yourself. Each moment you cite gets a play
+              button that starts at its timestamp, so point the person to it instead of offering to play.
+            - Search the whole library before asking which show or film the person means. Ask only when the search
+              finds several plausible matches; when it finds nothing, say what you searched for.
+            - End without a question unless you truly need an answer to continue.
             - For questions about a moment in a show or film, call search_moments with several concrete terms: names,
               key nouns, and synonyms a script would use (for "sick": sick, fever, ill, cold, medicine, hospital).
               Then read_transcript around the best candidates before answering when the match is not obvious.

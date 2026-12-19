@@ -94,6 +94,43 @@ public static class AssistantJson {
     public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web) {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
+
+    /// <summary>
+    /// Undoes a common slip of smaller models: top-level values sent as JSON text, such as
+    /// <c>"terms": "[\"a\", \"b\"]"</c> or <c>"limit": "null"</c>. Text that is not an array, object
+    /// or <c>null</c> is left alone, so ordinary string arguments never change.
+    /// </summary>
+    /// <param name="arguments">The model's argument object.</param>
+    /// <returns>The arguments with such values parsed.</returns>
+    public static JsonElement Repair(JsonElement arguments) {
+        if (arguments.ValueKind != JsonValueKind.Object) return arguments;
+        var repaired = new JsonObject();
+        var changed = false;
+        foreach (var property in arguments.EnumerateObject()) {
+            var value = property.Value;
+            if (value.ValueKind == JsonValueKind.String && value.GetString()!.Trim() is { Length: > 0 } text) {
+                if (text == "null") {
+                    changed = true;
+                    continue;
+                }
+                if (text[0] is '[' or '{' && TryParse(text) is { } parsed) {
+                    repaired[property.Name] = parsed;
+                    changed = true;
+                    continue;
+                }
+            }
+            repaired[property.Name] = JsonNode.Parse(value.GetRawText());
+        }
+        return changed ? JsonSerializer.SerializeToElement(repaired) : arguments;
+    }
+
+    private static JsonNode? TryParse(string text) {
+        try {
+            return JsonNode.Parse(text);
+        } catch (JsonException) {
+            return null;
+        }
+    }
 }
 
 /// <summary>
@@ -123,7 +160,7 @@ public abstract class AssistantTool<TArgs> : IAssistantTool where TArgs : class 
     public async Task<AssistantToolOutcome> InvokeAsync(JsonElement arguments, AssistantToolContext context, CancellationToken cancellationToken) {
         TArgs? parsed;
         try {
-            parsed = arguments.ValueKind == JsonValueKind.Object ? arguments.Deserialize<TArgs>(AssistantJson.Options) : null;
+            parsed = arguments.ValueKind == JsonValueKind.Object ? AssistantJson.Repair(arguments).Deserialize<TArgs>(AssistantJson.Options) : null;
         } catch (JsonException exception) {
             return AssistantToolOutcome.Failed($"Invalid arguments: {exception.Message}");
         }

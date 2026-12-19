@@ -30,6 +30,24 @@ public static class MomentSearchTerms {
         return result;
     }
 
+    /// <summary>Most terms a search runs once phrase words are added.</summary>
+    public const int MaxExpandedTerms = 14;
+
+    /// <summary>
+    /// Adds the content words of each multi-word term after the terms themselves. Phrases only match
+    /// exact wording, so "rival trainer" alone would miss "my rival trained hard"; the words still find
+    /// it, while a real phrase hit scores higher because it matches the phrase and its words.
+    /// </summary>
+    /// <param name="terms">Normalized terms, most important first.</param>
+    public static IReadOnlyList<string> WithPhraseWords(IReadOnlyList<string> terms) {
+        var result = terms.ToList();
+        foreach (var word in terms.Where(term => term.Contains(' ')).SelectMany(term => term.Split(' '))) {
+            if (result.Count >= MaxExpandedTerms) break;
+            if (word.Length >= 3 && !StopWords.Contains(word) && !result.Contains(word)) result.Add(word);
+        }
+        return result;
+    }
+
     /// <summary>Lower-cased words of <paramref name="text"/>, punctuation removed.</summary>
     public static IReadOnlyList<string> Words(string text) => Split(text).ToArray();
 
