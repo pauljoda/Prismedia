@@ -37,12 +37,28 @@ internal static partial class PrismediaModelConfiguration {
             entity.HasOne<AssistantProviderRow>().WithMany().HasForeignKey(row => row.ProviderId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<AssistantChatModelOptionRow>(entity => {
+            entity.ToTable("assistant_chat_model_options");
+            entity.HasKey(row => new { row.ProviderId, row.Model });
+            entity.Property(row => row.ProviderId).HasColumnName("provider_id");
+            entity.Property(row => row.Model).HasColumnName("model").HasMaxLength(200);
+            entity.Property(row => row.Sort).HasColumnName("sort");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entity.HasOne<AssistantProviderRow>().WithMany().HasForeignKey(row => row.ProviderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<AssistantConversationRow>(entity => {
             entity.ToTable("assistant_conversations");
             entity.HasKey(row => row.Id);
             entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(row => row.UserId).HasColumnName("user_id");
             entity.Property(row => row.Title).HasColumnName("title").HasMaxLength(120).IsRequired();
+            entity.Property(row => row.ModelProviderId).HasColumnName("model_provider_id");
+            entity.Property(row => row.Model).HasColumnName("model").HasMaxLength(200);
+            entity.Property(row => row.ReasoningEffort).HasColumnName("reasoning_effort").HasMaxLength(16)
+                .HasConversion(value => value.HasValue ? value.Value.ToCode() : null,
+                    value => value == null ? null : value.DecodeAs<AssistantReasoningEffort>());
+            entity.HasOne<AssistantProviderRow>().WithMany().HasForeignKey(row => row.ModelProviderId).OnDelete(DeleteBehavior.SetNull);
             entity.Property(row => row.CreatedAt).HasColumnName("created_at");
             entity.Property(row => row.UpdatedAt).HasColumnName("updated_at");
             entity.HasIndex(row => new { row.UserId, row.UpdatedAt });
@@ -80,6 +96,10 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.ContextPositionSeconds).HasColumnName("context_position_seconds");
             entity.Property(row => row.HideNsfw).HasColumnName("hide_nsfw");
             entity.Property(row => row.ProviderId).HasColumnName("provider_id");
+            entity.Property(row => row.Model).HasColumnName("model").HasMaxLength(200);
+            entity.Property(row => row.ReasoningEffort).HasColumnName("reasoning_effort").HasMaxLength(16)
+                .HasConversion(value => value.HasValue ? value.Value.ToCode() : null,
+                    value => value == null ? null : value.DecodeAs<AssistantReasoningEffort>());
             entity.Property(row => row.Autonomy).HasColumnName("autonomy").HasMaxLength(32)
                 .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantAutonomyLevel>()).IsRequired();
             entity.Property(row => row.BudgetJson).HasColumnName("budget_json").HasColumnType("jsonb").IsRequired();

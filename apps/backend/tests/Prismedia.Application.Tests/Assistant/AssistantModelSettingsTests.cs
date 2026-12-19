@@ -60,6 +60,32 @@ public sealed class AssistantModelSettingsTests {
         Assert.Equal(AssistantModelRole.Chat.ToCode(), edit.Assignment!.FallbackRole);
     }
 
+    [Fact]
+    public async Task ChatChoiceMustBeOfferedAndTheDefaultFollowsSettings() {
+        var (settings, store) = Create(AssistantProviderKind.OpenRouter, TextOnly, Seeing);
+        await store.SaveAsync(new AssistantModelAssignment(AssistantModelRole.Chat, ProviderId, TextOnly.Id, null, null), default);
+        var offered = new FakeOptions();
+        var provider = new AssistantProviderView(ProviderId, "Provider", AssistantProviderKind.OpenRouter.ToCode(), null, true, true, [], DateTimeOffset.UnixEpoch);
+        var chat = new AssistantChatModelService(offered, store, new FakeProviders(provider), new FakeCatalog([TextOnly, Seeing]), settings);
+
+        Assert.NotNull((await chat.ChooseAsync(new(ProviderId, Seeing.Id, null), default)).Error);
+        Assert.Null((await chat.SaveAsync(new([new(ProviderId, Seeing.Id)]), default)).Error);
+
+        var picked = await chat.ChooseAsync(new(ProviderId, Seeing.Id, AssistantReasoningEffort.Low.ToCode()), default);
+        Assert.Equal(new AssistantModelSelection(ProviderId, Seeing.Id, AssistantReasoningEffort.Low), picked.Selection);
+        Assert.NotNull((await chat.ChooseAsync(new(ProviderId, Seeing.Id, AssistantReasoningEffort.High.ToCode()), default)).Error);
+        Assert.Null((await chat.ChooseAsync(new(ProviderId, TextOnly.Id, null), default)).Selection);
+    }
+
+    private sealed class FakeOptions : IAssistantChatModelOptionStore {
+        private IReadOnlyList<(Guid ProviderId, string Model)> saved = [];
+        public Task<IReadOnlyList<(Guid ProviderId, string Model)>> ListAsync(CancellationToken cancellationToken) => Task.FromResult(saved);
+        public Task ReplaceAsync(IReadOnlyList<(Guid ProviderId, string Model)> models, CancellationToken cancellationToken) {
+            saved = models;
+            return Task.CompletedTask;
+        }
+    }
+
     private static (AssistantModelSettingsService Service, FakeAssignments Store) Create(AssistantProviderKind kind, params AssistantModelInfo[] models) {
         var store = new FakeAssignments();
         var provider = new AssistantProviderView(ProviderId, "Provider", kind.ToCode(), null, true, true, [], DateTimeOffset.UnixEpoch);

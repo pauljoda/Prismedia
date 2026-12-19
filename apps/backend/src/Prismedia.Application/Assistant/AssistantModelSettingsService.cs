@@ -45,24 +45,34 @@ public sealed class AssistantModelSettingsService(
             return new(null, $"Set the longest reply between 256 and {MaxOutputTokensLimit} tokens.");
         }
 
-        var offered = await catalog.GetAsync(providerId, refresh: false, cancellationToken);
-        var info = offered?.Models.FirstOrDefault(item => string.Equals(item.Id, model, StringComparison.Ordinal));
-        if (info is null && offered is { Error: null, Models.Count: > 0 } && provider.Kind != AssistantProviderKind.OpenAiCompatible.ToCode()) {
-            return new(null, $"{provider.Name} does not offer {model}.");
-        }
-        if (info is { CapabilitiesKnown: true }) {
-            var capabilities = info.Capabilities.Select(code => code.TryDecodeAs<AssistantModelCapability>(out var value) ? value : (AssistantModelCapability?)null)
-                .OfType<AssistantModelCapability>().ToArray();
-            var missing = AssistantModelRoles.Requirements(role).Where(required => !capabilities.Contains(required)).ToArray();
-            if (missing.Length > 0) return new(null, $"{info.Name} cannot {Describe(missing[0])}, which {Label(role)} needs.");
-            if (effort is { } chosen && !info.ReasoningEfforts.Contains(chosen.ToCode())) {
-                return new(null, info.ReasoningEfforts.Count == 0 ? $"{info.Name} does not take a reasoning effort." : $"{info.Name} does not offer that reasoning effort.");
-            }
-        }
+        if (await CheckAsync(role, provider, model, effort, cancellationToken) is { } incompatible) return new(null, incompatible);
 
         var assignment = new AssistantModelAssignment(role, providerId, model, effort, request.MaxOutputTokens);
         await assignments.SaveAsync(assignment, cancellationToken);
         return new(View(role, assignment));
+    }
+
+    /// <summary>
+    /// Checks that <paramref name="provider"/> offers <paramref name="model"/>, that it can do
+    /// <paramref name="role"/>'s work, and that it accepts <paramref name="effort"/>. Returns why not, or null.
+    /// OpenAI-compatible servers may serve models they do not list, and unknown capabilities are trusted.
+    /// </summary>
+    public async Task<string?> CheckAsync(AssistantModelRole role, AssistantProviderView provider, string model, AssistantReasoningEffort? effort,
+        CancellationToken cancellationToken) {
+        var offered = await catalog.GetAsync(provider.Id, refresh: false, cancellationToken);
+        var info = offered?.Models.FirstOrDefault(item => string.Equals(item.Id, model, StringComparison.Ordinal));
+        if (info is null && offered is { Error: null, Models.Count: > 0 } && provider.Kind != AssistantProviderKind.OpenAiCompatible.ToCode()) {
+            return $"{provider.Name} does not offer {model}.";
+        }
+        if (info is not { CapabilitiesKnown: true }) return null;
+        var capabilities = info.Capabilities.Select(code => code.TryDecodeAs<AssistantModelCapability>(out var value) ? value : (AssistantModelCapability?)null)
+            .OfType<AssistantModelCapability>().ToArray();
+        var missing = AssistantModelRoles.Requirements(role).Where(required => !capabilities.Contains(required)).ToArray();
+        if (missing.Length > 0) return $"{info.Name} cannot {Describe(missing[0])}, which {Label(role)} needs.";
+        if (effort is { } chosen && !info.ReasoningEfforts.Contains(chosen.ToCode())) {
+            return info.ReasoningEfforts.Count == 0 ? $"{info.Name} does not take a reasoning effort." : $"{info.Name} does not offer that reasoning effort.";
+        }
+        return null;
     }
 
     private static AssistantModelAssignmentView View(AssistantModelRole role, AssistantModelAssignment? assignment) => new(

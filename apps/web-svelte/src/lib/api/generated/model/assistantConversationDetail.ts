@@ -4,10 +4,12 @@
  * Prismedia.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { AssistantModelChoice } from './assistantModelChoice.ts';
 import type { AssistantUiMessage } from './assistantUiMessage.ts';
 
 export interface AssistantConversationDetail {
   id: string;
   title: string;
   messages: AssistantUiMessage[];
+  model: null | AssistantModelChoice;
 }

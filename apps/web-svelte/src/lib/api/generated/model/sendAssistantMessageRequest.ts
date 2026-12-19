@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AssistantContextRef } from './assistantContextRef.ts';
+import type { AssistantModelChoice } from './assistantModelChoice.ts';
 
 export interface SendAssistantMessageRequest {
   /** @nullable */
@@ -12,4 +13,5 @@ export interface SendAssistantMessageRequest {
   text: string;
   context: null | AssistantContextRef;
   showNsfw: boolean;
+  model?: null | AssistantModelChoice;
 }

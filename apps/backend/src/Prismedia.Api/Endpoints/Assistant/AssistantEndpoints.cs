@@ -72,7 +72,10 @@ internal static class AssistantEndpoints {
                     : [JsonSerializer.SerializeToElement(new JsonObject { ["type"] = AiSdkUiStreamProtocol.TextPart, ["text"] = item.Message.Text })],
                 item.Message.RunId,
                 item.Message.RunStatus?.ToCode())).ToArray();
-            return Results.Ok(new AssistantConversationDetail(id, conversation.Title, messages));
+            var model = conversation.Selection is { } selection
+                ? new AssistantModelChoice(selection.ProviderId, selection.Model, selection.ReasoningEffort?.ToCode())
+                : null;
+            return Results.Ok(new AssistantConversationDetail(id, conversation.Title, messages, model));
         })
             .WithName("GetAssistantConversation")
             .WithSummary("Read one of my conversations as AI SDK UI messages.")
@@ -85,6 +88,47 @@ internal static class AssistantEndpoints {
             .WithSummary("Delete one of my conversations and its runs.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        group.MapPatch("/conversations/{id:guid}", async (Guid id, RenameAssistantConversationRequest request, AssistantConversationService chats, CancellationToken token) => {
+            var (found, error) = await chats.RenameAsync(id, request, token);
+            if (error is not null) return Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, error));
+            return found ? Results.NoContent() : Missing("Conversation not found.");
+        })
+            .WithName("RenameAssistantConversation")
+            .WithSummary("Rename one of my conversations.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        group.MapPost("/conversations/{id:guid}/retry", async (HttpContext context, Guid id, RetryAssistantMessageRequest request,
+            AssistantConversationService chats, IAssistantRunSignal signal) => {
+            var sent = await chats.RetryAsync(id, request, context.RequestAborted);
+            if (sent.NotFound) return Missing("Conversation not found.");
+            if (sent.Error is { } error || sent.Started is not { } started) {
+                return Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, sent.Error ?? "The message could not be answered again."));
+            }
+            await StreamAsync(context, chats, signal, started.RunId, started.AssistantMessageId, started.ConversationId, 0);
+            return Results.Empty;
+        })
+            .WithName("RetryAssistantMessage")
+            .WithSummary("Answer my conversation's last message again, optionally edited or with another model, streamed like a new message.")
+            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream")
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        group.MapGet("/chat-models", async (AssistantChatModelService service, CancellationToken token) => Results.Ok(await service.ListAsync(token)))
+            .WithName("ListAssistantChatModels")
+            .WithSummary("List the models I can choose in chat, default first.")
+            .Produces<AssistantChatModelsView>();
+        group.MapPut("/chat-models", async (SaveAssistantChatModelsRequest request, AssistantChatModelService service, CancellationToken token) => {
+            var (view, error) = await service.SaveAsync(request, token);
+            return error is not null ? Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, error)) : Results.Ok(view);
+        })
+            .RequireAdmin()
+            .WithName("SaveAssistantChatModels")
+            .WithSummary("Choose which models people may pick in chat besides the default. Each must call tools.")
+            .Produces<AssistantChatModelsView>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
 
         group.MapPost("/chat", async (HttpContext context, SendAssistantMessageRequest request, AssistantConversationService chats, IAssistantRunSignal signal) => {
             var sent = await chats.SendAsync(request, context.RequestAborted);

@@ -93,6 +93,17 @@ public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCred
         return new ResolvedAssistantModel(new AssistantModelProfile(row.Id, row.Name, row.Kind, choice.Model, connection.Egress), model);
     }
 
+    /// <inheritdoc />
+    public async Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, AssistantModelSelection selection, CancellationToken cancellationToken) {
+        var row = await db.AssistantProviders.AsNoTracking().FirstOrDefaultAsync(item => item.Id == selection.ProviderId && item.Enabled, cancellationToken);
+        if (row is null) return null;
+        var roleChoice = await db.AssistantModelAssignments.AsNoTracking().FirstOrDefaultAsync(item => item.Role == role, cancellationToken);
+        var connection = ToConnection(row);
+        var settings = new AssistantModelSettings(selection.ReasoningEffort, roleChoice?.MaxOutputTokens);
+        var model = ChatClientAssistantModel.Create(connection.Kind, connection.Endpoint, selection.Model, connection.ApiKey, settings);
+        return new ResolvedAssistantModel(new AssistantModelProfile(row.Id, row.Name, row.Kind, selection.Model, connection.Egress), model);
+    }
+
     private AssistantProviderConnection ToConnection(AssistantProviderRow row) => new(
         row.Id, row.Name, row.Kind, row.Endpoint is { } text ? new Uri(text) : null,
         row.ApiKeyEncrypted is { } encrypted ? protector.Unprotect(row.Id, ApiKeyPurpose, encrypted, ProviderCredentialProtector.CurrentVersion) : null,
@@ -106,6 +117,26 @@ public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCred
     private static AssistantProviderView ToView(AssistantProviderRow row) => new(
         row.Id, row.Name, row.Kind.ToCode(), row.Endpoint, row.ApiKeyEncrypted is not null, row.Enabled,
         Egress(row).Select(category => category.ToCode()).Order(StringComparer.Ordinal).ToArray(), row.UpdatedAt);
+}
+
+/// <summary>Stores the models offered in chat besides the default.</summary>
+public sealed class EfAssistantChatModelOptionStore(PrismediaDbContext db, TimeProvider clock) : IAssistantChatModelOptionStore {
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<(Guid ProviderId, string Model)>> ListAsync(CancellationToken cancellationToken) =>
+        (await db.AssistantChatModelOptions.AsNoTracking().OrderBy(row => row.Sort).ThenBy(row => row.Model).ToArrayAsync(cancellationToken))
+            .Select(row => (row.ProviderId, row.Model)).ToArray();
+
+    /// <inheritdoc />
+    public async Task ReplaceAsync(IReadOnlyList<(Guid ProviderId, string Model)> models, CancellationToken cancellationToken) {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.AssistantChatModelOptions.ExecuteDeleteAsync(cancellationToken);
+        var now = clock.GetUtcNow();
+        db.AssistantChatModelOptions.AddRange(models.Select((item, index) => new AssistantChatModelOptionRow {
+            ProviderId = item.ProviderId, Model = item.Model, Sort = index, CreatedAt = now
+        }));
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
 }
 
 /// <summary>Stores the model chosen for each kind of work.</summary>

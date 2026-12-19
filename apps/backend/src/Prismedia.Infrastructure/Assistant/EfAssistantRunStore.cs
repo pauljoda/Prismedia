@@ -26,7 +26,7 @@ public sealed class EfAssistantRunStore(PrismediaDbContext db, TimeProvider cloc
         var row = await db.AssistantRuns.AsNoTracking().FirstAsync(run => run.Id == claimed[0], cancellationToken);
         var budget = JsonSerializer.Deserialize<AssistantRunBudget>(row.BudgetJson, AssistantJson.Options) ?? AssistantRunBudget.ChatTurn;
         return new AssistantRunSnapshot(row.Id, row.ConversationId, row.AssistantMessageId, row.UserId, row.Origin, row.Prompt,
-            row.ContextEntityId, row.ContextPositionSeconds, row.HideNsfw, row.ProviderId, row.Autonomy, budget);
+            row.ContextEntityId, row.ContextPositionSeconds, row.HideNsfw, row.ProviderId, row.Autonomy, budget, row.Model, row.ReasoningEffort);
     }
 
     /// <inheritdoc />

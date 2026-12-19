@@ -27,6 +27,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
             };
             db.AssistantConversations.Add(conversation);
         }
+        if (turn.ChangeSelection) Select(conversation, turn.Selection);
         var runId = Guid.CreateVersion7();
         var userMessage = new AssistantMessageRow {
             Id = Guid.CreateVersion7(), ConversationId = conversation.Id, Role = AssistantMessageRole.User, Text = turn.Text, CreatedAt = now
@@ -41,10 +42,64 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
             Origin = AssistantRunOrigin.Chat, Status = AssistantRunStatus.Queued, Prompt = turn.Text,
             ContextEntityId = turn.ContextEntityId, ContextRoute = turn.ContextRoute, ContextPositionSeconds = turn.ContextPositionSeconds,
             HideNsfw = turn.HideNsfw, Autonomy = turn.Autonomy,
+            ProviderId = conversation.ModelProviderId, Model = conversation.Model, ReasoningEffort = conversation.ReasoningEffort,
             BudgetJson = JsonSerializer.Serialize(turn.Budget, AssistantJson.Options), CreatedAt = now
         });
         await db.SaveChangesAsync(cancellationToken);
         return new AssistantChatStart(conversation.Id, userMessage.Id, assistantMessage.Id, runId);
+    }
+
+    /// <inheritdoc />
+    public async Task<(AssistantChatStart? Started, string? Error)?> RetryTurnAsync(RetryAssistantTurn turn, CancellationToken cancellationToken) {
+        var conversation = await db.AssistantConversations.FirstOrDefaultAsync(item => item.Id == turn.ConversationId && item.UserId == turn.UserId, cancellationToken);
+        if (conversation is null) return null;
+        if (await db.AssistantRuns.AnyAsync(run => run.ConversationId == conversation.Id &&
+                (run.Status == AssistantRunStatus.Queued || run.Status == AssistantRunStatus.Running || run.Status == AssistantRunStatus.AwaitingApproval), cancellationToken)) {
+            return (null, "Wait for the current reply to finish, or stop it.");
+        }
+        var lastUser = await db.AssistantMessages.Where(message => message.ConversationId == conversation.Id && message.Role == AssistantMessageRole.User)
+            .OrderByDescending(message => message.CreatedAt).ThenByDescending(message => message.Id).FirstOrDefaultAsync(cancellationToken);
+        if (lastUser is null) return (null, "There is no message to answer.");
+
+        var later = await db.AssistantMessages.Where(message => message.ConversationId == conversation.Id && message.CreatedAt > lastUser.CreatedAt)
+            .ToArrayAsync(cancellationToken);
+        var laterRunIds = later.Where(message => message.RunId is not null).Select(message => message.RunId!.Value).ToArray();
+        var previous = await db.AssistantRuns.AsNoTracking().Where(run => laterRunIds.Contains(run.Id))
+            .OrderBy(run => run.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+        await db.AssistantRuns.Where(run => laterRunIds.Contains(run.Id)).ExecuteDeleteAsync(cancellationToken);
+        db.AssistantMessages.RemoveRange(later);
+
+        var now = clock.GetUtcNow();
+        if (turn.Text is { } text) lastUser.Text = text;
+        if (turn.ChangeSelection) Select(conversation, turn.Selection);
+        conversation.UpdatedAt = now;
+        var runId = Guid.CreateVersion7();
+        var assistantMessage = new AssistantMessageRow {
+            Id = Guid.CreateVersion7(), ConversationId = conversation.Id, Role = AssistantMessageRole.Assistant, Text = string.Empty,
+            RunId = runId, CreatedAt = now
+        };
+        db.AssistantMessages.Add(assistantMessage);
+        db.AssistantRuns.Add(new AssistantRunRow {
+            Id = runId, UserId = turn.UserId, ConversationId = conversation.Id, AssistantMessageId = assistantMessage.Id,
+            Origin = AssistantRunOrigin.Chat, Status = AssistantRunStatus.Queued, Prompt = lastUser.Text,
+            ContextEntityId = previous?.ContextEntityId, ContextRoute = previous?.ContextRoute, ContextPositionSeconds = previous?.ContextPositionSeconds,
+            HideNsfw = turn.HideNsfw, Autonomy = turn.Autonomy,
+            ProviderId = conversation.ModelProviderId, Model = conversation.Model, ReasoningEffort = conversation.ReasoningEffort,
+            BudgetJson = JsonSerializer.Serialize(turn.Budget, AssistantJson.Options), CreatedAt = now
+        });
+        await db.SaveChangesAsync(cancellationToken);
+        return (new AssistantChatStart(conversation.Id, lastUser.Id, assistantMessage.Id, runId), null);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> RenameAsync(Guid userId, Guid conversationId, string title, CancellationToken cancellationToken) =>
+        await db.AssistantConversations.Where(item => item.Id == conversationId && item.UserId == userId)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.Title, title), cancellationToken) > 0;
+
+    private static void Select(AssistantConversationRow conversation, AssistantModelSelection? selection) {
+        conversation.ModelProviderId = selection?.ProviderId;
+        conversation.Model = selection?.Model;
+        conversation.ReasoningEffort = selection?.ReasoningEffort;
     }
 
     /// <inheritdoc />
@@ -57,7 +112,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
             .ToArrayAsync(cancellationToken);
 
     /// <inheritdoc />
-    public async Task<(string Title, IReadOnlyList<AssistantStoredMessage> Messages)?> GetAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken) {
+    public async Task<AssistantStoredConversation?> GetAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken) {
         var conversation = await db.AssistantConversations.AsNoTracking()
             .FirstOrDefaultAsync(item => item.Id == conversationId && item.UserId == userId, cancellationToken);
         if (conversation is null) return null;
@@ -69,7 +124,10 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
             orderby message.CreatedAt, message.Id
             select new { message.Id, message.Role, message.Text, message.RunId, Status = run == null ? (AssistantRunStatus?)null : run.Status, message.CreatedAt })
             .ToArrayAsync(cancellationToken);
-        return (conversation.Title, messages.Select(item =>
+        var selection = conversation is { ModelProviderId: { } providerId, Model: { } model }
+            ? new AssistantModelSelection(providerId, model, conversation.ReasoningEffort)
+            : null;
+        return new AssistantStoredConversation(conversation.Title, selection, messages.Select(item =>
             new AssistantStoredMessage(item.Id, item.Role.ToCode(), item.Text, item.RunId, item.Status, item.CreatedAt)).ToArray());
     }
 

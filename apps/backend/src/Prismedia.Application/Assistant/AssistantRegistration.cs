@@ -14,6 +14,7 @@ public static class AssistantRegistration {
         services.AddScoped<AssistantConversationService>();
         services.AddScoped<AssistantProviderService>();
         services.AddScoped<AssistantModelSettingsService>();
+        services.AddScoped<AssistantChatModelService>();
         services.AddScoped<AssistantAgentLoop>();
         services.AddScoped<AssistantRunExecutor>();
         services.AddScoped<AssistantToolRegistry>();

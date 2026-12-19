@@ -808,6 +808,7 @@ public static class DependencyInjection {
         services.AddScoped<Application.Assistant.IAssistantProviderStore>(sp => sp.GetRequiredService<Assistant.EfAssistantProviderStore>());
         services.AddScoped<Application.Assistant.IAssistantModelResolver>(sp => sp.GetRequiredService<Assistant.EfAssistantProviderStore>());
         services.AddScoped<Application.Assistant.IAssistantModelAssignmentStore, Assistant.EfAssistantModelAssignmentStore>();
+        services.AddScoped<Application.Assistant.IAssistantChatModelOptionStore, Assistant.EfAssistantChatModelOptionStore>();
         services.AddHttpClient();
         services.AddSingleton<Assistant.AssistantModelCatalogCache>();
         services.AddScoped<Application.Assistant.IAssistantModelCatalog, Assistant.AssistantModelCatalog>();

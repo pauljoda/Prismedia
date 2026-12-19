@@ -18,8 +18,63 @@ public sealed record AssistantContextRef(Guid? EntityId, string? Route, double? 
 /// <param name="Text">The message.</param>
 /// <param name="Context">What was on screen, if the person kept the context chip.</param>
 /// <param name="ShowNsfw">The browser's current adult-content mode. The account ceiling still applies.</param>
+/// <param name="Model">The model to answer with; null uses the conversation's last choice, or the default.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record SendAssistantMessageRequest(Guid? ConversationId, string Text, AssistantContextRef? Context, bool ShowNsfw);
+public sealed record SendAssistantMessageRequest(Guid? ConversationId, string Text, AssistantContextRef? Context, bool ShowNsfw,
+    AssistantModelChoice? Model = null);
+
+/// <summary>A model chosen for a conversation.</summary>
+/// <param name="ProviderId">Provider connection.</param>
+/// <param name="Model">Model identifier at that provider.</param>
+/// <param name="ReasoningEffort">Reasoning effort code, or null for the default.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record AssistantModelChoice(Guid ProviderId, string Model, string? ReasoningEffort);
+
+/// <summary>Answers the conversation's last message again, optionally with new text or another model.</summary>
+/// <param name="Text">Replacement text for the last message, or null to keep it.</param>
+/// <param name="Model">The model to answer with; null keeps the conversation's choice.</param>
+/// <param name="ShowNsfw">The browser's current adult-content mode.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record RetryAssistantMessageRequest(string? Text, AssistantModelChoice? Model, bool ShowNsfw);
+
+/// <summary>Renames a conversation.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record RenameAssistantConversationRequest(string Title);
+
+/// <summary>A model people can choose in chat.</summary>
+/// <param name="ProviderId">Provider connection.</param>
+/// <param name="ProviderName">Its display name.</param>
+/// <param name="Model">Model identifier.</param>
+/// <param name="Name">Display name.</param>
+/// <param name="Capabilities">Capability codes, when known.</param>
+/// <param name="ReasoningEfforts">Reasoning effort codes it accepts.</param>
+/// <param name="ContextLength">Context size in tokens, if known.</param>
+/// <param name="PromptPricePerMillion">US dollars per million input tokens, if known.</param>
+/// <param name="CompletionPricePerMillion">US dollars per million output tokens, if known.</param>
+/// <param name="IsDefault">Whether this is the chat model from Assistant settings.</param>
+public sealed record AssistantChatModelOption(
+    Guid ProviderId,
+    string ProviderName,
+    string Model,
+    string Name,
+    IReadOnlyList<string> Capabilities,
+    IReadOnlyList<string> ReasoningEfforts,
+    int? ContextLength,
+    decimal? PromptPricePerMillion,
+    decimal? CompletionPricePerMillion,
+    bool IsDefault);
+
+/// <summary>Models people can choose in chat, default first.</summary>
+/// <param name="Options">Choices.</param>
+/// <param name="DefaultReasoningEffort">Reasoning effort code set for the default chat model, if any.</param>
+public sealed record AssistantChatModelsView(IReadOnlyList<AssistantChatModelOption> Options, string? DefaultReasoningEffort);
+
+/// <summary>One model offered in chat.</summary>
+public sealed record AssistantChatModelRef(Guid ProviderId, string Model);
+
+/// <summary>Replaces the models offered in chat besides the default.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record SaveAssistantChatModelsRequest(IReadOnlyList<AssistantChatModelRef> Models);
 
 /// <summary>A conversation in the person's history list.</summary>
 public sealed record AssistantConversationSummary(Guid Id, string Title, DateTimeOffset UpdatedAt);
@@ -36,7 +91,8 @@ public sealed record AssistantConversationSummary(Guid Id, string Title, DateTim
 public sealed record AssistantUiMessage(string Id, string Role, IReadOnlyList<JsonElement> Parts, Guid? RunId, string? RunStatus);
 
 /// <summary>A conversation with its messages, oldest first.</summary>
-public sealed record AssistantConversationDetail(Guid Id, string Title, IReadOnlyList<AssistantUiMessage> Messages);
+/// <param name="Model">The model chosen for the conversation, or null for the default.</param>
+public sealed record AssistantConversationDetail(Guid Id, string Title, IReadOnlyList<AssistantUiMessage> Messages, AssistantModelChoice? Model);
 
 /// <summary>Records a person's decision on a proposed action.</summary>
 /// <param name="Approve">True to approve, false to reject.</param>

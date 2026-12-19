@@ -36,7 +36,10 @@ public sealed class AssistantAgentLoop(
         AssistantModelProfile? profile = null;
         try {
             await writer.StatusAsync(AssistantRunStatus.Running, null, cancellationToken);
-            var resolved = await models.ResolveAsync(AssistantModelRole.Chat, cancellationToken);
+            var resolved = run.Selection is { } selection
+                ? await models.ResolveAsync(AssistantModelRole.Chat, selection, cancellationToken)
+                    ?? throw new AssistantRunException("The model chosen for this conversation is no longer available. Choose another model.")
+                : await models.ResolveAsync(AssistantModelRole.Chat, cancellationToken);
             profile = resolved?.Profile;
             var context = new AssistantToolContext(run.RunId, authority, run.HideNsfw, run.ContextEntityId,
                 resolved?.Profile.Egress ?? new HashSet<AssistantEgressCategory>());

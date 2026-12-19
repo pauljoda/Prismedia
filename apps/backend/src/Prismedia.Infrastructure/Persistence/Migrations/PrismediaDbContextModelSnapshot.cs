@@ -536,6 +536,30 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.ToTable("app_settings", (string)null);
                 });
 
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantChatModelOptionRow", b =>
+                {
+                    b.Property<Guid>("ProviderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("provider_id");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("model");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Sort")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort");
+
+                    b.HasKey("ProviderId", "Model");
+
+                    b.ToTable("assistant_chat_model_options", (string)null);
+                });
+
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantConversationRow", b =>
                 {
                     b.Property<Guid>("Id")
@@ -545,6 +569,20 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("model");
+
+                    b.Property<Guid?>("ModelProviderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("model_provider_id");
+
+                    b.Property<string>("ReasoningEffort")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("reasoning_effort");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -561,6 +599,8 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnName("user_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ModelProviderId");
 
                     b.HasIndex("UserId", "UpdatedAt");
 
@@ -790,6 +830,11 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("input_tokens");
 
+                    b.Property<string>("Model")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("model");
+
                     b.Property<int>("ModelCalls")
                         .HasColumnType("integer")
                         .HasColumnName("model_calls");
@@ -812,6 +857,11 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ProviderId")
                         .HasColumnType("uuid")
                         .HasColumnName("provider_id");
+
+                    b.Property<string>("ReasoningEffort")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("reasoning_effort");
 
                     b.Property<DateTimeOffset?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -6377,8 +6427,22 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantChatModelOptionRow", b =>
+                {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.AssistantProviderRow", null)
+                        .WithMany()
+                        .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantConversationRow", b =>
                 {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.AssistantProviderRow", null)
+                        .WithMany()
+                        .HasForeignKey("ModelProviderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Prismedia.Infrastructure.Persistence.Entities.UserRow", null)
                         .WithMany()
                         .HasForeignKey("UserId")

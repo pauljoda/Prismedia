@@ -29,6 +29,7 @@ import type {
   ApplyBulkEditRequest,
   ApplyIdentifyProposalRequest,
   ApplyIdentifyQueueItemRequest,
+  AssistantChatModelsView,
   AssistantConversationDetail,
   AssistantConversationSummary,
   AssistantModelAssignmentView,
@@ -361,6 +362,7 @@ import type {
   RemotePathMappingSaveRequest,
   RemotePathMappingView,
   RemoveFileExclusionParams,
+  RenameAssistantConversationRequest,
   RenameFileParams,
   RenameSearchPinRequest,
   ReplaceBookChapterMappingsRequest,
@@ -376,6 +378,7 @@ import type {
   RequestSearchResponse,
   RescanFileRootParams,
   ResolveIdentifyQueueCandidateParams,
+  RetryAssistantMessageRequest,
   RetryAttentionStorageParams,
   ReviewEntityRequestParams,
   ReviewManagedComicRunInput,
@@ -385,6 +388,7 @@ import type {
   ReviewedManagedRequest,
   ReviewedManagedRequestCommitResponse,
   ReviewedRequestCommitRequest,
+  SaveAssistantChatModelsRequest,
   SaveAssistantModelAssignmentRequest,
   SaveAssistantProviderRequest,
   SaveIdentifyQueueProposalRequest,
@@ -5085,6 +5089,177 @@ export const deleteAssistantConversation = async (id: string, options?: Paramete
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export type renameAssistantConversationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type renameAssistantConversationResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type renameAssistantConversationResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type renameAssistantConversationResponseSuccess = (renameAssistantConversationResponse204) & {
+  headers: Headers;
+};
+export type renameAssistantConversationResponseError = (renameAssistantConversationResponse400 | renameAssistantConversationResponse404) & {
+  headers: Headers;
+};
+
+export type renameAssistantConversationResponse = (renameAssistantConversationResponseSuccess | renameAssistantConversationResponseError)
+
+export const getRenameAssistantConversationUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/conversations/${id}`
+}
+
+/**
+ * @summary Rename one of my conversations.
+ */
+export const renameAssistantConversation = async (id: string,
+    renameAssistantConversationRequest: RenameAssistantConversationRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<renameAssistantConversationResponse> => {
+
+  return orvalFetch<renameAssistantConversationResponse>(getRenameAssistantConversationUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PATCH', renameAssistantConversationRequest, options?.headers)
+  }
+);}
+
+
+
+export type retryAssistantMessageResponse200 = {
+  data: void
+  status: 200
+}
+
+export type retryAssistantMessageResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type retryAssistantMessageResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type retryAssistantMessageResponseSuccess = (retryAssistantMessageResponse200) & {
+  headers: Headers;
+};
+export type retryAssistantMessageResponseError = (retryAssistantMessageResponse400 | retryAssistantMessageResponse404) & {
+  headers: Headers;
+};
+
+export type retryAssistantMessageResponse = (retryAssistantMessageResponseSuccess | retryAssistantMessageResponseError)
+
+export const getRetryAssistantMessageUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/conversations/${id}/retry`
+}
+
+/**
+ * @summary Answer my conversation's last message again, optionally edited or with another model, streamed like a new message.
+ */
+export const retryAssistantMessage = async (id: string,
+    retryAssistantMessageRequest: RetryAssistantMessageRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<retryAssistantMessageResponse> => {
+
+  return orvalFetch<retryAssistantMessageResponse>(getRetryAssistantMessageUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', retryAssistantMessageRequest, options?.headers)
+  }
+);}
+
+
+
+export type listAssistantChatModelsResponse200 = {
+  data: AssistantChatModelsView
+  status: 200
+}
+
+export type listAssistantChatModelsResponseSuccess = (listAssistantChatModelsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listAssistantChatModelsResponse = (listAssistantChatModelsResponseSuccess)
+
+export const getListAssistantChatModelsUrl = () => {
+
+
+
+
+  return `/api/assistant/chat-models`
+}
+
+/**
+ * @summary List the models I can choose in chat, default first.
+ */
+export const listAssistantChatModels = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantChatModelsResponse> => {
+
+  return orvalFetch<listAssistantChatModelsResponse>(getListAssistantChatModelsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveAssistantChatModelsResponse200 = {
+  data: AssistantChatModelsView
+  status: 200
+}
+
+export type saveAssistantChatModelsResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type saveAssistantChatModelsResponseSuccess = (saveAssistantChatModelsResponse200) & {
+  headers: Headers;
+};
+export type saveAssistantChatModelsResponseError = (saveAssistantChatModelsResponse400) & {
+  headers: Headers;
+};
+
+export type saveAssistantChatModelsResponse = (saveAssistantChatModelsResponseSuccess | saveAssistantChatModelsResponseError)
+
+export const getSaveAssistantChatModelsUrl = () => {
+
+
+
+
+  return `/api/assistant/chat-models`
+}
+
+/**
+ * @summary Choose which models people may pick in chat besides the default. Each must call tools.
+ */
+export const saveAssistantChatModels = async (saveAssistantChatModelsRequest: SaveAssistantChatModelsRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<saveAssistantChatModelsResponse> => {
+
+  return orvalFetch<saveAssistantChatModelsResponse>(getSaveAssistantChatModelsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', saveAssistantChatModelsRequest, options?.headers)
   }
 );}
 

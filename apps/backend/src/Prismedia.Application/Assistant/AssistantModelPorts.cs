@@ -83,6 +83,24 @@ public interface IAssistantModelResolver {
     /// fallback to another provider.
     /// </summary>
     Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns <paramref name="selection"/>'s model with the reply length set for <paramref name="role"/>,
+    /// or null when its provider is gone or disabled.
+    /// </summary>
+    Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, AssistantModelSelection selection, CancellationToken cancellationToken);
+}
+
+/// <summary>A specific model chosen for a conversation instead of the role's default.</summary>
+public sealed record AssistantModelSelection(Guid ProviderId, string Model, AssistantReasoningEffort? ReasoningEffort);
+
+/// <summary>Models offered in the chat model menu besides the chat default.</summary>
+public interface IAssistantChatModelOptionStore {
+    /// <summary>Offered models in menu order.</summary>
+    Task<IReadOnlyList<(Guid ProviderId, string Model)>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>Replaces the offered models.</summary>
+    Task ReplaceAsync(IReadOnlyList<(Guid ProviderId, string Model)> models, CancellationToken cancellationToken);
 }
 
 /// <summary>The model chosen for one kind of work.</summary>

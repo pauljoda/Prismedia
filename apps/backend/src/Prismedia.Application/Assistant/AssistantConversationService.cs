@@ -19,7 +19,25 @@ public sealed record NewAssistantChatTurn(
     double? ContextPositionSeconds,
     bool HideNsfw,
     AssistantAutonomyLevel Autonomy,
-    AssistantRunBudget Budget);
+    AssistantRunBudget Budget,
+    AssistantModelSelection? Selection = null,
+    bool ChangeSelection = false);
+
+/// <summary>Input for answering a conversation's last message again.</summary>
+/// <param name="Text">Replacement text for that message, or null to keep it.</param>
+/// <param name="Selection">Model to use when <paramref name="ChangeSelection"/>; null is the default.</param>
+public sealed record RetryAssistantTurn(
+    Guid UserId,
+    Guid ConversationId,
+    string? Text,
+    bool HideNsfw,
+    AssistantAutonomyLevel Autonomy,
+    AssistantRunBudget Budget,
+    AssistantModelSelection? Selection,
+    bool ChangeSelection);
+
+/// <summary>A stored conversation with its model choice and messages.</summary>
+public sealed record AssistantStoredConversation(string Title, AssistantModelSelection? Selection, IReadOnlyList<AssistantStoredMessage> Messages);
 
 /// <summary>A message stored in a conversation, with the run that produced it.</summary>
 public sealed record AssistantStoredMessage(Guid Id, string Role, string Text, Guid? RunId, AssistantRunStatus? RunStatus, DateTimeOffset CreatedAt);
@@ -36,7 +54,16 @@ public interface IAssistantConversationStore {
     Task<IReadOnlyList<AssistantConversationSummary>> ListAsync(Guid userId, int limit, CancellationToken cancellationToken);
 
     /// <summary>Reads one of the user's conversations, or null when it is not theirs.</summary>
-    Task<(string Title, IReadOnlyList<AssistantStoredMessage> Messages)?> GetAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken);
+    Task<AssistantStoredConversation?> GetAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Replaces the reply to the conversation's last message with a new queued run, after removing
+    /// that reply. Returns null when the conversation is not the user's; an error when it cannot retry.
+    /// </summary>
+    Task<(AssistantChatStart? Started, string? Error)?> RetryTurnAsync(RetryAssistantTurn turn, CancellationToken cancellationToken);
+
+    /// <summary>Renames one of the user's conversations.</summary>
+    Task<bool> RenameAsync(Guid userId, Guid conversationId, string title, CancellationToken cancellationToken);
 
     /// <summary>Deletes one of the user's conversations and its runs.</summary>
     Task<bool> DeleteAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken);
@@ -53,6 +80,7 @@ public sealed record AssistantSendResult(AssistantChatStart? Started, string? Er
 /// this service only validates and records them.
 /// </summary>
 public sealed class AssistantConversationService(
+    AssistantChatModelService chatModels,
     IAssistantConversationStore conversations,
     IAssistantRunStore runs,
     IAssistantRunSignal signal,
@@ -74,14 +102,45 @@ public sealed class AssistantConversationService(
         var contextEntity = context?.EntityId is { } entityId && await visibility.IsVisibleAsync(entityId, cancellationToken) ? entityId : (Guid?)null;
         var route = context?.Route is { Length: > 0 and <= 300 } path && path.StartsWith('/') ? path : null;
         var position = context?.PositionSeconds is >= 0 and < 1e6 ? context.PositionSeconds : null;
+        var choice = await chatModels.ChooseAsync(request.Model, cancellationToken);
+        if (choice.Error is { } choiceError) return new(null, choiceError);
         var started = await conversations.StartTurnAsync(new NewAssistantChatTurn(
             UserId, request.ConversationId, text, contextEntity, route, position,
             HideNsfw: !request.ShowNsfw || !currentUser.AllowNsfw,
             AssistantAutonomyLevel.Investigate,
-            AssistantRunBudget.ChatTurn), cancellationToken);
+            AssistantRunBudget.ChatTurn,
+            choice.Selection,
+            ChangeSelection: request.Model is not null), cancellationToken);
         if (started is null) return new(null, null, NotFound: true);
         await signal.NotifyQueuedAsync(cancellationToken);
         return new(started, null);
+    }
+
+    /// <summary>Answers the conversation's last message again, optionally edited or with another model.</summary>
+    public async Task<AssistantSendResult> RetryAsync(Guid conversationId, RetryAssistantMessageRequest request, CancellationToken cancellationToken) {
+        string? text = null;
+        if (request.Text is not null) {
+            text = request.Text.Trim();
+            if (text.Length == 0 || text.Length > MaxMessageLength || text.Any(ch => char.IsControl(ch) && ch is not '\n' and not '\t')) {
+                return new(null, $"Enter a message of 1 to {MaxMessageLength} characters.");
+            }
+        }
+        var choice = await chatModels.ChooseAsync(request.Model, cancellationToken);
+        if (choice.Error is { } choiceError) return new(null, choiceError);
+        var result = await conversations.RetryTurnAsync(new RetryAssistantTurn(
+            UserId, conversationId, text, HideNsfw: !request.ShowNsfw || !currentUser.AllowNsfw,
+            AssistantAutonomyLevel.Investigate, AssistantRunBudget.ChatTurn, choice.Selection, request.Model is not null), cancellationToken);
+        if (result is not { } outcome) return new(null, null, NotFound: true);
+        if (outcome.Error is { } error || outcome.Started is not { } started) return new(null, outcome.Error ?? "The message could not be answered again.");
+        await signal.NotifyQueuedAsync(cancellationToken);
+        return new(started, null);
+    }
+
+    /// <summary>Renames one of the caller's conversations. Returns an error, or null when renamed; false when not found.</summary>
+    public async Task<(bool Found, string? Error)> RenameAsync(Guid conversationId, RenameAssistantConversationRequest request, CancellationToken cancellationToken) {
+        var title = request.Title?.Trim() ?? string.Empty;
+        if (title.Length is < 1 or > 120 || title.Any(char.IsControl)) return (true, "Enter a title of 1 to 120 characters.");
+        return (await conversations.RenameAsync(UserId, conversationId, title, cancellationToken), null);
     }
 
     /// <summary>Lists the caller's conversations.</summary>
@@ -89,7 +148,7 @@ public sealed class AssistantConversationService(
         conversations.ListAsync(UserId, 50, cancellationToken);
 
     /// <summary>Reads one of the caller's conversations with each assistant message's events.</summary>
-    public async Task<(string Title, IReadOnlyList<(AssistantStoredMessage Message, IReadOnlyList<AssistantRunEvent> Events)> Messages)?> GetAsync(
+    public async Task<(string Title, AssistantModelSelection? Selection, IReadOnlyList<(AssistantStoredMessage Message, IReadOnlyList<AssistantRunEvent> Events)> Messages)?> GetAsync(
         Guid conversationId, CancellationToken cancellationToken) {
         if (await conversations.GetAsync(UserId, conversationId, cancellationToken) is not { } conversation) return null;
         var messages = new List<(AssistantStoredMessage, IReadOnlyList<AssistantRunEvent>)>();
@@ -97,7 +156,7 @@ public sealed class AssistantConversationService(
             var events = message.RunId is { } runId ? await runs.ReadEventsAsync(runId, 0, cancellationToken) : [];
             messages.Add((message, events));
         }
-        return (conversation.Title, messages);
+        return (conversation.Title, conversation.Selection, messages);
     }
 
     /// <summary>Deletes one of the caller's conversations.</summary>

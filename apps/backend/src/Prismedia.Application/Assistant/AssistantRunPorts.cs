@@ -30,7 +30,14 @@ public sealed record AssistantRunSnapshot(
     bool HideNsfw,
     Guid? ProviderId,
     AssistantAutonomyLevel Autonomy,
-    AssistantRunBudget Budget);
+    AssistantRunBudget Budget,
+    string? Model = null,
+    AssistantReasoningEffort? ReasoningEffort = null) {
+    /// <summary>The model chosen for this run, or null for the chat default.</summary>
+    public AssistantModelSelection? Selection => ProviderId is { } providerId && Model is { } model
+        ? new AssistantModelSelection(providerId, model, ReasoningEffort)
+        : null;
+}
 
 /// <summary>An event to append to a run's ordered log.</summary>
 public sealed record AssistantRunEventDraft(AssistantEventKind Kind, JsonElement Payload) {

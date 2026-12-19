@@ -25,11 +25,23 @@ public sealed class AssistantModelAssignmentRow {
     public DateTimeOffset UpdatedAt { get; set; }
 }
 
+/// <summary>A model offered in the chat model menu besides the chat default.</summary>
+public sealed class AssistantChatModelOptionRow {
+    public Guid ProviderId { get; set; }
+    public string Model { get; set; } = string.Empty;
+    public int Sort { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
 /// <summary>A person's private conversation with the assistant.</summary>
 public sealed class AssistantConversationRow {
     public Guid Id { get; set; }
     public Guid UserId { get; set; }
     public string Title { get; set; } = string.Empty;
+    /// <summary>Provider of the model the person chose for this conversation, if not the default.</summary>
+    public Guid? ModelProviderId { get; set; }
+    public string? Model { get; set; }
+    public AssistantReasoningEffort? ReasoningEffort { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }
@@ -58,6 +70,9 @@ public sealed class AssistantRunRow {
     public double? ContextPositionSeconds { get; set; }
     public bool HideNsfw { get; set; }
     public Guid? ProviderId { get; set; }
+    /// <summary>Model chosen for this run; null uses the chat model at execution time.</summary>
+    public string? Model { get; set; }
+    public AssistantReasoningEffort? ReasoningEffort { get; set; }
     public AssistantAutonomyLevel Autonomy { get; set; }
     public string BudgetJson { get; set; } = "{}";
     public bool CancelRequested { get; set; }
