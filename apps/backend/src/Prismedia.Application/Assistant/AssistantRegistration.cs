@@ -27,5 +27,12 @@ public static class AssistantRegistration {
         services.AddScoped<IAssistantTool, ListChildrenTool>();
         services.AddScoped<IAssistantTool, ReadTranscriptTool>();
         services.AddScoped<IAssistantTool, SearchProviderEpisodesTool>();
+        services.AddScoped<AssistantProposalService>();
+        services.AddScoped<IAssistantTool, ListCollectionsTool>();
+        services.AddScoped<IAssistantTool, MarkWatchedTool>();
+        services.AddScoped<IAssistantTool, SetFavoriteTool>();
+        services.AddScoped<IAssistantTool, RateTitlesTool>();
+        services.AddScoped<IAssistantTool, AddToCollectionTool>();
+        services.AddScoped<IAssistantTool, RequestTitlesTool>();
     }
 }

@@ -20,6 +20,8 @@ public sealed class AssistantPolicyTests {
     [InlineData(AssistantToolRisk.Stage, AssistantToolDecision.Refuse)]
     [InlineData(AssistantToolRisk.Mutate, AssistantToolDecision.Refuse)]
     [InlineData(AssistantToolRisk.Destructive, AssistantToolDecision.Refuse)]
+    [InlineData(AssistantToolRisk.Personal, AssistantToolDecision.RequireApproval)]
+    [InlineData(AssistantToolRisk.RequestContent, AssistantToolDecision.Refuse)]
     public void MembersOnlyReadEvenAtMaintain(AssistantToolRisk risk, AssistantToolDecision expected) =>
         Assert.Equal(expected, AssistantToolPolicy.Decide(risk, adminOnly: false, Member, provenToAutoApply: true));
 
@@ -37,6 +39,14 @@ public sealed class AssistantPolicyTests {
     [Fact]
     public void DestructiveActionsAlwaysNeedApproval() =>
         Assert.Equal(AssistantToolDecision.RequireApproval, AssistantToolPolicy.Decide(AssistantToolRisk.Destructive, false, AdminMaintain, provenToAutoApply: true));
+
+    [Fact]
+    public void PersonalAndRequestActionsAlwaysWaitForThePerson() {
+        var requester = Member with { CanRequestContent = true };
+        Assert.Equal(AssistantToolDecision.RequireApproval, AssistantToolPolicy.Decide(AssistantToolRisk.Personal, false, AdminMaintain, provenToAutoApply: true));
+        Assert.Equal(AssistantToolDecision.RequireApproval, AssistantToolPolicy.Decide(AssistantToolRisk.RequestContent, false, requester));
+        Assert.Equal(AssistantToolDecision.RequireApproval, AssistantToolPolicy.Decide(AssistantToolRisk.RequestContent, false, AdminMaintain, provenToAutoApply: true));
+    }
 
     [Fact]
     public void ConfidenceComesFromEvidenceKinds() {

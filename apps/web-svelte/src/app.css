@@ -1693,6 +1693,21 @@ html[data-entity-artwork-transition]::view-transition-new(entity-artwork) {
   bottom: 0;
 }
 
+/* Proposal card: a spectrum border while it waits for the person, neutral once decided. */
+.assistant-proposal[data-open] {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--color-surface-1), var(--color-surface-1)) padding-box,
+    var(--assistant-material-spectrum) border-box;
+}
+.assistant-proposal[data-open] .assistant-proposal-icon,
+.assistant-proposal[data-status="applied"] .assistant-proposal-icon {
+  color: var(--assistant-hue);
+}
+.assistant-proposal[data-status="declined"] {
+  opacity: 0.7;
+}
+
 /* Label lit by spectrum light passing through it while the assistant works. */
 .assistant-working-text {
   background: linear-gradient(90deg, var(--color-text-muted) 0%, var(--color-text-muted) 35%,

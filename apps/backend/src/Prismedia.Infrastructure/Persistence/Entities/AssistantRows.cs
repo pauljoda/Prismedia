@@ -97,6 +97,42 @@ public sealed class AssistantRunEventRow {
     public DateTimeOffset CreatedAt { get; set; }
 }
 
+/// <summary>A change the assistant proposed, waiting for or holding the person's decision.</summary>
+public sealed class AssistantProposalRow {
+    /// <summary>Proposal id.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>Run that proposed it.</summary>
+    public Guid RunId { get; set; }
+
+    /// <summary>The person who may decide it.</summary>
+    public Guid UserId { get; set; }
+
+    /// <summary>What it changes.</summary>
+    public AssistantActionKind Action { get; set; }
+
+    /// <summary>Where it stands.</summary>
+    public AssistantProposalStatus Status { get; set; }
+
+    /// <summary>One-line description.</summary>
+    public string Summary { get; set; } = string.Empty;
+
+    /// <summary>Resolved targets as JSON.</summary>
+    public string TargetsJson { get; set; } = "[]";
+
+    /// <summary>Values to apply as JSON.</summary>
+    public string ValuesJson { get; set; } = "{}";
+
+    /// <summary>Outcome text once decided.</summary>
+    public string? Result { get; set; }
+
+    /// <summary>When it was proposed.</summary>
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>When it was decided.</summary>
+    public DateTimeOffset? DecidedAt { get; set; }
+}
+
 /// <summary>One timed subtitle cue in the server-side search index.</summary>
 public sealed class SubtitleCueRow {
     public Guid SubtitleId { get; set; }

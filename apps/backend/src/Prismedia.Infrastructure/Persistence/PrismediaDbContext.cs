@@ -151,6 +151,9 @@ public sealed class PrismediaDbContext : DbContext {
 
     public DbSet<AssistantRunEventRow> AssistantRunEvents => Set<AssistantRunEventRow>();
 
+    /// <summary>Changes the assistant proposed and their decisions.</summary>
+    public DbSet<AssistantProposalRow> AssistantProposals => Set<AssistantProposalRow>();
+
     public DbSet<SubtitleCueRow> SubtitleCues => Set<SubtitleCueRow>();
 
     public DbSet<SubtitleCueIndexRow> SubtitleCueIndexes => Set<SubtitleCueIndexRow>();

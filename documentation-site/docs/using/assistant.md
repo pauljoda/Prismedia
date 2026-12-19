@@ -46,6 +46,18 @@ The steps the assistant took fold into one line above the reply. Open it to see 
 
 The menu under the message box chooses the model for this conversation, from the models an administrator offers in chat, with each model's provider, context size and price. Models that think before answering also offer a **reasoning effort**. The choice is saved with the conversation; a new conversation starts with the default.
 
+## Ask for changes
+
+The assistant can prepare changes for you:
+
+- Mark titles **watched** or **unwatched**. A series or season covers the episodes you have.
+- Add titles to **favorites**, or remove them.
+- **Rate** titles, or clear a rating.
+- Add titles to one of your **collections**, or create a new one.
+- **Request** titles Prismedia tracks as wanted, if your account may request content.
+
+Each change appears as a card listing what it will affect. Nothing happens until you select **Approve**, which applies the change with the same permissions as doing it yourself elsewhere in Prismedia. **Decline** drops it. The card keeps its outcome, so reopening the conversation shows what was applied, declined or failed.
+
 ## Find a moment
 
 Describe what happens or quote what someone says. The assistant ranks matching episodes, films and videos:

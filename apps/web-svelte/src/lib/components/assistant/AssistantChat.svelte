@@ -10,6 +10,9 @@
   import { goto } from "$app/navigation";
   import { Ai, Button, DropdownMenu, Textarea, cn } from "@prismedia/ui-svelte";
   import { runData, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
+  import { demoProposal } from "$lib/assistant/assistant-demo";
+  import { ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
+  import type { AssistantProposalView } from "$lib/api/generated/model";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { useSession } from "$lib/stores/session.svelte";
   import { formatTokens } from "$lib/components/settings/assistant/assistant-models";
@@ -144,6 +147,18 @@
 
   function retry() {
     if (!demo) void assistant.regenerate();
+  }
+
+  /** The gallery decides locally after a short pause; real chats decide on the server. */
+  async function decide(id: string, approve: boolean): Promise<AssistantProposalView> {
+    if (!demo) return assistant.decide(id, approve);
+    const proposal = demoProposal(messages, id);
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    return {
+      ...proposal,
+      status: approve ? ASSISTANT_PROPOSAL_STATUS.applied : ASSISTANT_PROPOSAL_STATUS.declined,
+      result: approve ? "Done." : null,
+    };
   }
 
   /** Up on an empty composer edits the last message; Escape stops a reply. */
@@ -288,7 +303,7 @@
           <div class="assistant-turn flex gap-3">
             <span class="mt-0.5 hidden sm:block"><AssistantMark size={22} working={live} /></span>
             <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-              <AssistantReply {message} streaming={live} {onnavigate} />
+              <AssistantReply {message} streaming={live} {decide} {onnavigate} />
               {#if !live}
                 <div class="flex flex-wrap items-center gap-0.5">
                   {@render copyButton(message)}

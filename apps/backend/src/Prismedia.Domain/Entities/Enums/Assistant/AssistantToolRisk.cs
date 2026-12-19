@@ -27,5 +27,16 @@ public enum AssistantToolRisk {
 
     /// <summary>Removes data. Never runs without a person's approval.</summary>
     [Code("destructive")]
-    Destructive
+    Destructive,
+
+    /// <summary>
+    /// Proposes a reversible change to the person's own state, such as watched, favorite, rating or
+    /// their collections. The tool only records a proposal; the person applies it.
+    /// </summary>
+    [Code("personal")]
+    Personal,
+
+    /// <summary>Proposes requesting content. Only people allowed to request content may be offered it.</summary>
+    [Code("request-content")]
+    RequestContent
 }

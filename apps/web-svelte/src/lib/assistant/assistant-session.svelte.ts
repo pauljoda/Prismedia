@@ -2,8 +2,10 @@ import { AssistantArtworkCache } from "./assistant-artwork.svelte";
 import { Chat } from "@ai-sdk/svelte";
 import { DefaultChatTransport } from "ai";
 import { browser } from "$app/env";
+import { invalidateAll } from "$app/navigation";
 import {
   cancelAssistantRun,
+  decideAssistantProposal,
   deleteAssistantConversation,
   getAssistantConversation,
   getAssistantStatus,
@@ -21,6 +23,7 @@ import type {
   AssistantConversationDetail,
   AssistantConversationSummary,
   AssistantModelChoice,
+  AssistantProposalView,
   AssistantStatus,
   RetryAssistantMessageRequest,
   SendAssistantMessageRequest,
@@ -30,6 +33,7 @@ import { unwrapGenerated } from "$lib/api/generated-response";
 import { createContext } from "$lib/utils/context";
 import type { AssistantContextEntity, AssistantContextStore } from "./assistant-context.svelte";
 import { isRunActive, type AssistantMessage } from "./assistant-messages";
+import { ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
 
 const OPEN_KEY = "prismedia-assistant-open";
 const WIDTH_KEY = "prismedia-assistant-width";
@@ -227,6 +231,19 @@ export class AssistantSession {
     this.chat.messages = messages.slice(0, index);
     const body: SendBody = { context: null, showNsfw: this.showNsfw(), model: this.choice, retry: { text } };
     await this.chat.sendMessage({ text }, { body });
+  }
+
+  /**
+   * Approves or declines a proposal from a reply. Approval applies the change on the server as
+   * this person; the page behind the chat reloads its data so the change shows there too.
+   */
+  async decide(id: string, approve: boolean): Promise<AssistantProposalView> {
+    const decided = unwrapGenerated<AssistantProposalView>(
+      await decideAssistantProposal(id, { approve }),
+      approve ? "Couldn’t apply this." : "Couldn’t decline this.",
+    );
+    if (decided.status === ASSISTANT_PROPOSAL_STATUS.applied) void invalidateAll();
+    return decided;
   }
 
   async rename(id: string, title: string) {

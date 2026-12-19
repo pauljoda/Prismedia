@@ -1,7 +1,16 @@
-import type { AssistantEvidenceView, EntityThumbnail, MomentCandidate, ProviderEpisodeCandidate } from "$lib/api/generated/model";
+import type {
+  AssistantEvidenceView,
+  AssistantProposalValues,
+  AssistantProposalView,
+  EntityThumbnail,
+  MomentCandidate,
+  ProviderEpisodeCandidate,
+} from "$lib/api/generated/model";
 import {
+  ASSISTANT_ACTION_KIND,
   ASSISTANT_EVIDENCE_CONFIDENCE,
   ASSISTANT_EVIDENCE_KIND,
+  ASSISTANT_PROPOSAL_STATUS,
   ASSISTANT_RUN_STATUS,
   ASSISTANT_TOOL_KIND,
   ENTITY_KIND,
@@ -67,6 +76,32 @@ function evidence(ref: string, kind: string, entityId: string | null, text: stri
   return { ref, kind, entityId, text, startSeconds: start, endSeconds: start === null ? null : start + 3, language: "en", source: null, imageUrl: null };
 }
 
+function proposal(
+  id: number,
+  action: string,
+  summary: string,
+  targets: EntityThumbnail[],
+  values: AssistantProposalValues,
+  status: string = ASSISTANT_PROPOSAL_STATUS.pending,
+  result: string | null = null,
+) {
+  const view: AssistantProposalView = {
+    id: fake("d", id), runId: fake("c", 1), action, summary, values, status, result,
+    targets: targets.map((target) => ({ entityId: target.id, kind: target.kind, title: target.title, detail: null })),
+  };
+  return { type: "data-proposal", id: view.id, data: view };
+}
+
+/** Finds a gallery proposal by id, for deciding it locally. */
+export function demoProposal(messages: AssistantMessage[], id: string): AssistantProposalView {
+  for (const message of messages) {
+    for (const part of message.parts) {
+      if (part.type === "data-proposal" && part.data.id === id) return part.data;
+    }
+  }
+  throw new Error("Unknown proposal.");
+}
+
 /** Builds the gallery conversation for a scene. */
 export function buildAssistantDemo(library: AssistantDemoLibrary, scene: AssistantDemoScene): AssistantMessage[] {
   if (scene === "empty") return [];
@@ -80,6 +115,7 @@ export function buildAssistantDemo(library: AssistantDemoLibrary, scene: Assista
   const episodes: EntityThumbnail[] = Array.from({ length: 9 }, (_, index) =>
     library.episodes[index] ?? ({ id: fake("e", index + 1), kind: episodeKind, title: NAMES[index] } as EntityThumbnail));
   const ep = (index: number) => episodes[index];
+  const film = library.movies[0] ?? ep(6);
 
   const cue1 = evidence("e1", ASSISTANT_EVIDENCE_KIND.subtitleCue, ep(1).id, "You've got a fever, Sparky. Off to the critter center with you.", 70);
   const cue2 = evidence("e2", ASSISTANT_EVIDENCE_KIND.subtitleCue, ep(1).id, "Nurse Juniper says you need to rest tonight.", 312);
@@ -192,6 +228,25 @@ export function buildAssistantDemo(library: AssistantDemoLibrary, scene: Assista
       ...dialogue.slice(2, 3).map((item) => ({ type: "data-evidence", data: { ...item, ref: "e5" } })),
       { type: "text", text: "Here's the scene. The key line is at 1:10 [e5]." },
       run(ASSISTANT_RUN_STATUS.completed, { inputTokens: 1204, outputTokens: 64 }),
+    ]),
+
+    user("u-act", "Mark the first season watched, favorite the film, and start a rainy day collection"),
+    assistant("a-act", [
+      tool(ASSISTANT_TOOL_KIND.markWatched, "t10", { entityIds: [seriesId] }, {}),
+      proposal(1, ASSISTANT_ACTION_KIND.setWatched, `Mark 6 episodes of \u201C${seriesTitle}\u201D watched`, episodes.slice(0, 6), { watched: true }),
+      tool(ASSISTANT_TOOL_KIND.setFavorite, "t11", { entityIds: [film.id] }, {}),
+      proposal(2, ASSISTANT_ACTION_KIND.setFavorite, `Add \u201C${film.title}\u201D to favorites`, [film], { favorite: true },
+        ASSISTANT_PROPOSAL_STATUS.applied, "Done."),
+      tool(ASSISTANT_TOOL_KIND.addToCollection, "t12", { entityIds: [ep(1).id, ep(3).id], newCollectionTitle: "Rainy day" }, {}),
+      proposal(3, ASSISTANT_ACTION_KIND.addToCollection, `Create \u201CRainy day\u201D with \u201C${ep(1).title}\u201D and \u201C${ep(3).title}\u201D`,
+        [ep(1), ep(3)], { collectionTitle: "Rainy day" }),
+      tool(ASSISTANT_TOOL_KIND.rateTitles, "t13", { entityIds: [ep(1).id], stars: 5 }, {}),
+      proposal(4, ASSISTANT_ACTION_KIND.rate, `Rate \u201C${ep(1).title}\u201D 5 stars`, [ep(1)], { rating: 5 }, ASSISTANT_PROPOSAL_STATUS.declined),
+      tool(ASSISTANT_TOOL_KIND.requestTitles, "t14", { entityIds: [ep(5).id] }, {}),
+      proposal(5, ASSISTANT_ACTION_KIND.request, `Request \u201C${ep(5).title}\u201D`, [ep(5)], {}, ASSISTANT_PROPOSAL_STATUS.failed,
+        "Nothing could be requested. The titles may be gone or have no provider to search."),
+      { type: "text", text: "Each card applies when you approve it." },
+      run(ASSISTANT_RUN_STATUS.completed, { inputTokens: 2410, outputTokens: 96 }),
     ]),
 
     user("u5", "Check the provider for the holiday specials"),

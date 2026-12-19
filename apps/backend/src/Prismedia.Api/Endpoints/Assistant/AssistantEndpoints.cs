@@ -162,6 +162,24 @@ internal static class AssistantEndpoints {
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
+        group.MapPost("/proposals/{id:guid}/decision", async (Guid id, DecideAssistantProposalRequest request,
+            AssistantProposalService proposals, CancellationToken token) => {
+            var (outcome, proposal) = await proposals.DecideAsync(id, request.Approve, token);
+            return outcome switch {
+                AssistantDecisionOutcome.Decided => Results.Ok(proposal),
+                AssistantDecisionOutcome.AlreadyDecided => Results.Conflict(new ApiProblem(ApiProblemCodes.AssistantProposalDecided, "This proposal was already decided.")),
+                AssistantDecisionOutcome.Forbidden => Results.Json(new ApiProblem(ApiProblemCodes.RequestPermissionRequired, "You are not allowed to request content."),
+                    statusCode: StatusCodes.Status403Forbidden),
+                _ => Missing("Proposal not found.")
+            };
+        })
+            .WithName("DecideAssistantProposal")
+            .WithSummary("Approve or decline a change the assistant proposed in one of my conversations. Approving applies it as me.")
+            .Produces<AssistantProposalView>()
+            .Produces<ApiProblem>(StatusCodes.Status403Forbidden)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound)
+            .Produces<ApiProblem>(StatusCodes.Status409Conflict);
+
         var providers = group.MapGroup("/providers").RequireAdmin();
         providers.MapGet("/", async (AssistantProviderService service, CancellationToken token) => Results.Ok(await service.ListAsync(token)))
             .WithName("ListAssistantProviders")

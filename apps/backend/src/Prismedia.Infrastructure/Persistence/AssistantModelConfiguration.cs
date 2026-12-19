@@ -133,6 +133,27 @@ internal static partial class PrismediaModelConfiguration {
             entity.HasOne<AssistantRunRow>().WithMany().HasForeignKey(row => row.RunId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<AssistantProposalRow>(entity => {
+            entity.ToTable("assistant_proposals");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.RunId).HasColumnName("run_id");
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.Action).HasColumnName("action").HasMaxLength(32)
+                .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantActionKind>()).IsRequired();
+            entity.Property(row => row.Status).HasColumnName("status").HasMaxLength(16)
+                .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantProposalStatus>()).IsRequired();
+            entity.Property(row => row.Summary).HasColumnName("summary").IsRequired();
+            entity.Property(row => row.TargetsJson).HasColumnName("targets_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.ValuesJson).HasColumnName("values_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.Result).HasColumnName("result");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entity.Property(row => row.DecidedAt).HasColumnName("decided_at");
+            entity.HasIndex(row => row.RunId);
+            entity.HasOne<AssistantRunRow>().WithMany().HasForeignKey(row => row.RunId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<SubtitleCueRow>(entity => {
             entity.ToTable("subtitle_cues");
             entity.HasKey(row => new { row.SubtitleId, row.Ordinal });

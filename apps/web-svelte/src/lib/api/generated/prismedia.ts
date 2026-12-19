@@ -34,6 +34,7 @@ import type {
   AssistantConversationSummary,
   AssistantModelAssignmentView,
   AssistantModelCatalogView,
+  AssistantProposalView,
   AssistantProviderAccountView,
   AssistantProviderTestResult,
   AssistantProviderView,
@@ -99,6 +100,7 @@ import type {
   DatabaseRestoreRequest,
   DatabaseRestoreScheduledResponse,
   DatabaseRestoreStatusResponse,
+  DecideAssistantProposalRequest,
   DeleteConnectionParams,
   DeleteEntityParams,
   DeleteFileParams,
@@ -5392,6 +5394,58 @@ export const cancelAssistantRun = async (id: string, options?: Parameters<typeof
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type decideAssistantProposalResponse200 = {
+  data: AssistantProposalView
+  status: 200
+}
+
+export type decideAssistantProposalResponse403 = {
+  data: ApiProblem
+  status: 403
+}
+
+export type decideAssistantProposalResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type decideAssistantProposalResponse409 = {
+  data: ApiProblem
+  status: 409
+}
+
+export type decideAssistantProposalResponseSuccess = (decideAssistantProposalResponse200) & {
+  headers: Headers;
+};
+export type decideAssistantProposalResponseError = (decideAssistantProposalResponse403 | decideAssistantProposalResponse404 | decideAssistantProposalResponse409) & {
+  headers: Headers;
+};
+
+export type decideAssistantProposalResponse = (decideAssistantProposalResponseSuccess | decideAssistantProposalResponseError)
+
+export const getDecideAssistantProposalUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/proposals/${id}/decision`
+}
+
+/**
+ * @summary Approve or decline a change the assistant proposed in one of my conversations. Approving applies it as me.
+ */
+export const decideAssistantProposal = async (id: string,
+    decideAssistantProposalRequest: DecideAssistantProposalRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<decideAssistantProposalResponse> => {
+
+  return orvalFetch<decideAssistantProposalResponse>(getDecideAssistantProposalUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', decideAssistantProposalRequest, options?.headers)
   }
 );}
 

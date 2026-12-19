@@ -1,0 +1,27 @@
+namespace Prismedia.Domain.Entities;
+
+/// <summary>
+/// A change the assistant may propose on a person's behalf. Each kind is applied by the same
+/// Application service an ordinary button uses, and only after the person approves it.
+/// </summary>
+public enum AssistantActionKind {
+    /// <summary>Marks titles watched or unwatched for the person.</summary>
+    [Code("set-watched")]
+    SetWatched,
+
+    /// <summary>Adds titles to, or removes them from, the person's favorites.</summary>
+    [Code("set-favorite")]
+    SetFavorite,
+
+    /// <summary>Sets or clears the person's rating on titles.</summary>
+    [Code("rate")]
+    Rate,
+
+    /// <summary>Adds titles to one of the person's collections, creating it first when it is new.</summary>
+    [Code("add-to-collection")]
+    AddToCollection,
+
+    /// <summary>Requests titles the library knows about but does not have yet.</summary>
+    [Code("request")]
+    Request
+}

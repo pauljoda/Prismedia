@@ -25,15 +25,19 @@ public sealed record AssistantToolDescriptor(
 /// <summary>Everything a tool may know about the run calling it.</summary>
 public sealed class AssistantToolContext(
     Guid runId,
+    Guid userId,
     AssistantRunAuthority authority,
     bool hideNsfw,
     Guid? contextEntityId,
     IReadOnlySet<AssistantEgressCategory> egress) {
     private readonly List<AssistantEvidenceView> _evidence = [];
+    private readonly List<AssistantProposalView> _proposals = [];
     private int _nextRef;
 
     /// <summary>Run being executed.</summary>
     public Guid RunId { get; } = runId;
+
+    public Guid UserId { get; } = userId;
 
     /// <summary>Authority fixed when the run started.</summary>
     public AssistantRunAuthority Authority { get; } = authority;
@@ -58,6 +62,10 @@ public sealed class AssistantToolContext(
     }
 
     /// <summary>Whether a reference names evidence recorded in this run.</summary>
+    public IReadOnlyList<AssistantProposalView> Proposals => _proposals;
+
+    public void Proposed(AssistantProposalView proposal) => _proposals.Add(proposal);
+
     public bool IsRecorded(string reference) => _evidence.Any(item => item.Ref == reference);
 
     /// <summary>

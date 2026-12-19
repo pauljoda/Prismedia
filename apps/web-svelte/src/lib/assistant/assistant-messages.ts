@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import type { AssistantEvidenceView, MomentCandidate, ProviderEpisodeCandidate } from "$lib/api/generated/model";
+import type { AssistantEvidenceView, AssistantProposalView, MomentCandidate, ProviderEpisodeCandidate } from "$lib/api/generated/model";
 import { ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, type AssistantRunStatusCode } from "$lib/api/generated/codes";
 
 /** Message metadata sent with the stream's first chunk. */
@@ -27,6 +27,7 @@ export type AssistantDataParts = {
   evidence: AssistantEvidenceView;
   run: AssistantRunData;
   notice: { message: string };
+  proposal: AssistantProposalView;
 };
 
 export type AssistantMessage = UIMessage<AssistantMessageMetadata, AssistantDataParts>;

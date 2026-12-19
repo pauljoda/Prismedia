@@ -51,6 +51,25 @@ public sealed class AiSdkUiMessageProjectorTests {
         Assert.Equal(AiSdkUiStreamProtocol.FinishError, close[^1]["finishReason"]!.GetValue<string>());
     }
 
+    [Fact]
+    public void ADecisionReplacesItsProposalInPlace() {
+        var pending = new AssistantProposalView(Guid.NewGuid(), RunId, AssistantActionKind.SetFavorite.ToCode(), "Add \u201CUp\u201D to favorites",
+            [new AssistantProposalTarget(Guid.NewGuid(), EntityKind.Movie.ToCode(), "Up", null)], new AssistantProposalValues(Favorite: true),
+            AssistantProposalStatus.Pending.ToCode(), null);
+        var events = Events().Take(4).ToList();
+        events.Add(Event(5, AssistantEventKind.Proposal, new AssistantProposalEvent(pending)));
+        events.Add(Event(6, AssistantEventKind.Text, new AssistantTextEvent("t1", "Approve the card to add it.")));
+        events.Add(Event(7, AssistantEventKind.Decision, new AssistantProposalEvent(pending with { Status = AssistantProposalStatus.Applied.ToCode(), Result = "Done." })));
+
+        var parts = AiSdkUiMessageProjector.Parts(RunId, events);
+
+        var proposals = parts.Select((part, index) => (part, index))
+            .Where(item => item.part.GetProperty("type").GetString() == AiSdkUiStreamProtocol.ProposalPart).ToList();
+        var (proposal, position) = Assert.Single(proposals);
+        Assert.Equal(AssistantProposalStatus.Applied.ToCode(), proposal.GetProperty("data").GetProperty("status").GetString());
+        Assert.True(position < parts.ToList().FindIndex(part => part.GetProperty("type").GetString() == AiSdkUiStreamProtocol.TextPart));
+    }
+
     private static List<AssistantRunEvent> Events() {
         var input = JsonSerializer.SerializeToElement(new { question = "pikachu sick" });
         var output = JsonSerializer.SerializeToElement(new { candidates = 1 });

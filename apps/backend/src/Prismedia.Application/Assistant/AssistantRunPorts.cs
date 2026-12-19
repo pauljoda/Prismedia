@@ -120,6 +120,13 @@ public sealed record AssistantToolResultEvent(string ToolCallId, string Tool, Js
 /// <summary>Payload of a <see cref="AssistantEventKind.Evidence"/> event.</summary>
 public sealed record AssistantEvidenceEvent(AssistantEvidenceView Evidence);
 
+/// <summary>
+/// Payload of <see cref="AssistantEventKind.Proposal"/> and <see cref="AssistantEventKind.Decision"/>
+/// events: the proposal as it stood when the event was written. A later decision replaces the
+/// earlier proposal wherever the run is shown.
+/// </summary>
+public sealed record AssistantProposalEvent(AssistantProposalView Proposal);
+
 /// <summary>Payload of a <see cref="AssistantEventKind.Status"/> event.</summary>
 public sealed record AssistantStatusEvent(string Status, string? Message);
 

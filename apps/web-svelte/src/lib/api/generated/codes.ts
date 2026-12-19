@@ -446,6 +446,17 @@ export const ALIGNMENT_MATCH_STATE = {
 
 export type AlignmentMatchStateCode = (typeof ALIGNMENT_MATCH_STATE)[keyof typeof ALIGNMENT_MATCH_STATE];
 
+// source: enum AssistantActionKind
+export const ASSISTANT_ACTION_KIND = {
+  setWatched: "set-watched",
+  setFavorite: "set-favorite",
+  rate: "rate",
+  addToCollection: "add-to-collection",
+  request: "request",
+} as const;
+
+export type AssistantActionKindCode = (typeof ASSISTANT_ACTION_KIND)[keyof typeof ASSISTANT_ACTION_KIND];
+
 // source: enum AssistantAutonomyLevel
 export const ASSISTANT_AUTONOMY_LEVEL = {
   investigate: "investigate",
@@ -532,6 +543,16 @@ export const ASSISTANT_MODEL_ROLE = {
 
 export type AssistantModelRoleCode = (typeof ASSISTANT_MODEL_ROLE)[keyof typeof ASSISTANT_MODEL_ROLE];
 
+// source: enum AssistantProposalStatus
+export const ASSISTANT_PROPOSAL_STATUS = {
+  pending: "pending",
+  applied: "applied",
+  declined: "declined",
+  failed: "failed",
+} as const;
+
+export type AssistantProposalStatusCode = (typeof ASSISTANT_PROPOSAL_STATUS)[keyof typeof ASSISTANT_PROPOSAL_STATUS];
+
 // source: enum AssistantProviderKind
 export const ASSISTANT_PROVIDER_KIND = {
   openAiCompatible: "openai-compatible",
@@ -586,6 +607,12 @@ export const ASSISTANT_TOOL_KIND = {
   extractFrames: "extract_frames",
   compareFiles: "compare_files",
   previewCatalogRepair: "preview_catalog_repair",
+  listCollections: "list_collections",
+  markWatched: "mark_watched",
+  setFavorite: "set_favorite",
+  rateTitles: "rate_titles",
+  addToCollection: "add_to_collection",
+  requestTitles: "request_titles",
 } as const;
 
 export type AssistantToolKindCode = (typeof ASSISTANT_TOOL_KIND)[keyof typeof ASSISTANT_TOOL_KIND];
@@ -598,6 +625,8 @@ export const ASSISTANT_TOOL_RISK = {
   stage: "stage",
   mutate: "mutate",
   destructive: "destructive",
+  personal: "personal",
+  requestContent: "request-content",
 } as const;
 
 export type AssistantToolRiskCode = (typeof ASSISTANT_TOOL_RISK)[keyof typeof ASSISTANT_TOOL_RISK];
@@ -2106,6 +2135,7 @@ export const PROBLEM_CODE = {
   acquisitionProfileInvalid: "acquisition_profile_invalid",
   acquisitionReleaseNotFound: "acquisition_release_not_found",
   adminRequired: "admin_required",
+  assistantProposalDecided: "assistant_proposal_decided",
   audioStreamNotFound: "audio_stream_not_found",
   authRateLimited: "auth_rate_limited",
   authenticationRequired: "authentication_required",

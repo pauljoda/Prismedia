@@ -41,7 +41,7 @@ public sealed class AssistantAgentLoop(
                     ?? throw new AssistantRunException("The model chosen for this conversation is no longer available. Choose another model.")
                 : await models.ResolveAsync(AssistantModelRole.Chat, cancellationToken);
             profile = resolved?.Profile;
-            var context = new AssistantToolContext(run.RunId, authority, run.HideNsfw, run.ContextEntityId,
+            var context = new AssistantToolContext(run.RunId, run.UserId, authority, run.HideNsfw, run.ContextEntityId,
                 resolved?.Profile.Egress ?? new HashSet<AssistantEgressCategory>());
 
             string answer;
@@ -228,7 +228,8 @@ public sealed class AssistantAgentLoop(
             return $"There is no tool named {call.Name}.";
         }
         var decision = AssistantToolPolicy.Decide(tool.Descriptor.Risk, tool.Descriptor.AdminOnly, authority);
-        if (decision != AssistantToolDecision.Allow) {
+        var proposes = decision == AssistantToolDecision.RequireApproval && AssistantToolPolicy.OnlyProposes(tool.Descriptor.Risk);
+        if (decision != AssistantToolDecision.Allow && !proposes) {
             var refused = AssistantToolOutcome.Failed(decision == AssistantToolDecision.RequireApproval
                 ? "This action needs a person's approval and cannot run from chat. Describe the proposed change instead."
                 : "This tool is not permitted for this person.");
@@ -250,6 +251,7 @@ public sealed class AssistantAgentLoop(
         var name = tool.Descriptor.Kind.ToCode();
         await writer.ToolCallAsync(callId, name, arguments, cancellationToken);
         var before = context.Evidence.Count;
+        var proposedBefore = context.Proposals.Count;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(ToolTimeout);
         AssistantToolOutcome outcome;
@@ -263,6 +265,7 @@ public sealed class AssistantAgentLoop(
         }
         foreach (var evidence in context.Evidence.Skip(before)) await writer.EvidenceAsync(evidence, cancellationToken);
         await writer.ToolResultAsync(callId, name, outcome, cancellationToken);
+        foreach (var proposal in context.Proposals.Skip(proposedBefore)) await writer.ProposalAsync(proposal, cancellationToken);
         return outcome;
     }
 
@@ -325,6 +328,9 @@ public sealed class AssistantAgentLoop(
         public Task ToolResultAsync(string callId, string tool, AssistantToolOutcome outcome, CancellationToken token) =>
             AppendAsync(AssistantRunEventDraft.Of(AssistantEventKind.ToolResult,
                 new AssistantToolResultEvent(callId, tool, outcome.Output, outcome.Error)), token);
+
+        public Task ProposalAsync(Contracts.Assistant.AssistantProposalView proposal, CancellationToken token) =>
+            AppendAsync(AssistantRunEventDraft.Of(AssistantEventKind.Proposal, new AssistantProposalEvent(proposal)), token);
 
         public Task EvidenceAsync(Contracts.Assistant.AssistantEvidenceView evidence, CancellationToken token) =>
             AppendAsync(AssistantRunEventDraft.Of(AssistantEventKind.Evidence, new AssistantEvidenceEvent(evidence)), token);

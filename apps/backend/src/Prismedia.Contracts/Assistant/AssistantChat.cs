@@ -94,13 +94,6 @@ public sealed record AssistantUiMessage(string Id, string Role, IReadOnlyList<Js
 /// <param name="Model">The model chosen for the conversation, or null for the default.</param>
 public sealed record AssistantConversationDetail(Guid Id, string Title, IReadOnlyList<AssistantUiMessage> Messages, AssistantModelChoice? Model);
 
-/// <summary>Records a person's decision on a proposed action.</summary>
-/// <param name="Approve">True to approve, false to reject.</param>
-/// <param name="ConfirmationToken">Token from the proposal; a stale token is refused.</param>
-/// <param name="Reason">Optional note recorded with the decision.</param>
-[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record DecideAssistantProposalRequest(bool Approve, string ConfirmationToken, string? Reason);
-
 /// <summary>Whether the assistant can use a model, for any signed-in person.</summary>
 /// <param name="ModelConfigured">True when an enabled provider exists.</param>
 /// <param name="ProviderName">Name of the default provider.</param>

@@ -6,7 +6,7 @@
 <script lang="ts">
   import { Play } from "@lucide/svelte";
   import { Ai, Button } from "@prismedia/ui-svelte";
-  import type { AssistantEvidenceView } from "$lib/api/generated/model";
+  import type { AssistantEvidenceView, AssistantProposalView } from "$lib/api/generated/model";
   import { ASSISTANT_EVIDENCE_KIND, ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND } from "$lib/api/generated/codes";
   import {
     clock,
@@ -29,6 +29,7 @@
   import AssistantArtwork from "./AssistantArtwork.svelte";
   import AssistantDialogue from "./AssistantDialogue.svelte";
   import AssistantEpisodeList from "./AssistantEpisodeList.svelte";
+  import AssistantProposalCard from "./AssistantProposalCard.svelte";
   import AssistantSteps, { type AssistantStepView } from "./AssistantSteps.svelte";
   import AssistantTitleResults from "./AssistantTitleResults.svelte";
   import AssistantWorking from "./AssistantWorking.svelte";
@@ -38,10 +39,12 @@
   interface Props {
     message: AssistantMessage;
     streaming: boolean;
+    /** Approves or declines a proposal card. */
+    decide: (id: string, approve: boolean) => Promise<AssistantProposalView>;
     onnavigate?: () => void;
   }
 
-  let { message, streaming, onnavigate }: Props = $props();
+  let { message, streaming, decide, onnavigate }: Props = $props();
 
   const evidence = $derived(evidenceByRef(message));
   const run = $derived(runData(message));
@@ -84,6 +87,8 @@
         result.push({ type: "part", key: `${message.id}-${index}`, part });
         return;
       }
+      // A proposal's own card says what was prepared; its step only shows while running or failed.
+      if (PROPOSING_TOOLS.has(view.tool) && view.state === "done") return;
       const step: AssistantStepView = { view, label: toolLabel(view), detail: toolDetail(view), terms: toolTerms(view) };
       const last = result.at(-1);
       if (last?.type === "steps") last.steps.push(step);
@@ -94,6 +99,14 @@
   /** The newest text part, which carries the streaming caret. */
   const lastTextIndex = $derived(message.parts.findLastIndex((part) => part.type === "text"));
 
+  const PROPOSING_TOOLS: ReadonlySet<string> = new Set([
+    ASSISTANT_TOOL_KIND.markWatched,
+    ASSISTANT_TOOL_KIND.setFavorite,
+    ASSISTANT_TOOL_KIND.rateTitles,
+    ASSISTANT_TOOL_KIND.addToCollection,
+    ASSISTANT_TOOL_KIND.requestTitles,
+  ]);
+
   const TOOL_LABELS: Record<string, string> = {
     [ASSISTANT_TOOL_KIND.searchMoments]: "Searched dialogue, overviews and titles",
     [ASSISTANT_TOOL_KIND.findTitles]: "Looked up titles",
@@ -101,6 +114,12 @@
     [ASSISTANT_TOOL_KIND.listChildren]: "Listed episodes",
     [ASSISTANT_TOOL_KIND.readTranscript]: "Read dialogue",
     [ASSISTANT_TOOL_KIND.searchProviderEpisodes]: "Checked the provider for missing episodes",
+    [ASSISTANT_TOOL_KIND.listCollections]: "Listed your collections",
+    [ASSISTANT_TOOL_KIND.markWatched]: "Prepared a watched change",
+    [ASSISTANT_TOOL_KIND.setFavorite]: "Prepared a favorites change",
+    [ASSISTANT_TOOL_KIND.rateTitles]: "Prepared a rating",
+    [ASSISTANT_TOOL_KIND.addToCollection]: "Prepared a collection change",
+    [ASSISTANT_TOOL_KIND.requestTitles]: "Prepared a request",
   };
 
   function toolLabel(view: AssistantToolView) {
@@ -184,6 +203,8 @@
     {:else if segment.part.type === "text" && segment.part.text.trim()}
       <AssistantAnswer text={segment.part.text} {citationNumber} oncite={focusSource}
         streaming={streaming && message.parts.indexOf(segment.part) === lastTextIndex} />
+    {:else if segment.part.type === "data-proposal"}
+      <AssistantProposalCard proposal={segment.part.data} {decide} {onnavigate} />
     {:else if segment.part.type === "data-notice"}
       <p class="text-mono-sm text-text-muted">{segment.part.data.message}</p>
     {/if}

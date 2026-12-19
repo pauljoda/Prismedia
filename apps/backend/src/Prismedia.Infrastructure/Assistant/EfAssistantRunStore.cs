@@ -52,16 +52,25 @@ public sealed class EfAssistantRunStore(PrismediaDbContext db, TimeProvider cloc
     /// <inheritdoc />
     public async Task AppendAsync(Guid runId, IReadOnlyList<AssistantRunEventDraft> events, CancellationToken cancellationToken) {
         if (events.Count == 0) return;
-        // One writer (the executing worker) appends per run, so max+1 is race-free; the primary key would reject a duplicate.
-        var next = (await db.AssistantRunEvents.Where(item => item.RunId == runId).MaxAsync(item => (long?)item.Sequence, cancellationToken) ?? 0) + 1;
-        var now = clock.GetUtcNow();
-        foreach (var draft in events) {
-            db.AssistantRunEvents.Add(new AssistantRunEventRow {
-                RunId = runId, Sequence = next++, Kind = draft.Kind, PayloadJson = draft.Payload.GetRawText(), CreatedAt = now
-            });
+        // The executing worker appends most events, but a decision on a proposal is appended from the
+        // person's request and can race it. The primary key rejects a duplicate sequence; re-read and retry.
+        for (var attempt = 1; ; attempt++) {
+            var next = (await db.AssistantRunEvents.Where(item => item.RunId == runId).MaxAsync(item => (long?)item.Sequence, cancellationToken) ?? 0) + 1;
+            var now = clock.GetUtcNow();
+            foreach (var draft in events) {
+                db.AssistantRunEvents.Add(new AssistantRunEventRow {
+                    RunId = runId, Sequence = next++, Kind = draft.Kind, PayloadJson = draft.Payload.GetRawText(), CreatedAt = now
+                });
+            }
+            try {
+                await db.SaveChangesAsync(cancellationToken);
+                return;
+            } catch (DbUpdateException) when (attempt < 5) {
+                // Another writer took the sequence; try again with a fresh maximum.
+            } finally {
+                db.ChangeTracker.Clear();
+            }
         }
-        await db.SaveChangesAsync(cancellationToken);
-        db.ChangeTracker.Clear();
     }
 
     /// <inheritdoc />

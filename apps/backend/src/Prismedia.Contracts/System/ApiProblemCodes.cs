@@ -9,6 +9,9 @@ namespace Prismedia.Contracts.System;
 public static class ApiProblemCodes {
     #region Static Variables
 
+    /// <summary>Problem code <c>assistant_proposal_decided</c>: the proposal was already approved or declined.</summary>
+    public const string AssistantProposalDecided = "assistant_proposal_decided";
+
     /// <summary>A metadata plugin failed to answer, rather than confirming that no matching work exists.</summary>
     public const string PluginProviderUnavailable = "plugin_provider_unavailable";
     public const string ManagedControlConflict = "managed_control_conflict";

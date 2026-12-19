@@ -44,6 +44,9 @@ internal static class AiSdkUiStreamProtocol {
 
     /// <summary>Prismedia data part carrying a non-fatal notice, such as unverified citations.</summary>
     public const string NoticePart = "data-notice";
+
+    /// <summary>An action the assistant proposed; a later decision replaces it by id.</summary>
+    public const string ProposalPart = "data-proposal";
 }
 
 /// <summary>Run status and usage as clients see them in the <c>data-run</c> part.</summary>
@@ -121,6 +124,15 @@ internal sealed class AiSdkUiMessageProjector(Guid runId) {
                 yield return new JsonObject {
                     ["type"] = AiSdkUiStreamProtocol.EvidencePart, ["id"] = evidence.Ref,
                     ["data"] = JsonSerializer.SerializeToNode(evidence, AssistantJson.Options)
+                };
+                break;
+            }
+            case AssistantEventKind.Proposal:
+            case AssistantEventKind.Decision: {
+                var proposal = item.Payload.Deserialize<AssistantProposalEvent>(AssistantJson.Options)!.Proposal;
+                yield return new JsonObject {
+                    ["type"] = AiSdkUiStreamProtocol.ProposalPart, ["id"] = proposal.Id.ToString(),
+                    ["data"] = JsonSerializer.SerializeToNode(proposal, AssistantJson.Options)
                 };
                 break;
             }

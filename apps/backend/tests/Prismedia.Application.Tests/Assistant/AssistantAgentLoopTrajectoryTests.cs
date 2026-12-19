@@ -56,6 +56,32 @@ public sealed class AssistantAgentLoopTrajectoryTests {
     }
 
     [Fact]
+    public async Task ProposingToolsRunForMembersAndOnlyRecordAProposal() {
+        var model = new ScriptedModel([[Call("c1", AssistantToolKind.SetFavorite, new { entityIds = new[] { Guid.NewGuid() } })], Text("Approve the card.")]);
+        var harness = new Harness(model);
+
+        await harness.RunAsync(Member);
+
+        Assert.Contains(model.Requests[0].Tools, tool => tool.Name == AssistantToolKind.SetFavorite.ToCode());
+        Assert.Equal(1, harness.ProposingTool.Invocations);
+        var proposal = harness.Store.Events.Single(item => item.Kind == AssistantEventKind.Proposal);
+        Assert.Equal(AssistantProposalStatus.Pending.ToCode(), proposal.Payload.GetProperty("proposal").GetProperty("status").GetString());
+        Assert.True(harness.Store.Events.IndexOf(proposal) > harness.Store.Events.FindIndex(item => item.Kind == AssistantEventKind.ToolResult));
+    }
+
+    [Fact]
+    public async Task RequestProposalsAreNotOfferedToPeopleWhoCannotRequest() {
+        var model = new ScriptedModel([[Call("c1", AssistantToolKind.RequestTitles, new { entityIds = new[] { Guid.NewGuid() } })], Text("I cannot.")]);
+        var harness = new Harness(model);
+
+        await harness.RunAsync(Member);
+
+        Assert.DoesNotContain(model.Requests[0].Tools, tool => tool.Name == AssistantToolKind.RequestTitles.ToCode());
+        Assert.Equal(0, harness.RequestTool.Invocations);
+        Assert.DoesNotContain(harness.Store.Events, item => item.Kind == AssistantEventKind.Proposal);
+    }
+
+    [Fact]
     public async Task RunawayToolLoopsStopAtTheBudget() {
         var model = new ScriptedModel([[Call("c", AssistantToolKind.SearchMoments, new { question = "again" })]]);
         var harness = new Harness(model, budget: new AssistantRunBudget(3, 10, 100_000, TimeSpan.FromMinutes(1)));
@@ -106,7 +132,9 @@ public sealed class AssistantAgentLoopTrajectoryTests {
             var profile = new AssistantModelProfile(Guid.NewGuid(), "Scripted", AssistantProviderKind.OpenAiCompatible, "script",
                 egress ?? new HashSet<AssistantEgressCategory> { AssistantEgressCategory.Metadata, AssistantEgressCategory.TranscriptExcerpts });
             StagingTool = new CountingTool(AssistantToolKind.PreviewCatalogRepair, AssistantToolRisk.Stage);
-            var registry = new AssistantToolRegistry([new EvidenceTool(toolText), StagingTool]);
+            ProposingTool = new CountingTool(AssistantToolKind.SetFavorite, AssistantToolRisk.Personal);
+            RequestTool = new CountingTool(AssistantToolKind.RequestTitles, AssistantToolRisk.RequestContent);
+            var registry = new AssistantToolRegistry([new EvidenceTool(toolText), StagingTool, ProposingTool, RequestTool]);
             _loop = new AssistantAgentLoop(Store, new NoSignal(), new FixedResolver(new ResolvedAssistantModel(profile, model)), registry,
                 new EmptyCatalog(), TimeProvider.System, NullLogger<AssistantAgentLoop>.Instance);
             _run = new AssistantRunSnapshot(Guid.NewGuid(), null, Guid.NewGuid(), Guid.NewGuid(), AssistantRunOrigin.Chat, "Find it",
@@ -116,6 +144,10 @@ public sealed class AssistantAgentLoopTrajectoryTests {
         public MemoryRunStore Store { get; } = new();
 
         public CountingTool StagingTool { get; }
+
+        public CountingTool ProposingTool { get; }
+
+        public CountingTool RequestTool { get; }
 
         public Task RunAsync(AssistantRunAuthority authority) => _loop.ExecuteAsync(_run, authority, CancellationToken.None);
     }
@@ -154,6 +186,10 @@ public sealed class AssistantAgentLoopTrajectoryTests {
 
         public Task<AssistantToolOutcome> InvokeAsync(JsonElement arguments, AssistantToolContext context, CancellationToken cancellationToken) {
             Invocations++;
+            if (AssistantToolPolicy.OnlyProposes(Descriptor.Risk)) {
+                context.Proposed(new AssistantProposalView(Guid.NewGuid(), context.RunId, AssistantActionKind.SetFavorite.ToCode(), "Add to favorites",
+                    [], new AssistantProposalValues(Favorite: true), AssistantProposalStatus.Pending.ToCode(), null));
+            }
             return Task.FromResult(new AssistantToolOutcome("ran", JsonSerializer.SerializeToElement(new { })));
         }
     }

@@ -28,6 +28,13 @@ public sealed record AssistantRunAuthority(AssistantAutonomyLevel Autonomy, bool
 /// declared risk and the run's fixed authority; the model only ever asks.
 /// </summary>
 public static class AssistantToolPolicy {
+    /// <summary>
+    /// True for risks whose tools never change anything themselves: they only record a proposal
+    /// the person later approves. Only these tools run when the decision is
+    /// <see cref="AssistantToolDecision.RequireApproval"/>.
+    /// </summary>
+    public static bool OnlyProposes(AssistantToolRisk risk) => risk is AssistantToolRisk.Personal or AssistantToolRisk.RequestContent;
+
     /// <summary>Decides how a call at <paramref name="risk"/> is handled for a run with <paramref name="authority"/>.</summary>
     /// <param name="risk">Declared risk of the tool being called.</param>
     /// <param name="adminOnly">Whether the tool is restricted to administrators.</param>
@@ -59,6 +66,10 @@ public static class AssistantToolPolicy {
                     ? AssistantToolDecision.Allow
                     : AssistantToolDecision.RequireApproval,
             AssistantToolRisk.Destructive => authority.IsAdmin
+                ? AssistantToolDecision.RequireApproval
+                : AssistantToolDecision.Refuse,
+            AssistantToolRisk.Personal => AssistantToolDecision.RequireApproval,
+            AssistantToolRisk.RequestContent => authority.IsAdmin || authority.CanRequestContent
                 ? AssistantToolDecision.RequireApproval
                 : AssistantToolDecision.Refuse,
             _ => AssistantToolDecision.Refuse

@@ -55,5 +55,29 @@ public enum AssistantToolKind {
 
     /// <summary>Previews a catalog repair such as archiving a duplicate season.</summary>
     [Code("preview_catalog_repair")]
-    PreviewCatalogRepair
+    PreviewCatalogRepair,
+
+    /// <summary>Lists the person's own collections that titles can be added to.</summary>
+    [Code("list_collections")]
+    ListCollections,
+
+    /// <summary>Proposes marking titles watched or unwatched.</summary>
+    [Code("mark_watched")]
+    MarkWatched,
+
+    /// <summary>Proposes adding titles to or removing them from favorites.</summary>
+    [Code("set_favorite")]
+    SetFavorite,
+
+    /// <summary>Proposes setting or clearing a rating.</summary>
+    [Code("rate_titles")]
+    RateTitles,
+
+    /// <summary>Proposes adding titles to a collection, new or existing.</summary>
+    [Code("add_to_collection")]
+    AddToCollection,
+
+    /// <summary>Proposes requesting wanted titles.</summary>
+    [Code("request_titles")]
+    RequestTitles
 }
