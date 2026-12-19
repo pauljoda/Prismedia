@@ -139,6 +139,20 @@ public sealed class PrismediaDbContext : DbContext {
 
     public DbSet<UserSearchPinRow> UserSearchPins => Set<UserSearchPinRow>();
 
+    public DbSet<AssistantProviderRow> AssistantProviders => Set<AssistantProviderRow>();
+
+    public DbSet<AssistantConversationRow> AssistantConversations => Set<AssistantConversationRow>();
+
+    public DbSet<AssistantMessageRow> AssistantMessages => Set<AssistantMessageRow>();
+
+    public DbSet<AssistantRunRow> AssistantRuns => Set<AssistantRunRow>();
+
+    public DbSet<AssistantRunEventRow> AssistantRunEvents => Set<AssistantRunEventRow>();
+
+    public DbSet<SubtitleCueRow> SubtitleCues => Set<SubtitleCueRow>();
+
+    public DbSet<SubtitleCueIndexRow> SubtitleCueIndexes => Set<SubtitleCueIndexRow>();
+
     public DbSet<UiPreferenceRow> UiPreferences => Set<UiPreferenceRow>();
 
     public DbSet<BrowserSessionRow> BrowserSessions => Set<BrowserSessionRow>();

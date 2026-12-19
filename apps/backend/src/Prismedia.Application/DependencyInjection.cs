@@ -39,6 +39,7 @@ public static class DependencyInjection {
         services.AddScoped<JobService>();
         services.AddScoped<EntityCapabilityService>();
         services.AddScoped<SearchPinService>();
+        Assistant.AssistantRegistration.AddAssistantApplication(services);
         services.AddScoped<VisualFilterService>();
         services.AddScoped<PhotoTagEditor>();
         services.AddScoped<PhotoDetailEditor>();
@@ -156,6 +157,8 @@ public static class DependencyInjection {
         services.AddHostedService<QueueWorker>();
         services.AddHostedService<JobScheduler>();
         services.AddHostedService<JobHistoryPruner>();
+        services.AddHostedService<Assistant.AssistantRunWorker>();
+        services.AddHostedService<Assistant.Moments.SubtitleCueIndexWorker>();
         services.AddHostedService<EntityLifecycleRecoveryWorker>();
         services.AddHostedService<MonitoredSearchWorker>();
         services.AddHostedService<LibraryFileChangeMonitor>();

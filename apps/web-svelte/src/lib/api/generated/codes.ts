@@ -446,6 +446,131 @@ export const ALIGNMENT_MATCH_STATE = {
 
 export type AlignmentMatchStateCode = (typeof ALIGNMENT_MATCH_STATE)[keyof typeof ALIGNMENT_MATCH_STATE];
 
+// source: enum AssistantAutonomyLevel
+export const ASSISTANT_AUTONOMY_LEVEL = {
+  investigate: "investigate",
+  prepare: "prepare",
+  maintain: "maintain",
+} as const;
+
+export type AssistantAutonomyLevelCode = (typeof ASSISTANT_AUTONOMY_LEVEL)[keyof typeof ASSISTANT_AUTONOMY_LEVEL];
+
+// source: enum AssistantEgressCategory
+export const ASSISTANT_EGRESS_CATEGORY = {
+  metadata: "metadata",
+  transcriptExcerpts: "transcript-excerpts",
+  frames: "frames",
+  audio: "audio",
+} as const;
+
+export type AssistantEgressCategoryCode = (typeof ASSISTANT_EGRESS_CATEGORY)[keyof typeof ASSISTANT_EGRESS_CATEGORY];
+
+// source: enum AssistantEventKind
+export const ASSISTANT_EVENT_KIND = {
+  status: "status",
+  text: "text",
+  toolCall: "tool-call",
+  toolResult: "tool-result",
+  evidence: "evidence",
+  proposal: "proposal",
+  decision: "decision",
+  usage: "usage",
+  error: "error",
+} as const;
+
+export type AssistantEventKindCode = (typeof ASSISTANT_EVENT_KIND)[keyof typeof ASSISTANT_EVENT_KIND];
+
+// source: enum AssistantEvidenceConfidence
+export const ASSISTANT_EVIDENCE_CONFIDENCE = {
+  strong: "strong",
+  likely: "likely",
+  possible: "possible",
+} as const;
+
+export type AssistantEvidenceConfidenceCode = (typeof ASSISTANT_EVIDENCE_CONFIDENCE)[keyof typeof ASSISTANT_EVIDENCE_CONFIDENCE];
+
+// source: enum AssistantEvidenceKind
+export const ASSISTANT_EVIDENCE_KIND = {
+  subtitleCue: "subtitle-cue",
+  overview: "overview",
+  title: "title",
+  providerRecord: "provider-record",
+  frame: "frame",
+  probe: "probe",
+  decodeReceipt: "decode-receipt",
+  catalogFinding: "catalog-finding",
+} as const;
+
+export type AssistantEvidenceKindCode = (typeof ASSISTANT_EVIDENCE_KIND)[keyof typeof ASSISTANT_EVIDENCE_KIND];
+
+// source: enum AssistantMessageRole
+export const ASSISTANT_MESSAGE_ROLE = {
+  user: "user",
+  assistant: "assistant",
+} as const;
+
+export type AssistantMessageRoleCode = (typeof ASSISTANT_MESSAGE_ROLE)[keyof typeof ASSISTANT_MESSAGE_ROLE];
+
+// source: enum AssistantProviderKind
+export const ASSISTANT_PROVIDER_KIND = {
+  openAiCompatible: "openai-compatible",
+  anthropic: "anthropic",
+} as const;
+
+export type AssistantProviderKindCode = (typeof ASSISTANT_PROVIDER_KIND)[keyof typeof ASSISTANT_PROVIDER_KIND];
+
+// source: enum AssistantRunOrigin
+export const ASSISTANT_RUN_ORIGIN = {
+  chat: "chat",
+  managedSeries: "managed-series",
+  externalAgent: "external-agent",
+} as const;
+
+export type AssistantRunOriginCode = (typeof ASSISTANT_RUN_ORIGIN)[keyof typeof ASSISTANT_RUN_ORIGIN];
+
+// source: enum AssistantRunStatus
+export const ASSISTANT_RUN_STATUS = {
+  queued: "queued",
+  running: "running",
+  awaitingApproval: "awaiting-approval",
+  completed: "completed",
+  failed: "failed",
+  cancelled: "cancelled",
+} as const;
+
+export type AssistantRunStatusCode = (typeof ASSISTANT_RUN_STATUS)[keyof typeof ASSISTANT_RUN_STATUS];
+
+// source: enum AssistantToolKind
+export const ASSISTANT_TOOL_KIND = {
+  searchMoments: "search_moments",
+  findTitles: "find_titles",
+  getEntity: "get_entity",
+  listChildren: "list_children",
+  readTranscript: "read_transcript",
+  searchProviderEpisodes: "search_provider_episodes",
+  investigateSeries: "investigate_series",
+  probeFile: "probe_file",
+  diagnosePlayback: "diagnose_playback",
+  verifyFile: "verify_file",
+  extractFrames: "extract_frames",
+  compareFiles: "compare_files",
+  previewCatalogRepair: "preview_catalog_repair",
+} as const;
+
+export type AssistantToolKindCode = (typeof ASSISTANT_TOOL_KIND)[keyof typeof ASSISTANT_TOOL_KIND];
+
+// source: enum AssistantToolRisk
+export const ASSISTANT_TOOL_RISK = {
+  read: "read",
+  readExternal: "read-external",
+  compute: "compute",
+  stage: "stage",
+  mutate: "mutate",
+  destructive: "destructive",
+} as const;
+
+export type AssistantToolRiskCode = (typeof ASSISTANT_TOOL_RISK)[keyof typeof ASSISTANT_TOOL_RISK];
+
 // source: enum AudioPlaybackDiagnosticEvent
 export const AUDIO_PLAYBACK_DIAGNOSTIC_EVENT = {
   playing: "playing",

@@ -1,0 +1,80 @@
+using System.ClientModel;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using Anthropic;
+using Microsoft.Extensions.AI;
+using OpenAI;
+using Prismedia.Application.Assistant;
+using Prismedia.Domain.Entities;
+
+namespace Prismedia.Infrastructure.Assistant;
+
+/// <summary>
+/// Adapts any <see cref="IChatClient"/> to Prismedia's model port. Tool calls are returned to the
+/// agent loop, never invoked here, so permission, approval and budget checks always run first.
+/// </summary>
+public sealed class ChatClientAssistantModel(IChatClient client) : IAssistantChatModel {
+    /// <summary>Creates the adapter for a provider family. The client is not shared between runs.</summary>
+    /// <param name="kind">Provider family.</param>
+    /// <param name="endpoint">Endpoint, or null for the family's public default.</param>
+    /// <param name="model">Model identifier.</param>
+    /// <param name="apiKey">Decrypted API key, if one is saved.</param>
+    public static ChatClientAssistantModel Create(AssistantProviderKind kind, Uri? endpoint, string model, string? apiKey) => kind switch {
+        AssistantProviderKind.OpenAiCompatible => new(new OpenAI.Chat.ChatClient(
+            model,
+            // Local OpenAI-compatible servers accept any key; the SDK requires a non-empty one.
+            new ApiKeyCredential(string.IsNullOrEmpty(apiKey) ? "not-required" : apiKey),
+            new OpenAIClientOptions { Endpoint = endpoint, NetworkTimeout = TimeSpan.FromMinutes(5) }).AsIChatClient()),
+        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model, 4096)),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported provider family.")
+    };
+
+    private static AnthropicClient CreateAnthropic(Uri? endpoint, string? apiKey) {
+        var options = new Anthropic.Core.ClientOptions { ApiKey = apiKey ?? string.Empty };
+        if (endpoint is not null) options.BaseUrl = endpoint.ToString().TrimEnd('/');
+        return new AnthropicClient(options);
+    }
+
+    /// <inheritdoc />
+    public async IAsyncEnumerable<AssistantModelUpdate> StreamAsync(
+        AssistantModelRequest request,
+        [EnumeratorCancellation] CancellationToken cancellationToken) {
+        var messages = new List<ChatMessage> { new(ChatRole.System, request.SystemPrompt) };
+        foreach (var message in request.Messages) messages.Add(ToChatMessage(message));
+        var options = new ChatOptions {
+            MaxOutputTokens = request.MaxOutputTokens,
+            Tools = request.Tools.Count == 0 ? null : request.Tools
+                .Select(tool => (AITool)AIFunctionFactory.CreateDeclaration(tool.Name, tool.Description, tool.ParametersSchema))
+                .ToList()
+        };
+
+        var emitted = new HashSet<string>(StringComparer.Ordinal);
+        await foreach (var update in client.GetStreamingResponseAsync(messages, options, cancellationToken)) {
+            foreach (var content in update.Contents) {
+                switch (content) {
+                    case TextContent text when !string.IsNullOrEmpty(text.Text):
+                        yield return new AssistantTextDelta(text.Text);
+                        break;
+                    case FunctionCallContent call when emitted.Add(call.CallId):
+                        yield return new AssistantToolCallUpdate(new AssistantToolCallRequest(
+                            call.CallId, call.Name, JsonSerializer.SerializeToElement(call.Arguments ?? new Dictionary<string, object?>())));
+                        break;
+                    case UsageContent usage:
+                        yield return new AssistantUsageUpdate(usage.Details.InputTokenCount ?? 0, usage.Details.OutputTokenCount ?? 0);
+                        break;
+                }
+            }
+        }
+    }
+
+    private static ChatMessage ToChatMessage(AssistantModelMessage message) => message switch {
+        AssistantUserMessage user => new ChatMessage(ChatRole.User, user.Text),
+        AssistantReplyMessage reply => new ChatMessage(ChatRole.Assistant, [
+            .. string.IsNullOrEmpty(reply.Text) ? Array.Empty<AIContent>() : [new TextContent(reply.Text)],
+            .. reply.ToolCalls.Select(call => (AIContent)new FunctionCallContent(call.CallId, call.Name,
+                call.Arguments.Deserialize<Dictionary<string, object?>>() ?? []))
+        ]),
+        AssistantToolResultMessage result => new ChatMessage(ChatRole.Tool, [new FunctionResultContent(result.CallId, result.Content)]),
+        _ => throw new ArgumentOutOfRangeException(nameof(message), message.GetType().Name, "Unknown message type.")
+    };
+}

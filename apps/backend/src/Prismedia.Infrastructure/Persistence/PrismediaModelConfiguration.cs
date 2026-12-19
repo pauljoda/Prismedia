@@ -13,6 +13,7 @@ internal static partial class PrismediaModelConfiguration {
         ConfigureTaxonomyDetails(modelBuilder);
         ConfigureCollections(modelBuilder);
         ConfigureSystemTables(modelBuilder);
+        ConfigureAssistantTables(modelBuilder);
         ConfigureAcquisitionTables(modelBuilder);
         ConfigureIntegrationTables(modelBuilder);
         ConfigurePluginInvocationTables(modelBuilder);

@@ -19,6 +19,7 @@ public sealed class CurrentUserContextHolder : ICurrentUserContext {
 
     /// <summary>Binds the resolved user and session to this request scope.</summary>
     public void Set(User user, Guid sessionId) {
+        if (IsSystem) throw new InvalidOperationException("A system scope cannot be narrowed to a user after it was resolved.");
         _user = user;
         SessionId = sessionId;
         _allowedLoaded = false;

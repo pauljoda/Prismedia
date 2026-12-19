@@ -29,6 +29,11 @@ import type {
   ApplyBulkEditRequest,
   ApplyIdentifyProposalRequest,
   ApplyIdentifyQueueItemRequest,
+  AssistantConversationDetail,
+  AssistantConversationSummary,
+  AssistantProviderTestResult,
+  AssistantProviderView,
+  AssistantStatus,
   AttachExistingExternalLibraryMountRequest,
   AttentionStorageIssue,
   AttentionWork,
@@ -274,6 +279,8 @@ import type {
   MetadataFieldResponse,
   MissingChildrenCommitRequest,
   MissingChildrenCommitResponse,
+  MomentSearchRequest,
+  MomentSearchResult,
   MonitorCreateRequest,
   MonitorEligibilityView,
   MonitorStopResponse,
@@ -370,6 +377,7 @@ import type {
   ReviewedManagedRequest,
   ReviewedManagedRequestCommitResponse,
   ReviewedRequestCommitRequest,
+  SaveAssistantProviderRequest,
   SaveIdentifyQueueProposalRequest,
   SearchIdentifyQueueItemParams,
   SearchOpdsBooksParams,
@@ -378,6 +386,7 @@ import type {
   SearchRequestsByPluginParams,
   SearchVideoSubtitlesRequest,
   SearchVideoSubtitlesResponse,
+  SendAssistantMessageRequest,
   SetContinueDismissedParams,
   SettingDescriptor,
   SettingUpdateRequest,
@@ -4826,6 +4835,540 @@ export const deleteSearchPin = async (id: string, options?: Parameters<typeof or
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type getAssistantStatusResponse200 = {
+  data: AssistantStatus
+  status: 200
+}
+
+export type getAssistantStatusResponseSuccess = (getAssistantStatusResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getAssistantStatusResponse = (getAssistantStatusResponseSuccess)
+
+export const getGetAssistantStatusUrl = () => {
+
+
+
+
+  return `/api/assistant/status`
+}
+
+/**
+ * @summary Report whether the assistant has a model and how much dialogue is searchable.
+ */
+export const getAssistantStatus = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantStatusResponse> => {
+
+  return orvalFetch<getAssistantStatusResponse>(getGetAssistantStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type searchMomentsResponse200 = {
+  data: MomentSearchResult
+  status: 200
+}
+
+export type searchMomentsResponseSuccess = (searchMomentsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type searchMomentsResponse = (searchMomentsResponseSuccess)
+
+export const getSearchMomentsUrl = () => {
+
+
+
+
+  return `/api/assistant/moments/search`
+}
+
+/**
+ * @summary Find the episode, film or video where a described moment happens, from dialogue, overviews and titles.
+ */
+export const searchMoments = async (momentSearchRequest: MomentSearchRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<searchMomentsResponse> => {
+
+  return orvalFetch<searchMomentsResponse>(getSearchMomentsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', momentSearchRequest, options?.headers)
+  }
+);}
+
+
+
+export type listAssistantConversationsResponse200 = {
+  data: AssistantConversationSummary[]
+  status: 200
+}
+
+export type listAssistantConversationsResponseSuccess = (listAssistantConversationsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listAssistantConversationsResponse = (listAssistantConversationsResponseSuccess)
+
+export const getListAssistantConversationsUrl = () => {
+
+
+
+
+  return `/api/assistant/conversations`
+}
+
+/**
+ * @summary List my assistant conversations, most recent first.
+ */
+export const listAssistantConversations = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantConversationsResponse> => {
+
+  return orvalFetch<listAssistantConversationsResponse>(getListAssistantConversationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAssistantConversationResponse200 = {
+  data: AssistantConversationDetail
+  status: 200
+}
+
+export type getAssistantConversationResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type getAssistantConversationResponseSuccess = (getAssistantConversationResponse200) & {
+  headers: Headers;
+};
+export type getAssistantConversationResponseError = (getAssistantConversationResponse404) & {
+  headers: Headers;
+};
+
+export type getAssistantConversationResponse = (getAssistantConversationResponseSuccess | getAssistantConversationResponseError)
+
+export const getGetAssistantConversationUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/conversations/${id}`
+}
+
+/**
+ * @summary Read one of my conversations as AI SDK UI messages.
+ */
+export const getAssistantConversation = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantConversationResponse> => {
+
+  return orvalFetch<getAssistantConversationResponse>(getGetAssistantConversationUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type deleteAssistantConversationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAssistantConversationResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type deleteAssistantConversationResponseSuccess = (deleteAssistantConversationResponse204) & {
+  headers: Headers;
+};
+export type deleteAssistantConversationResponseError = (deleteAssistantConversationResponse404) & {
+  headers: Headers;
+};
+
+export type deleteAssistantConversationResponse = (deleteAssistantConversationResponseSuccess | deleteAssistantConversationResponseError)
+
+export const getDeleteAssistantConversationUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/conversations/${id}`
+}
+
+/**
+ * @summary Delete one of my conversations and its runs.
+ */
+export const deleteAssistantConversation = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<deleteAssistantConversationResponse> => {
+
+  return orvalFetch<deleteAssistantConversationResponse>(getDeleteAssistantConversationUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type sendAssistantMessageResponse200 = {
+  data: void
+  status: 200
+}
+
+export type sendAssistantMessageResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type sendAssistantMessageResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type sendAssistantMessageResponseSuccess = (sendAssistantMessageResponse200) & {
+  headers: Headers;
+};
+export type sendAssistantMessageResponseError = (sendAssistantMessageResponse400 | sendAssistantMessageResponse404) & {
+  headers: Headers;
+};
+
+export type sendAssistantMessageResponse = (sendAssistantMessageResponseSuccess | sendAssistantMessageResponseError)
+
+export const getSendAssistantMessageUrl = () => {
+
+
+
+
+  return `/api/assistant/chat`
+}
+
+/**
+ * @summary Send a message and stream the answer as an AI SDK UI message stream (server-sent events).
+ */
+export const sendAssistantMessage = async (sendAssistantMessageRequest: SendAssistantMessageRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<sendAssistantMessageResponse> => {
+
+  return orvalFetch<sendAssistantMessageResponse>(getSendAssistantMessageUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', sendAssistantMessageRequest, options?.headers)
+  }
+);}
+
+
+
+export type streamAssistantRunResponse200 = {
+  data: void
+  status: 200
+}
+
+export type streamAssistantRunResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type streamAssistantRunResponseSuccess = (streamAssistantRunResponse200) & {
+  headers: Headers;
+};
+export type streamAssistantRunResponseError = (streamAssistantRunResponse404) & {
+  headers: Headers;
+};
+
+export type streamAssistantRunResponse = (streamAssistantRunResponseSuccess | streamAssistantRunResponseError)
+
+export const getStreamAssistantRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/runs/${id}/stream`
+}
+
+/**
+ * @summary Replay and follow one of my runs as an AI SDK UI message stream, for example after navigating or reloading.
+ */
+export const streamAssistantRun = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<streamAssistantRunResponse> => {
+
+  return orvalFetch<streamAssistantRunResponse>(getStreamAssistantRunUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cancelAssistantRunResponse204 = {
+  data: void
+  status: 204
+}
+
+export type cancelAssistantRunResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type cancelAssistantRunResponseSuccess = (cancelAssistantRunResponse204) & {
+  headers: Headers;
+};
+export type cancelAssistantRunResponseError = (cancelAssistantRunResponse404) & {
+  headers: Headers;
+};
+
+export type cancelAssistantRunResponse = (cancelAssistantRunResponseSuccess | cancelAssistantRunResponseError)
+
+export const getCancelAssistantRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/runs/${id}/cancel`
+}
+
+/**
+ * @summary Stop one of my runs.
+ */
+export const cancelAssistantRun = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<cancelAssistantRunResponse> => {
+
+  return orvalFetch<cancelAssistantRunResponse>(getCancelAssistantRunUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listAssistantProvidersResponse200 = {
+  data: AssistantProviderView[]
+  status: 200
+}
+
+export type listAssistantProvidersResponseSuccess = (listAssistantProvidersResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listAssistantProvidersResponse = (listAssistantProvidersResponseSuccess)
+
+export const getListAssistantProvidersUrl = () => {
+
+
+
+
+  return `/api/assistant/providers`
+}
+
+/**
+ * @summary List configured model providers.
+ */
+export const listAssistantProviders = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantProvidersResponse> => {
+
+  return orvalFetch<listAssistantProvidersResponse>(getListAssistantProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createAssistantProviderResponse200 = {
+  data: AssistantProviderView
+  status: 200
+}
+
+export type createAssistantProviderResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type createAssistantProviderResponseSuccess = (createAssistantProviderResponse200) & {
+  headers: Headers;
+};
+export type createAssistantProviderResponseError = (createAssistantProviderResponse400) & {
+  headers: Headers;
+};
+
+export type createAssistantProviderResponse = (createAssistantProviderResponseSuccess | createAssistantProviderResponseError)
+
+export const getCreateAssistantProviderUrl = () => {
+
+
+
+
+  return `/api/assistant/providers`
+}
+
+/**
+ * @summary Add a model provider.
+ */
+export const createAssistantProvider = async (saveAssistantProviderRequest: SaveAssistantProviderRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<createAssistantProviderResponse> => {
+
+  return orvalFetch<createAssistantProviderResponse>(getCreateAssistantProviderUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', saveAssistantProviderRequest, options?.headers)
+  }
+);}
+
+
+
+export type updateAssistantProviderResponse200 = {
+  data: AssistantProviderView
+  status: 200
+}
+
+export type updateAssistantProviderResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type updateAssistantProviderResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type updateAssistantProviderResponseSuccess = (updateAssistantProviderResponse200) & {
+  headers: Headers;
+};
+export type updateAssistantProviderResponseError = (updateAssistantProviderResponse400 | updateAssistantProviderResponse404) & {
+  headers: Headers;
+};
+
+export type updateAssistantProviderResponse = (updateAssistantProviderResponseSuccess | updateAssistantProviderResponseError)
+
+export const getUpdateAssistantProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/providers/${id}`
+}
+
+/**
+ * @summary Replace a model provider's settings. Omit the API key to keep the saved one.
+ */
+export const updateAssistantProvider = async (id: string,
+    saveAssistantProviderRequest: SaveAssistantProviderRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<updateAssistantProviderResponse> => {
+
+  return orvalFetch<updateAssistantProviderResponse>(getUpdateAssistantProviderUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', saveAssistantProviderRequest, options?.headers)
+  }
+);}
+
+
+
+export type deleteAssistantProviderResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAssistantProviderResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type deleteAssistantProviderResponseSuccess = (deleteAssistantProviderResponse204) & {
+  headers: Headers;
+};
+export type deleteAssistantProviderResponseError = (deleteAssistantProviderResponse404) & {
+  headers: Headers;
+};
+
+export type deleteAssistantProviderResponse = (deleteAssistantProviderResponseSuccess | deleteAssistantProviderResponseError)
+
+export const getDeleteAssistantProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/providers/${id}`
+}
+
+/**
+ * @summary Remove a model provider and its saved key.
+ */
+export const deleteAssistantProvider = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<deleteAssistantProviderResponse> => {
+
+  return orvalFetch<deleteAssistantProviderResponse>(getDeleteAssistantProviderUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type testAssistantProviderResponse200 = {
+  data: AssistantProviderTestResult
+  status: 200
+}
+
+export type testAssistantProviderResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type testAssistantProviderResponseSuccess = (testAssistantProviderResponse200) & {
+  headers: Headers;
+};
+export type testAssistantProviderResponseError = (testAssistantProviderResponse404) & {
+  headers: Headers;
+};
+
+export type testAssistantProviderResponse = (testAssistantProviderResponseSuccess | testAssistantProviderResponseError)
+
+export const getTestAssistantProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/providers/${id}/test`
+}
+
+/**
+ * @summary Send a one-line test request to a provider. No library data is sent.
+ */
+export const testAssistantProvider = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<testAssistantProviderResponse> => {
+
+  return orvalFetch<testAssistantProviderResponse>(getTestAssistantProviderUrl(id),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

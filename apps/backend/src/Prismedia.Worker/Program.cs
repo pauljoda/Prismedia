@@ -11,10 +11,12 @@ builder.Services.AddPrismediaWorkerApplication();
 builder.Services.AddPrismediaInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
 
 // Background jobs run as the system context: unrestricted library visibility, no user,
-// and therefore no per-user engagement reads or writes.
-builder.Services.AddScoped<ICurrentUserContext>(_ => {
-    var context = new CurrentUserContextHolder();
-    context.SetSystem();
+// and therefore no per-user engagement reads or writes. An assistant run is the exception:
+// its executor binds the run's user to the scope's holder before anything resolves the
+// context, so that scope sees exactly what the person who started the run may see.
+builder.Services.AddScoped<ICurrentUserContext>(sp => {
+    var context = sp.GetRequiredService<CurrentUserContextHolder>();
+    if (!context.IsAuthenticated && !context.IsSystem) context.SetSystem();
     return context;
 });
 

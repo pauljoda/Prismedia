@@ -394,6 +394,7 @@ public static class DependencyInjection {
         services.AddScoped<IPhotoSpotReader>(provider => provider.GetRequiredService<EfEntityReadService>());
         services.AddScoped<IPhotoTripStore, EfPhotoTripStore>();
         services.AddScoped<ISearchPinStore, EfSearchPinStore>();
+        AddAssistantInfrastructure(services);
         services.AddScoped<IVisualFilterStore, EfVisualFilterStore>();
         services.AddScoped<ITownNameStore, EfTownNameStore>();
         services.AddSingleton<IPlaceDirectory, PlaceDirectory>();
@@ -800,4 +801,20 @@ public static class DependencyInjection {
         return null;
     }
 
+
+    /// <summary>Registers assistant persistence, model adapters and the cross-process run signal.</summary>
+    private static void AddAssistantInfrastructure(IServiceCollection services) {
+        services.AddScoped<Assistant.EfAssistantProviderStore>();
+        services.AddScoped<Application.Assistant.IAssistantProviderStore>(sp => sp.GetRequiredService<Assistant.EfAssistantProviderStore>());
+        services.AddScoped<Application.Assistant.IAssistantModelResolver>(sp => sp.GetRequiredService<Assistant.EfAssistantProviderStore>());
+        services.AddScoped<Application.Assistant.IAssistantRunStore, Assistant.EfAssistantRunStore>();
+        services.AddScoped<Application.Assistant.IAssistantConversationStore, Assistant.EfAssistantConversationStore>();
+        services.AddScoped<Assistant.EfAssistantCatalogReader>();
+        services.AddScoped<Application.Assistant.IAssistantCatalogReader>(sp => sp.GetRequiredService<Assistant.EfAssistantCatalogReader>());
+        services.AddScoped<Application.Assistant.Moments.IMomentSearchReader, Assistant.EfMomentSearchReader>();
+        services.AddScoped<Application.Assistant.Moments.ISubtitleCueIndexStore, Assistant.EfSubtitleCueIndexStore>();
+        services.AddSingleton<Assistant.PostgresAssistantRunSignal>();
+        services.AddSingleton<Application.Assistant.IAssistantRunSignal>(sp => sp.GetRequiredService<Assistant.PostgresAssistantRunSignal>());
+        services.AddHostedService(sp => sp.GetRequiredService<Assistant.PostgresAssistantRunSignal>());
+    }
 }

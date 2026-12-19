@@ -1,0 +1,25 @@
+using Microsoft.Extensions.DependencyInjection;
+using Prismedia.Application.Assistant.Moments;
+using Prismedia.Application.Assistant.Tools;
+
+namespace Prismedia.Application.Assistant;
+
+/// <summary>Registers the assistant's application services and tools.</summary>
+public static class AssistantRegistration {
+    /// <summary>Adds services shared by the API and the worker.</summary>
+    public static void AddAssistantApplication(IServiceCollection services) {
+        services.AddScoped<MomentSearchService>();
+        services.AddScoped<SubtitleCueIndexer>();
+        services.AddScoped<AssistantConversationService>();
+        services.AddScoped<AssistantProviderService>();
+        services.AddScoped<AssistantAgentLoop>();
+        services.AddScoped<AssistantRunExecutor>();
+        services.AddScoped<AssistantToolRegistry>();
+
+        services.AddScoped<IAssistantTool, SearchMomentsTool>();
+        services.AddScoped<IAssistantTool, FindTitlesTool>();
+        services.AddScoped<IAssistantTool, GetEntityTool>();
+        services.AddScoped<IAssistantTool, ListChildrenTool>();
+        services.AddScoped<IAssistantTool, ReadTranscriptTool>();
+    }
+}

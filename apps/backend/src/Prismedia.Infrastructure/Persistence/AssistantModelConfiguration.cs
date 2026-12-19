@@ -1,0 +1,133 @@
+using Microsoft.EntityFrameworkCore;
+using Prismedia.Domain.Entities;
+using Prismedia.Infrastructure.Persistence.Entities;
+
+namespace Prismedia.Infrastructure.Persistence;
+
+internal static partial class PrismediaModelConfiguration {
+    private static void ConfigureAssistantTables(ModelBuilder modelBuilder) {
+        modelBuilder.Entity<AssistantProviderRow>(entity => {
+            entity.ToTable("assistant_providers");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.Name).HasColumnName("name").HasMaxLength(60).IsRequired();
+            entity.Property(row => row.Kind).HasColumnName("kind").HasMaxLength(32)
+                .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantProviderKind>()).IsRequired();
+            entity.Property(row => row.Endpoint).HasColumnName("endpoint").HasMaxLength(500);
+            entity.Property(row => row.Model).HasColumnName("model").HasMaxLength(200).IsRequired();
+            entity.Property(row => row.VisionModel).HasColumnName("vision_model").HasMaxLength(200);
+            entity.Property(row => row.Enabled).HasColumnName("enabled");
+            entity.Property(row => row.IsDefault).HasColumnName("is_default");
+            entity.Property(row => row.EgressJson).HasColumnName("egress_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.ApiKeyEncrypted).HasColumnName("api_key_encrypted");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entity.Property(row => row.UpdatedAt).HasColumnName("updated_at");
+        });
+
+        modelBuilder.Entity<AssistantConversationRow>(entity => {
+            entity.ToTable("assistant_conversations");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.Title).HasColumnName("title").HasMaxLength(120).IsRequired();
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entity.Property(row => row.UpdatedAt).HasColumnName("updated_at");
+            entity.HasIndex(row => new { row.UserId, row.UpdatedAt });
+            entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AssistantMessageRow>(entity => {
+            entity.ToTable("assistant_messages");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.ConversationId).HasColumnName("conversation_id");
+            entity.Property(row => row.Role).HasColumnName("role").HasMaxLength(16)
+                .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantMessageRole>()).IsRequired();
+            entity.Property(row => row.Text).HasColumnName("text").IsRequired();
+            entity.Property(row => row.RunId).HasColumnName("run_id");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entity.HasIndex(row => new { row.ConversationId, row.CreatedAt });
+            entity.HasOne<AssistantConversationRow>().WithMany().HasForeignKey(row => row.ConversationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AssistantRunRow>(entity => {
+            entity.ToTable("assistant_runs");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.ConversationId).HasColumnName("conversation_id");
+            entity.Property(row => row.AssistantMessageId).HasColumnName("assistant_message_id");
+            entity.Property(row => row.Origin).HasColumnName("origin").HasMaxLength(32)
+                .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantRunOrigin>()).IsRequired();
+            entity.Property(row => row.Status).HasColumnName("status").HasMaxLength(32)
+                .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantRunStatus>()).IsRequired();
+            entity.Property(row => row.Prompt).HasColumnName("prompt").IsRequired();
+            entity.Property(row => row.ContextEntityId).HasColumnName("context_entity_id");
+            entity.Property(row => row.ContextRoute).HasColumnName("context_route").HasMaxLength(300);
+            entity.Property(row => row.ContextPositionSeconds).HasColumnName("context_position_seconds");
+            entity.Property(row => row.HideNsfw).HasColumnName("hide_nsfw");
+            entity.Property(row => row.ProviderId).HasColumnName("provider_id");
+            entity.Property(row => row.Autonomy).HasColumnName("autonomy").HasMaxLength(32)
+                .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantAutonomyLevel>()).IsRequired();
+            entity.Property(row => row.BudgetJson).HasColumnName("budget_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.CancelRequested).HasColumnName("cancel_requested");
+            entity.Property(row => row.ClaimedBy).HasColumnName("claimed_by").HasMaxLength(200);
+            entity.Property(row => row.HeartbeatAt).HasColumnName("heartbeat_at");
+            entity.Property(row => row.Error).HasColumnName("error");
+            entity.Property(row => row.ModelCalls).HasColumnName("model_calls");
+            entity.Property(row => row.ToolCalls).HasColumnName("tool_calls");
+            entity.Property(row => row.InputTokens).HasColumnName("input_tokens");
+            entity.Property(row => row.OutputTokens).HasColumnName("output_tokens");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entity.Property(row => row.StartedAt).HasColumnName("started_at");
+            entity.Property(row => row.CompletedAt).HasColumnName("completed_at");
+            entity.HasIndex(row => new { row.Status, row.CreatedAt });
+            entity.HasIndex(row => row.ConversationId);
+            entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<AssistantConversationRow>().WithMany().HasForeignKey(row => row.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<AssistantProviderRow>().WithMany().HasForeignKey(row => row.ProviderId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<AssistantRunEventRow>(entity => {
+            entity.ToTable("assistant_run_events");
+            entity.HasKey(row => new { row.RunId, row.Sequence });
+            entity.Property(row => row.RunId).HasColumnName("run_id");
+            entity.Property(row => row.Sequence).HasColumnName("sequence");
+            entity.Property(row => row.Kind).HasColumnName("kind").HasMaxLength(32)
+                .HasConversion(value => value.ToCode(), value => value.DecodeAs<AssistantEventKind>()).IsRequired();
+            entity.Property(row => row.PayloadJson).HasColumnName("payload_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entity.HasOne<AssistantRunRow>().WithMany().HasForeignKey(row => row.RunId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SubtitleCueRow>(entity => {
+            entity.ToTable("subtitle_cues");
+            entity.HasKey(row => new { row.SubtitleId, row.Ordinal });
+            entity.Property(row => row.SubtitleId).HasColumnName("subtitle_id");
+            entity.Property(row => row.Ordinal).HasColumnName("ordinal");
+            entity.Property(row => row.EntityId).HasColumnName("entity_id");
+            entity.Property(row => row.StartSeconds).HasColumnName("start_seconds");
+            entity.Property(row => row.EndSeconds).HasColumnName("end_seconds");
+            entity.Property(row => row.Text).HasColumnName("text").IsRequired();
+            entity.Property(row => row.Language).HasColumnName("language").HasMaxLength(32).IsRequired();
+            // The stored "search" tsvector column and its GIN index are created by the AddAssistant
+            // migration's SQL and read only by raw full-text queries, so they stay out of the EF model.
+            entity.HasIndex(row => new { row.EntityId, row.StartSeconds });
+            entity.HasOne<EntitySubtitleRow>().WithMany().HasForeignKey(row => row.SubtitleId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<EntityRow>().WithMany().HasForeignKey(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SubtitleCueIndexRow>(entity => {
+            entity.ToTable("subtitle_cue_indexes");
+            entity.HasKey(row => row.SubtitleId);
+            entity.Property(row => row.SubtitleId).HasColumnName("subtitle_id");
+            entity.Property(row => row.EntityId).HasColumnName("entity_id");
+            entity.Property(row => row.SourceLength).HasColumnName("source_length");
+            entity.Property(row => row.SourceModifiedAt).HasColumnName("source_modified_at");
+            entity.Property(row => row.CueCount).HasColumnName("cue_count");
+            entity.Property(row => row.Unreadable).HasColumnName("unreadable");
+            entity.Property(row => row.IndexedAt).HasColumnName("indexed_at");
+            entity.HasOne<EntitySubtitleRow>().WithMany().HasForeignKey(row => row.SubtitleId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+}

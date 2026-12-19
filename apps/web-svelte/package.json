@@ -20,6 +20,7 @@
     "api:check": "node scripts/check-generated.mjs"
   },
   "dependencies": {
+    "@ai-sdk/svelte": "5.0.205",
     "@fontsource/cinzel": "^5.2.8",
     "@pierre/trees": "1.0.0-beta.4",
     "@prismedia/ui-svelte": "workspace:*",
@@ -27,6 +28,7 @@
     "@tiptap/extension-placeholder": "^3.35.3",
     "@tiptap/pm": "^3.35.3",
     "@tiptap/starter-kit": "^3.35.3",
+    "ai": "7.1.15",
     "hls.js": "^1.6.16",
     "jassub": "2.4.2",
     "maplibre-gl": "6.22.0",

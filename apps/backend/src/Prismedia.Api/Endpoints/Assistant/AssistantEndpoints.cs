@@ -1,0 +1,187 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Prismedia.Api.Security;
+using Prismedia.Application.Assistant;
+using Prismedia.Application.Assistant.Moments;
+using Prismedia.Application.Security;
+using Prismedia.Contracts.Assistant;
+using Prismedia.Contracts.System;
+using Prismedia.Domain.Entities;
+
+namespace Prismedia.Api.Endpoints.Assistant;
+
+/// <summary>
+/// The assistant's HTTP surface: chat with streamed answers, conversation history, direct moment
+/// search, and administrator provider settings. Answers stream as the AI SDK UI message stream.
+/// </summary>
+internal static class AssistantEndpoints {
+    private static readonly TimeSpan StreamWait = TimeSpan.FromSeconds(15);
+
+    internal static void MapAssistantEndpoints(this IEndpointRouteBuilder routes) {
+        var group = routes.MapGroup("/api/assistant").WithTags("Assistant");
+
+        group.MapGet("/status", async (AssistantProviderService providers, CancellationToken token) => Results.Ok(await providers.GetStatusAsync(token)))
+            .WithName("GetAssistantStatus")
+            .WithSummary("Report whether the assistant has a model and how much dialogue is searchable.")
+            .Produces<AssistantStatus>();
+
+        group.MapPost("/moments/search", async (MomentSearchRequest request, MomentSearchService moments, ICurrentUserContext user, CancellationToken token) => {
+            var hideNsfw = !request.ShowNsfw || !user.AllowNsfw;
+            var limit = Math.Clamp(request.Limit ?? 8, 1, 25);
+            var result = request.Terms is { Count: > 0 } terms
+                ? await moments.SearchAsync(terms, request.ScopeEntityId, hideNsfw, limit, token)
+                : await moments.SearchQuestionAsync(request.Question ?? string.Empty, request.ScopeEntityId, hideNsfw, limit, token);
+            return Results.Ok(result);
+        })
+            .WithName("SearchMoments")
+            .WithSummary("Find the episode, film or video where a described moment happens, from dialogue, overviews and titles.")
+            .Produces<MomentSearchResult>();
+
+        group.MapGet("/conversations", async (AssistantConversationService chats, CancellationToken token) =>
+            Results.Ok(await chats.ListAsync(token)))
+            .WithName("ListAssistantConversations")
+            .WithSummary("List my assistant conversations, most recent first.")
+            .Produces<IReadOnlyList<AssistantConversationSummary>>();
+
+        group.MapGet("/conversations/{id:guid}", async (Guid id, AssistantConversationService chats, CancellationToken token) => {
+            if (await chats.GetAsync(id, token) is not { } conversation) return Missing("Conversation not found.");
+            var messages = conversation.Messages.Select(item => new AssistantUiMessage(
+                item.Message.Id.ToString(),
+                item.Message.Role,
+                item.Message.RunId is { } runId
+                    ? AiSdkUiMessageProjector.Parts(runId, item.Events)
+                    : [JsonSerializer.SerializeToElement(new JsonObject { ["type"] = AiSdkUiStreamProtocol.TextPart, ["text"] = item.Message.Text })],
+                item.Message.RunId,
+                item.Message.RunStatus?.ToCode())).ToArray();
+            return Results.Ok(new AssistantConversationDetail(id, conversation.Title, messages));
+        })
+            .WithName("GetAssistantConversation")
+            .WithSummary("Read one of my conversations as AI SDK UI messages.")
+            .Produces<AssistantConversationDetail>()
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        group.MapDelete("/conversations/{id:guid}", async (Guid id, AssistantConversationService chats, CancellationToken token) =>
+            await chats.DeleteAsync(id, token) ? Results.NoContent() : Missing("Conversation not found."))
+            .WithName("DeleteAssistantConversation")
+            .WithSummary("Delete one of my conversations and its runs.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        group.MapPost("/chat", async (HttpContext context, SendAssistantMessageRequest request, AssistantConversationService chats, IAssistantRunSignal signal) => {
+            var sent = await chats.SendAsync(request, context.RequestAborted);
+            if (sent.NotFound) return Missing("Conversation not found.");
+            if (sent.Error is { } error || sent.Started is not { } started) {
+                return Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, sent.Error ?? "The message could not be sent."));
+            }
+            await StreamAsync(context, chats, signal, started.RunId, started.AssistantMessageId, started.ConversationId, 0);
+            return Results.Empty;
+        })
+            .WithName("SendAssistantMessage")
+            .WithSummary("Send a message and stream the answer as an AI SDK UI message stream (server-sent events).")
+            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream")
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        group.MapGet("/runs/{id:guid}/stream", async (HttpContext context, Guid id, AssistantConversationService chats, IAssistantRunSignal signal) => {
+            if (await chats.GetOwnedRunAsync(id, context.RequestAborted) is not { } run) return Missing("Run not found.");
+            await StreamAsync(context, chats, signal, run.RunId, run.AssistantMessageId, run.ConversationId, 0);
+            return Results.Empty;
+        })
+            .WithName("StreamAssistantRun")
+            .WithSummary("Replay and follow one of my runs as an AI SDK UI message stream, for example after navigating or reloading.")
+            .Produces(StatusCodes.Status200OK, contentType: "text/event-stream")
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        group.MapPost("/runs/{id:guid}/cancel", async (Guid id, AssistantConversationService chats, CancellationToken token) =>
+            await chats.CancelAsync(id, token) ? Results.NoContent() : Missing("Run not found."))
+            .WithName("CancelAssistantRun")
+            .WithSummary("Stop one of my runs.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        var providers = group.MapGroup("/providers").RequireAdmin();
+        providers.MapGet("/", async (AssistantProviderService service, CancellationToken token) => Results.Ok(await service.ListAsync(token)))
+            .WithName("ListAssistantProviders")
+            .WithSummary("List configured model providers.")
+            .Produces<IReadOnlyList<AssistantProviderView>>();
+        providers.MapPost("/", async (SaveAssistantProviderRequest request, AssistantProviderService service, CancellationToken token) =>
+            ProviderResult(await service.SaveAsync(null, request, token)))
+            .WithName("CreateAssistantProvider")
+            .WithSummary("Add a model provider.")
+            .Produces<AssistantProviderView>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
+        providers.MapPut("/{id:guid}", async (Guid id, SaveAssistantProviderRequest request, AssistantProviderService service, CancellationToken token) =>
+            ProviderResult(await service.SaveAsync(id, request, token)))
+            .WithName("UpdateAssistantProvider")
+            .WithSummary("Replace a model provider's settings. Omit the API key to keep the saved one.")
+            .Produces<AssistantProviderView>()
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+        providers.MapDelete("/{id:guid}", async (Guid id, AssistantProviderService service, CancellationToken token) =>
+            await service.DeleteAsync(id, token) ? Results.NoContent() : Missing("Provider not found."))
+            .WithName("DeleteAssistantProvider")
+            .WithSummary("Remove a model provider and its saved key.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+        providers.MapPost("/{id:guid}/test", async (Guid id, AssistantProviderService service, CancellationToken token) =>
+            await service.TestAsync(id, token) is { } result ? Results.Ok(result) : Missing("Provider not found or disabled."))
+            .WithName("TestAssistantProvider")
+            .WithSummary("Send a one-line test request to a provider. No library data is sent.")
+            .Produces<AssistantProviderTestResult>()
+            .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>
+    /// Streams a run from its event log until it finishes or the client disconnects. Disconnecting
+    /// does not stop the run; it keeps executing in the worker and can be resumed.
+    /// </summary>
+    private static async Task StreamAsync(
+        HttpContext context,
+        AssistantConversationService chats,
+        IAssistantRunSignal signal,
+        Guid runId,
+        Guid messageId,
+        Guid? conversationId,
+        long after) {
+        var response = context.Response;
+        response.ContentType = "text/event-stream";
+        response.Headers.CacheControl = "no-cache, no-transform";
+        response.Headers["X-Accel-Buffering"] = "no";
+        response.Headers[AiSdkUiStreamProtocol.HeaderName] = AiSdkUiStreamProtocol.HeaderValue;
+        var token = context.RequestAborted;
+        var projector = new AiSdkUiMessageProjector(runId);
+        try {
+            await WriteAsync(response, projector.StartChunk(messageId, conversationId), token);
+            while (!token.IsCancellationRequested) {
+                var events = await chats.ReadEventsAsync(runId, after, token);
+                foreach (var item in events) {
+                    after = item.Sequence;
+                    foreach (var chunk in projector.Chunks(item)) await WriteAsync(response, chunk, token);
+                }
+                if (projector.Finished) break;
+                if (events.Count == 0) {
+                    await signal.WaitForChangeAsync(runId, StreamWait, token);
+                    if (!projector.Finished) await response.WriteAsync(": keep-alive\n\n", token);
+                }
+                await response.Body.FlushAsync(token);
+            }
+            foreach (var chunk in projector.Close()) await WriteAsync(response, chunk, token);
+            await response.WriteAsync($"data: {AiSdkUiStreamProtocol.Done}\n\n", token);
+            await response.Body.FlushAsync(token);
+        } catch (OperationCanceledException) when (token.IsCancellationRequested) {
+            // The client left; the run continues in the worker.
+        }
+    }
+
+    private static async Task WriteAsync(HttpResponse response, JsonObject chunk, CancellationToken token) {
+        await response.WriteAsync("data: " + chunk.ToJsonString() + "\n\n", token);
+        await response.Body.FlushAsync(token);
+    }
+
+    private static IResult ProviderResult(AssistantProviderEdit edit) {
+        if (edit.Error is { } error) return Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, error));
+        return edit.Provider is { } provider ? Results.Ok(provider) : Missing("Provider not found.");
+    }
+
+    private static IResult Missing(string message) => Results.NotFound(new ApiProblem(ApiProblemCodes.NotFound, message));
+}

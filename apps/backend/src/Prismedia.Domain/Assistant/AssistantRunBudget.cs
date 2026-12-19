@@ -1,0 +1,29 @@
+namespace Prismedia.Domain.Assistant;
+
+/// <summary>
+/// Hard limits for one run. The run stops with a budget error rather than exceed any of them.
+/// </summary>
+/// <param name="MaxModelCalls">Most model requests the run may make.</param>
+/// <param name="MaxToolCalls">Most tool calls the run may make.</param>
+/// <param name="MaxTotalTokens">Most input plus output tokens the run may spend.</param>
+/// <param name="MaxDuration">Longest wall-clock time the run may take.</param>
+public sealed record AssistantRunBudget(int MaxModelCalls, int MaxToolCalls, long MaxTotalTokens, TimeSpan MaxDuration) {
+    /// <summary>Default limits for one chat turn.</summary>
+    public static AssistantRunBudget ChatTurn { get; } = new(12, 24, 200_000, TimeSpan.FromMinutes(5));
+
+    /// <summary>Returns the first exhausted limit's description, or null while within budget.</summary>
+    /// <param name="usage">Usage so far.</param>
+    public string? Exceeded(AssistantRunUsage usage) {
+        if (usage.ModelCalls >= MaxModelCalls) return "The run reached its limit of model calls.";
+        if (usage.ToolCalls >= MaxToolCalls) return "The run reached its limit of tool calls.";
+        if (usage.InputTokens + usage.OutputTokens >= MaxTotalTokens) return "The run reached its token limit.";
+        if (usage.Elapsed >= MaxDuration) return "The run reached its time limit.";
+        return null;
+    }
+}
+
+/// <summary>Usage accumulated by a run so far.</summary>
+public sealed record AssistantRunUsage(int ModelCalls, int ToolCalls, long InputTokens, long OutputTokens, TimeSpan Elapsed) {
+    /// <summary>A run that has done nothing yet.</summary>
+    public static AssistantRunUsage None { get; } = new(0, 0, 0, 0, TimeSpan.Zero);
+}
