@@ -341,6 +341,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Shared metadata edits now require administrator access through every title edit route, including changes proposed in chat.
+
 - Video progress and viewing time save more reliably when you leave the player quickly or several devices report playback at once.
 
 - Prismedia can start on busy Docker hosts that have run out of file watchers for configuration files.

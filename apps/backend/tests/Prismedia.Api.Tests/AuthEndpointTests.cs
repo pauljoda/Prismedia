@@ -293,6 +293,13 @@ public sealed class AuthEndpointTests {
         var auth = await login.Content.ReadFromJsonAsync<LoginResponse>(CodecJson);
         client.DefaultRequestHeaders.Authorization = new("Bearer", auth!.AccessToken);
 
+        // Neither generic metadata route may let a member bypass the kind-specific admin check.
+        foreach (var route in new[] { $"/api/entities/{Guid.NewGuid()}", $"/api/entities/{EntityKind.Movie.ToCode()}/{Guid.NewGuid()}" }) {
+            using var edit = await client.PatchAsJsonAsync(route, new { fields = Array.Empty<string>(), patch = new { } });
+            Assert.Equal(HttpStatusCode.Forbidden, edit.StatusCode);
+            Assert.Equal(ApiProblemCodes.AdminRequired, (await edit.Content.ReadFromJsonAsync<ApiProblem>())!.Code);
+        }
+
         using var removePlugin = await client.DeleteAsync("/api/plugins/not-installed");
         using var removeProfile = await client.DeleteAsync(
             $"/api/acquisitions/profiles/{Guid.NewGuid():D}");

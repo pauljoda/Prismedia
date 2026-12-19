@@ -1,3 +1,4 @@
+using Prismedia.Api.Security;
 using Prismedia.Application.Entities;
 using Prismedia.Contracts.Entities;
 using Prismedia.Contracts.System;
@@ -14,6 +15,7 @@ internal static class EntityDetailEndpoint {
             IEntityReadService entities,
             CancellationToken cancellationToken) =>
             await PatchEntityAsync(id, kind, request, metadata, entities, cancellationToken))
+            .RequireAdmin()
             .WithName("UpdateEntityByKind")
             .WithSummary("Update Entity By Kind.")
             .Produces<EntityCard>()
@@ -43,6 +45,7 @@ internal static class EntityDetailEndpoint {
             IEntityReadService entities,
             CancellationToken cancellationToken) =>
             await PatchEntityAsync(id, expectedKind: null, request, metadata, entities, cancellationToken))
+            .RequireAdmin()
             .WithName("UpdateEntity")
             .WithSummary("Update Entity.")
             .Produces<EntityCard>()
