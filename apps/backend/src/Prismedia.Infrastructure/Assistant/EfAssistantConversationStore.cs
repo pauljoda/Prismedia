@@ -33,7 +33,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
         };
         var assistantMessage = new AssistantMessageRow {
             Id = Guid.CreateVersion7(), ConversationId = conversation.Id, Role = AssistantMessageRole.Assistant, Text = string.Empty,
-            RunId = runId, CreatedAt = now.AddTicks(1)
+            RunId = runId, CreatedAt = now.AddMilliseconds(1)
         };
         db.AssistantMessages.AddRange(userMessage, assistantMessage);
         db.AssistantRuns.Add(new AssistantRunRow {

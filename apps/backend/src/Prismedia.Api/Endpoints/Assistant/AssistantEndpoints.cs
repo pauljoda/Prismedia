@@ -150,6 +150,7 @@ internal static class AssistantEndpoints {
         response.Headers[AiSdkUiStreamProtocol.HeaderName] = AiSdkUiStreamProtocol.HeaderValue;
         var token = context.RequestAborted;
         var projector = new AiSdkUiMessageProjector(runId);
+        var lastWrite = DateTimeOffset.UtcNow;
         try {
             await WriteAsync(response, projector.StartChunk(messageId, conversationId), token);
             while (!token.IsCancellationRequested) {
@@ -159,9 +160,15 @@ internal static class AssistantEndpoints {
                     foreach (var chunk in projector.Chunks(item)) await WriteAsync(response, chunk, token);
                 }
                 if (projector.Finished) break;
-                if (events.Count == 0) {
+                if (events.Count > 0) {
+                    lastWrite = DateTimeOffset.UtcNow;
+                } else {
                     await signal.WaitForChangeAsync(runId, StreamWait, token);
-                    if (!projector.Finished) await response.WriteAsync(": keep-alive\n\n", token);
+                    if (DateTimeOffset.UtcNow - lastWrite >= StreamWait) {
+                        // Comment lines keep idle proxies from closing a quiet stream.
+                        await response.WriteAsync(": keep-alive\n\n", token);
+                        lastWrite = DateTimeOffset.UtcNow;
+                    }
                 }
                 await response.Body.FlushAsync(token);
             }
