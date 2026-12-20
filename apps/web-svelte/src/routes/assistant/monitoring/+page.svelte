@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ArrowLeft, Check, Radar, Settings2, CircleAlert, Pause, ChevronDown, Sparkles, RotateCcw } from "@lucide/svelte";
+  import { ArrowLeft, Check, Radar, Settings2, CircleAlert, Pause, ChevronDown } from "@lucide/svelte";
   import { Button, SearchInput, Select, buttonVariants } from "@prismedia/ui-svelte";
   import { listSeriesOptimizations } from "$lib/api/generated/prismedia";
   import type { SeriesOptimizationView } from "$lib/api/generated/model";
@@ -68,13 +68,7 @@
     <a href="/assistant" class={buttonVariants({ variant: "ghost", size: "sm" })}><ArrowLeft class="size-4" /> Assistant</a>
     {#if session.isAdmin}<a href="/settings/assistant" class={buttonVariants({ variant: "ghost", size: "sm" })}><Settings2 class="size-4" /> AI settings</a>{/if}
   </nav>
-  <header class="flex items-center gap-3">
-    <Sparkles class="size-6 shrink-0 text-text-secondary" />
-    <div>
-      <h1 class="font-heading text-2xl font-semibold tracking-tight text-text-primary">AI Upgrade</h1>
-      <p class="mt-1 text-sm text-text-secondary">Review your series, file checks and recent replacements.</p>
-    </div>
-  </header>
+  <h1 class="font-heading text-xl font-semibold text-text-primary">Monitoring</h1>
   {#if !session.isAdmin}
     <p>Only administrators can review AI upgrades.</p>
   {:else if loading}
@@ -86,9 +80,9 @@
     {/if}
     {#if plans.length}
       <dl class="grid grid-cols-2 gap-y-4 border-y border-border-subtle py-5 sm:grid-cols-4">
-        {#each ([["Series", plans.length, Radar], ["Caught up", caughtUp, Check], ["Needs review", heldCount, CircleAlert], ["In trash", recoverable, RotateCcw]] as const) as [label, value, Icon]}
+        {#each ([["Series", plans.length], ["Caught up", caughtUp], ["Needs review", heldCount], ["In trash", recoverable]] as const) as [label, value]}
           <div class="pl-3 sm:pl-5 sm:not-first:border-l sm:not-first:border-border-subtle">
-            <dt class="flex items-center gap-2 text-xs text-text-secondary"><Icon class="size-3.5" />{label}</dt>
+            <dt class="text-xs text-text-secondary">{label}</dt>
             <dd class="mt-1 font-heading text-2xl font-semibold tabular-nums">{value}</dd>
           </div>
         {/each}
@@ -138,7 +132,6 @@
       </section>
     {:else if !error}
       <section class="grid justify-items-center gap-3 border-t border-border-subtle py-16 text-center">
-        <Radar class="mb-2 size-9 text-text-muted" />
         <h2 class="font-heading text-lg font-medium">No series to review yet</h2>
         <p class="max-w-sm text-sm leading-relaxed text-text-secondary">Open a series and choose AI Upgrade, or <a class="underline" href="/assistant">ask Assistant</a> to improve it. Your first review will appear here.</p>
       </section>

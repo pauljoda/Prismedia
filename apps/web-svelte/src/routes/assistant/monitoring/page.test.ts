@@ -20,7 +20,7 @@ it("filters approved series locally and expands review without offering enrollme
   await fireEvent.input(screen.getByLabelText("Filter monitored series"), { target: { value: "night" } });
   expect(screen.queryByText("Blue Sky")).toBeNull();
   await fireEvent.click(screen.getByRole("button", { name: /Night Sky/ }));
-  expect(await screen.findByText("Plan details")).toBeVisible();
+  expect(await screen.findByRole("link", { name: /Manage on series/ })).toBeVisible();
   expect(screen.queryByText("Review plan")).toBeNull();
   expect(api.listSeriesOptimizations).toHaveBeenCalledTimes(1);
 });

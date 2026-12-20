@@ -117,13 +117,25 @@ It reads what it needs first, then prepares the change as a card that shows the 
 
 ## AI Upgrade
 
-Choose a background model under **Settings › Assistant › AI Upgrade**. Its connection must be enabled and allow metadata. This makes the **AI Upgrade** tab appear on series pages for administrators.
+If you already use Chat, open **Acquisition › Set up AI Upgrade** on a series or go to **Settings › Assistant**. Choose **Use Chat model** to copy your current Chat model and connection into AI Upgrade. The two choices are independent after setup. This can resume previously approved plans. New series still need approval.
+
+You can choose a different background model under **Settings › Assistant › Models › AI Upgrade**. The connection must be enabled and allow **Titles and descriptions**. Select **Review series** to return to the series, or open the **AI Upgrade** tab on any series as an administrator.
 
 Open that tab or ask the assistant to set up AI Upgrade. Describe your preferences in your own words, for example *“Keep the original framing for each season. Prefer English dialogue and skip heavily smoothed transfers.”* The worker includes your standing request whenever it asks the model to choose among releases. Existing acquisition rules still apply. A prompt guides selection and cannot guarantee a language or edit.
+
+Expand the episode count to review the local assessment. Changing the target or the download permissions updates the estimate. The preview uses stored probe data, numbering, source ownership and acquisition history. It does not start downloads, search indexers or call a model. In chat, you can ask for the same assessment. The chat model receives a summary of the evidence.
 
 1. Choose when to stop upgrading. The suggested target is 1080p. You can also choose 720p, 2160p or keep existing copies. Optional release title filters require or exclude a literal phrase.
 2. Decide separately whether to request missing, aired episodes marked wanted. This uses ordinary acquisition rules. Specials, ambiguous numbering, suppressed requests and existing work stay out of the batch.
 3. Review the automatic download and replacement permissions, then approve once. You can edit or pause from the series. Editing replaces the previous approval. Earlier transfers may need review.
+
+### Reading an assessment
+
+Use **Assess series** on an existing plan to check the current catalog without changing the schedule. Filter to the proposed searches, missing episodes or flagged records. A flag can accompany a proposed search. Estimates can change as new episodes appear or active transfers finish.
+
+The assessment flags runtime differences over 20% from the season median, missing audio information and language tags missing from an episode but present on at least three quarters of its peers. These comparisons need at least four measured episodes. Track labels alone cannot confirm speech.
+
+**Also check unusually low-bitrate copies** lets the worker look for better releases at the target resolution. This is off by default. It compares at least four video tracks from the same season with matching dimensions, codec and frame rate. Only video bitrates below 45% of the group median qualify. Total file bitrate is excluded. Conflicting evidence, previously upgraded or restored copies and files above the target stay outside this option. The worker rechecks eligibility before installation. A low bitrate can reflect an easy scene to encode, so a replacement still needs to pass the acquisition profile and local quality checks.
 
 The worker considers one eligible episode per pass. It retries searches daily and checks sooner after a handoff. The model receives the series title, numbering, source details, your request and up to five qualifying release descriptions. Provider charges may apply. Empty shortlists and caught-up series use no model tokens. New episodes in the local catalog wake a caught-up plan.
 

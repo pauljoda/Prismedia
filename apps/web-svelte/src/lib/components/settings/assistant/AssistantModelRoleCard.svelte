@@ -8,7 +8,7 @@
   import AssistantModelMenu from "$lib/components/assistant/AssistantModelMenu.svelte";
   import { Badge, Button, Label, Panel, Select } from "@prismedia/ui-svelte";
   import type { AssistantModelAssignmentView, AssistantModelCatalogView, AssistantProviderView } from "$lib/api/generated/model";
-  import { ASSISTANT_MODEL_ROLE, ASSISTANT_REASONING_EFFORT } from "$lib/api/generated/codes";
+  import { ASSISTANT_EGRESS_CATEGORY, ASSISTANT_MODEL_ROLE, ASSISTANT_REASONING_EFFORT } from "$lib/api/generated/codes";
   import { TextField } from "$lib/components/forms";
   import { CAPABILITY_LABELS, EFFORT_LABELS, ROLE_LABELS, isCompatible } from "./assistant-models";
 
@@ -36,6 +36,8 @@
   let error = $state<string | null>(null);
 
   const enabledProviders = $derived(providers.filter((provider) => provider.enabled));
+  const needsMetadata = $derived(assignment.role === ASSISTANT_MODEL_ROLE.background && !!providerId &&
+    !enabledProviders.find(item => item.id === providerId)?.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.metadata));
   const catalog = $derived(providerId ? catalogs[providerId] : undefined);
   const models = $derived(catalog && catalog !== "loading" ? catalog.models : []);
   const compatible = $derived(models.filter((item) => isCompatible(item, assignment.requiredCapabilities)));
@@ -91,7 +93,7 @@
   </div>
 
   {#if assignment.role === ASSISTANT_MODEL_ROLE.background}
-    <p class="text-sm text-text-secondary">Choose the background model that compares episode releases. Save a model from an enabled connection with metadata access to show the AI Upgrade tab on series pages.</p>
+    <p class="text-sm text-text-secondary">{needsMetadata ? "Edit this connection and allow “Titles and descriptions”, or choose another provider." : "Compares releases for approved series in the background. Provider charges may apply."}</p>
   {/if}
 
   <div class="grid gap-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
@@ -140,7 +142,7 @@
   {#if error}<p class="text-mono-sm text-error-text" role="alert">{error}</p>{/if}
 
   <div class="flex gap-2">
-    <Button size="sm" disabled={saving || !dirty || !providerId || !model} onclick={() => void save()}>Save</Button>
+    <Button size="sm" disabled={saving || !dirty || !providerId || !model || needsMetadata} onclick={() => void save()}>Save</Button>
     {#if assignment.model}
       <Button variant="ghost" size="sm" disabled={saving} onclick={() => void save(true)}>Clear</Button>
     {/if}

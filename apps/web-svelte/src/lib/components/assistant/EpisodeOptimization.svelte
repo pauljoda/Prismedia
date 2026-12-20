@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ArrowUpRight, CircleCheck, History, Pause, Sparkles, Settings2 } from "@lucide/svelte";
+  import { History } from "@lucide/svelte";
   import { Button, Checkbox, Meter, Panel, Select, Tabs, buttonVariants } from "@prismedia/ui-svelte";
-  import type { SeriesOptimizationRequest, SeriesOptimizationView } from "$lib/api/generated/model";
-  import { configureSeriesOptimization, getSeriesOptimization } from "$lib/api/generated/prismedia";
+  import SeriesAssessmentList from "./SeriesAssessmentList.svelte";
+  import type { SeriesAssessment, SeriesOptimizationRequest, SeriesOptimizationView } from "$lib/api/generated/model";
+  import { assessSeriesUpgrade, configureSeriesOptimization, getSeriesOptimization } from "$lib/api/generated/prismedia";
   import { unwrapGenerated } from "$lib/api/generated-response";
   import { ENTITY_KIND, resolveEntityHref } from "$lib/entities/entity-codes";
   import { numberValue } from "$lib/utils/format";
@@ -23,6 +24,12 @@
   const setup = $derived(!dashboard && (editing || (view && !view.preferences)));
   let confirm = $state<SeriesOptimizationRequest | null>(null);
   let missing = $state(false);
+  let includeLowBitrate = $state(false);
+  let preview = $state.raw<SeriesAssessment | null>(null);
+  let failed = $state(false);
+  let revision = $state(0);
+  let checking = $state(false);
+  let expanded = $state(false);
   let resolution = $state("1080");
   let required = $state("");
   let excluded = $state("");
@@ -34,6 +41,9 @@
   const latest = $derived(view?.history[0]);
   const report = $derived(view?.history.find(entry => entry.report)?.report);
   const target = $derived(resolution ? Number(resolution) : null);
+  const previewTarget = $derived(setup ? target : numberValue(current?.targetHeight));
+  const previewMissing = $derived(setup ? missing : !!current?.requestMissing);
+  const previewLow = $derived(setup ? includeLowBitrate : !!current?.includeLowBitrate);
   const requestLimit = 2000;
   const time = (date: string) => new Date(date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -48,20 +58,37 @@
     seriesId;
     showNsfw;
     view = null;
+    checking = expanded = false;
     tips = required = excluded = "";
     missing = false;
+    includeLowBitrate = false;
     resolution = "1080";
     editing = false;
     confirm = null;
     void refresh();
     return () => { request++; };
   });
+  $effect(() => {
+    revision;
+    preview = null;
+    failed = false;
+    if (!setup && !checking) return;
+    const controller = new AbortController();
+    const params = { showNsfw, requestMissing: previewMissing, targetHeight: previewTarget ?? undefined,
+      includeLowBitrate: !!previewTarget && previewLow };
+    void assessSeriesUpgrade(seriesId, params, { signal: controller.signal }).then(result => {
+      if (!controller.signal.aborted) preview = unwrapGenerated<SeriesAssessment>(result, "Couldn’t assess this series.");
+    }).catch(() => { if (!controller.signal.aborted) failed = true; });
+    return () => controller.abort();
+  });
   onMount(() => {
     const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 30000);
     return () => clearInterval(timer);
   });
   function edit() {
-    missing = current?.requestMissing ?? true;
+    checking = false;
+    missing = current?.requestMissing ?? false;
+    includeLowBitrate = current?.includeLowBitrate ?? false;
     resolution = current?.targetHeight?.toString() ?? "";
     required = current?.requireReleaseText ?? "";
     excluded = current?.excludeReleaseText ?? "";
@@ -69,51 +96,63 @@
     editing = true;
   }
   function approve() {
-    confirm = { enabled: true, requestMissing: missing, targetHeight: target, showNsfw,
+    if (!preview) return;
+    confirm = { enabled: true, requestMissing: missing, targetHeight: target, showNsfw, includeLowBitrate: !!target && includeLowBitrate,
       requireReleaseText: target ? required.trim() || null : null, excludeReleaseText: target ? excluded.trim() || null : null,
       tips: target ? tips.trim() || null : null };
   }
   async function save() {
     if (!confirm) return;
     unwrapGenerated(await configureSeriesOptimization(seriesId, confirm), "The plan could not be saved. Refresh and try again.", [204]);
+    checking = expanded = false;
     editing = false;
     confirm = null;
     await refresh();
   }
 </script>
 
+{#snippet assessment()}
+  {#if preview}
+    <SeriesAssessmentList assessment={preview} bind:expanded refresh={() => revision++} />
+    <p class="mt-2 text-sm text-text-secondary" role="status">{preview.recommendation}</p>
+  {:else if failed}
+    <p role="alert">Couldn’t assess the episodes. <Button variant="ghost" size="sm" onclick={() => revision++}>Retry</Button></p>
+  {:else}
+    <p role="status" class="text-text-secondary">Checking local episode records…</p>
+  {/if}
+{/snippet}
+
 {#if error}
   <div role="alert" class="text-sm text-error-text">{error} <Button variant="ghost" size="sm" onclick={refresh}>Retry</Button></div>
 {:else if view}
   <Panel class="flex min-w-0 flex-col gap-5 p-4 sm:p-5">
-    <header class="flex flex-wrap items-center gap-3">
-      {#if view.caughtUp}<CircleCheck class="size-5" />{:else}<Sparkles class="size-5" />{/if}
-      <div class="min-w-0 flex-1">
-        <h2 class="font-heading font-semibold text-text-primary">{dashboard ? "Plan details" : "AI Upgrade"}</h2>
-        <p class="text-xs text-text-muted" aria-live="polite">
-          {view.running ? "Checking episodes" : !current ? "Set a goal for this series" : !current.enabled ? "Paused" : view.caughtUp ? "Caught up · Waiting for new episodes" : "Watching for upgrades"}
+    {#if !setup}
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="mr-auto text-sm text-text-secondary" aria-live="polite">
+          {view.running ? "Checking episodes" : !current?.enabled ? "Paused" : view.caughtUp ? "Caught up · Waiting for new episodes" : "Watching for upgrades"}
           {#if view.nextCheck && !view.running} · Next check {time(view.nextCheck)}{/if}
-        </p>
+        </span>
+        {#if dashboard}
+          <a class={buttonVariants({ variant: "ghost", size: "sm" })} href={resolveEntityHref(ENTITY_KIND.videoSeries, seriesId) + (canManage ? "?tab=" + upgradeTabId : "")}>{canManage ? "Manage on series" : "View series"}</a>
+        {:else if current}
+          <a class={buttonVariants({ variant: "ghost", size: "sm" })} href="/assistant/monitoring">All series</a>
+          {#if current.enabled}
+            <Button variant="ghost" size="sm" onclick={() => { if (current) confirm = { ...current, enabled: false }; }}>Pause</Button>
+          {/if}
+          <Button size="sm" variant="secondary" onclick={edit}>{current.enabled ? "Edit plan" : "Resume"}</Button>
+        {/if}
       </div>
-      {#if dashboard}
-        <a class={buttonVariants({ variant: "ghost", size: "sm" })} href={resolveEntityHref(ENTITY_KIND.videoSeries, seriesId) + (canManage ? "?tab=" + upgradeTabId : "")}>{canManage ? "Manage on series" : "View series"} <ArrowUpRight class="size-4" /></a>
-      {:else}
-        <a class={buttonVariants({ variant: "ghost", size: "sm" })} href="/assistant/monitoring">All series <ArrowUpRight class="size-4" /></a>
-      {/if}
-      {#if !dashboard && current?.enabled && !editing}
-        <Button variant="ghost" size="sm" onclick={() => { if (current) confirm = { ...current, enabled: false }; }}><Pause class="size-4" /> Pause</Button>
-      {/if}
-      {#if !dashboard && current && !editing}
-        <Button size="sm" variant="secondary" onclick={edit}><Settings2 class="size-4" />{current.enabled ? "Edit plan" : "Resume"}</Button>
-      {/if}
-    </header>
+    {/if}
 
     {#if setup}
-      <div class="grid gap-5 border-t border-border-subtle pt-4 text-sm">
+      <div class="grid min-w-0 gap-5 text-sm">
+        <div class="border-b border-border-subtle pb-4">
+          {@render assessment()}
+        </div>
         <div class="grid gap-2">
           <TextAreaField label="What would you like improved?" rows={4} value={tips} onChange={v => tips = v}
             placeholder="Prefer the original broadcast cut with English dialogue. Keep the early seasons in 4:3 and avoid watermarks or upscales."
-            helper="Optional. The background model reads your request each time it compares releases. Existing acquisition rules and local file checks still apply." />
+            helper="Optional. The model uses these instructions when comparing releases." />
           <div class="flex flex-wrap items-center gap-2">
             {#each [
               ["Original framing", "Preserve the original framing for each season. Avoid cropped releases."],
@@ -129,12 +168,18 @@
         <div class="grid gap-3">
           <div class="grid gap-2 sm:grid-cols-[1fr_14rem] sm:items-center">
             <div>
-              <h3 class="font-medium">When should upgrades stop?</h3>
-              <p class="mt-1 text-xs text-text-muted">Only episodes below this target are eligible.</p>
+              <span class="font-medium">Upgrade target</span>
             </div>
-            <Select ariaLabel="Upgrade target" value={resolution} onchange={value => resolution = value}
+            <Select ariaLabel="Upgrade target" value={resolution} onchange={value => { resolution = value; includeLowBitrate = false; }}
               options={[...[720, 1080, 2160].map(value => ({ value: String(value), label: value + "p or better" })), { value: "", label: "Keep existing files" }]} />
           </div>
+          {#if target}
+            <label class="flex items-start gap-2"><Checkbox checked={includeLowBitrate} onchange={value => includeLowBitrate = value} />
+              <span>Also check unusually low-bitrate copies at {target}p
+                <span class="mt-1 block text-xs leading-relaxed text-text-muted">Compared with similar episodes in the same season. Replacements must pass local picture and sound checks.</span>
+              </span>
+            </label>
+          {/if}
           <label class="flex items-center gap-2"><Checkbox checked={missing} onchange={value => missing = value} />Also request missing, aired episodes marked wanted</label>
           {#if target}
             <details class="rounded-md border border-border-subtle px-3 py-2.5">
@@ -150,9 +195,9 @@
           {/if}
         </div>
         <div class="flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle pt-4">
-          <p class="mr-auto max-w-sm text-xs text-text-muted">Regular seasons only. Searches stop when caught up and resume for new catalog episodes.</p>
+          <a class="mr-auto text-sm text-text-secondary hover:underline" href="/assistant/monitoring">All series</a>
           {#if editing}<Button variant="ghost" onclick={() => editing = false}>Cancel</Button>{/if}
-          <Button disabled={(!missing && !target) || (!target && !!tips.trim()) || (!!target && (required.length > 80 || excluded.length > 80)) || tips.length > requestLimit} onclick={approve}>Review plan</Button>
+          <Button disabled={!preview || (!missing && !target) || (!target && !!tips.trim()) || (!!target && (required.length > 80 || excluded.length > 80)) || tips.length > requestLimit} onclick={approve}>Review plan</Button>
         </div>
         {#if tips.length > requestLimit || (target && (required.length > 80 || excluded.length > 80))}
           <p role="alert" class="text-error-text">Use up to {requestLimit} characters for your request and 80 per release filter.</p>
@@ -161,6 +206,7 @@
     {:else if current}
       <div class="grid gap-2 text-sm text-text-secondary">
         <p>{current.requestMissing ? "Fill wanted gaps" : "Existing copies only"} · {current.targetHeight ? "Upgrade to " + current.targetHeight + "p or better" : "Keep existing files"}</p>
+        {#if current.includeLowBitrate}<p>Includes unusually low-bitrate copies at {current.targetHeight}p</p>{/if}
         {#if current.tips}<blockquote class="whitespace-pre-wrap break-words border-l-2 border-border-subtle pl-3 text-text-primary">{current.tips}</blockquote>{/if}
         {#if current.requireReleaseText || current.excludeReleaseText}
           <p class="text-xs">Required text · {current.requireReleaseText || "Any"} &nbsp; Excluded · {current.excludeReleaseText || "None"}</p>
@@ -176,8 +222,17 @@
           <Tabs.Trigger value="history">Activity</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="review" class="grid gap-3 pt-3 text-sm">
-          {#if latest}<p>{latest.description}</p>{/if}
-          {#if report}
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            {#if latest}<p>{latest.description}</p>{/if}
+            {#if current}
+              <Button size="sm" variant="secondary" onclick={() => { checking = !checking; expanded = checking; }}>
+                {checking ? "Show last review" : "Assess series"}
+              </Button>
+            {/if}
+          </div>
+          {#if checking}
+            {@render assessment()}
+          {:else if report}
             <p class="font-mono text-xs text-text-muted">{report.attached} of {report.total} attached · {report.findings.length} outstanding</p>
             {#if Number(report.total)}<Meter value={100 * Number(report.attached) / Number(report.total)} label="Episodes with an attached source" />{/if}
             {#if report.searchNote}<p>{report.searchNote}</p>{/if}
@@ -211,8 +266,10 @@
   {#if confirm && !dashboard}
     <ConfirmDialog open title={confirm.enabled ? "Approve AI Upgrade for " + view.title + "?" : "Pause " + view.title + "?"}
       message={confirm.enabled ? [
+        preview && `Current estimate · ${preview.episodes.filter(row => row.episode.canSearch).length} upgrade searches · ${preview.episodes.filter(row => row.episode.canRequest).length} missing requests. Regular seasons only.`,
         confirm.requestMissing ? "Start downloads for eligible wanted gaps." : "Leave missing episodes alone.",
         confirm.targetHeight ? `Search configured indexers and automatically download and replace below-target files at ${confirm.targetHeight}p or better without further approval. Originals are recoverable for 30 days.` : "Keep existing copies.",
+        confirm.includeLowBitrate && `Also allow automatic downloads and replacements for unusually low-bitrate copies already at ${confirm.targetHeight}p, including future episodes.`,
         confirm.requireReleaseText && "Require " + confirm.requireReleaseText, confirm.excludeReleaseText && "Avoid " + confirm.excludeReleaseText,
         confirm.tips && "Your request: " + confirm.tips, "Keep checking until caught up and wake for new catalog episodes."
       ].filter(Boolean).join("\n\n") : "Stop new searches and automatic installations. Existing downloads stay in Downloads."}

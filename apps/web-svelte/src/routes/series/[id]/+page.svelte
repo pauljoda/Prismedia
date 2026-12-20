@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buttonVariants } from "@prismedia/ui-svelte";
   import { useSession } from "$lib/stores/session.svelte";
   import EpisodeOptimization from "$lib/components/assistant/EpisodeOptimization.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
@@ -290,6 +291,12 @@
         {:else if section.id === optimize && session.isAdmin && session.ai?.upgradeReady}
           {#key series.id}<EpisodeOptimization seriesId={series.id} />{/key}
         {:else if section.id === "acquisition"}
+          {#if session.isAdmin && session.ai?.enabled && session.ai.hasChatModel && !session.ai.upgradeReady}
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4 text-sm">
+              <span class="text-text-secondary">Choose a background model to assess this series for AI Upgrade.</span>
+              <a class={buttonVariants({ variant: "secondary", size: "sm" })} href={"/settings/assistant?series=" + series.id}>Set up AI Upgrade</a>
+            </div>
+          {/if}
           <EntityAcquisitionCard
             {acq}
             entity={series}

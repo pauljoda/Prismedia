@@ -1,0 +1,59 @@
+<script lang="ts">
+  import { Button, buttonVariants } from "@prismedia/ui-svelte";
+  import { ASSISTANT_EGRESS_CATEGORY, ASSISTANT_MODEL_ROLE } from "$lib/api/generated/codes";
+  import type { AssistantModelAssignmentView, AssistantProviderView } from "$lib/api/generated/model";
+  import { ENTITY_KIND, resolveEntityHref } from "$lib/entities/entity-codes";
+  import { upgradeTabId } from "$lib/assistant/upgrade-tab";
+
+  let { assignments, providers, seriesId, onSave }: {
+    assignments: AssistantModelAssignmentView[];
+    providers: AssistantProviderView[];
+    seriesId: string | null;
+    onSave: (role: string, providerId: string, model: string, effort: null, maxTokens: null) => Promise<string | null>;
+  } = $props();
+
+  const chat = $derived(assignments.find(item => item.role === ASSISTANT_MODEL_ROLE.chat));
+  const upgrade = $derived(assignments.find(item => item.role === ASSISTANT_MODEL_ROLE.background));
+  const configured = $derived(!!upgrade?.model);
+  const selected = $derived(configured ? upgrade : chat);
+  const provider = $derived(providers.find(item => item.id === selected?.providerId));
+  const allowed = $derived(provider?.enabled && provider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.metadata));
+  const returnId = $derived(seriesId && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(seriesId) ? seriesId : null);
+  let saving = $state(false);
+  let error = $state<string | null>(null);
+
+  async function reuse() {
+    if (!chat?.providerId || !chat.model || !allowed || configured || saving) return;
+    saving = true;
+    try {
+      error = await onSave(ASSISTANT_MODEL_ROLE.background, chat.providerId, chat.model, null, null);
+    } finally {
+      saving = false;
+    }
+  }
+</script>
+
+{#if selected?.model && provider && upgrade}
+  <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-border-subtle pt-3 text-sm">
+    <div class="min-w-0 flex-1 basis-64">
+      {#if configured && allowed}
+        <span role="status">AI Upgrade uses <strong class="break-all font-medium">{selected.model}</strong></span>
+      {:else if !provider.enabled}
+        Enable {provider.name} or choose another connection for AI Upgrade.
+      {:else if !allowed}
+        To use {provider.name} for AI Upgrade, edit its connection and allow “Titles and descriptions”.
+      {:else}
+        <p>Use <strong class="break-all font-medium">{selected.model}</strong> for AI Upgrade?</p>
+        <p class="mt-1 text-xs leading-relaxed text-text-secondary">Approved plans can send your instructions and release details to {provider.name} in the background. Provider charges may apply. Existing plans can resume. You approve each new series separately.</p>
+      {/if}
+      {#if error}<p class="mt-1 text-error-text" role="alert">{error}</p>{/if}
+    </div>
+    {#if allowed && !configured}
+      <Button size="sm" variant="secondary" disabled={saving} onclick={reuse}>{saving ? "Saving…" : "Use Chat model"}</Button>
+    {:else if allowed && returnId}
+      <a class={buttonVariants({ variant: "secondary", size: "sm" })} href={resolveEntityHref(ENTITY_KIND.videoSeries, returnId) + "?tab=" + upgradeTabId}>Review series</a>
+    {:else if allowed}
+      <a class="text-xs underline underline-offset-4" href="/series">Choose a series</a>
+    {/if}
+  </div>
+{/if}

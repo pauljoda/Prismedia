@@ -4,6 +4,13 @@ import EpisodeOptimization from "./EpisodeOptimization.svelte";
 
 const api = vi.hoisted(() => ({
   getSeriesOptimization: vi.fn(),
+  assessSeriesUpgrade: vi.fn(async (_id: string, options: { includeLowBitrate?: boolean }) => ({ status: 200, data: {
+    total: 1, attached: 1, eligibleGaps: 0, waitingForTransfers: false, recommendation: "Compare this copy.",
+    episodes: [{ canIncludeLowBitrate: true, needsReview: true, measurements: "1 Mbps video", episode: {
+      episodeId: "episode", season: 1, episode: 1, title: "First episode", source: "1080p",
+      canSearch: options.includeLowBitrate, canRequest: false, reasons: ["Unusually low bitrate"],
+    } }],
+  } })),
   configureSeriesOptimization: vi.fn(async () => ({ status: 204 })),
   restoreEpisodeUpgrade: vi.fn(async () => ({ status: 204 })),
 }));
@@ -16,12 +23,19 @@ it("reviews the standing request and limits before submitting the recurring perm
   api.getSeriesOptimization.mockResolvedValue({ status: 200, data: view });
   render(EpisodeOptimization, { props: { seriesId: view.seriesId } });
   await fireEvent.input(await screen.findByRole("textbox", { name: "What would you like improved?" }), { target: { value: "Keep the broadcast cut." } });
+  expect(screen.queryByText("Set a goal for this series")).toBeNull();
+  await fireEvent.click(await screen.findByText("1 episode"));
+  expect(screen.getByText("Unusually low bitrate")).toBeVisible();
+  expect(screen.getByText("1 Mbps video")).toBeVisible();
+  expect(api.assessSeriesUpgrade).toHaveBeenCalledTimes(1);
+  await fireEvent.click(screen.getByRole("checkbox", { name: /low.bitrate/i }));
+  await screen.findByText("1 search");
   await fireEvent.click(screen.getByRole("button", { name: "Review plan" }));
   const approval = await screen.findByRole("button", { name: "Approve and start" });
   expect(api.configureSeriesOptimization).not.toHaveBeenCalled();
   await fireEvent.click(approval);
   await waitFor(() => expect(api.configureSeriesOptimization).toHaveBeenCalledWith(view.seriesId,
-    expect.objectContaining({ enabled: true, requestMissing: false, targetHeight: 1080, tips: "Keep the broadcast cut.", showNsfw: false })));
+    expect.objectContaining({ enabled: true, requestMissing: false, targetHeight: 1080, includeLowBitrate: true, tips: "Keep the broadcast cut.", showNsfw: false })));
 });
 
 it("shows a restore action only for recoverable originals and binds it to one change", async () => {
@@ -45,4 +59,8 @@ it("keeps dashboard review read only and shows timed evidence", async () => {
   expect(screen.getByText("Possible upscale")).toBeTruthy();
   expect(screen.getByText("1:31")).toBeTruthy();
   expect(screen.getByRole("link", { name: /Manage on series/ }).getAttribute("href")).toContain("?tab=ai-upgrade");
+  await fireEvent.click(screen.getByRole("tab", { name: "Review" }));
+  await fireEvent.click(await screen.findByRole("button", { name: "Assess series" }));
+  expect(await screen.findByText("Unusually low bitrate")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Review plan" })).toBeNull();
 });

@@ -41,6 +41,7 @@
   import { TextField } from "$lib/components/forms";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import AssistantChatMenuCard from "./assistant/AssistantChatMenuCard.svelte";
+  import UpgradeModelSetup from "./assistant/UpgradeModelSetup.svelte";
   import AssistantModelRoleCard from "./assistant/AssistantModelRoleCard.svelte";
   import AssistantProviderForm from "./assistant/AssistantProviderForm.svelte";
   import { formatUsd } from "./assistant/assistant-models";
@@ -216,6 +217,9 @@
       </span>
       <span class="font-mono text-mono-sm text-text-muted">{status ? `${status.indexedSubtitleTracks} subtitle tracks searchable` : ""}</span>
     </div>
+    {#if !loading && !error}
+      <UpgradeModelSetup {assignments} {providers} seriesId={page.url.searchParams.get("series")} onSave={saveAssignment} />
+    {/if}
   </Panel>
 
   <h3 class="font-heading text-sm font-semibold text-text-primary">Connections</h3>
@@ -299,7 +303,9 @@
     <h3 class="font-heading text-sm font-semibold text-text-primary">Models</h3>
     <div class="flex flex-col gap-2">
       {#each assignments as assignment (assignment.role)}
-        <AssistantModelRoleCard {assignment} {providers} {catalogs} {loadCatalog} onSave={saveAssignment} />
+        {#key assignment}
+          <AssistantModelRoleCard {assignment} {providers} {catalogs} {loadCatalog} onSave={saveAssignment} />
+        {/key}
         {#if assignment.role === ASSISTANT_MODEL_ROLE.chat}
           <AssistantChatMenuCard {providers} {catalogs} {loadCatalog} required={assignment.requiredCapabilities} revision={assignment} />
         {/if}
