@@ -2,7 +2,8 @@
   import { onMount } from "svelte";
   import { Button, Checkbox, Toggle } from "@prismedia/ui-svelte";
   import { configureMetadataMonitor, getMetadataMonitor, undoMetadataReview } from "$lib/api/generated/prismedia";
-  import type { MetadataMonitorView, MetadataReview } from "$lib/api/generated/model";
+  import type { MetadataCoverage, MetadataMonitorView, MetadataReview } from "$lib/api/generated/model";
+  import { assetUrl } from "$lib/api/orval-fetch";
   import { unwrapGenerated } from "$lib/api/generated-response";
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import { useNsfw } from "$lib/nsfw/store.svelte";
@@ -16,6 +17,17 @@
   let changesOnly = $state(false);
   let offset = $state(0);
   let includeNsfw = $state(false);
+  const fields = [
+    { key: "dates", label: "Release and air dates", help: "Keep the precision supplied by the plugin." },
+    { key: "credits", label: "Cast and crew", help: "Link existing people by unique name when credits are empty." },
+    { key: "episodeIds", label: "Episode IDs", help: "Require matching season and episode numbers. Keep titles and numbering." },
+    { key: "artwork", label: "Posters and covers", help: "Download missing artwork from public HTTPS image hosts." },
+  ] as const satisfies readonly { key: keyof MetadataCoverage; label: string; help: string }[];
+  let coverage = $state<MetadataCoverage>({});
+  const changed = $derived(view && (view.includeNsfw !== includeNsfw
+    || fields.some(field => !!coverage[field.key] !== !!view?.coverage?.[field.key])));
+  const selected = $derived(["descriptions", "content ratings", ...fields.filter(field => coverage[field.key])
+    .map(field => field.label.toLowerCase())].join(", "));
   let approve = $state(false);
   let undo = $state.raw<MetadataReview | null>(null);
   let error = $state(false);
@@ -31,6 +43,8 @@
       }), "Couldn’t load metadata monitoring.");
       if (current === ticket) {
         view = result;
+        coverage = { ...result.coverage };
+        includeNsfw = result.includeNsfw && session.allowNsfw;
         error = false;
       }
     } catch {
@@ -58,7 +72,7 @@
   async function configure(enabled: boolean) {
     busy = true;
     try {
-      unwrapGenerated(await configureMetadataMonitor({ enabled, includeNsfw: enabled && includeNsfw }),
+      unwrapGenerated(await configureMetadataMonitor({ enabled, includeNsfw: enabled && includeNsfw, coverage: enabled ? { ...coverage } : null }),
         "Couldn’t change monitoring. Check the background model and try again.", [204]);
       await refresh();
     } catch (e) {
@@ -89,8 +103,29 @@
     <p class="max-w-prose text-text-secondary">After Identify finishes, use the AI Upgrade model to check plugin matches and add missing descriptions and content ratings. Works even when Auto Identify is off.</p>
     {#if !session.ai?.upgradeReady}
       <p class="text-xs text-text-secondary">Choose an AI Upgrade model with “Titles and descriptions” access first.</p>
-    {:else if !view.enabled && session.allowNsfw}
-      <label class="flex items-center gap-2"><Checkbox checked={includeNsfw} onchange={value => includeNsfw = value} />Include adult content</label>
+    {:else}
+      <fieldset disabled={busy} class="my-1 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        <legend class="mb-2 font-medium">Also fill</legend>
+        {#each fields as field}
+          <div class="flex items-start gap-2">
+            <Checkbox id={"fill-" + field.key} aria-describedby={"help-" + field.key} class="mt-1 shrink-0"
+              checked={!!coverage[field.key]} onchange={value => coverage[field.key] = value} />
+            <div>
+              <label class="cursor-pointer" for={"fill-" + field.key}>{field.label}</label>
+              <p id={"help-" + field.key} class="mt-0.5 text-xs leading-relaxed text-text-secondary">{field.help}</p>
+            </div>
+          </div>
+        {/each}
+      </fieldset>
+      {#if session.allowNsfw}
+        <label class="flex items-center gap-2"><Checkbox checked={includeNsfw} onchange={value => includeNsfw = value} />Include adult content</label>
+      {/if}
+      {#if view.enabled && changed}
+        <div class="flex flex-wrap gap-2">
+          <Button size="sm" disabled={busy} onclick={() => approve = true}>Review changes</Button>
+          <Button size="sm" variant="ghost" disabled={busy} onclick={refresh}>Cancel</Button>
+        </div>
+      {/if}
     {/if}
     <div class="flex flex-wrap justify-between gap-2 text-xs text-text-secondary">
       <span>{view.enabled ? view.status : "Off"}{view.enabled && view.includeNsfw ? " · Includes adult content" : ""}</span>
@@ -98,9 +133,9 @@
     </div>
   </div>
   {#if approve}
-    <ConfirmDialog open title="Fill missing metadata across the library?"
-      message={`Prismedia will query configured Identify plugins and may send titles, candidate descriptions, media details and short subtitle excerpts (if permitted) to your background model. Up to ${view.dailyLimit} model calls per UTC day. Provider charges may apply. ${includeNsfw ? "Adult content is included." : "Adult content is excluded."} Strong matches fill empty fields automatically. Review and undo individual matches in Monitoring.`}
-      confirmLabel="Enable monitoring" onConfirm={() => configure(true)} onClose={() => approve = false} />
+    <ConfirmDialog open title={view.enabled ? "Update library monitoring?" : "Fill missing metadata across the library?"}
+      message={`Automatically fill missing ${selected} on strong Identify matches. ${coverage.artwork ? "Image hosts will receive artwork requests. " : ""}Your model may receive titles, candidate descriptions, media details and permitted dialogue excerpts. Up to ${view.dailyLimit} model calls per UTC day. Provider charges may apply. ${includeNsfw ? "Adult content is included." : "Adult content is excluded."} Review and undo matches in Monitoring.`}
+      confirmLabel={view.enabled ? "Save changes" : "Enable monitoring"} onConfirm={() => configure(true)} onClose={() => approve = false} />
   {/if}
 {:else}
   <div class="grid min-w-0 gap-4 text-sm">
@@ -114,7 +149,8 @@
     </div>
     <div class="divide-y divide-border-subtle border-y border-border-subtle">
       {#each view.reviews as row (row.id)}
-        {@const added = [row.description && "Description", row.classification && "Content rating"].filter(Boolean)}
+        {@const added = [row.description && "Description", row.classification && "Content rating",
+          ...(row.additions ?? []).map(field => field.label)].filter(Boolean)}
         <article class="grid min-w-0 gap-1.5 py-4">
           <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <a class="min-w-0 [overflow-wrap:anywhere] font-medium hover:underline" href={resolveEntityHref(row.kind, row.entityId)}>{row.title}</a>
@@ -125,9 +161,17 @@
           {#if added.length}
             <div class="flex items-start justify-between gap-3">
               <details class="min-w-0 flex-1">
-                <summary class="cursor-pointer text-text-primary">{row.undoneAt ? "Undone" : "Added"} · {added.join(" and ")}</summary>
+                <summary class="cursor-pointer text-text-primary">{row.undoneAt ? "Undone" : "Added"} · {added.join(", ")}</summary>
+                {#if row.artworkPath}
+                  <a href={resolveEntityHref(row.kind, row.entityId)} class="mt-2 block w-fit">
+                    <img src={assetUrl(row.artworkPath) || undefined} loading="lazy" class="max-h-48 max-w-36 rounded-sm object-contain" alt={"Artwork added for " + row.title} />
+                  </a>
+                {/if}
                 {#if row.description}<p class="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] text-text-secondary">{row.description}</p>{/if}
                 {#if row.classification}<p class="mt-2">Content rating · {row.classification}</p>{/if}
+                {#each row.additions ?? [] as field}
+                  <p class="mt-2 [overflow-wrap:anywhere]"><span class="text-text-secondary">{field.label}</span> · {field.value}</p>
+                {/each}
                 {#if row.undoneAt}<p class="mt-2 text-xs text-text-muted">Undone {date(row.undoneAt)}</p>{/if}
               </details>
               {#if !row.undoneAt}<Button variant="secondary" size="sm" onclick={() => undo = row}>Undo</Button>{/if}
@@ -149,7 +193,7 @@
   </div>
   {#if undo}
     <ConfirmDialog open title={"Undo metadata for " + undo.title + "?"}
-      message="Remove the values added by this match and exclude this item from future automatic fills. If you edited or locked a field, the entire change is preserved."
+      message="Remove everything added by this match and exclude the item from future automatic fills. Changes to these fields or artwork will prevent undo. Linked people stay in your library."
       confirmLabel="Undo match" onConfirm={revert} onClose={() => undo = null} />
   {/if}
 {/if}

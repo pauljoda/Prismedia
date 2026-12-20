@@ -12,7 +12,8 @@ vi.mock("$lib/api/generated/prismedia", () => api);
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({ isAdmin: true, allowNsfw: true, ai: { upgradeReady: true } }) }));
 
-const data = { enabled: false, calls: 0, dailyLimit: 25, reviews: [], hasMore: false };
+const coverage = { dates: false, credits: false, episodeIds: false, artwork: false };
+const data = { coverage, enabled: false, includeNsfw: false, calls: 0, dailyLimit: 25, reviews: [], hasMore: false };
 
 it("requires explicit library approval and leaves adult content out by default", async () => {
   api.getMetadataMonitor.mockResolvedValue({ status: 200, data });
@@ -21,7 +22,32 @@ it("requires explicit library approval and leaves adult content out by default",
   expect(api.configureMetadataMonitor).not.toHaveBeenCalled();
   expect(await screen.findByText(/25 model calls per UTC day/)).toBeVisible();
   await fireEvent.click(screen.getByRole("button", { name: "Enable monitoring" }));
-  await waitFor(() => expect(api.configureMetadataMonitor).toHaveBeenCalledWith({ enabled: true, includeNsfw: false }));
+  await waitFor(() => expect(api.configureMetadataMonitor).toHaveBeenCalledWith({ enabled: true, includeNsfw: false, coverage }));
+});
+
+it("requires another approval to expand an existing grant and names remote artwork access", async () => {
+  api.configureMetadataMonitor.mockClear();
+  api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, enabled: true } });
+  render(MetadataMonitor, { props: { settings: true } });
+  await fireEvent.click(await screen.findByRole("checkbox", { name: "Posters and covers" }));
+  await fireEvent.click(screen.getByRole("checkbox", { name: "Episode IDs" }));
+  await fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+  expect(await screen.findByText(/Image hosts will receive artwork requests/)).toBeVisible();
+  expect(api.configureMetadataMonitor).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(api.configureMetadataMonitor).toHaveBeenCalledWith({
+    enabled: true, includeNsfw: false, coverage: { ...coverage, artwork: true, episodeIds: true },
+  }));
+});
+
+it("shows a reversible match even when only new fields were added", async () => {
+  const review = { id: "d", kind: ENTITY_KIND.movie, title: "Example", entityId: "movie", reason: "Exact provider ID.",
+    provider: "catalog", at: "2026-12-01T00:00:00Z", additions: [{ label: "Release date", value: "2001-02" }] };
+  api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, reviews: [review] } });
+  render(MetadataMonitor);
+  await fireEvent.click(await screen.findByText("Added · Release date"));
+  expect(screen.getByText(/2001-02/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Undo" })).toBeVisible();
 });
 
 it("distinguishes held matches from changes, confirms the selected undo and shows conflicts", async () => {

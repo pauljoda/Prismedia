@@ -125,7 +125,22 @@ An exact provider ID can confirm a match without a model call. Otherwise the bac
 
 The monitor can send titles, candidate descriptions and technical details to the model. Short subtitle lines require **Dialogue excerpts** permission. The monitor allows up to 25 model calls per UTC day. Plugin lookups are separate. Once caught up, it waits for catalog changes, newly indexed subtitles or a scheduled retry.
 
-Only the plugin’s description and content rating can fill empty fields. Existing values, locks and deliberate clears are preserved. Open **Assistant › Monitoring › Library metadata** to see each decision and its evidence. Turn on **Changes only** and expand a match to see the exact additions. **Undo** removes all additions from that match and excludes the item from future fills. If an added field was edited or locked, the whole change stays in place.
+### Choose what to fill
+
+Descriptions and content ratings are included. Select any additional fields under **Also fill** before turning on the monitor. On an existing monitor, choose **Review changes** and confirm. Expanding coverage lets the worker revisit items it already checked. Turning a field off stops future fills and keeps earlier additions.
+
+| Optional field | What the worker can add |
+| --- | --- |
+| Release and air dates | Missing release, premiere, broadcast and publication dates. A year or month stays at its original precision. |
+| Cast and crew | Credits on an item with an empty credit list. Each name must match one visible person in the library. The worker skips ambiguous names and never creates people. |
+| Episode IDs | A first external ID from an Identify plugin that supports lookup by that ID. The series or season must be visible, the season and episode numbers must match, and another episode cannot already own the ID. Titles, numbering, file locations and existing provider bindings stay intact. |
+| Posters and covers | One image when both slots are empty. The server contacts a public HTTPS image host, checks the image and saves a local JPEG. Private hosts and redirects are skipped. The model receives no image data. |
+
+### Review and undo
+
+Open **Assistant › Monitoring › Library metadata** to see each decision and its evidence. Turn on **Changes only** and expand a match to see the added values, including a preview of any artwork still attached. **Undo** removes all additions from that match and excludes the item from future automatic fills. People linked by a credit stay in your library.
+
+If an added value was edited, locked or used for a provider binding, or the artwork changed, the whole match stays in place. Existing approvals continue to cover only the fields previously selected.
 
 ## AI Upgrade
 
