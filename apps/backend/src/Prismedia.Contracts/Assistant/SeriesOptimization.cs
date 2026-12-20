@@ -1,0 +1,28 @@
+namespace Prismedia.Contracts.Assistant;
+
+/// <summary>Explicit opt-in for a daily review. Searching configured indexers is a separate choice.</summary>
+public sealed record SeriesOptimizationRequest(bool Enabled, bool RequestMissing, int? TargetHeight,
+    string? RequireReleaseText, string? ExcludeReleaseText, string? Tips, bool ShowNsfw = false);
+
+/// <summary>One episode-specific change, with a restore deadline only after installation.</summary>
+public sealed record EpisodeUpgradeView(Guid Id, Guid EpisodeId, string Title, string Release, DateTimeOffset CreatedAt,
+    DateTimeOffset? InstalledAt, DateTimeOffset? RestoredAt, DateTimeOffset? RestoreUntil, string? Status, string? PreviousQuality);
+
+/// <summary>A lead for a human review. No links or file paths leave the worker.</summary>
+public sealed record EpisodeReleaseLead(string Title, string Indexer, long Bytes, int? Seeders);
+
+/// <summary>Local evidence, including reasons to withhold an upgrade search.</summary>
+public sealed record EpisodeOptimizationFinding(Guid EpisodeId, string Title, int? Season, int? Episode,
+    bool Missing, bool CanRequest, bool CanSearch, string? Source, IReadOnlyList<string> Reasons);
+
+/// <summary>What the worker could establish on a single pass. Suggestions never authorize a file change.</summary>
+public sealed record SeriesOptimizationReport(int Total, int Attached, IReadOnlyList<EpisodeOptimizationFinding> Findings,
+    Guid? SearchedEpisodeId, IReadOnlyList<EpisodeReleaseLead> Leads, string? SearchNote, string? Model, string? Summary);
+
+/// <summary>One persisted event or completed background review.</summary>
+public sealed record SeriesOptimizationEvent(Guid Id, DateTimeOffset At, string Description, SeriesOptimizationReport? Report);
+
+/// <summary>Current schedule and the recent events for a visible series.</summary>
+public sealed record SeriesOptimizationView(Guid SeriesId, string Title, SeriesOptimizationRequest? Preferences,
+    bool Running, bool CaughtUp, DateTimeOffset? NextCheck, IReadOnlyList<SeriesOptimizationEvent> History,
+    IReadOnlyList<EpisodeUpgradeView> Changes);

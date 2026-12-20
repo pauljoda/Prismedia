@@ -89,7 +89,8 @@ public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCred
         var row = await db.AssistantProviders.AsNoTracking().FirstOrDefaultAsync(item => item.Id == choice.ProviderId && item.Enabled, cancellationToken);
         if (row is null) return null;
         var connection = ToConnection(row);
-        var settings = new AssistantModelSettings(choice.ReasoningEffort, choice.MaxOutputTokens);
+        var settings = new AssistantModelSettings(choice.ReasoningEffort,
+            role == AssistantModelRole.Background ? Math.Min(256, choice.MaxOutputTokens ?? 256) : choice.MaxOutputTokens);
         var model = ChatClientAssistantModel.Create(connection.Kind, connection.Endpoint, choice.Model, connection.ApiKey, settings);
         return new ResolvedAssistantModel(new AssistantModelProfile(row.Id, row.Name, row.Kind, choice.Model, connection.Egress), model);
     }

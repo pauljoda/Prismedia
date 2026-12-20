@@ -139,6 +139,9 @@ public sealed class PrismediaDbContext : DbContext {
 
     public DbSet<UserSearchPinRow> UserSearchPins => Set<UserSearchPinRow>();
 
+    public DbSet<EpisodeUpgradeRow> EpisodeUpgrades => Set<EpisodeUpgradeRow>();
+    public DbSet<SeriesOptimizationRow> SeriesOptimizations => Set<SeriesOptimizationRow>();
+    public DbSet<SeriesOptimizationEventRow> SeriesOptimizationEvents => Set<SeriesOptimizationEventRow>();
     public DbSet<AssistantProviderRow> AssistantProviders => Set<AssistantProviderRow>();
     public DbSet<AssistantModelAssignmentRow> AssistantModelAssignments => Set<AssistantModelAssignmentRow>();
     public DbSet<AssistantChatModelOptionRow> AssistantChatModelOptions => Set<AssistantChatModelOptionRow>();

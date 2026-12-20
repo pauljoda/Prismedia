@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Prismedia.Application.Assistant;
 using Prismedia.Contracts.Assistant;
 using System.Net;
 using System.Net.Http.Json;
@@ -286,6 +288,11 @@ public sealed class AuthEndpointTests {
         Assert.NotNull(catalog);
         Assert.Contains(catalog.Actions, action => action.Route == "/api/entities/{id}" && action.Method == HttpMethod.Patch.Method && action.AdminOnly);
         Assert.Contains(catalog.Actions, action => action.Route == "/api/settings/transcode-cache");
+        Assert.Contains(catalog.Actions, action => action.Id == SeriesOptimizationService.ConfigureOperation
+            && action.AdminOnly && action.BodySchema is not null);
+        await using var scope = factory.Services.CreateAsyncScope();
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<OptimizeEpisodesSkill>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<IEpisodeRecovery>());
         Assert.DoesNotContain(catalog.Actions, action => action.Route.TrimEnd('/') is "/api/settings" or "/api/settings/{key}"
             or "/api/settings/library" or "/api/settings/values" or "/api/users/{userId}/password"
             || action.Route == "/api/users" && action.Method == HttpMethod.Post.Method);
@@ -313,6 +320,9 @@ public sealed class AuthEndpointTests {
             Assert.Equal(HttpStatusCode.Forbidden, edit.StatusCode);
             Assert.Equal(ApiProblemCodes.AdminRequired, (await edit.Content.ReadFromJsonAsync<ApiProblem>())!.Code);
         }
+
+        using var plans = await client.GetAsync("/api/series-optimization/");
+        Assert.Equal(HttpStatusCode.Forbidden, plans.StatusCode);
 
         using var removePlugin = await client.DeleteAsync("/api/plugins/not-installed");
         using var removeProfile = await client.DeleteAsync(

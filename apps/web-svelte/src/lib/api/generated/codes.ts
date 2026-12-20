@@ -550,6 +550,7 @@ export const ASSISTANT_MODEL_ROLE = {
   chat: "chat",
   utility: "utility",
   vision: "vision",
+  background: "background",
 } as const;
 
 export type AssistantModelRoleCode = (typeof ASSISTANT_MODEL_ROLE)[keyof typeof ASSISTANT_MODEL_ROLE];

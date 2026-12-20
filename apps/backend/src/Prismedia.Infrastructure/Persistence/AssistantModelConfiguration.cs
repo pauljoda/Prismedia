@@ -6,6 +6,56 @@ namespace Prismedia.Infrastructure.Persistence;
 
 internal static partial class PrismediaModelConfiguration {
     private static void ConfigureAssistantTables(ModelBuilder modelBuilder) {
+        modelBuilder.Entity<EpisodeUpgradeRow>(entity => {
+            entity.ToTable("assistant_episode_upgrades");
+            entity.HasKey(row => row.ChildId);
+            entity.Property(row => row.ChildId).HasColumnName("child_id").ValueGeneratedNever();
+            entity.Property(row => row.ParentId).HasColumnName("parent_id");
+            entity.Property(row => row.SeriesId).HasColumnName("series_id");
+            entity.Property(row => row.Revision).HasColumnName("revision");
+            entity.Property(row => row.EpisodeId).HasColumnName("episode_id");
+            entity.Property(row => row.Title).HasColumnName("title");
+            entity.Property(row => row.Release).HasColumnName("release");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entity.Property(row => row.InstalledAt).HasColumnName("installed_at");
+            entity.Property(row => row.RestoredAt).HasColumnName("restored_at").IsConcurrencyToken();
+            entity.Property(row => row.ExpiredAt).HasColumnName("expired_at");
+            entity.Property(row => row.ReceiptJson).HasColumnName("receipt").HasColumnType("jsonb");
+            entity.HasIndex(row => new { row.SeriesId, row.CreatedAt });
+            entity.HasIndex(row => row.InstalledAt);
+        });
+        modelBuilder.Entity<SeriesOptimizationRow>(entity => {
+            entity.ToTable("assistant_series_optimizations");
+            entity.HasKey(row => row.SeriesId);
+            entity.Property(row => row.SeriesId).HasColumnName("series_id").ValueGeneratedNever();
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.Enabled).HasColumnName("enabled");
+            entity.Property(row => row.PreferencesJson).HasColumnName("preferences").HasColumnType("jsonb");
+            entity.Property(row => row.Revision).HasColumnName("revision").IsConcurrencyToken();
+            entity.Property(row => row.Resting).HasColumnName("resting");
+            entity.Property(row => row.KnownEpisodes).HasColumnName("known_episodes");
+            entity.Property(row => row.HideNsfw).HasColumnName("hide_nsfw");
+            entity.Property(row => row.NextCheck).HasColumnName("next_check");
+            entity.Property(row => row.LeaseId).HasColumnName("lease_id").IsConcurrencyToken();
+            entity.Property(row => row.LeaseUntil).HasColumnName("lease_until");
+            entity.Property(row => row.Cursor).HasColumnName("cursor");
+            entity.HasIndex(row => new { row.Enabled, row.NextCheck });
+            entity.HasOne<EntityRow>().WithMany().HasForeignKey(row => row.SeriesId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<SeriesOptimizationEventRow>(entity => {
+            entity.ToTable("assistant_series_optimization_events");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.SeriesId).HasColumnName("series_id");
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.At).HasColumnName("at");
+            entity.Property(row => row.Description).HasColumnName("description");
+            entity.Property(row => row.ReportJson).HasColumnName("report_json").HasColumnType("jsonb");
+            entity.HasIndex(row => new { row.SeriesId, row.At });
+            entity.HasOne<SeriesOptimizationRow>().WithMany().HasForeignKey(row => row.SeriesId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<AssistantProviderRow>(entity => {
             entity.ToTable("assistant_providers");
             entity.HasKey(row => row.Id);

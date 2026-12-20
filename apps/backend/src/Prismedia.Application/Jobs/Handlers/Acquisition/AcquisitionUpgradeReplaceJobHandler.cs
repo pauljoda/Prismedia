@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Prismedia.Application.Acquisition;
 using Prismedia.Application.Entities;
+using Prismedia.Application.Assistant;
 using Prismedia.Application.Files;
 using Prismedia.Application.Jobs.Scanning;
 using Prismedia.Domain.Entities;
@@ -26,7 +27,8 @@ public sealed class AcquisitionUpgradeReplaceJobHandler(
     IAcquisitionHistoryStore history,
     ILogger<AcquisitionUpgradeReplaceJobHandler> logger,
     IEntityLifecycleMutationLease? entityLifecycle = null,
-    IMediaUpgradePayloadInspector? mediaUpgradeInspector = null) : IJobHandler {
+    IMediaUpgradePayloadInspector? mediaUpgradeInspector = null,
+    IEpisodeRecovery? recoveryBin = null) : IJobHandler {
     public async Task HandleAsync(JobContext context, CancellationToken cancellationToken) {
         var payload = AcquisitionJobPayload.Parse(context.Job.PayloadJson);
         var childId = payload.AcquisitionId;
@@ -121,6 +123,10 @@ public sealed class AcquisitionUpgradeReplaceJobHandler(
         // Only untouched candidates reach decoding, outside both scanner and Entity lifecycle locks.
         var verification = checkpoint is not null && MediaQualityLadder.IsVideoKind(target.ParentKind)
             ? await files.VerifyAsync(checkpoint, cancellationToken) : null;
+        if (verification?.Verified is not null && recoveryBin is not null
+            && !await recoveryBin.ScenesMatchAsync(childId, checkpoint!, cancellationToken)) {
+            verification = new(null, "Five aligned scenes could not confirm the same episode. Both copies were retained.");
+        }
         var installed = false;
         var executed = await ExecuteLeaseAsync(parentEntityId, target.ParentKind, async token => {
             var current = await acquisitions.GetUpgradeReplaceTargetAsync(childId, token);
@@ -140,6 +146,7 @@ public sealed class AcquisitionUpgradeReplaceJobHandler(
 
     private async Task CompleteCheckpointAsync(Guid childId, AtomicUpgradeCheckpoint checkpoint) {
         try {
+            if (recoveryBin is not null && await recoveryBin.RetainAsync(childId, checkpoint, CancellationToken.None)) return;
             await files.CompleteAsync(checkpoint, CancellationToken.None);
         } catch (Exception exception) {
             logger.LogWarning(exception, "Installed upgrade retained; incoming evidence cleanup failed for acquisition {Child}.", childId);
@@ -278,6 +285,10 @@ public sealed class AcquisitionUpgradeReplaceJobHandler(
         if (quality is null) return;
         // Video has no book format tier; the replacer's format-tier guard is a pass-through for this kind. The
         // prepared format-change policy is durable, and a changed path is rebound in this transaction.
+        if (recovered is null && recoveryBin is not null && await recoveryBin.ValidateAsync(childId, checkpoint, cancellationToken) is { } hold) {
+            await acquisitions.SetStatusAsync(childId, AcquisitionStatus.ManualImportRequired, hold, cancellationToken);
+            return;
+        }
         var result = recovered ?? await files.ReplaceAsync(checkpoint, cancellationToken, verification);
         if (!result.Succeeded) {
             await acquisitions.SetStatusAsync(childId, AcquisitionStatus.ManualImportRequired, result.FailureReason ?? "The upgrade could not be applied.", cancellationToken);
@@ -289,6 +300,7 @@ public sealed class AcquisitionUpgradeReplaceJobHandler(
                 || !await checkpoints.TryRebindSourceAsync(childId, checkpoint, cancellationToken)))
             throw new IOException("The installed replacement's Source ownership changed before it could be rebound. Recovery evidence was retained.");
 
+        if (recoveryBin is not null) await recoveryBin.InstalledAsync(childId, checkpoint, cancellationToken);
         // Commit the installation receipt with the parent's quality, revision, and custom-format score.
         // Advancing all three together lets a same-quality proper or format-score upgrade settle;
         // transfer cleanup waits for the subsequent required-readiness finalizer.
@@ -336,6 +348,11 @@ public sealed class AcquisitionUpgradeReplaceJobHandler(
                 cancellationToken);
         }
 
+        if (recovered is null && recoveryBin is not null
+            && await recoveryBin.PrepareAsync(childId, target, checkpoint, inspection, cancellationToken) is { } hold) {
+            await acquisitions.SetStatusAsync(childId, AcquisitionStatus.ManualImportRequired, hold, cancellationToken);
+            return null;
+        }
         if (recovered is null && !target.ChildManualPick) {
             if (VideoPayloadProfileValidation.ValidateProfile(candidateCode, inspection?.CandidateAudioLanguages, rules) is { } profileHold) {
                 await acquisitions.SetStatusAsync(childId, AcquisitionStatus.ManualImportRequired, profileHold, cancellationToken);

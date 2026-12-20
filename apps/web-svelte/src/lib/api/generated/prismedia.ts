@@ -181,6 +181,7 @@ import type {
   GetPhotoMapParams,
   GetPhotoTimelineParams,
   GetPluginIconParams,
+  GetSeriesOptimizationParams,
   GetSettingValuesParams,
   GetUpdateCheckParams,
   GetVideoPlaybackHlsAssetParams,
@@ -258,6 +259,7 @@ import type {
   ListReleaseCalendarParams,
   ListRequestActivityParams,
   ListSelectedPhotoTagsParams,
+  ListSeriesOptimizationsParams,
   ListStudiosParams,
   ListTagsParams,
   ListVideoSeriesParams,
@@ -383,6 +385,7 @@ import type {
   RequestSearchResponse,
   RescanFileRootParams,
   ResolveIdentifyQueueCandidateParams,
+  RestoreEpisodeUpgradeParams,
   RetryAssistantMessageRequest,
   RetryAttentionStorageParams,
   ReviewEntityRequestParams,
@@ -405,6 +408,8 @@ import type {
   SearchVideoSubtitlesRequest,
   SearchVideoSubtitlesResponse,
   SendAssistantMessageRequest,
+  SeriesOptimizationRequest,
+  SeriesOptimizationView,
   SetContinueDismissedParams,
   SettingDescriptor,
   SettingUpdateRequest,
@@ -4854,6 +4859,197 @@ export const deleteSearchPin = async (id: string, options?: Parameters<typeof or
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listSeriesOptimizationsResponse200 = {
+  data: SeriesOptimizationView[]
+  status: 200
+}
+
+export type listSeriesOptimizationsResponseSuccess = (listSeriesOptimizationsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listSeriesOptimizationsResponse = (listSeriesOptimizationsResponseSuccess)
+
+export const getListSeriesOptimizationsUrl = (params?: ListSeriesOptimizationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/series-optimization?${stringifiedParams}` : `/api/series-optimization`
+}
+
+/**
+ * @summary List monitored series and episode optimization progress.
+ */
+export const listSeriesOptimizations = async (params?: ListSeriesOptimizationsParams, options?: Parameters<typeof orvalFetch>[1]): Promise<listSeriesOptimizationsResponse> => {
+
+  return orvalFetch<listSeriesOptimizationsResponse>(getListSeriesOptimizationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getSeriesOptimizationResponse200 = {
+  data: SeriesOptimizationView
+  status: 200
+}
+
+export type getSeriesOptimizationResponse404 = {
+  data: void
+  status: 404
+}
+
+export type getSeriesOptimizationResponseSuccess = (getSeriesOptimizationResponse200) & {
+  headers: Headers;
+};
+export type getSeriesOptimizationResponseError = (getSeriesOptimizationResponse404) & {
+  headers: Headers;
+};
+
+export type getSeriesOptimizationResponse = (getSeriesOptimizationResponseSuccess | getSeriesOptimizationResponseError)
+
+export const getGetSeriesOptimizationUrl = (seriesId: string,
+    params?: GetSeriesOptimizationParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/series-optimization/${seriesId}?${stringifiedParams}` : `/api/series-optimization/${seriesId}`
+}
+
+/**
+ * @summary Review a series monitoring plan, episode searches, replacements and trash.
+ */
+export const getSeriesOptimization = async (seriesId: string,
+    params?: GetSeriesOptimizationParams, options?: Parameters<typeof orvalFetch>[1]): Promise<getSeriesOptimizationResponse> => {
+
+  return orvalFetch<getSeriesOptimizationResponse>(getGetSeriesOptimizationUrl(seriesId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type configureSeriesOptimizationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type configureSeriesOptimizationResponse409 = {
+  data: void
+  status: 409
+}
+
+export type configureSeriesOptimizationResponseSuccess = (configureSeriesOptimizationResponse204) & {
+  headers: Headers;
+};
+export type configureSeriesOptimizationResponseError = (configureSeriesOptimizationResponse409) & {
+  headers: Headers;
+};
+
+export type configureSeriesOptimizationResponse = (configureSeriesOptimizationResponseSuccess | configureSeriesOptimizationResponseError)
+
+export const getConfigureSeriesOptimizationUrl = (seriesId: string,) => {
+
+
+
+
+  return `/api/series-optimization/${seriesId}`
+}
+
+/**
+ * @summary Enable or pause recurring series monitoring. Request missing wanted episodes and automatically download and replace below-target episodes (720, 1080, 2160 or null for no upgrades). Ask for preferences before approval. Originals kept 30 days.
+ */
+export const configureSeriesOptimization = async (seriesId: string,
+    seriesOptimizationRequest: SeriesOptimizationRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<configureSeriesOptimizationResponse> => {
+
+  return orvalFetch<configureSeriesOptimizationResponse>(getConfigureSeriesOptimizationUrl(seriesId),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', seriesOptimizationRequest, options?.headers)
+  }
+);}
+
+
+
+export type restoreEpisodeUpgradeResponse204 = {
+  data: void
+  status: 204
+}
+
+export type restoreEpisodeUpgradeResponse409 = {
+  data: void
+  status: 409
+}
+
+export type restoreEpisodeUpgradeResponseSuccess = (restoreEpisodeUpgradeResponse204) & {
+  headers: Headers;
+};
+export type restoreEpisodeUpgradeResponseError = (restoreEpisodeUpgradeResponse409) & {
+  headers: Headers;
+};
+
+export type restoreEpisodeUpgradeResponse = (restoreEpisodeUpgradeResponseSuccess | restoreEpisodeUpgradeResponseError)
+
+export const getRestoreEpisodeUpgradeUrl = (seriesId: string,
+    changeId: string,
+    params?: RestoreEpisodeUpgradeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/series-optimization/${seriesId}/changes/${changeId}/restore?${stringifiedParams}` : `/api/series-optimization/${seriesId}/changes/${changeId}/restore`
+}
+
+/**
+ * @summary Restore the original for one unchanged upgraded episode from 30-day trash.
+ */
+export const restoreEpisodeUpgrade = async (seriesId: string,
+    changeId: string,
+    params?: RestoreEpisodeUpgradeParams, options?: Parameters<typeof orvalFetch>[1]): Promise<restoreEpisodeUpgradeResponse> => {
+
+  return orvalFetch<restoreEpisodeUpgradeResponse>(getRestoreEpisodeUpgradeUrl(seriesId,changeId,params),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

@@ -36,7 +36,11 @@ public sealed class AssistantSeriesReview(IAssistantSeriesReader reader, TimePro
     /// <summary>Checks the complete visible series before restricting findings to one season.</summary>
     public async Task<AssistantSeriesReport?> CheckAsync(AssistantSeriesScope scope, bool hideNsfw, bool includeActivity, CancellationToken cancellationToken) {
         var series = await reader.ReadAsync(scope.SeriesId, hideNsfw, includeActivity, cancellationToken);
-        if (series is null) return null;
+        return series is null ? null : Evaluate(series, scope, includeActivity);
+    }
+
+    /// <summary>Applies the chat and scheduler's common numbering, ownership and request exclusions.</summary>
+    public AssistantSeriesReport Evaluate(AssistantSeriesSnapshot series, AssistantSeriesScope scope, bool includeActivity) {
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var duplicates = series.Episodes.Where(item => item.Season.HasValue && item.Episode.HasValue)
             .GroupBy(item => (item.Season, item.Episode)).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();

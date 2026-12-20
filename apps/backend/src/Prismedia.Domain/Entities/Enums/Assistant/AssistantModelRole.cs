@@ -15,5 +15,9 @@ public enum AssistantModelRole {
 
     /// <summary>Looking at video frames and artwork.</summary>
     [Code("vision")]
-    Vision
+    Vision,
+
+    /// <summary>Optional background analysis of scheduled library checks. Never falls back to chat.</summary>
+    [Code("background")]
+    Background
 }

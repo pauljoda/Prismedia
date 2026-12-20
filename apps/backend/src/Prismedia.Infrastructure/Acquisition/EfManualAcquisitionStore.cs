@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Acquisition;
+using Prismedia.Application.Assistant;
+using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Persistence;
 using Prismedia.Infrastructure.Persistence.Entities;
@@ -14,7 +16,7 @@ namespace Prismedia.Infrastructure.Acquisition;
 public sealed class EfManualAcquisitionStore(
     PrismediaDbContext db,
     IAcquisitionStore acquisitions,
-    IImportTargetIndex? targets = null) : IManualReplacementStore, IAcquisitionUploadStore {
+    IImportTargetIndex? targets = null) : IManualReplacementStore, IAcquisitionUploadStore, IEpisodeUpgradeQueue {
     /// <inheritdoc />
     public async Task<ManualReplacementSearchTarget?> GetSearchTargetAsync(
         Guid entityId,
@@ -93,10 +95,17 @@ public sealed class EfManualAcquisitionStore(
     }
 
     /// <inheritdoc />
-    public async Task<Guid?> CreateReviewedReplacementAsync(
+    public Task<Guid?> PrepareAsync(SeriesReviewClaim claim, EpisodeOptimizationFinding episode, ReviewedReleaseCandidate candidate, CancellationToken token) =>
+        CreateReplacementAsync(episode.EpisodeId, [candidate], token, claim, episode);
+
+    /// <inheritdoc />
+    public Task<Guid?> CreateReviewedReplacementAsync(Guid entityId, IReadOnlyList<ReviewedReleaseCandidate> candidates,
+        CancellationToken cancellationToken) => CreateReplacementAsync(entityId, candidates, cancellationToken);
+
+    private async Task<Guid?> CreateReplacementAsync(
         Guid entityId,
         IReadOnlyList<ReviewedReleaseCandidate> candidates,
-        CancellationToken cancellationToken) {
+        CancellationToken cancellationToken, SeriesReviewClaim? claim = null, EpisodeOptimizationFinding? episode = null) {
         var target = await GetSearchTargetAsync(entityId, cancellationToken);
         if (target is null) {
             return null;
@@ -105,6 +114,20 @@ public sealed class EfManualAcquisitionStore(
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
+        if (claim is not null) {
+            if (target.Input.Kind != EntityKind.VideoEpisode || episode is null
+                || target.Input.SeasonNumber != episode.Season || target.Input.EpisodeNumber != episode.Episode
+                || !await db.Entities.AnyAsync(item => item.Id == entityId && !item.IsLibraryArchived && item.LifecycleClaimKind == null
+                    && (item.ParentEntityId == claim.SeriesId || db.Entities.Any(season => season.Id == item.ParentEntityId
+                        && season.ParentEntityId == claim.SeriesId && season.KindCode == EntityKind.VideoSeason.ToCode())), cancellationToken)
+                || !OptimizeEpisodesSkill.Matches(claim.Preferences, candidates.Single().Release)
+                || await db.SeriesOptimizations.Where(item => item.SeriesId == claim.SeriesId && item.Revision == claim.Revision
+                    && item.Enabled && item.LeaseId == claim.Lease && item.LeaseUntil > DateTimeOffset.UtcNow)
+                    .ExecuteUpdateAsync(set => set.SetProperty(item => item.Cursor, entityId), cancellationToken) != 1
+                || await db.EpisodeUpgrades.AnyAsync(item => item.SeriesId == claim.SeriesId && item.InstalledAt == null
+                    && db.Acquisitions.Any(acquisition => acquisition.Id == item.ChildId && acquisition.Status != AcquisitionStatus.Cancelled && acquisition.Status != AcquisitionStatus.Failed), cancellationToken))
+                return null;
+        }
         var parent = await db.Acquisitions
             .Where(row => row.EntityId == entityId
                 && row.Status == AcquisitionStatus.Imported
@@ -195,6 +218,12 @@ public sealed class EfManualAcquisitionStore(
         child.Status = AcquisitionStatus.AwaitingSelection;
         child.StatusMessage = $"{candidates.Count(candidate => candidate.Release.Accepted)} acceptable of {candidates.Count} release(s). Review required.";
         db.Acquisitions.Add(child);
+        if (claim is not null) {
+            db.EpisodeUpgrades.Add(new EpisodeUpgradeRow {
+                ChildId = child.Id, ParentId = parent.Id, SeriesId = claim.SeriesId, Revision = claim.Revision,
+                EpisodeId = entityId, Title = episode!.Title, Release = candidates.Single().Release.Release.Title, CreatedAt = createdAt
+            });
+        }
         AddReviewedCandidates(child.Id, candidates, createdAt);
         if (monitor is not null) {
             monitor.AcquisitionId ??= parent.Id;

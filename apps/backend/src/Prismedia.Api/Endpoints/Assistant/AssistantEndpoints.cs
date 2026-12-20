@@ -19,6 +19,31 @@ internal static class AssistantEndpoints {
     private static readonly TimeSpan StreamWait = TimeSpan.FromSeconds(15);
 
     internal static void MapAssistantEndpoints(this IEndpointRouteBuilder routes) {
+        var optimization = routes.MapGroup("/api/series-optimization").WithTags("SeriesOptimization").RequireAdmin();
+        optimization.MapGet("/", async (SeriesOptimizationService service, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) =>
+            Results.Ok(await service.ListAsync(null, !showNsfw || !user.AllowNsfw, token)))
+            .WithName("ListSeriesOptimizations").WithSummary("List monitored series and episode optimization progress.")
+            .Produces<IReadOnlyList<SeriesOptimizationView>>();
+        optimization.MapGet("/{seriesId:guid}", async (Guid seriesId, SeriesOptimizationService service, ICurrentUserContext user,
+            CancellationToken token, bool showNsfw = false) =>
+            (await service.ListAsync(seriesId, !showNsfw || !user.AllowNsfw, token)).SingleOrDefault() is { } view
+                ? Results.Ok(view) : Results.NotFound())
+            .WithName("GetSeriesOptimization").WithSummary("Review a series monitoring plan, episode searches, replacements and trash.")
+            .Produces<SeriesOptimizationView>().Produces(404);
+        optimization.MapPut("/{seriesId:guid}", async (Guid seriesId, SeriesOptimizationRequest request, SeriesOptimizationService service,
+            ICurrentUserContext user, CancellationToken token) =>
+            await service.ConfigureAsync(seriesId, request with { ShowNsfw = request.ShowNsfw && user.AllowNsfw }, token)
+                ? Results.NoContent() : Results.Conflict())
+            .WithName(SeriesOptimizationService.ConfigureOperation)
+            .WithSummary("Enable or pause recurring series monitoring. Request missing wanted episodes and automatically download and replace below-target episodes (720, 1080, 2160 or null for no upgrades). Ask for preferences before approval. Originals kept 30 days.")
+            .Produces(204).Produces(409);
+        optimization.MapPost("/{seriesId:guid}/changes/{changeId:guid}/restore", async (Guid seriesId, Guid changeId,
+            IEpisodeRecovery recovery, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) =>
+            await recovery.RestoreAsync(seriesId, changeId, !showNsfw || !user.AllowNsfw, token)
+                ? Results.NoContent() : Results.Conflict())
+            .WithName("RestoreEpisodeUpgrade").WithSummary("Restore the original for one unchanged upgraded episode from 30-day trash.")
+            .Produces(204).Produces(409);
+
         var group = routes.MapGroup("/api/assistant").WithTags("Assistant");
 
         group.MapGet("/status", async (AssistantProviderService providers, CancellationToken token) => Results.Ok(await providers.GetStatusAsync(token)))

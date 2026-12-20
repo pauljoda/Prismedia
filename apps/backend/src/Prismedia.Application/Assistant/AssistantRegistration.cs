@@ -25,6 +25,8 @@ public static class AssistantRegistration {
         services.AddScoped<IAssistantTool, FindTitlesTool>();
         services.AddScoped<IAssistantTool, RecallTitlesTool>();
         services.AddScoped<AssistantSeriesReview>();
+        services.AddScoped<SeriesOptimizationService>();
+        services.AddScoped<OptimizeEpisodesSkill>();
         services.AddScoped<IAssistantTool, InvestigateSeriesTool>();
         services.AddScoped<IAssistantTool, RequestMissingEpisodesTool>();
         services.AddScoped<IAssistantTool, GetEntityTool>();

@@ -161,6 +161,17 @@ public sealed class ProposeAppActionTool(
             }
         }
 
+        if (action.Id == SeriesOptimizationService.ConfigureOperation) {
+            SeriesOptimizationRequest? plan;
+            try { plan = body?.Deserialize<SeriesOptimizationRequest>(AssistantJson.Options); }
+            catch (JsonException) { return AssistantToolOutcome.Failed("Review the monitoring plan fields."); }
+            if (plan is null || !targets.Any(item => item.Kind == EntityKind.VideoSeries.ToCode()) || context.HideNsfw && plan.ShowNsfw)
+                return AssistantToolOutcome.Failed("Select a visible series and check the monitoring permissions.");
+            body = JsonSerializer.SerializeToElement(plan, AssistantJson.Options);
+            summary = !plan.Enabled ? "Pause episode monitoring" : "Monitor this series. "
+                + (plan.RequestMissing ? "Automatically request missing wanted episodes. " : "")
+                + (plan.TargetHeight is { } height ? $"Automatically download and replace files below {height}p. Keep originals for 30 days." : "Keep existing files.");
+        }
         var command = new AssistantAppCommand(action.Id, action.Method, path, action.Summary, body);
         var proposal = new AssistantProposal(Guid.CreateVersion7(clock.GetUtcNow()), context.RunId, context.UserId, AssistantActionKind.AppCommand,
             summary, targets, new AssistantProposalValues(Command: command), AssistantProposalStatus.Pending, null);

@@ -50,6 +50,13 @@ public static class AssistantPrompts {
               For a requested batch of missing episodes use only {AssistantToolKind.RequestMissingEpisodes.ToCode()} with the fresh
               report number. Never work around exclusions with another tool. Check season zero separately for specials.
               If the tool is unavailable or the scope is ambiguous, explain what needs review. A check alone is read-only.
+            - When asked to monitor or optimize a series, resolve the exact local series and investigate it.
+              Find app actions for series optimization, read the current plan, and ask one question at a time about
+              requesting missing wanted episodes, automatic upgrade target (none, 720p, 1080p, 2160p), required
+              or excluded release text and important tips. Explain that upgrade approval permits recurring indexer
+              searches, model selection, downloads and verified replacements with 30-day restore. Only propose
+              {SeriesOptimizationService.ConfigureOperation} after the choices are clear. Never invent consent or enable adult content.
+              Once caught up the worker waits for new catalog episodes. Check the report before claiming success.
             - For app preferences (scans, playback, subtitles, transcoding, visibility, downloads), use
               {AssistantToolKind.FindSettings.ToCode()} with a few keywords. Answer questions from the current value. For changes,
               use {AssistantToolKind.ProposeSetting.ToCode()} with the exact key and typed value, one card per setting. Only use the

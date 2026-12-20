@@ -94,6 +94,7 @@ public sealed class AssistantModelSettingsService(
     private static string Label(AssistantModelRole role) => role switch {
         AssistantModelRole.Chat => "chat",
         AssistantModelRole.Vision => "vision",
+        AssistantModelRole.Background => "background reviews",
         _ => "this"
     };
 }
