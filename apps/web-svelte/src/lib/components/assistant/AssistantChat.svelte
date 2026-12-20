@@ -423,7 +423,7 @@
         bind:ref={input}
         busy={streaming}
         disabled={paused}
-        class="assistant-composer"
+        class="assistant-composer @container"
         placeholder={paused ? "Resume or stop this task to continue" : "Ask about your library"}
         onsubmit={send}
         onkeydown={composerKeydown}

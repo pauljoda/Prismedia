@@ -69,7 +69,11 @@ The assistant can see whether earlier cards are pending, applied, declined, fail
 
 ### Choose a model
 
-Open the model menu under the message box. Search by name, model ID, lab or connection. Select a lab icon or the star to narrow the list. Favorites are private to your account in this browser. **Filters** can sort by input price or narrow by rates, context size and capabilities. Rates are in USD per million input or output tokens. **Reset** clears the filters.
+Open the model menu under the message box. If both are available, choose **ChatGPT plan** or **API key** to filter the list. **All connections** lets you narrow it to one account or server. Local servers appear with API connections.
+
+Choose a model in the filtered list to switch connections. You can leave both connections enabled. Check the **Plan** or **API** badge beside the model before sending.
+
+Search by name, model ID, lab or connection. Select a lab icon or the star to narrow the list. Favorites are private to your account in this browser. **Filters** can sort by input price or narrow by rates, context size and capabilities. Rates are in USD per million input or output tokens. **Reset** clears the filters.
 
 Select a model, then choose a reasoning effort if available. The next message saves the choice to this conversation. A new chat starts with the configured default. Administrators can browse compatible models on enabled connections. Other accounts see only the models offered in **Chat menu**.
 

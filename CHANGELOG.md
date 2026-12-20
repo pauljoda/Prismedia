@@ -53,7 +53,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Administrators can approve recurring series plans in chat. The worker fills wanted gaps, checks upgrades and holds originals for 30 days. Searches stop when caught up and resume for new catalog episodes.
 
-- The assistant model menu now has lab shortcuts, favorites, search, capability and price filters, and per-model rates. New chats rotate full, editable suggestions. Open Tasks to follow work across conversations or review a chat’s estimated spend.
+- Filter chat models by ChatGPT plan, API key or individual connection and see which one your next message will use. The model menu also includes lab shortcuts, favorites, search, capability and price filters, and per-model rates. New chats rotate full, editable suggestions. Open Tasks to follow work across conversations or review a chat’s estimated spend.
 
 - Assistant tasks can keep working across chats, pause between steps and resume with their remaining time and call limits. Extended tasks get more time to investigate. Chats track estimated model costs, including retries, and administrators can browse compatible models from enabled connections.
 
