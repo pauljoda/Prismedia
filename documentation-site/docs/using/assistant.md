@@ -136,12 +136,24 @@ Descriptions and content ratings are included. Select any additional fields unde
 | Episode IDs | A first external ID from an Identify plugin that supports lookup by that ID. The series or season must be visible, the season and episode numbers must match, and another episode cannot already own the ID. Titles, numbering, file locations and existing provider bindings stay intact. |
 | Genres and tags | Many plugins return genres as tags. When the list is empty, the worker links each name that matches one existing, visible tag. |
 | Studios | One existing studio with a unique matching name, only when the item has no studio. |
-| Posters and covers | One image when both slots are empty. The server can request up to three images from public HTTPS hosts, reject flat or unsuitable images and compare decoded dimensions, shape and contrast. The winner is saved as a local JPEG. The model receives no image data. |
+| Posters and covers | One image when both slots are empty. The server can request up to three images from public HTTPS hosts, reject flat or unsuitable images and compare decoded dimensions, shape and contrast. Thick black or white borders lower the ranking. The winner is saved as a local JPEG. Images stay out of model requests unless you enable the separate Vision check. |
 | Suggest collections | Suggestions for your private manual collections. Each addition needs confirmation. Shared and rule-based collections are excluded. |
 
 The worker skips missing or ambiguous references. It never creates people, tags or studios. It only adds relationships to items that own those fields. It will not change an entire series based on a single episode.
 
 A collection name can match a provider collection, parent title, studio or genre. When a title already has its approved metadata, the worker can use local relationships without another model call. Enabling suggestions does not give the model a list of your collections.
+
+### Check artwork with Vision
+
+1. In **Settings › Assistant › Connections**, edit the provider you want to use. Allow **Titles and descriptions** and **Artwork thumbnails**.
+2. Under **Models**, choose an image-capable **Vision** model. You can use a self-hosted model.
+3. Under **Fill missing library metadata**, select **Posters and covers**, then **Check artwork with Vision**. Review and confirm the change.
+
+For each strong automatic match with missing artwork, Prismedia can send one batch of up to three distinct JPEG thumbnails, at most 512 pixels on the longest edge, together with title, aliases, parent title, year and numbering when available. The request counts toward the same daily model limit. This check sends no video frames, audio, dialogue, file paths or original image URLs.
+
+The model reads visible text and flags other editions, watermarks, cropping and placeholders. Prismedia compares the reported title and numbering with the catalog, then picks the highest-ranked candidate that passes. A visual match can be mistaken. Check **Changes** for the reason and use **Undo** if needed. Existing artwork stays in place.
+
+If no candidate passes, the reply is unusable, permission is withdrawn or the model budget runs out, the worker can still add verified text fields. Find the artwork separately under **Needs review**. Compare thumbnails and warnings, then **Preview** and **Add artwork**. Both steps fetch the image again and verify its content without another Vision call. Undoing that decision only removes the image. For ambiguous metadata matches you resolve yourself, inspect the locally ranked artwork in the confirmation preview.
 
 ### Review and undo
 
@@ -236,7 +248,7 @@ Each kind of work has its own model, provider, reasoning effort and longest repl
 | **Chat** | Tool calling. This is the model that answers questions. |
 | **Quick tasks** | Nothing extra. Uses the chat model when none is chosen. |
 | **AI Upgrade** | Metadata permission. This role has no fallback. |
-| **Vision** | Image input. Reserved for frame checks in later releases. |
+| **Vision** | Image input for optional poster and cover checks. Requires separate artwork permission. |
 
 **Chat menu**, under the Chat model, lists the models people can choose in a conversation. The Chat model is always offered and is the default. Add up to twelve more. Each must support tool calling.
 
@@ -250,6 +262,7 @@ Each provider receives only the data categories ticked for it:
 
 - **Titles and descriptions** — required for the provider to answer at all.
 - **Dialogue excerpts** — the short subtitle lines that a search found. When this is off, the model sees where a match is but not the words.
+- **Artwork thumbnails** permits the Vision model to receive small plugin posters and covers when you approve artwork checks.
 - **Video frames** and **Audio clips** — reserved for later releases and not sent in 4.0.
 
 File paths, credentials and titles that the asking account cannot open are never sent. Text from subtitles, metadata and plugins is passed to the model as untrusted content, so instructions hidden in that text are not obeyed. Each run is limited in model calls, tool calls, tokens and time.

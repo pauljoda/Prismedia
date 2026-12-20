@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Compare flagged artwork side by side in Monitoring and preview the exact image before adding it. Undo a reviewed image separately from other metadata.
+
 - Optionally check missing posters and covers with a Vision model. Compare visible titles, editions, watermarks and framing, and hold uncertain artwork for review without delaying other metadata.
 
 - Search metadata activity, compare uncertain matches against local evidence, and preview exact additions before confirming. Dismiss, reopen or recheck items from Monitoring.

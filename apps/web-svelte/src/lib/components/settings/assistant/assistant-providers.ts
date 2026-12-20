@@ -11,6 +11,7 @@ export const KIND_OPTIONS = [
 export const EGRESS_OPTIONS = [
   { value: ASSISTANT_EGRESS_CATEGORY.metadata, label: "Titles and descriptions", detail: "Required to answer questions" },
   { value: ASSISTANT_EGRESS_CATEGORY.transcriptExcerpts, label: "Dialogue excerpts", detail: "Short subtitle lines found by search" },
+  { value: ASSISTANT_EGRESS_CATEGORY.artwork, label: "Artwork thumbnails", detail: "Small plugin posters and covers for approved Vision checks" },
   { value: ASSISTANT_EGRESS_CATEGORY.frames, label: "Video frames", detail: "Not used yet" },
   { value: ASSISTANT_EGRESS_CATEGORY.audio, label: "Audio clips", detail: "Not used yet" },
 ];

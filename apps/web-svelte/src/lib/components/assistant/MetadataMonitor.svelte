@@ -11,7 +11,7 @@
   import MetadataDecision from "./MetadataDecision.svelte";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
 
-  let { settings = false }: { settings?: boolean } = $props();
+  let { settings = false, visionLabel = null }: { settings?: boolean; visionLabel?: string | null } = $props();
   const session = useSession();
   const nsfw = useNsfw();
   let view = $state.raw<MetadataMonitorView | null>(null);
@@ -36,9 +36,13 @@
   ] as const satisfies readonly { key: keyof MetadataCoverage; label: string; help: string }[];
   let coverage = $state<MetadataCoverage>({});
   const changed = $derived(view && (view.includeNsfw !== includeNsfw
+    || !!coverage.vision !== !!view.coverage?.vision
     || fields.some(field => !!coverage[field.key] !== !!view?.coverage?.[field.key])));
   const selected = $derived(["descriptions", "content ratings", ...fields.filter(field => field.key !== "collections" && coverage[field.key])
     .map(field => field.label.toLowerCase())].join(", "));
+  const missingVision = $derived(!!coverage.vision && !visionLabel);
+  const visionDisclosure = $derived(coverage.vision
+    ? "Vision (" + visionLabel + ") will receive title details and up to three plugin thumbnails in one additional call per artwork check. Uncertain images go to review. " : "");
   let approve = $state(false);
   let undo = $state.raw<MetadataReview | null>(null);
   let error = $state(false);
@@ -132,7 +136,7 @@
     <div class="flex items-center justify-between gap-4">
       <label for="fill-metadata" class="font-medium">Fill missing library metadata</label>
       <Toggle id="fill-metadata" ariaLabel="Fill missing library metadata" checked={view.enabled}
-        disabled={busy || (!session.ai?.upgradeReady && !view.enabled)}
+        disabled={busy || ((!session.ai?.upgradeReady || missingVision) && !view.enabled)}
         onchange={enabled => { if (enabled) approve = true; else void configure(false); }} />
     </div>
     <p class="max-w-prose text-text-secondary">After Identify finishes, use the AI Upgrade model to check plugin matches and add missing descriptions and content ratings. Works even when Auto Identify is off.</p>
@@ -144,10 +148,30 @@
         {#each fields as field}
           <div class="flex items-start gap-2">
             <Checkbox id={"fill-" + field.key} aria-describedby={"help-" + field.key} class="mt-1 shrink-0"
-              checked={!!coverage[field.key]} onchange={value => coverage[field.key] = value} />
+              checked={!!coverage[field.key]} onchange={value => {
+                coverage[field.key] = value;
+                if (field.key === "artwork" && !value) coverage.vision = false;
+              }} />
             <div>
               <label class="cursor-pointer" for={"fill-" + field.key}>{field.label}</label>
               <p id={"help-" + field.key} class="mt-0.5 text-xs leading-relaxed text-text-secondary">{field.help}</p>
+              {#if field.key === "artwork" && coverage.artwork}
+                <div class="mt-2 flex items-start gap-2">
+                  <Checkbox id="check-artwork" aria-describedby="vision-help" class="mt-1 shrink-0"
+                    checked={!!coverage.vision} disabled={!visionLabel && !coverage.vision} onchange={value => coverage.vision = value} />
+                  <div class="min-w-0">
+                    <label class="cursor-pointer" for="check-artwork">Check artwork with Vision</label>
+                    <p id="vision-help" class="mt-0.5 text-xs leading-relaxed text-text-secondary [overflow-wrap:anywhere]">
+                      {#if visionLabel}
+                        {visionLabel} checks titles, editions, logos and cropping before automatic fills. Review uncertain images yourself.
+                      {:else}
+                        Choose a <a class="underline underline-offset-4" href="#assistant-models">Vision model</a> and allow “Titles and descriptions” and “Artwork thumbnails” in <a class="underline underline-offset-4" href="#assistant-connections">Connections</a>.
+                        {#if coverage.vision}Until then, artwork goes to review.{/if}
+                      {/if}
+                    </p>
+                  </div>
+                </div>
+              {/if}
             </div>
           </div>
         {/each}
@@ -157,7 +181,7 @@
       {/if}
       {#if view.enabled && changed}
         <div class="flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy} onclick={() => approve = true}>Review changes</Button>
+          <Button size="sm" disabled={busy || missingVision} onclick={() => approve = true}>Review changes</Button>
           <Button size="sm" variant="ghost" disabled={busy} onclick={refresh}>Cancel</Button>
         </div>
       {/if}
@@ -169,7 +193,7 @@
   </div>
   {#if approve}
     <ConfirmDialog open title={view.enabled ? "Update library monitoring?" : "Fill missing metadata across the library?"}
-      message={`Automatically fill missing ${selected} on strong Identify matches. ${coverage.collections ? "Private collection suggestions always require your approval. " : ""}${coverage.artwork ? "Image hosts will receive artwork requests. " : ""}Your model may receive titles, candidate descriptions, media details and permitted dialogue excerpts. Up to ${view.dailyLimit} model calls per UTC day. Provider charges may apply. ${includeNsfw ? "Adult content is included." : "Adult content is excluded."} Review and undo matches in Monitoring.`}
+      message={`Automatically fill missing ${selected} on strong Identify matches. ${coverage.collections ? "Private collection suggestions always require your approval. " : ""}${coverage.artwork ? "Image hosts will receive artwork requests. " : ""}${visionDisclosure}Your model may receive titles, candidate descriptions, media details and permitted dialogue excerpts. Up to ${view.dailyLimit} model calls per UTC day. Provider charges may apply. ${includeNsfw ? "Adult content is included." : "Adult content is excluded."} Review and undo matches in Monitoring.`}
       confirmLabel={view.enabled ? "Save changes" : "Enable monitoring"} onConfirm={() => configure(true)} onClose={() => approve = false} />
   {/if}
 {:else}
@@ -223,7 +247,8 @@
               {#if !row.undoneAt}<Button variant="secondary" size="sm" onclick={() => undo = row}>Undo</Button>{/if}
             </div>
           {:else}
-            <MetadataDecision {row} enabled={view.enabled && !!session.ai?.upgradeReady && (!row.isCollection || !!view.coverage?.collections)}
+            <MetadataDecision {row} enabled={view.enabled && !!session.ai?.upgradeReady && (!row.isCollection || !!view.coverage?.collections)
+              && (!row.options?.some(option => option.artworkThumbnail) || !!view.coverage?.artwork)}
               showNsfw={nsfw.mode !== "off"} expanded={expanded === row.id}
               toggle={() => expanded = expanded === row.id ? null : row.id} {finish} />
           {/if}

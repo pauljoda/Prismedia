@@ -20,6 +20,13 @@
   let choice = $state("");
   let preview = $state.raw<MetadataPreview | null>(null);
   const options = $derived(row.options ?? []);
+  const artwork = $derived(options.some(item => item.artworkThumbnail));
+  const reviewLabel = $derived.by(() => {
+    if (expanded) return "Close review";
+    if (artwork) return options.length > 1 ? "Compare artwork" : "Review artwork";
+    if (row.isCollection) return "Review collection";
+    return options.length === 1 ? "Review match" : "Compare " + options.length + " matches";
+  });
   const selection = $derived(options.find(item => item.id === choice));
   const retry = $derived(row.retryAt && new Date(row.retryAt).getTime() > Date.now()
     ? "Retry scheduled for " + new Date(row.retryAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
@@ -71,7 +78,7 @@
     {#if options.length}
       <Button variant="secondary" size="sm" disabled={busy} aria-expanded={expanded}
         onclick={() => { preview = null; error = ""; toggle(); }}>
-        {expanded ? "Close review" : row.isCollection ? "Review collection" : options.length === 1 ? "Review match" : "Compare " + options.length + " matches"}
+        {reviewLabel}
       </Button>
       <Button variant="ghost" size="sm" disabled={busy} onclick={dismiss}>Dismiss</Button>
     {:else}
@@ -100,38 +107,57 @@
               {/each}
             </dl>
           </div>
+          {#if artwork}<p class="text-xs text-text-secondary">{selection.evidence}</p>{/if}
           <div class="flex flex-wrap gap-2">
             <Button size="sm" disabled={busy || !enabled} onclick={() => select(choice, preview?.revision)}>
-              {busy ? "Checking…" : row.isCollection ? "Add to collection" : "Confirm additions"}
+              {busy ? "Checking…" : artwork ? "Add artwork" : row.isCollection ? "Add to collection" : "Confirm additions"}
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onclick={() => preview = null}>Back</Button>
           </div>
         </div>
       {:else}
         {#if !enabled}
-          <p class="mb-2 text-xs text-text-secondary">Resume metadata monitoring to preview and confirm changes.</p>
+          <p class="mb-2 text-xs text-text-secondary">Enable monitoring and the relevant fields in settings to confirm changes.</p>
         {/if}
-        <ol class="divide-y divide-border-subtle">
-          {#each options as item, i (item.id)}
-            <li class="grid min-w-0 items-start gap-2 py-3 first:pt-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-5">
-              <div class="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-                <div class="font-medium">
-                  {#if options.length > 1}<span class="mr-2 font-mono text-xs text-text-muted">{i + 1}</span>{/if}
-                  {item.title}{item.year ? " (" + item.year + ")" : ""}
+        {#if artwork}
+          <p class="mb-3 text-xs text-text-secondary">Best fit first. Preview checks the image again with the plugin. No extra model call.</p>
+          <ol class="grid max-w-3xl gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr))]">
+            {#each options as item, i (item.id)}
+              <li class="flex min-w-0 max-w-56 flex-col items-start gap-2">
+                <img alt={row.title + ", artwork option " + (i + 1)} class="h-40 w-full rounded-sm bg-black object-contain"
+                  src={"data:image/jpeg;base64," + item.artworkThumbnail} />
+                <div class="font-medium">{item.title}</div>
+                <p class="mb-auto text-xs leading-relaxed text-text-secondary [overflow-wrap:anywhere]">{item.evidence}</p>
+                <Button variant="secondary" size="sm" disabled={!enabled || busy || item.conflict}
+                  aria-label={"Preview artwork " + (i + 1)} onclick={() => select(item.id)}>
+                  {busy && choice === item.id ? "Checking…" : "Preview"}
+                </Button>
+              </li>
+            {/each}
+          </ol>
+        {:else}
+          <ol class="divide-y divide-border-subtle">
+            {#each options as item, i (item.id)}
+              <li class="grid min-w-0 items-start gap-2 py-3 first:pt-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-5">
+                <div class="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+                  <div class="font-medium">
+                    {#if options.length > 1}<span class="mr-2 font-mono text-xs text-text-muted">{i + 1}</span>{/if}
+                    {item.title}{item.year ? " (" + item.year + ")" : ""}
+                  </div>
+                  <p class="text-xs text-text-secondary">{item.evidence}</p>
+                  {#if item.overview}<p class="max-w-prose leading-relaxed text-text-secondary">{item.overview}</p>{/if}
                 </div>
-                <p class="text-xs text-text-secondary">{item.evidence}</p>
-                {#if item.overview}<p class="max-w-prose leading-relaxed text-text-secondary">{item.overview}</p>{/if}
-              </div>
-              {#if item.conflict}
-                <span class="text-xs text-text-muted">Blocked by conflict</span>
-              {:else}
-                <Button variant="secondary" size="sm" class="justify-self-start" disabled={!enabled || busy}
-                  aria-label={"Preview " + item.title + (options.length > 1 ? ", option " + (i + 1) : "")}
-                  onclick={() => select(item.id)}>{busy && choice === item.id ? "Checking…" : "Preview"}</Button>
-              {/if}
-            </li>
-          {/each}
-        </ol>
+                {#if item.conflict}
+                  <span class="text-xs text-text-muted">Blocked by conflict</span>
+                {:else}
+                  <Button variant="secondary" size="sm" class="justify-self-start" disabled={!enabled || busy}
+                    aria-label={"Preview " + item.title + (options.length > 1 ? ", option " + (i + 1) : "")}
+                    onclick={() => select(item.id)}>{busy && choice === item.id ? "Checking…" : "Preview"}</Button>
+                {/if}
+              </li>
+            {/each}
+          </ol>
+        {/if}
       {/if}
     </div>
   {/if}
@@ -139,6 +165,6 @@
 {#if error}<p role="alert" class="text-xs text-error-text">{error}</p>{/if}
 {#if recheck}
   <ConfirmDialog open title={"Check " + row.title + " again?"}
-    message="The worker will request fresh plugin results and may use your background model. Strong matches can fill approved fields automatically. The daily limit still applies."
+    message="The worker will request fresh plugin results and may use your background model and any approved Vision checks. Strong matches can fill approved fields automatically. The daily limit still applies."
     confirmLabel="Request recheck" onConfirm={retryLookup} onClose={() => recheck = false} />
 {/if}

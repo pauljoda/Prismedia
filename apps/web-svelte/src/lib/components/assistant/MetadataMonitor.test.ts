@@ -102,3 +102,43 @@ it("can dismiss a private collection suggestion without adding a membership", as
   expect(await screen.findByRole("button", { name: "Reopen" })).toBeVisible();
   expect(api.dismissMetadataReview).toHaveBeenCalledWith("suggest", { dismissed: true, showNsfw: false });
 });
+
+it("requires a separate artwork grant and identifies the Vision model at approval", async () => {
+  api.configureMetadataMonitor.mockClear();
+  api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, enabled: true, coverage: { ...coverage, artwork: true } } });
+  const { rerender } = render(MetadataMonitor, { props: { settings: true } });
+  const option = await screen.findByRole("checkbox", { name: "Check artwork with Vision" });
+  expect(option).toBeDisabled();
+  await rerender({ settings: true, visionLabel: "Home · Visual model" });
+  await fireEvent.click(option);
+  await fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+  expect(await screen.findByText(/Home · Visual model.*up to three plugin thumbnails/)).toBeVisible();
+  expect(api.configureMetadataMonitor).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(api.configureMetadataMonitor).toHaveBeenCalledWith({
+    enabled: true, includeNsfw: false, coverage: { ...coverage, artwork: true, vision: true },
+  }));
+});
+
+it("shows held artwork side by side and confirms the exact preview of the selected image", async () => {
+  api.selectMetadataOption.mockClear();
+  const review = { id: "art", entityId: "movie", kind: ENTITY_KIND.movie, title: "Island", at: "2026-12-01T00:00:00Z",
+    reason: "Check artwork before adding it.", options: [
+      { id: "first", title: "Poster · 600 × 900", evidence: "Possible watermark", artworkThumbnail: "QUJD" },
+      { id: "second", title: "Cover · 500 × 750", evidence: "Check edition", artworkThumbnail: "REVG" },
+    ] };
+  api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, enabled: true,
+    coverage: { ...coverage, artwork: true, vision: true }, reviews: [review] } });
+  api.selectMetadataOption.mockResolvedValueOnce({ status: 200, data: { revision: "verified", artworkPreview: "REVG", fields: [
+    { label: "Cover", value: "500 × 750" },
+  ] } }).mockResolvedValueOnce({ status: 200, data: {} });
+  render(MetadataMonitor);
+  await fireEvent.click(await screen.findByRole("button", { name: "Compare artwork" }));
+  expect(screen.getAllByRole("img")).toHaveLength(2);
+  expect(screen.getByText("Possible watermark")).toBeVisible();
+  await fireEvent.click(screen.getByRole("button", { name: "Preview artwork 2" }));
+  expect(await screen.findByText("500 × 750")).toBeVisible();
+  expect(api.selectMetadataOption).toHaveBeenCalledTimes(1);
+  await fireEvent.click(screen.getByRole("button", { name: "Add artwork" }));
+  expect(api.selectMetadataOption).toHaveBeenLastCalledWith("art", { optionId: "second", revision: "verified" }, { showNsfw: false });
+});

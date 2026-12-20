@@ -36,7 +36,7 @@
     OpenRouterConnectionStart,
     SaveAssistantProviderRequest,
   } from "$lib/api/generated/model";
-  import { ASSISTANT_MODEL_ROLE, ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
+  import { ASSISTANT_EGRESS_CATEGORY, ASSISTANT_MODEL_ROLE, ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
   import { unwrapGenerated } from "$lib/api/generated-response";
   import { TextField } from "$lib/components/forms";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
@@ -55,6 +55,12 @@
 
   let providers = $state<AssistantProviderView[]>([]);
   let assignments = $state<AssistantModelAssignmentView[]>([]);
+  const vision = $derived(assignments.find(item => item.role === ASSISTANT_MODEL_ROLE.vision));
+  const visionProvider = $derived(providers.find(item => item.enabled && item.id === vision?.providerId));
+  const visionLabel = $derived(vision?.model && visionProvider
+    && visionProvider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.artwork)
+    && visionProvider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.metadata)
+    ? visionProvider.name + " · " + vision.model : null);
   let status = $state<AssistantStatus | null>(null);
   let accounts = $state<Record<string, AssistantProviderAccountView | null>>({});
   let catalogs = $state<Record<string, AssistantModelCatalogView | "loading">>({});
@@ -220,11 +226,11 @@
     </div>
     {#if !loading && !error}
       <UpgradeModelSetup {assignments} {providers} seriesId={page.url.searchParams.get("series")} onSave={saveAssignment} />
-      <MetadataMonitor settings />
+      <MetadataMonitor settings {visionLabel} />
     {/if}
   </Panel>
 
-  <h3 class="font-heading text-sm font-semibold text-text-primary">Connections</h3>
+  <h3 id="assistant-connections" class="font-heading text-sm font-semibold text-text-primary">Connections</h3>
 
   {#if !loading}
     <div class="flex flex-col gap-2">
@@ -302,7 +308,7 @@
   {/if}
 
   {#if !loading && providers.length}
-    <h3 class="font-heading text-sm font-semibold text-text-primary">Models</h3>
+    <h3 id="assistant-models" class="font-heading text-sm font-semibold text-text-primary">Models</h3>
     <div class="flex flex-col gap-2">
       {#each assignments as assignment (assignment.role)}
         {#key assignment}
