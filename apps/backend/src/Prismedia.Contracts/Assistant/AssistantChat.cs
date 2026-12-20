@@ -21,7 +21,7 @@ public sealed record AssistantContextRef(Guid? EntityId, string? Route, double? 
 /// <param name="Model">The model to answer with; null uses the conversation's last choice, or the default.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SendAssistantMessageRequest(Guid? ConversationId, string Text, AssistantContextRef? Context, bool ShowNsfw,
-    AssistantModelChoice? Model = null);
+    AssistantModelChoice? Model = null, bool Extended = false);
 
 /// <summary>A model chosen for a conversation.</summary>
 /// <param name="ProviderId">Provider connection.</param>
@@ -62,7 +62,8 @@ public sealed record AssistantChatModelOption(
     int? ContextLength,
     decimal? PromptPricePerMillion,
     decimal? CompletionPricePerMillion,
-    bool IsDefault);
+    bool IsDefault,
+    bool CapabilitiesKnown = true);
 
 /// <summary>Models people can choose in chat, default first.</summary>
 /// <param name="Options">Choices.</param>
@@ -120,3 +121,14 @@ public sealed record MomentSearchRequest(string? Question, IReadOnlyList<string>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record ProviderEpisodeSearchRequest(
     Guid SeriesId, string? Question, IReadOnlyList<string>? Terms, IReadOnlyList<int>? SeasonNumbers, bool ShowNsfw, int? Limit);
+
+/// <summary>Usage for replaced replies. Missing rates or unreported calls make the subtotal partial.</summary>
+public sealed record AssistantSpend(long InputTokens, long OutputTokens, decimal KnownUsd, bool Incomplete);
+
+/// <summary>One tool step without the private arguments or results.</summary>
+public sealed record AssistantTaskStep(string Tool, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, bool Failed);
+
+/// <summary>One private task with its budget, live progress and outstanding decisions.</summary>
+public sealed record AssistantTaskView(Guid RunId, Guid ConversationId, string Title, string Prompt, string Status,
+    DateTimeOffset CreatedAt, DateTimeOffset? CompletedAt, int PendingApprovals, int ModelCalls, int MaxModelCalls,
+    int MaxToolCalls, long MaxTokens, int MaxMinutes, IReadOnlyList<AssistantTaskStep> Steps);

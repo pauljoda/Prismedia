@@ -22,9 +22,21 @@ public sealed class AssistantModelCatalogTests {
             new[] { AssistantModelCapability.Tools, AssistantModelCapability.ImageInput, AssistantModelCapability.Reasoning, AssistantModelCapability.StructuredOutput }
                 .Select(capability => capability.ToCode()),
             model.Capabilities);
-        Assert.Equal(new[] { AssistantReasoningEffort.Medium.ToCode(), AssistantReasoningEffort.High.ToCode() }, model.ReasoningEfforts);
+        Assert.Equal(new[] { AssistantReasoningEffort.Medium.ToCode(), AssistantReasoningEffort.High.ToCode(), AssistantReasoningEffort.ExtraHigh.ToCode() }, model.ReasoningEfforts);
         Assert.Equal(1.25m, model.PromptPricePerMillion);
         Assert.Equal(10m, model.CompletionPricePerMillion);
+    }
+
+    [Fact]
+    public void MissingParametersAreUnknownAndDirectLunaPricingDoesNotLeakToProxies() {
+        using var json = JsonDocument.Parse("""{"id":"gpt-6-luna","context_length":null}""");
+        var direct = AssistantModelCatalog.MapCompatibleModel(json.RootElement, new Uri("https://api.openai.com/v1"))!;
+        Assert.Contains(AssistantModelCapability.Tools.ToCode(), direct.Capabilities);
+        Assert.Equal(0.1m, direct.PromptPricePerMillion);
+        Assert.Equal(0.5m, direct.CompletionPricePerMillion);
+        var proxy = AssistantModelCatalog.MapCompatibleModel(json.RootElement, new Uri("https://example.org/v1"))!;
+        Assert.False(proxy.CapabilitiesKnown);
+        Assert.Null(proxy.PromptPricePerMillion);
     }
 
     [Fact]

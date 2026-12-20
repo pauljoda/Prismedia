@@ -24,5 +24,13 @@ public enum AssistantRunStatus {
 
     /// <summary>Stopped because a person cancelled it.</summary>
     [Code("cancelled")]
-    Cancelled
+    Cancelled,
+
+    /// <summary>Finish the current step, then release the worker.</summary>
+    [Code("pausing")]
+    Pausing,
+
+    /// <summary>Stopped at a checkpoint until the owner resumes or cancels.</summary>
+    [Code("paused")]
+    Paused
 }

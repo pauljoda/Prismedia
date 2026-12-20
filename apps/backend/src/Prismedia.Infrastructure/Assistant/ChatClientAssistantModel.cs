@@ -75,6 +75,8 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
     }
 
     private static ReasoningEffort ToEffort(AssistantReasoningEffort effort) => effort switch {
+        AssistantReasoningEffort.None => ReasoningEffort.None,
+        AssistantReasoningEffort.ExtraHigh => ReasoningEffort.ExtraHigh,
         AssistantReasoningEffort.Low => ReasoningEffort.Low,
         AssistantReasoningEffort.High => ReasoningEffort.High,
         _ => ReasoningEffort.Medium

@@ -1,4 +1,5 @@
 using Prismedia.Contracts.Assistant;
+using Prismedia.Application.Security;
 using Prismedia.Domain.Entities;
 
 namespace Prismedia.Application.Assistant;
@@ -18,12 +19,13 @@ public sealed class AssistantChatModelService(
     IAssistantModelAssignmentStore assignments,
     IAssistantProviderStore providers,
     IAssistantModelCatalog catalog,
-    AssistantModelSettingsService settings) {
+    AssistantModelSettingsService settings,
+    ICurrentUserContext? user = null) {
     /// <summary>Most models offered besides the default.</summary>
     public const int MaxOptions = 12;
 
     /// <summary>Lists the models people may choose, default first. Disabled providers are left out.</summary>
-    public async Task<AssistantChatModelsView> ListAsync(CancellationToken cancellationToken) {
+    public async Task<AssistantChatModelsView> ListAsync(CancellationToken cancellationToken, bool includeCatalog = false) {
         var enabled = (await providers.ListAsync(cancellationToken)).Where(provider => provider.Enabled).ToDictionary(provider => provider.Id);
         var chat = (await assignments.ListAsync(cancellationToken)).FirstOrDefault(item => item.Role == AssistantModelRole.Chat);
         var entries = new List<(AssistantProviderView Provider, string Model, bool IsDefault)>();
@@ -35,17 +37,26 @@ public sealed class AssistantChatModelService(
         }
 
         var catalogs = new Dictionary<Guid, AssistantModelCatalogView?>();
-        foreach (var providerId in entries.Select(entry => entry.Provider.Id).Distinct()) {
-            catalogs[providerId] = await catalog.GetAsync(providerId, refresh: false, cancellationToken);
+        var browse = includeCatalog && user?.IsAdmin == true;
+        var seen = entries.Select(entry => (entry.Provider.Id, entry.Model)).ToHashSet();
+        foreach (var provider in enabled.Values) {
+            if (!browse && !entries.Any(entry => entry.Provider.Id == provider.Id)) continue;
+            var list = await catalog.GetAsync(provider.Id, refresh: false, cancellationToken);
+            catalogs[provider.Id] = list;
+            if (!browse || list is null) continue;
+            foreach (var model in list.Models) {
+                if (model.CapabilitiesKnown && !model.Capabilities.Contains(AssistantModelCapability.Tools.ToCode())) continue;
+                if (model.Id.Length is > 0 and <= 200 && seen.Add((provider.Id, model.Id))) entries.Add((provider, model.Id, false));
+            }
         }
         var views = entries.Select(entry => {
             var info = catalogs[entry.Provider.Id]?.Models.FirstOrDefault(item => item.Id == entry.Model);
-            var efforts = info is null || !info.CapabilitiesKnown
-                ? Enum.GetValues<AssistantReasoningEffort>().Select(effort => effort.ToCode()).ToArray()
+            var efforts = info is null || !info.CapabilitiesKnown && info.ReasoningEfforts.Count == 0
+                ? new[] { AssistantReasoningEffort.Low.ToCode(), AssistantReasoningEffort.Medium.ToCode(), AssistantReasoningEffort.High.ToCode() }
                 : info.ReasoningEfforts;
             return new AssistantChatModelOption(entry.Provider.Id, entry.Provider.Name, entry.Model, info?.Name ?? entry.Model,
                 info?.CapabilitiesKnown == true ? info.Capabilities : [], efforts, info?.ContextLength,
-                info?.PromptPricePerMillion, info?.CompletionPricePerMillion, entry.IsDefault);
+                info?.PromptPricePerMillion, info?.CompletionPricePerMillion, entry.IsDefault, info?.CapabilitiesKnown == true);
         }).ToArray();
         return new AssistantChatModelsView(views, chat?.ReasoningEffort?.ToCode());
     }
@@ -73,7 +84,7 @@ public sealed class AssistantChatModelService(
             if (!code.TryDecodeAs<AssistantReasoningEffort>(out var decoded)) return new(null, "Unknown reasoning effort.");
             effort = decoded;
         }
-        var offered = (await ListAsync(cancellationToken)).Options
+        var offered = (await ListAsync(cancellationToken, includeCatalog: true)).Options
             .FirstOrDefault(option => option.ProviderId == choice.ProviderId && option.Model == choice.Model);
         if (offered is null) return new(null, "That model is not offered in chat. Choose another.");
         if (effort is { } chosen && !offered.ReasoningEfforts.Contains(chosen.ToCode())) return new(null, $"{offered.Name} does not offer that reasoning effort.");

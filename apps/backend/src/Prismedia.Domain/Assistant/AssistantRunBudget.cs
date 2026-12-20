@@ -11,6 +11,9 @@ public sealed record AssistantRunBudget(int MaxModelCalls, int MaxToolCalls, lon
     /// <summary>Default limits for one chat turn.</summary>
     public static AssistantRunBudget ChatTurn { get; } = new(12, 24, 200_000, TimeSpan.FromMinutes(5));
 
+    /// <summary>Explicit opt-in for a longer investigation. The same limits apply across pauses.</summary>
+    public static AssistantRunBudget Investigation { get; } = new(32, 64, 500_000, TimeSpan.FromMinutes(20));
+
     /// <summary>Returns the first exhausted limit's description, or null while within budget.</summary>
     /// <param name="usage">Usage so far.</param>
     public string? Exceeded(AssistantRunUsage usage) {

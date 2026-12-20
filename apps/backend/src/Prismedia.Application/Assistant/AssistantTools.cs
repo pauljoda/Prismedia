@@ -72,6 +72,8 @@ public sealed class AssistantToolContext(
 
     public void Proposed(AssistantProposalView proposal) => _proposals.Add(proposal);
 
+    internal void ContinueNumbering(int count) => _nextRef = count;
+
     public bool IsRecorded(string reference) => _evidence.Any(item => item.Ref == reference);
 
     /// <summary>

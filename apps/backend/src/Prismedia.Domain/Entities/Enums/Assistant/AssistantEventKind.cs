@@ -39,5 +39,9 @@ public enum AssistantEventKind {
 
     /// <summary>The run reported an error.</summary>
     [Code("error")]
-    Error
+    Error,
+
+    /// <summary>Accumulated usage of replies replaced by a retry, without their contents.</summary>
+    [Code("prior-usage")]
+    PriorUsage
 }

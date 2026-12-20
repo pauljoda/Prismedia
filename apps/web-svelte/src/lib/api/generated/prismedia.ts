@@ -40,6 +40,7 @@ import type {
   AssistantProviderTestResult,
   AssistantProviderView,
   AssistantStatus,
+  AssistantTaskView,
   AttachExistingExternalLibraryMountRequest,
   AttentionStorageIssue,
   AttentionWork,
@@ -218,6 +219,7 @@ import type {
   LibraryRootUpdateRequest,
   ListAcquisitionHistoryParams,
   ListAcquisitionRulePresetsParams,
+  ListAssistantChatModelsParams,
   ListAssistantProviderModelsParams,
   ListAudioLibrariesParams,
   ListAudioTracksParams,
@@ -4975,6 +4977,122 @@ export const searchProviderEpisodes = async (providerEpisodeSearchRequest: Provi
 
 
 
+export type listAssistantTasksResponse200 = {
+  data: AssistantTaskView[]
+  status: 200
+}
+
+export type listAssistantTasksResponseSuccess = (listAssistantTasksResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listAssistantTasksResponse = (listAssistantTasksResponseSuccess)
+
+export const getListAssistantTasksUrl = () => {
+
+
+
+
+  return `/api/assistant/tasks`
+}
+
+/**
+ * @summary List my open and recent tasks with their tool steps and pending approvals.
+ */
+export const listAssistantTasks = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantTasksResponse> => {
+
+  return orvalFetch<listAssistantTasksResponse>(getListAssistantTasksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type pauseAssistantRunResponse204 = {
+  data: void
+  status: 204
+}
+
+export type pauseAssistantRunResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type pauseAssistantRunResponseSuccess = (pauseAssistantRunResponse204) & {
+  headers: Headers;
+};
+export type pauseAssistantRunResponseError = (pauseAssistantRunResponse404) & {
+  headers: Headers;
+};
+
+export type pauseAssistantRunResponse = (pauseAssistantRunResponseSuccess | pauseAssistantRunResponseError)
+
+export const getPauseAssistantRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/runs/${id}/pause`
+}
+
+export const pauseAssistantRun = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<pauseAssistantRunResponse> => {
+
+  return orvalFetch<pauseAssistantRunResponse>(getPauseAssistantRunUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type resumeAssistantRunResponse204 = {
+  data: void
+  status: 204
+}
+
+export type resumeAssistantRunResponse404 = {
+  data: ApiProblem
+  status: 404
+}
+
+export type resumeAssistantRunResponseSuccess = (resumeAssistantRunResponse204) & {
+  headers: Headers;
+};
+export type resumeAssistantRunResponseError = (resumeAssistantRunResponse404) & {
+  headers: Headers;
+};
+
+export type resumeAssistantRunResponse = (resumeAssistantRunResponseSuccess | resumeAssistantRunResponseError)
+
+export const getResumeAssistantRunUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/runs/${id}/resume`
+}
+
+export const resumeAssistantRun = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<resumeAssistantRunResponse> => {
+
+  return orvalFetch<resumeAssistantRunResponse>(getResumeAssistantRunUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type listAssistantConversationsResponse200 = {
   data: AssistantConversationSummary[]
   status: 200
@@ -5203,20 +5321,27 @@ export type listAssistantChatModelsResponseSuccess = (listAssistantChatModelsRes
 
 export type listAssistantChatModelsResponse = (listAssistantChatModelsResponseSuccess)
 
-export const getListAssistantChatModelsUrl = () => {
+export const getListAssistantChatModelsUrl = (params?: ListAssistantChatModelsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/assistant/chat-models`
+  return stringifiedParams.length > 0 ? `/api/assistant/chat-models?${stringifiedParams}` : `/api/assistant/chat-models`
 }
 
 /**
  * @summary List the models I can choose in chat, default first.
  */
-export const listAssistantChatModels = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantChatModelsResponse> => {
+export const listAssistantChatModels = async (params?: ListAssistantChatModelsParams, options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantChatModelsResponse> => {
 
-  return orvalFetch<listAssistantChatModelsResponse>(getListAssistantChatModelsUrl(),
+  return orvalFetch<listAssistantChatModelsResponse>(getListAssistantChatModelsUrl(params),
   {
     ...options,
     method: 'GET'

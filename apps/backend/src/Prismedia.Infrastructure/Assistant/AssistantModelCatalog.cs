@@ -97,15 +97,15 @@ public sealed class AssistantModelCatalog(
         if (inputs.Contains("image")) capabilities.Add(AssistantModelCapability.ImageInput);
         if (inputs.Contains("audio")) capabilities.Add(AssistantModelCapability.AudioInput);
         if (inputs.Contains("video")) capabilities.Add(AssistantModelCapability.VideoInput);
-        var reasons = parameters.Contains("reasoning") || parameters.Contains("reasoning_effort");
+        var offered = model.TryGetProperty("reasoning", out var reasoning) ? Strings(reasoning, "supported_efforts") : [];
+        var reasons = offered.Count > 0 || parameters.Contains("reasoning") || parameters.Contains("reasoning_effort");
         if (reasons) capabilities.Add(AssistantModelCapability.Reasoning);
         if (parameters.Contains("structured_outputs")) capabilities.Add(AssistantModelCapability.StructuredOutput);
 
         var efforts = new List<string>();
         if (reasons) {
-            var offered = model.TryGetProperty("reasoning", out var reasoning) ? Strings(reasoning, "supported_efforts") : [];
             foreach (var effort in Enum.GetValues<AssistantReasoningEffort>()) {
-                if (offered.Count == 0 || offered.Contains(effort.ToCode())) efforts.Add(effort.ToCode());
+                if (offered.Count == 0 ? effort is AssistantReasoningEffort.Low or AssistantReasoningEffort.Medium or AssistantReasoningEffort.High : offered.Contains(effort.ToCode())) efforts.Add(effort.ToCode());
             }
         }
 
@@ -114,9 +114,9 @@ public sealed class AssistantModelCatalog(
             id,
             Text(model, "name") ?? id,
             Text(model, "description") is { } description ? Shorten(description) : null,
-            model.TryGetProperty("context_length", out var context) && context.TryGetInt32(out var length) ? length : null,
+            model.TryGetProperty("context_length", out var context) && context.ValueKind == JsonValueKind.Number && context.TryGetInt32(out var length) ? length : null,
             capabilities.Select(capability => capability.ToCode()).ToArray(),
-            true,
+            parameters.Count > 0,
             efforts,
             PerMillion(pricing, "prompt"),
             PerMillion(pricing, "completion"));
@@ -151,8 +151,24 @@ public sealed class AssistantModelCatalog(
         using var json = await SendAsync(request, cancellationToken);
         // prism-vocab: external
         return json.RootElement.GetProperty("data").EnumerateArray()
-            .Select(model => Text(model, "id") is { } id ? new AssistantModelInfo(id, id, null, null, [], false, [], null, null) : null)
+            .Select(model => MapCompatibleModel(model, connection.Endpoint))
             .OfType<AssistantModelInfo>().ToArray();
+    }
+
+    /// <summary>Respect metadata when a compatible server provides it. Direct OpenAI lists only ids.</summary>
+    public static AssistantModelInfo? MapCompatibleModel(JsonElement model, Uri endpoint) {
+        var info = MapOpenRouterModel(model);
+        if (info is null) return null;
+        // Standard public rates only for OpenAI's own service. A proxy may bill the same id differently.
+        // https://developers.openai.com/api/docs/models/gpt-6-luna
+        if (endpoint is { Scheme: "https", Host: "api.openai.com", IsDefaultPort: true } && info.Id == "gpt-6-luna")
+            return info with {
+                Name = "OpenAI: GPT-6 Luna", ContextLength = 1_050_000, CapabilitiesKnown = true,
+                Capabilities = [AssistantModelCapability.Tools.ToCode(), AssistantModelCapability.ImageInput.ToCode(), AssistantModelCapability.Reasoning.ToCode()],
+                ReasoningEfforts = Enum.GetValues<AssistantReasoningEffort>().Select(value => value.ToCode()).ToArray(),
+                PromptPricePerMillion = 0.10m, CompletionPricePerMillion = 0.50m
+            };
+        return info;
     }
 
     private async Task<JsonDocument> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) {
@@ -199,7 +215,9 @@ public sealed class AssistantModelCatalog(
             : [];
 
     private static decimal? PerMillion(JsonElement pricing, string name) {
-        if (Text(pricing, name) is not { } text || !decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var perToken) || perToken < 0) return null;
-        return decimal.Round(perToken * 1_000_000m, 4);
+        if (pricing.ValueKind != JsonValueKind.Object || !pricing.TryGetProperty(name, out var price)) return null;
+        if (!decimal.TryParse(price.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var perToken)
+            || perToken is < 0 or > 1_000_000m) return null;
+        return perToken * 1_000_000m;
     }
 }

@@ -1,4 +1,5 @@
 using Prismedia.Application.Assistant;
+using Prismedia.Application.Security;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
 
@@ -75,6 +76,25 @@ public sealed class AssistantModelSettingsTests {
         Assert.Equal(new AssistantModelSelection(ProviderId, Seeing.Id, AssistantReasoningEffort.Low), picked.Selection);
         Assert.NotNull((await chat.ChooseAsync(new(ProviderId, Seeing.Id, AssistantReasoningEffort.High.ToCode()), default)).Error);
         Assert.Null((await chat.ChooseAsync(new(ProviderId, TextOnly.Id, null), default)).Selection);
+    }
+
+    [Fact]
+    public async Task OnlyAdminsCanBrowseAndChooseUnlistedModelsWithUnknownToolSupport() {
+        var unknown = Seeing with { CapabilitiesKnown = false, Capabilities = [] };
+        var unsupported = TextOnly with { Capabilities = [] };
+        var (settings, store) = Create(AssistantProviderKind.OpenRouter, unknown, unsupported);
+        var provider = new AssistantProviderView(ProviderId, "Provider", AssistantProviderKind.OpenRouter.ToCode(), null, true, true, [], DateTimeOffset.UnixEpoch);
+        var user = new CurrentUserContextHolder();
+        var chat = new AssistantChatModelService(new FakeOptions(), store, new FakeProviders(provider), new FakeCatalog([unknown, unsupported]), settings, user);
+        void SignIn(UserRole role) => user.Set(new User(Guid.NewGuid(), "test", "Test", role, false, false, false, true, true, null, default, default), Guid.NewGuid());
+        SignIn(UserRole.Member);
+        Assert.Empty((await chat.ListAsync(default, includeCatalog: true)).Options);
+        Assert.NotNull((await chat.ChooseAsync(new(ProviderId, unknown.Id, null), default)).Error);
+        SignIn(UserRole.Admin);
+        Assert.Empty((await chat.ListAsync(default)).Options);
+        Assert.Equal(unknown.Id, Assert.Single((await chat.ListAsync(default, includeCatalog: true)).Options).Model);
+        Assert.NotNull((await chat.ChooseAsync(new(ProviderId, unknown.Id, null), default)).Selection);
+        Assert.NotNull((await chat.ChooseAsync(new(ProviderId, unsupported.Id, null), default)).Error);
     }
 
     private sealed class FakeOptions : IAssistantChatModelOptionStore {

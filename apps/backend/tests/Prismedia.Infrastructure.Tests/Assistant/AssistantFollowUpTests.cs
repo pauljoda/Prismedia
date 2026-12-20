@@ -10,6 +10,57 @@ namespace Prismedia.Infrastructure.Tests.Assistant;
 
 public sealed class AssistantFollowUpTests {
     [Fact]
+    public async Task PrivateTasksSurvivePauseResumeAndRetryWithoutLosingUsage() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var owner = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        db.Users.Add(new UserRow { Id = owner, Username = "owner", NormalizedUsername = "OWNER", DisplayName = "Owner", CreatedAt = now, UpdatedAt = now });
+        await db.SaveChangesAsync();
+        var chats = new EfAssistantConversationStore(db, TimeProvider.System);
+        var runs = new EfAssistantRunStore(db, TimeProvider.System);
+        var tasks = new EfAssistantTaskStore(db, runs);
+        var turn = new NewAssistantChatTurn(owner, null, "Check this series", null, null, null, false, AssistantAutonomyLevel.Investigate, AssistantRunBudget.Investigation);
+        var chat = (await chats.StartTurnAsync(turn, default))!;
+        var id = chat.RunId;
+        Assert.False(await tasks.PauseAsync(Guid.NewGuid(), id, default));
+        Assert.True(await tasks.PauseAsync(owner, id, default));
+        Assert.Null(await runs.ClaimNextAsync("test", default));
+        Assert.False(await tasks.ResumeAsync(Guid.NewGuid(), id, default));
+        Assert.True(await tasks.ResumeAsync(owner, id, default));
+        Assert.False(await tasks.ResumeAsync(owner, id, default));
+        Assert.Equal(id, (await runs.ClaimNextAsync("test", default))!.RunId);
+        Assert.True(await tasks.PauseAsync(owner, id, default));
+        var tool = AssistantToolKind.FindTitles.ToCode();
+        var data = JsonSerializer.SerializeToElement(new { secret = "payload withheld" });
+        var usage = new AssistantUsageEvent(1, 1, 1000, 200, "Test", "model", [], 0.0002m, false, 500);
+        await runs.AppendAsync(id, [
+            AssistantRunEventDraft.Of(AssistantEventKind.ToolCall, new AssistantToolCallEvent("c", tool, data)),
+            AssistantRunEventDraft.Of(AssistantEventKind.ToolResult, new AssistantToolResultEvent("c", tool, data, null)),
+            AssistantRunEventDraft.Of(AssistantEventKind.Usage, usage)
+        ], default);
+        await runs.CompleteMessageAsync(id, "Partial answer", new AssistantRunUsage(1, 1, 1000, 200, TimeSpan.Zero), default);
+        await runs.RecordStatusAsync(id, AssistantRunStatus.Paused, null, default);
+        Assert.Empty(await tasks.ListAsync(Guid.NewGuid(), default));
+        var view = Assert.Single(await tasks.ListAsync(owner, default));
+        Assert.Equal(32, view.MaxModelCalls);
+        Assert.NotNull(Assert.Single(view.Steps).FinishedAt);
+        Assert.DoesNotContain("payload withheld", JsonSerializer.Serialize(view));
+        Assert.True(await tasks.ResumeAsync(owner, id, default));
+        var continued = (await runs.ClaimNextAsync("other", default))!;
+        Assert.Equal(usage.EstimatedUsd, continued.Checkpoint!.Usage.EstimatedUsd);
+        Assert.Equal(tool, Assert.Single(continued.Checkpoint.CompletedTools));
+        await runs.SetStatusAsync(id, AssistantRunStatus.Completed, null, default);
+        var retry = await chats.RetryTurnAsync(new RetryAssistantTurn(owner, chat.ConversationId, null, false, turn.Autonomy, turn.Budget, null, false), default);
+        var replacement = retry!.Value.Started!.RunId;
+        Assert.True(await chats.RequestCancelAsync(owner, replacement, default));
+        var events = await runs.ReadEventsAsync(replacement, 0, default);
+        Assert.Equal(AssistantEventKind.PriorUsage, events.First().Kind);
+        Assert.Equal(usage.EstimatedUsd, events.First().Payload.GetProperty("knownUsd").GetDecimal());
+        Assert.Equal(AssistantEventKind.Status, events.Last().Kind);
+    }
+
+    [Fact]
     public async Task FollowUpsRecoverCurrentCardStatesAndOriginalPositionsWithCurrentVisibility() {
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using var db = database.CreateContext();

@@ -85,9 +85,13 @@ public sealed class AssistantRunWorker(
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
-        await RecoverAsync(stoppingToken);
+        var nextRecovery = DateTimeOffset.MinValue;
         var running = new HashSet<Task>();
         while (!stoppingToken.IsCancellationRequested) {
+            if (DateTimeOffset.UtcNow >= nextRecovery) {
+                await RecoverAsync(stoppingToken);
+                nextRecovery = DateTimeOffset.UtcNow.Add(HeartbeatInterval);
+            }
             running.RemoveWhere(task => task.IsCompleted);
             if (running.Count >= Concurrency) {
                 await Task.WhenAny(running.Append(Task.Delay(IdleWait, stoppingToken)));

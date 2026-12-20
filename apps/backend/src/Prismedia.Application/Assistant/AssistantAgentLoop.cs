@@ -22,7 +22,8 @@ public sealed class AssistantAgentLoop(
     AssistantToolRegistry tools,
     IAssistantCatalogReader catalog,
     TimeProvider clock,
-    ILogger<AssistantAgentLoop> logger) {
+    ILogger<AssistantAgentLoop> logger,
+    IAssistantModelCatalog? prices = null) {
     private const int HistoryTurns = 6;
     private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(150);
@@ -30,8 +31,13 @@ public sealed class AssistantAgentLoop(
     /// <summary>Executes <paramref name="run"/> to a terminal state. Never throws for run failures; it records them.</summary>
     public async Task ExecuteAsync(AssistantRunSnapshot run, AssistantRunAuthority authority, CancellationToken cancellationToken) {
         var started = Stopwatch.StartNew();
-        var writer = new EventWriter(run.RunId, runs, signal, clock);
-        var usage = AssistantRunUsage.None;
+        var meter = new AssistantUsageMeter(run.Checkpoint?.Usage, started);
+        var writer = new EventWriter(run.RunId, runs, signal, clock, run.Checkpoint);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var remaining = run.Budget.MaxDuration - meter.Usage.Elapsed;
+        deadline.CancelAfter(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero);
+        var caller = cancellationToken;
+        cancellationToken = deadline.Token;
         var egressSent = new HashSet<AssistantEgressCategory>();
         AssistantModelProfile? profile = null;
         try {
@@ -41,18 +47,30 @@ public sealed class AssistantAgentLoop(
                     ?? throw new AssistantRunException("The model chosen for this conversation is no longer available. Choose another model.")
                 : await models.ResolveAsync(AssistantModelRole.Chat, cancellationToken);
             profile = resolved?.Profile;
+            if (run.Checkpoint is { } saved && (saved.Usage.ProviderId != profile?.ProviderId || saved.Usage.Model != profile?.Model))
+                throw new AssistantRunException("The original model is unavailable or changed. Start a new task to use another model.");
             var context = new AssistantToolContext(run.RunId, run.UserId, authority, run.HideNsfw, run.ContextEntityId,
                 resolved?.Profile.Egress ?? new HashSet<AssistantEgressCategory>());
 
             string answer;
             if (resolved is null) {
                 answer = await AnswerWithoutModelAsync(run, context, writer, cancellationToken);
-                usage = usage with { ToolCalls = 1 };
+                meter.StartTool();
             } else if (!resolved.Profile.Egress.Contains(AssistantEgressCategory.Metadata)) {
                 throw new AssistantRunException(
                     $"{resolved.Profile.ProviderName} is not allowed to receive library metadata. An administrator can allow it in Assistant settings.");
             } else {
-                (answer, usage) = await AnswerWithModelAsync(run, authority, resolved, context, writer, egressSent, started, cancellationToken);
+                if (prices is not null && profile is not null && profile.Kind != AssistantProviderKind.Anthropic) {
+                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    timeout.CancelAfter(TimeSpan.FromSeconds(3));
+                    try {
+                        var list = await prices.GetAsync(profile.ProviderId, false, timeout.Token);
+                        meter.Price(list?.Models.FirstOrDefault(item => item.Id == profile.Model));
+                    } catch (Exception) when (!cancellationToken.IsCancellationRequested) {
+                        // Optional price metadata must never prevent a chat.
+                    }
+                }
+                answer = await AnswerWithModelAsync(run, authority, resolved, context, writer, egressSent, meter, cancellationToken);
             }
 
             var (validated, fabricated) = AssistantCitations.Validate(answer, context.IsRecorded);
@@ -60,17 +78,19 @@ public sealed class AssistantAgentLoop(
                 logger.LogWarning("Run {RunId} cited {Count} references that no tool returned.", run.RunId, fabricated);
                 await writer.ErrorAsync($"{fabricated} citation(s) did not match recorded evidence and were marked unverified.", cancellationToken);
             }
-            usage = usage with { Elapsed = started.Elapsed };
-            await writer.UsageAsync(usage, profile, egressSent, cancellationToken);
-            await runs.CompleteMessageAsync(run.RunId, validated, usage, cancellationToken);
+            await writer.UsageAsync(meter.Snapshot(profile, egressSent), cancellationToken);
+            await runs.CompleteMessageAsync(run.RunId, writer.Prefix + validated, meter.Usage, cancellationToken);
             await writer.StatusAsync(AssistantRunStatus.Completed, null, cancellationToken);
+        } catch (PauseAtCheckpoint) {
+            await Finish(writer, AssistantRunStatus.Paused, "Paused after the last completed step.", meter, profile, egressSent);
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-            await Finish(writer, AssistantRunStatus.Cancelled, "Cancelled.", usage, profile, egressSent, started);
+            await Finish(writer, caller.IsCancellationRequested ? AssistantRunStatus.Cancelled : AssistantRunStatus.Failed,
+                caller.IsCancellationRequested ? "Cancelled." : "The run reached its time limit.", meter, profile, egressSent);
         } catch (AssistantRunException exception) {
-            await Finish(writer, AssistantRunStatus.Failed, exception.Message, usage, profile, egressSent, started);
+            await Finish(writer, AssistantRunStatus.Failed, exception.Message, meter, profile, egressSent);
         } catch (Exception exception) {
             logger.LogError(exception, "Assistant run {RunId} failed.", run.RunId);
-            await Finish(writer, AssistantRunStatus.Failed, ProviderMessage(exception), usage, profile, egressSent, started);
+            await Finish(writer, AssistantRunStatus.Failed, ProviderMessage(exception), meter, profile, egressSent);
         }
     }
 
@@ -78,15 +98,14 @@ public sealed class AssistantAgentLoop(
         EventWriter writer,
         AssistantRunStatus status,
         string message,
-        AssistantRunUsage usage,
+        AssistantUsageMeter meter,
         AssistantModelProfile? profile,
-        IReadOnlySet<AssistantEgressCategory> egressSent,
-        Stopwatch started) {
+        IReadOnlySet<AssistantEgressCategory> egressSent) {
         // Terminal bookkeeping must survive the run's own cancellation.
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         await writer.FlushTextAsync(timeout.Token);
-        await writer.UsageAsync(usage with { Elapsed = started.Elapsed }, profile, egressSent, timeout.Token);
-        await runs.CompleteMessageAsync(writer.RunId, writer.Text, usage, timeout.Token);
+        await writer.UsageAsync(meter.Snapshot(profile, egressSent), timeout.Token);
+        await runs.CompleteMessageAsync(writer.RunId, writer.Text, meter.Usage, timeout.Token);
         await writer.StatusAsync(status, message, timeout.Token);
     }
 
@@ -146,16 +165,20 @@ public sealed class AssistantAgentLoop(
         return answer;
     }
 
-    private async Task<(string Answer, AssistantRunUsage Usage)> AnswerWithModelAsync(
+    private sealed class PauseAtCheckpoint : Exception;
+
+    private async Task<string> AnswerWithModelAsync(
         AssistantRunSnapshot run,
         AssistantRunAuthority authority,
         ResolvedAssistantModel resolved,
         AssistantToolContext context,
         EventWriter writer,
         HashSet<AssistantEgressCategory> egressSent,
-        Stopwatch started,
+        AssistantUsageMeter meter,
         CancellationToken cancellationToken) {
         var offered = tools.OfferedTo(authority);
+        if (run.Checkpoint?.HasProposals == true)
+            offered = offered.Where(tool => !AssistantToolPolicy.OnlyProposes(tool.Descriptor.Risk)).ToArray();
         var specs = offered.Select(tool => new AssistantToolSpec(tool.Descriptor.Kind.ToCode(), tool.Descriptor.Description, tool.Descriptor.Schema)).ToArray();
         var messages = new List<AssistantModelMessage>();
         if (run.ConversationId is { } conversationId) {
@@ -175,15 +198,25 @@ public sealed class AssistantAgentLoop(
         var system = AssistantPrompts.System(DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime), await DescribeContextAsync(run, cancellationToken));
         egressSent.Add(AssistantEgressCategory.Metadata);
 
-        var usage = AssistantRunUsage.None;
+        if (run.Budget == AssistantRunBudget.Investigation)
+            system += "\nThis is an extended task. Give a brief plan, then work through it. Report progress at milestones, cite evidence and identify unresolved work. Stop once the request is satisfied.";
+        if (run.Checkpoint is { } checkpoint) {
+            context.ContinueNumbering(checkpoint.EvidenceCount);
+            context.PriorRuns = [run.RunId, .. context.PriorRuns];
+            system += $"\nContinue this paused task. Completed tools: {string.Join(", ", checkpoint.CompletedTools)}. " +
+                $"Use {AssistantToolKind.RecallTitles.ToCode()} with turnsBack 1 for this task's previous lists. Check current state and re-read any evidence you need. " +
+                "Avoid repeating finished work. Existing proposal cards remain in the conversation and must never be recreated.";
+        }
         var answer = new StringBuilder();
         while (true) {
             cancellationToken.ThrowIfCancellationRequested();
-            if (run.Budget.Exceeded(usage with { Elapsed = started.Elapsed }) is { } exhausted) throw new AssistantRunException(exhausted);
+            if (run.Budget.Exceeded(meter.Usage) is { } exhausted) throw new AssistantRunException(exhausted);
 
             var text = new StringBuilder();
             var calls = new List<AssistantToolCallRequest>();
-            usage = usage with { ModelCalls = usage.ModelCalls + 1 };
+            if ((await runs.GetStateAsync(run.RunId, cancellationToken))?.Status == AssistantRunStatus.Pausing)
+                throw new PauseAtCheckpoint();
+            meter.StartCall();
             await foreach (var update in resolved.Chat.StreamAsync(new AssistantModelRequest(system, messages, specs), cancellationToken)) {
                 switch (update) {
                     case AssistantTextDelta delta:
@@ -194,7 +227,7 @@ public sealed class AssistantAgentLoop(
                         calls.Add(call.Call);
                         break;
                     case AssistantUsageUpdate reported:
-                        usage = usage with { InputTokens = usage.InputTokens + reported.InputTokens, OutputTokens = usage.OutputTokens + reported.OutputTokens };
+                        meter.Record(reported);
                         break;
                 }
             }
@@ -202,13 +235,15 @@ public sealed class AssistantAgentLoop(
             answer.Append(text);
             if (calls.Count == 0) break;
 
+            await writer.UsageAsync(meter.Snapshot(resolved.Profile, egressSent), cancellationToken);
             writer.NewSegment();
             if (text.Length > 0) answer.Append("\n\n");
             messages.Add(new AssistantReplyMessage(text.ToString(), calls));
             foreach (var call in calls) {
-                if (run.Budget.Exceeded(usage with { Elapsed = started.Elapsed }) is { } limit) throw new AssistantRunException(limit);
-                usage = usage with { ToolCalls = usage.ToolCalls + 1 };
-                var result = await DispatchAsync(call, offered, authority, context, writer, cancellationToken);
+                if (run.Budget.Exceeded(meter.Usage) is { } limit) throw new AssistantRunException(limit);
+                meter.StartTool();
+                var logged = run.Checkpoint is null ? call : call with { CallId = $"resume-{meter.Usage.ToolCalls}-{call.CallId}" };
+                var result = await DispatchAsync(logged, offered, authority, context, writer, cancellationToken);
                 if (context.Egress.Contains(AssistantEgressCategory.TranscriptExcerpts) && call.Name is var name &&
                     (name == AssistantToolKind.SearchMoments.ToCode() || name == AssistantToolKind.ReadTranscript.ToCode())) {
                     egressSent.Add(AssistantEgressCategory.TranscriptExcerpts);
@@ -217,7 +252,7 @@ public sealed class AssistantAgentLoop(
             }
             await runs.HeartbeatAsync(run.RunId, cancellationToken);
         }
-        return (answer.ToString().Trim(), usage);
+        return answer.ToString().Trim();
     }
 
     /// <summary>Checks policy and runs one model-requested call, returning the observation text for the model.</summary>
@@ -295,14 +330,15 @@ public sealed class AssistantAgentLoop(
     }
 
     /// <summary>Buffers streamed text into coarse events and appends everything else immediately.</summary>
-    private sealed class EventWriter(Guid runId, IAssistantRunStore runs, IAssistantRunSignal signal, TimeProvider clock) {
+    private sealed class EventWriter(Guid runId, IAssistantRunStore runs, IAssistantRunSignal signal, TimeProvider clock, AssistantCheckpoint? checkpoint) {
         private readonly StringBuilder _pending = new();
         private readonly StringBuilder _all = new();
         private DateTimeOffset _lastFlush = clock.GetUtcNow();
-        private int _segment;
+        private int _segment = checkpoint?.Usage.ModelCalls ?? 0;
+        public string Prefix { get; } = checkpoint?.Text is { Length: > 0 } prior ? prior + "\n\n" : string.Empty;
 
         public Guid RunId => runId;
-        public string Text => _all.ToString().Trim();
+        public string Text => Prefix + _all.ToString().Trim();
         private string SegmentId => $"t{_segment}";
 
         public void NewSegment() {
@@ -344,15 +380,13 @@ public sealed class AssistantAgentLoop(
         public Task EvidenceAsync(Contracts.Assistant.AssistantEvidenceView evidence, CancellationToken token) =>
             AppendAsync(AssistantRunEventDraft.Of(AssistantEventKind.Evidence, new AssistantEvidenceEvent(evidence)), token);
 
-        public Task UsageAsync(AssistantRunUsage usage, AssistantModelProfile? profile, IReadOnlySet<AssistantEgressCategory> egress, CancellationToken token) =>
-            AppendAsync(AssistantRunEventDraft.Of(AssistantEventKind.Usage, new AssistantUsageEvent(
-                usage.ModelCalls, usage.ToolCalls, usage.InputTokens, usage.OutputTokens, profile?.ProviderName, profile?.Model,
-                egress.Select(category => category.ToCode()).Order(StringComparer.Ordinal).ToArray())), token);
+        public Task UsageAsync(AssistantUsageEvent usage, CancellationToken token) =>
+            AppendAsync(AssistantRunEventDraft.Of(AssistantEventKind.Usage, usage), token);
 
         private async Task AppendStatusAsync(AssistantRunStatus status, string? message, CancellationToken token) {
             await FlushTextAsync(token);
-            await runs.SetStatusAsync(runId, status, status == AssistantRunStatus.Failed ? message : null, token);
-            await AppendAsync(AssistantRunEventDraft.Of(AssistantEventKind.Status, new AssistantStatusEvent(status.ToCode(), message)), token);
+            await runs.RecordStatusAsync(runId, status, message, token);
+            await signal.NotifyChangedAsync(runId, token);
         }
 
         private async Task AppendAsync(AssistantRunEventDraft draft, CancellationToken token) {

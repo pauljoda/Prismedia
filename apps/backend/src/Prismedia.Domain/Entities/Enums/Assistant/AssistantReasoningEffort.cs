@@ -2,7 +2,11 @@ namespace Prismedia.Domain.Entities;
 
 /// <summary>How much a reasoning model thinks before answering. Unset uses the model's default.</summary>
 public enum AssistantReasoningEffort {
-    /// <summary>Fastest and cheapest.</summary>
+    /// <summary>Explicitly disable reasoning on models that support it.</summary>
+    [Code("none")]
+    None,
+
+    /// <summary>Low effort.</summary>
     [Code("low")]
     Low,
 
@@ -12,5 +16,9 @@ public enum AssistantReasoningEffort {
 
     /// <summary>Most thorough.</summary>
     [Code("high")]
-    High
+    High,
+
+    /// <summary>Extended reasoning, when explicitly supported.</summary>
+    [Code("xhigh")]
+    ExtraHigh
 }

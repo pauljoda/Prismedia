@@ -32,7 +32,7 @@ public sealed record AssistantRunSnapshot(
     AssistantAutonomyLevel Autonomy,
     AssistantRunBudget Budget,
     string? Model = null,
-    AssistantReasoningEffort? ReasoningEffort = null) {
+    AssistantReasoningEffort? ReasoningEffort = null, AssistantCheckpoint? Checkpoint = null) {
     /// <summary>The model chosen for this run, or null for the chat default.</summary>
     public AssistantModelSelection? Selection => ProviderId is { } providerId && Model is { } model
         ? new AssistantModelSelection(providerId, model, ReasoningEffort)
@@ -79,6 +79,12 @@ public interface IAssistantRunStore {
 
     /// <summary>Sets a run's status, recording a terminal error when given.</summary>
     Task SetStatusAsync(Guid runId, AssistantRunStatus status, string? error, CancellationToken cancellationToken);
+
+    /// <summary>Publish a worker transition together with its stream event before another worker can resume.</summary>
+    async Task RecordStatusAsync(Guid runId, AssistantRunStatus status, string? message, CancellationToken token) {
+        await SetStatusAsync(runId, status, status == AssistantRunStatus.Failed ? message : null, token);
+        await AppendAsync(runId, [AssistantRunEventDraft.Of(AssistantEventKind.Status, new AssistantStatusEvent(status.ToCode(), message))], token);
+    }
 
     /// <summary>Stores the final answer text on the run's assistant message for history and titles.</summary>
     Task CompleteMessageAsync(Guid runId, string text, AssistantRunUsage usage, CancellationToken cancellationToken);
@@ -145,4 +151,23 @@ public sealed record AssistantUsageEvent(
     long OutputTokens,
     string? Provider,
     string? Model,
-    IReadOnlyList<string> EgressSent);
+    IReadOnlyList<string> EgressSent,
+    decimal? EstimatedUsd = null, bool Incomplete = false, long ElapsedMs = 0, Guid? ProviderId = null) {
+    /// <summary>Counts a replaced reply once, including its earlier retries.</summary>
+    public AssistantSpend AddTo(AssistantSpend prior) => new(prior.InputTokens + InputTokens, prior.OutputTokens + OutputTokens,
+        prior.KnownUsd + (EstimatedUsd ?? 0), prior.Incomplete || Incomplete || (ModelCalls > 0 && EstimatedUsd is null));
+}
+
+/// <summary>Only tool names and counts are passed back to the planner. Data must be read again under current permissions.</summary>
+public sealed record AssistantCheckpoint(AssistantUsageEvent Usage, string Text, IReadOnlyList<string> CompletedTools,
+    int EvidenceCount, bool HasProposals);
+
+/// <summary>Owner-scoped task monitoring and conditional lifecycle transitions.</summary>
+public interface IAssistantTaskStore {
+    /// <summary>Lists open tasks and recent history, including tool timings and pending approvals.</summary>
+    Task<IReadOnlyList<AssistantTaskView>> ListAsync(Guid userId, CancellationToken token);
+    /// <summary>Pauses a queued run immediately or requests a checkpoint from the worker.</summary>
+    Task<bool> PauseAsync(Guid userId, Guid runId, CancellationToken token);
+    /// <summary>Queues a paused task again exactly once.</summary>
+    Task<bool> ResumeAsync(Guid userId, Guid runId, CancellationToken token);
+}

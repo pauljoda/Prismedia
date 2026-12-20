@@ -104,13 +104,18 @@ public sealed class AssistantConversationService(
         var position = context?.PositionSeconds is >= 0 and < 1e6 ? context.PositionSeconds : null;
         var choice = await chatModels.ChooseAsync(request.Model, cancellationToken);
         if (choice.Error is { } choiceError) return new(null, choiceError);
-        var started = await conversations.StartTurnAsync(new NewAssistantChatTurn(
+        AssistantChatStart? started;
+        try {
+            started = await conversations.StartTurnAsync(new NewAssistantChatTurn(
             UserId, request.ConversationId, text, contextEntity, route, position,
             HideNsfw: !request.ShowNsfw || !currentUser.AllowNsfw,
             AssistantAutonomyLevel.Investigate,
-            AssistantRunBudget.ChatTurn,
+            request.Extended ? AssistantRunBudget.Investigation : AssistantRunBudget.ChatTurn,
             choice.Selection,
             ChangeSelection: request.Model is not null), cancellationToken);
+        } catch (AssistantRunException exception) {
+            return new(null, exception.Message);
+        }
         if (started is null) return new(null, null, NotFound: true);
         await signal.NotifyQueuedAsync(cancellationToken);
         return new(started, null);
@@ -153,7 +158,14 @@ public sealed class AssistantConversationService(
         if (await conversations.GetAsync(UserId, conversationId, cancellationToken) is not { } conversation) return null;
         var messages = new List<(AssistantStoredMessage, IReadOnlyList<AssistantRunEvent>)>();
         foreach (var message in conversation.Messages) {
-            var events = message.RunId is { } runId ? await runs.ReadEventsAsync(runId, 0, cancellationToken) : [];
+            var events = new List<AssistantRunEvent>();
+            if (message.RunId is { } runId) {
+                while (true) {
+                    var page = await runs.ReadEventsAsync(runId, events.LastOrDefault()?.Sequence ?? 0, cancellationToken);
+                    events.AddRange(page);
+                    if (page.Count < 1000) break;
+                }
+            }
             messages.Add((message, events));
         }
         return (conversation.Title, conversation.Selection, messages);

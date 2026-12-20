@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Assistant tasks can keep working across chats, pause between steps and resume with their remaining time and call limits. Extended tasks get more time to investigate. Chats track estimated model costs, including retries, and administrators can browse compatible models from enabled connections.
+
 - Ask the assistant to check a series for missing episodes, duplicate numbering and shared files. Administrators can review existing activity and approve a request for eligible episodes together.
 
 - Refer to titles from earlier assistant replies by position, even after a shelf changes. Follow-up answers can take your approval decisions into account.

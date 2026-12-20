@@ -19,6 +19,10 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
         if (turn.ConversationId is { } existing) {
             conversation = await db.AssistantConversations.FirstOrDefaultAsync(item => item.Id == existing && item.UserId == turn.UserId, cancellationToken);
             if (conversation is null) return null;
+            if (await db.AssistantRuns.AnyAsync(run => run.ConversationId == existing &&
+                (run.Status == AssistantRunStatus.Paused || run.Status == AssistantRunStatus.Pausing || run.Status == AssistantRunStatus.Running ||
+                 run.Status == AssistantRunStatus.Queued), cancellationToken))
+                throw new AssistantRunException("Resume or stop this conversation’s open task before sending another message.");
             conversation.UpdatedAt = now;
         } else {
             conversation = new AssistantConversationRow {
@@ -54,7 +58,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
         var conversation = await db.AssistantConversations.FirstOrDefaultAsync(item => item.Id == turn.ConversationId && item.UserId == turn.UserId, cancellationToken);
         if (conversation is null) return null;
         if (await db.AssistantRuns.AnyAsync(run => run.ConversationId == conversation.Id &&
-                (run.Status == AssistantRunStatus.Queued || run.Status == AssistantRunStatus.Running || run.Status == AssistantRunStatus.AwaitingApproval), cancellationToken)) {
+                (run.Status == AssistantRunStatus.Queued || run.Status == AssistantRunStatus.Running || run.Status == AssistantRunStatus.AwaitingApproval || run.Status == AssistantRunStatus.Pausing || run.Status == AssistantRunStatus.Paused), cancellationToken)) {
             return (null, "Wait for the current reply to finish, or stop it.");
         }
         var lastUser = await db.AssistantMessages.Where(message => message.ConversationId == conversation.Id && message.Role == AssistantMessageRole.User)
@@ -66,6 +70,19 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
         var laterRunIds = later.Where(message => message.RunId is not null).Select(message => message.RunId!.Value).ToArray();
         var previous = await db.AssistantRuns.AsNoTracking().Where(run => laterRunIds.Contains(run.Id))
             .OrderBy(run => run.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+        if (await db.AssistantProposals.AnyAsync(card => laterRunIds.Contains(card.RunId), cancellationToken))
+            return (null, "This reply has approval cards. Send a follow-up to preserve their history and Undo.");
+        var spend = new AssistantSpend(0, 0, 0, false);
+        foreach (var oldId in laterRunIds) {
+            var events = await db.AssistantRunEvents.AsNoTracking().Where(item => item.RunId == oldId &&
+                (item.Kind == AssistantEventKind.Usage || item.Kind == AssistantEventKind.PriorUsage))
+                .OrderBy(item => item.Sequence).ToArrayAsync(cancellationToken);
+            if (events.LastOrDefault(item => item.Kind == AssistantEventKind.PriorUsage) is { } past)
+                spend = JsonSerializer.Deserialize<AssistantSpend>(past.PayloadJson, AssistantJson.Options)!;
+            if (events.LastOrDefault(item => item.Kind == AssistantEventKind.Usage) is { } latest)
+                spend = JsonSerializer.Deserialize<AssistantUsageEvent>(latest.PayloadJson, AssistantJson.Options)!.AddTo(spend);
+        }
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.AssistantRuns.Where(run => laterRunIds.Contains(run.Id)).ExecuteDeleteAsync(cancellationToken);
         db.AssistantMessages.RemoveRange(later);
 
@@ -85,9 +102,14 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
             ContextEntityId = previous?.ContextEntityId, ContextRoute = previous?.ContextRoute, ContextPositionSeconds = previous?.ContextPositionSeconds,
             HideNsfw = turn.HideNsfw, Autonomy = turn.Autonomy,
             ProviderId = conversation.ModelProviderId, Model = conversation.Model, ReasoningEffort = conversation.ReasoningEffort,
-            BudgetJson = JsonSerializer.Serialize(turn.Budget, AssistantJson.Options), CreatedAt = now
+            BudgetJson = previous?.BudgetJson ?? JsonSerializer.Serialize(turn.Budget, AssistantJson.Options), CreatedAt = now
+        });
+        db.AssistantRunEvents.Add(new AssistantRunEventRow {
+            RunId = runId, Sequence = 1, Kind = AssistantEventKind.PriorUsage, CreatedAt = now,
+            PayloadJson = JsonSerializer.Serialize(spend, AssistantJson.Options)
         });
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return (new AssistantChatStart(conversation.Id, lastUser.Id, assistantMessage.Id, runId), null);
     }
 
@@ -138,20 +160,24 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
     /// <inheritdoc />
     public async Task<bool> RequestCancelAsync(Guid userId, Guid runId, CancellationToken cancellationToken) {
         var now = clock.GetUtcNow();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var cancelledQueued = await db.AssistantRuns
-            .Where(run => run.Id == runId && run.UserId == userId && run.Status == AssistantRunStatus.Queued)
+            .Where(run => run.Id == runId && run.UserId == userId && (run.Status == AssistantRunStatus.Queued || run.Status == AssistantRunStatus.Paused))
             .ExecuteUpdateAsync(update => update.SetProperty(run => run.Status, AssistantRunStatus.Cancelled)
                 .SetProperty(run => run.CancelRequested, true).SetProperty(run => run.CompletedAt, now), cancellationToken);
         if (cancelledQueued > 0) {
             db.AssistantRunEvents.Add(new AssistantRunEventRow {
-                RunId = runId, Sequence = 1, Kind = AssistantEventKind.Status, CreatedAt = now,
+                RunId = runId, Sequence = (await db.AssistantRunEvents.Where(item => item.RunId == runId).MaxAsync(item => (long?)item.Sequence, cancellationToken) ?? 0) + 1, Kind = AssistantEventKind.Status, CreatedAt = now,
                 PayloadJson = JsonSerializer.Serialize(new AssistantStatusEvent(AssistantRunStatus.Cancelled.ToCode(), "Cancelled."), AssistantJson.Options)
             });
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return true;
         }
-        return await db.AssistantRuns
-            .Where(run => run.Id == runId && run.UserId == userId)
+        var changed = await db.AssistantRuns
+            .Where(run => run.Id == runId && run.UserId == userId && (run.Status == AssistantRunStatus.Running || run.Status == AssistantRunStatus.Pausing))
             .ExecuteUpdateAsync(update => update.SetProperty(run => run.CancelRequested, true), cancellationToken) > 0;
+        await transaction.CommitAsync(cancellationToken);
+        return changed;
     }
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Prismedia.Application.Assistant;
+using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
 
 namespace Prismedia.Api.Endpoints.Assistant;
@@ -60,7 +61,8 @@ internal sealed record AssistantRunPartData(
     int? ToolCalls,
     long? InputTokens,
     long? OutputTokens,
-    IReadOnlyList<string>? EgressSent);
+    IReadOnlyList<string>? EgressSent,
+    decimal? EstimatedUsd = null, bool Incomplete = false, AssistantSpend? Previous = null);
 
 /// <summary>
 /// Projects Prismedia's run event log into AI SDK stream chunks (live) or message parts
@@ -144,11 +146,16 @@ internal sealed class AiSdkUiMessageProjector(Guid runId) {
                 };
                 break;
             }
+            case AssistantEventKind.PriorUsage:
+                _run = _run with { Previous = item.Payload.Deserialize<AssistantSpend>(AssistantJson.Options) };
+                yield return RunChunk();
+                break;
             case AssistantEventKind.Usage: {
                 var usage = item.Payload.Deserialize<AssistantUsageEvent>(AssistantJson.Options)!;
                 _run = _run with {
                     Provider = usage.Provider, Model = usage.Model, ModelCalls = usage.ModelCalls, ToolCalls = usage.ToolCalls,
-                    InputTokens = usage.InputTokens, OutputTokens = usage.OutputTokens, EgressSent = usage.EgressSent
+                    InputTokens = usage.InputTokens, OutputTokens = usage.OutputTokens, EgressSent = usage.EgressSent,
+                    EstimatedUsd = usage.EstimatedUsd, Incomplete = usage.Incomplete
                 };
                 yield return RunChunk();
                 break;
@@ -157,8 +164,10 @@ internal sealed class AiSdkUiMessageProjector(Guid runId) {
                 var status = item.Payload.Deserialize<AssistantStatusEvent>(AssistantJson.Options)!;
                 _run = _run with { Status = status.Status, Message = status.Message };
                 yield return RunChunk();
+                Finished = false;
+                FinalStatus = null;
                 if (status.Status.TryDecodeAs<AssistantRunStatus>(out var decoded) &&
-                    decoded is AssistantRunStatus.Completed or AssistantRunStatus.Failed or AssistantRunStatus.Cancelled) {
+                    decoded is AssistantRunStatus.Paused or AssistantRunStatus.Completed or AssistantRunStatus.Failed or AssistantRunStatus.Cancelled) {
                     Finished = true;
                     FinalStatus = decoded;
                 }

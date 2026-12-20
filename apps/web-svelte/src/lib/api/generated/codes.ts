@@ -497,6 +497,7 @@ export const ASSISTANT_EVENT_KIND = {
   decision: "decision",
   usage: "usage",
   error: "error",
+  priorUsage: "prior-usage",
 } as const;
 
 export type AssistantEventKindCode = (typeof ASSISTANT_EVENT_KIND)[keyof typeof ASSISTANT_EVENT_KIND];
@@ -576,9 +577,11 @@ export type AssistantProviderKindCode = (typeof ASSISTANT_PROVIDER_KIND)[keyof t
 
 // source: enum AssistantReasoningEffort
 export const ASSISTANT_REASONING_EFFORT = {
+  none: "none",
   low: "low",
   medium: "medium",
   high: "high",
+  extraHigh: "xhigh",
 } as const;
 
 export type AssistantReasoningEffortCode = (typeof ASSISTANT_REASONING_EFFORT)[keyof typeof ASSISTANT_REASONING_EFFORT];
@@ -600,6 +603,8 @@ export const ASSISTANT_RUN_STATUS = {
   completed: "completed",
   failed: "failed",
   cancelled: "cancelled",
+  pausing: "pausing",
+  paused: "paused",
 } as const;
 
 export type AssistantRunStatusCode = (typeof ASSISTANT_RUN_STATUS)[keyof typeof ASSISTANT_RUN_STATUS];

@@ -56,6 +56,26 @@ internal static class AssistantEndpoints {
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
+        group.MapGet("/tasks", async (IAssistantTaskStore tasks, ICurrentUserContext user, CancellationToken token) =>
+            Results.Ok(await tasks.ListAsync(user.UserId, token)))
+            .WithName("ListAssistantTasks")
+            .WithSummary("List my open and recent tasks with their tool steps and pending approvals.")
+            .Produces<IReadOnlyList<AssistantTaskView>>();
+
+        group.MapPost("/runs/{id:guid}/pause", async (Guid id, IAssistantTaskStore tasks, ICurrentUserContext user,
+            IAssistantRunSignal signal, CancellationToken token) => {
+            if (!await tasks.PauseAsync(user.UserId, id, token)) return Missing("No active task found.");
+            await signal.NotifyChangedAsync(id, token);
+            return Results.NoContent();
+        }).WithName("PauseAssistantRun").Produces(StatusCodes.Status204NoContent).Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        group.MapPost("/runs/{id:guid}/resume", async (Guid id, IAssistantTaskStore tasks, ICurrentUserContext user,
+            IAssistantRunSignal signal, CancellationToken token) => {
+            if (!await tasks.ResumeAsync(user.UserId, id, token)) return Missing("No paused task found.");
+            await signal.NotifyQueuedAsync(token);
+            return Results.NoContent();
+        }).WithName("ResumeAssistantRun").Produces(StatusCodes.Status204NoContent).Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
         group.MapGet("/conversations", async (AssistantConversationService chats, CancellationToken token) =>
             Results.Ok(await chats.ListAsync(token)))
             .WithName("ListAssistantConversations")
@@ -116,7 +136,7 @@ internal static class AssistantEndpoints {
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
-        group.MapGet("/chat-models", async (AssistantChatModelService service, CancellationToken token) => Results.Ok(await service.ListAsync(token)))
+        group.MapGet("/chat-models", async (bool? includeCatalog, AssistantChatModelService service, CancellationToken token) => Results.Ok(await service.ListAsync(token, includeCatalog == true)))
             .WithName("ListAssistantChatModels")
             .WithSummary("List the models I can choose in chat, default first.")
             .Produces<AssistantChatModelsView>();
@@ -305,7 +325,19 @@ internal static class AssistantEndpoints {
                     after = item.Sequence;
                     foreach (var chunk in projector.Chunks(item)) await WriteAsync(response, chunk, token);
                 }
+                if (events.Count == 1000) continue;
                 if (projector.Finished) break;
+                if (events.Count == 0) {
+                    var current = await chats.GetOwnedRunAsync(runId, token);
+                    if (current is null) break;
+                    if (current.Status == AssistantRunStatus.Failed) {
+                        var failed = new AssistantStatusEvent(current.Status.ToCode(), "The worker stopped before finishing this task.");
+                        var fallback = new AssistantRunEvent(runId, after + 1, AssistantEventKind.Status,
+                            JsonSerializer.SerializeToElement(failed, AssistantJson.Options), DateTimeOffset.UtcNow);
+                        foreach (var chunk in projector.Chunks(fallback)) await WriteAsync(response, chunk, token);
+                        break;
+                    }
+                }
                 if (events.Count > 0) {
                     lastWrite = DateTimeOffset.UtcNow;
                 } else {

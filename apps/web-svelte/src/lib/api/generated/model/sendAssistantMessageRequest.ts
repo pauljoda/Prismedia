@@ -14,4 +14,5 @@ export interface SendAssistantMessageRequest {
   context: null | AssistantContextRef;
   showNsfw: boolean;
   model?: null | AssistantModelChoice;
+  extended?: boolean;
 }

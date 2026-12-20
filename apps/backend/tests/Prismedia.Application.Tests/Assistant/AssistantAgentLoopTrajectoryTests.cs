@@ -17,6 +17,24 @@ public sealed class AssistantAgentLoopTrajectoryTests {
     private static readonly AssistantRunAuthority Member = new(AssistantAutonomyLevel.Investigate, IsAdmin: false, CanRequestContent: false);
 
     [Fact]
+    public async Task PauseKeepsBudgetAndUsageAndResumesWithoutReplayingAnApproval() {
+        var model = new ScriptedModel([[Call("one", AssistantToolKind.SetFavorite, new { }), new AssistantUsageUpdate(10, 4)], Text("Finished.")]);
+        var harness = new Harness(model);
+        harness.Store.PauseAfterTool = true;
+        await harness.RunAsync(Member);
+        Assert.Equal(AssistantRunStatus.Paused, harness.Store.FinalStatus);
+        var usage = harness.Store.Events.Last(item => item.Kind == AssistantEventKind.Usage).Payload.Deserialize<AssistantUsageEvent>(AssistantJson.Options)!;
+        Assert.Equal(10, usage.InputTokens);
+        Assert.True(usage.Incomplete);
+        harness.Store.PauseAfterTool = false;
+        await harness.ResumeAsync(Member, new AssistantCheckpoint(usage, "", [AssistantToolKind.SetFavorite.ToCode()], 0, true));
+        Assert.Equal(AssistantRunStatus.Completed, harness.Store.FinalStatus);
+        Assert.DoesNotContain(model.Requests.Last().Tools, spec => spec.Name == AssistantToolKind.SetFavorite.ToCode());
+        Assert.Equal(1, harness.ProposingTool.Invocations);
+        Assert.Equal(20, harness.Store.Events.Last(item => item.Kind == AssistantEventKind.Usage).Payload.GetProperty("inputTokens").GetInt64());
+    }
+
+    [Fact]
     public async Task FabricatedCitationsAreMarkedUnverifiedInTheStoredAnswer() {
         var model = new ScriptedModel([[Call("c1", AssistantToolKind.SearchMoments, new { question = "sparky sick" })], Text("Episode 3 [e1]. Episode 9 [e7].")]);
         var harness = new Harness(model);
@@ -179,6 +197,9 @@ public sealed class AssistantAgentLoopTrajectoryTests {
 
         public CountingTool RequestTool { get; }
 
+        public Task ResumeAsync(AssistantRunAuthority authority, AssistantCheckpoint checkpoint) =>
+            _loop.ExecuteAsync(_run with { Checkpoint = checkpoint }, authority, default);
+
         public Task RunAsync(AssistantRunAuthority authority) => _loop.ExecuteAsync(_run, authority, CancellationToken.None);
     }
 
@@ -273,7 +294,10 @@ public sealed class AssistantAgentLoopTrajectoryTests {
         public Task SetStatusAsync(Guid runId, AssistantRunStatus status, string? error, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task<bool> IsCancelRequestedAsync(Guid runId, CancellationToken cancellationToken) => Task.FromResult(false);
         public Task<IReadOnlyList<AssistantHistoryTurn>> LoadHistoryAsync(Guid conversationId, Guid beforeRunId, int maxTurns, CancellationToken cancellationToken) => Task.FromResult(History);
-        public Task<AssistantRunState?> GetStateAsync(Guid runId, CancellationToken cancellationToken) => Task.FromResult<AssistantRunState?>(null);
+        public bool PauseAfterTool { get; set; }
+        public Task<AssistantRunState?> GetStateAsync(Guid runId, CancellationToken cancellationToken) =>
+            Task.FromResult<AssistantRunState?>(PauseAfterTool && Events.Any(item => item.Kind == AssistantEventKind.ToolResult)
+                ? new AssistantRunState(runId, Guid.NewGuid(), null, Guid.NewGuid(), AssistantRunStatus.Pausing) : null);
         public Task<IReadOnlyList<AssistantRunEvent>> ReadEventsAsync(Guid runId, long afterSequence, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<AssistantRunEvent>>([]);
     }
 }

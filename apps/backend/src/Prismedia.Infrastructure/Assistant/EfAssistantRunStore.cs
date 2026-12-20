@@ -25,8 +25,23 @@ public sealed class EfAssistantRunStore(PrismediaDbContext db, TimeProvider cloc
         if (claimed.Count == 0) return null;
         var row = await db.AssistantRuns.AsNoTracking().FirstAsync(run => run.Id == claimed[0], cancellationToken);
         var budget = JsonSerializer.Deserialize<AssistantRunBudget>(row.BudgetJson, AssistantJson.Options) ?? AssistantRunBudget.ChatTurn;
+        var checkpoint = row.ModelCalls == 0 ? null : await ReadCheckpointAsync(row, cancellationToken);
         return new AssistantRunSnapshot(row.Id, row.ConversationId, row.AssistantMessageId, row.UserId, row.Origin, row.Prompt,
-            row.ContextEntityId, row.ContextPositionSeconds, row.HideNsfw, row.ProviderId, row.Autonomy, budget, row.Model, row.ReasoningEffort);
+            row.ContextEntityId, row.ContextPositionSeconds, row.HideNsfw, row.ProviderId, row.Autonomy, budget, row.Model, row.ReasoningEffort, checkpoint);
+    }
+
+    private async Task<AssistantCheckpoint> ReadCheckpointAsync(AssistantRunRow row, CancellationToken token) {
+        var events = db.AssistantRunEvents.AsNoTracking().Where(item => item.RunId == row.Id);
+        var last = await events.Where(item => item.Kind == AssistantEventKind.Usage).OrderByDescending(item => item.Sequence)
+            .Select(item => item.PayloadJson).FirstAsync(token);
+        var calls = await events.Where(item => item.Kind == AssistantEventKind.ToolCall).OrderBy(item => item.Sequence)
+            .Select(item => item.PayloadJson).ToArrayAsync(token);
+        var names = calls.Select(json => JsonSerializer.Deserialize<AssistantToolCallEvent>(json, AssistantJson.Options)!.Tool)
+            .Where(name => name.TryDecodeAs<AssistantToolKind>(out _)).ToArray();
+        var text = await db.AssistantMessages.AsNoTracking().Where(item => item.Id == row.AssistantMessageId).Select(item => item.Text).SingleAsync(token);
+        return new AssistantCheckpoint(JsonSerializer.Deserialize<AssistantUsageEvent>(last, AssistantJson.Options)!, text, names,
+            await events.CountAsync(item => item.Kind == AssistantEventKind.Evidence, token),
+            await db.AssistantProposals.AnyAsync(item => item.RunId == row.Id, token));
     }
 
     /// <inheritdoc />
@@ -34,7 +49,7 @@ public sealed class EfAssistantRunStore(PrismediaDbContext db, TimeProvider cloc
         var cutoff = clock.GetUtcNow() - heartbeatTimeout;
         var now = clock.GetUtcNow();
         return await db.AssistantRuns
-            .Where(run => (run.Status == AssistantRunStatus.Running || run.Status == AssistantRunStatus.Queued && run.CancelRequested) &&
+            .Where(run => (run.Status == AssistantRunStatus.Running || run.Status == AssistantRunStatus.Pausing || run.Status == AssistantRunStatus.Queued && run.CancelRequested) &&
                 (run.HeartbeatAt == null || run.HeartbeatAt < cutoff))
             .ExecuteUpdateAsync(update => update
                 .SetProperty(run => run.Status, AssistantRunStatus.Failed)
@@ -74,9 +89,24 @@ public sealed class EfAssistantRunStore(PrismediaDbContext db, TimeProvider cloc
     }
 
     /// <inheritdoc />
+    public async Task RecordStatusAsync(Guid runId, AssistantRunStatus status, string? message, CancellationToken token) {
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        await SetStatusAsync(runId, status, status == AssistantRunStatus.Failed ? message : null, token);
+        if (status == AssistantRunStatus.Paused && await IsCancelRequestedAsync(runId, token)) {
+            status = AssistantRunStatus.Cancelled;
+            message = "Cancelled.";
+            await SetStatusAsync(runId, status, null, token);
+        }
+        await AppendAsync(runId, [AssistantRunEventDraft.Of(AssistantEventKind.Status, new AssistantStatusEvent(status.ToCode(), message))], token);
+        await transaction.CommitAsync(token);
+    }
+
+    /// <inheritdoc />
     public Task SetStatusAsync(Guid runId, AssistantRunStatus status, string? error, CancellationToken cancellationToken) {
         var now = clock.GetUtcNow();
         var terminal = status is AssistantRunStatus.Completed or AssistantRunStatus.Failed or AssistantRunStatus.Cancelled;
+        // Claim already set Running. Do not overwrite an immediate pause request.
+        if (status == AssistantRunStatus.Running) return Task.CompletedTask;
         return db.AssistantRuns.Where(run => run.Id == runId).ExecuteUpdateAsync(update => update
             .SetProperty(run => run.Status, status)
             .SetProperty(run => run.Error, run => error ?? run.Error)

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Assistant;
+using Prismedia.Application.Security;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Assistant;
 using Prismedia.Domain.Entities;
@@ -33,7 +34,7 @@ public sealed record AssistantProviderConnection(
 /// Stores provider connections and resolves the model chosen for each kind of work. API keys are
 /// encrypted with the shared credential protector and never returned.
 /// </summary>
-public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCredentialProtector protector, TimeProvider clock)
+public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCredentialProtector protector, TimeProvider clock, ICurrentUserContext user)
     : IAssistantProviderStore, IAssistantModelResolver {
     /// <summary>Protector purpose key for a provider's API key.</summary>
     private const string ApiKeyPurpose = "assistant-api-key";
@@ -98,6 +99,9 @@ public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCred
         var row = await db.AssistantProviders.AsNoTracking().FirstOrDefaultAsync(item => item.Id == selection.ProviderId && item.Enabled, cancellationToken);
         if (row is null) return null;
         var roleChoice = await db.AssistantModelAssignments.AsNoTracking().FirstOrDefaultAsync(item => item.Role == role, cancellationToken);
+        // A saved admin pick cannot bypass a later demotion or removal from the household menu.
+        if (!user.IsAdmin && (roleChoice?.ProviderId != row.Id || roleChoice.Model != selection.Model)
+            && !await db.AssistantChatModelOptions.AnyAsync(item => item.ProviderId == row.Id && item.Model == selection.Model, cancellationToken)) return null;
         var connection = ToConnection(row);
         var settings = new AssistantModelSettings(selection.ReasoningEffort, roleChoice?.MaxOutputTokens);
         var model = ChatClientAssistantModel.Create(connection.Kind, connection.Endpoint, selection.Model, connection.ApiKey, settings);
