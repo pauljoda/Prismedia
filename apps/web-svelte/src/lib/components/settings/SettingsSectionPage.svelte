@@ -480,7 +480,7 @@
     <Panel class="mb-4 flex items-center justify-between gap-5 p-4">
       <div>
         <h3 class="font-heading text-sm font-semibold">Enable AI for this server</h3>
-        <p class="mt-1 max-w-prose text-sm text-text-secondary">Turn off Assistant for everyone and suspend AI Upgrade. Conversations, models and plans stay saved. Approved work can resume when AI is back on.</p>
+        <p class="mt-1 max-w-prose text-sm text-text-secondary">Turn off Assistant for everyone and suspend series upgrades and metadata monitoring. Conversations, models and plans stay saved. Approved work can resume when AI is back on.</p>
       </div>
       {#if session.ai}
         <Toggle ariaLabel="Enable AI for this server" checked={session.ai.enabled} disabled={savingAi} onchange={toggleAi} />

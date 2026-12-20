@@ -44,7 +44,7 @@
         To use {provider.name} for AI Upgrade, edit its connection and allow “Titles and descriptions”.
       {:else}
         <p>Use <strong class="break-all font-medium">{selected.model}</strong> for AI Upgrade?</p>
-        <p class="mt-1 text-xs leading-relaxed text-text-secondary">Approved plans can send your instructions and release details to {provider.name} in the background. Provider charges may apply. Existing plans can resume. You approve each new series separately.</p>
+        <p class="mt-1 text-xs leading-relaxed text-text-secondary">Approved plans can send your instructions and release details to {provider.name} in the background. Provider charges may apply. Approved series and library metadata monitoring can resume. You approve each new series separately.</p>
       {/if}
       {#if error}<p class="mt-1 text-error-text" role="alert">{error}</p>{/if}
     </div>

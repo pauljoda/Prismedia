@@ -12,6 +12,10 @@ const api = vi.hoisted(() => ({
     } }],
   } })),
   configureSeriesOptimization: vi.fn(async () => ({ status: 204 })),
+  compareEpisodeUpgrade: vi.fn(async () => ({ status: 200, data: {
+    frames: [{ seconds: 91, detail: "More detail", original: "YWJj", candidate: "ZGVm" }],
+    audio: [{ seconds: 110, detail: "Clear match", original: "YWJj", candidate: "ZGVm" }],
+  } })),
   restoreEpisodeUpgrade: vi.fn(async () => ({ status: 204 })),
 }));
 vi.mock("$lib/api/generated/prismedia", () => api);
@@ -52,12 +56,21 @@ it("shows a restore action only for recoverable originals and binds it to one ch
 it("keeps dashboard review read only and shows timed evidence", async () => {
   const review = { passed: false, summary: "Possible upscale", checks: [{ label: "Scene", seconds: 91, passed: false, detail: "Weak match" }] };
   api.getSeriesOptimization.mockResolvedValue({ status: 200, data: { ...view, preferences: { enabled: true, targetHeight: 1080 },
-    changes: [{ id: "one", episodeId: "one", title: "Episode", release: "Sample", restoreUntil: "2030-01-01T00:00:00Z", review }] } });
+    changes: [{ id: "one", episodeId: "one", title: "Episode", release: "Sample", canCompare: true, restoreUntil: "2030-01-01T00:00:00Z", review }] } });
   render(EpisodeOptimization, { props: { seriesId: view.seriesId, dashboard: true } });
   await fireEvent.click(await screen.findByRole("tab", { name: /Changes & trash/ }));
   expect(screen.queryByRole("button", { name: /Pause|Edit plan|Restore/ })).toBeNull();
   expect(screen.getByText("Possible upscale")).toBeTruthy();
   expect(screen.getByText("1:31")).toBeTruthy();
+  expect(api.compareEpisodeUpgrade).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole("button", { name: "Compare picture & sound" }));
+  expect(await screen.findByAltText("Original frame at 1:31")).toBeVisible();
+  expect(screen.getByAltText("Candidate frame at 1:31")).toBeVisible();
+  expect(screen.getByLabelText("Original audio at 1:50")).toHaveAttribute("src", "data:audio/wav;base64,YWJj");
+  await fireEvent.click(screen.getByRole("button", { name: "Candidate audio" }));
+  expect(screen.getByLabelText("Candidate audio at 1:50")).toHaveAttribute("src", "data:audio/wav;base64,ZGVm");
+  await fireEvent.click(screen.getByRole("button", { name: "Close comparison" }));
+  expect(screen.queryByAltText("Candidate frame at 1:31")).toBeNull();
   expect(screen.getByRole("link", { name: /Manage on series/ }).getAttribute("href")).toContain("?tab=ai-upgrade");
   await fireEvent.click(screen.getByRole("tab", { name: "Review" }));
   await fireEvent.click(await screen.findByRole("button", { name: "Assess series" }));

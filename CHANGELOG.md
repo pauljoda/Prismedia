@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Compare an original episode with its proposed or installed upgrade using side-by-side frames and switchable audio clips in Changes & trash.
+
 - Enable library-wide metadata monitoring to fill missing descriptions and content ratings from strong Identify matches. Review the evidence and undo each match individually.
 
 - Reuse your Chat model for AI Upgrade from Assistant settings, then return to the series to review a plan. Expand the local assessment to see proposed searches, gaps and exclusions before committing to downloads.

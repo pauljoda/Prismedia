@@ -93,7 +93,7 @@
   </div>
 
   {#if assignment.role === ASSISTANT_MODEL_ROLE.background}
-    <p class="text-sm text-text-secondary">{needsMetadata ? "Edit this connection and allow “Titles and descriptions”, or choose another provider." : "Compares releases for approved series in the background. Provider charges may apply."}</p>
+    <p class="text-sm text-text-secondary">{needsMetadata ? "Edit this connection and allow “Titles and descriptions”, or choose another provider." : "Compares releases for approved series and checks plugin matches when library metadata monitoring is on. Provider charges may apply."}</p>
   {/if}
 
   <div class="grid gap-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">

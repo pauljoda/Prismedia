@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { page } from "$app/state";
+  import MetadataMonitor from "$lib/components/assistant/MetadataMonitor.svelte";
   import { onMount } from "svelte";
   import { ArrowLeft, Check, Radar, Settings2, CircleAlert, Pause, ChevronDown } from "@lucide/svelte";
   import { Button, SearchInput, Select, buttonVariants } from "@prismedia/ui-svelte";
@@ -12,6 +14,7 @@
   import { useNsfw } from "$lib/nsfw/store.svelte";
 
   const session = useSession();
+  const metadata = $derived(page.url.searchParams.get("view") === "metadata");
   const chrome = useAppChrome();
   const nsfw = useNsfw();
   let plans = $state.raw<SeriesOptimizationView[]>([]);
@@ -39,7 +42,7 @@
     return item.changes.some(change => !change.installedAt && change.status === ACQUISITION_STATUS.manualImportRequired);
   }
   async function refresh() {
-    if (!session.isAdmin) return;
+    if (!session.isAdmin || metadata) return;
     const ticket = ++generation;
     try {
       const data = unwrapGenerated<SeriesOptimizationView[]>(await listSeriesOptimizations({ showNsfw: nsfw.mode !== "off" }), "Couldn’t read plans.");
@@ -62,15 +65,27 @@
   });
 </script>
 
-<svelte:head><title>AI Upgrade · Monitoring · Prismedia</title></svelte:head>
+<svelte:head><title>Monitoring · Prismedia</title></svelte:head>
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-14 pt-2 sm:px-4 sm:pt-5">
   <nav aria-label="Assistant navigation" class="flex items-center justify-between">
     <a href="/assistant" class={buttonVariants({ variant: "ghost", size: "sm" })}><ArrowLeft class="size-4" /> Assistant</a>
     {#if session.isAdmin}<a href="/settings/assistant" class={buttonVariants({ variant: "ghost", size: "sm" })}><Settings2 class="size-4" /> AI settings</a>{/if}
   </nav>
-  <h1 class="font-heading text-xl font-semibold text-text-primary">Monitoring</h1>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h1 class="font-heading text-xl font-semibold text-text-primary">Monitoring</h1>
+    {#if session.isAdmin}
+      <nav aria-label="Monitoring views" class="flex gap-1">
+        <a href="/assistant/monitoring" aria-current={!metadata ? "page" : undefined}
+          class={buttonVariants({ variant: metadata ? "ghost" : "secondary", size: "sm" })}>Series upgrades</a>
+        <a href="/assistant/monitoring?view=metadata" aria-current={metadata ? "page" : undefined}
+          class={buttonVariants({ variant: metadata ? "secondary" : "ghost", size: "sm" })}>Library metadata</a>
+      </nav>
+    {/if}
+  </div>
   {#if !session.isAdmin}
-    <p>Only administrators can review AI upgrades.</p>
+    <p>Only administrators can review AI monitoring.</p>
+  {:else if metadata}
+    <MetadataMonitor />
   {:else if loading}
     <p role="status" class="text-sm text-text-secondary">Reading series activity…</p>
   {:else}

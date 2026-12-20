@@ -115,6 +115,18 @@ The assistant can also reach the rest of Prismedia, including libraries, jobs, d
 
 It reads what it needs first, then prepares the change as a card that shows the exact request it will send, with the request body available to expand. It can only do what your account can do in the app, and it cannot sign in, set up accounts or change the assistant itself. A change that deletes something is marked **Can't be undone**; app changes like these cannot be undone from the card.
 
+## Fill missing library metadata
+
+In **Settings › Assistant**, choose an **AI Upgrade** model with **Titles and descriptions** access. Turn on **Fill missing library metadata** and confirm once. Adult content needs separate permission and is excluded by default.
+
+The worker waits for scans, imports and Identify jobs to finish. It checks eligible media across the approving administrator’s library, even when Auto Identify is off. It uses your configured Identify plugins and skips items awaiting manual review. You can turn off this monitor independently of series upgrades.
+
+An exact provider ID can confirm a match without a model call. Otherwise the background model must select a result that the catalog evidence also supports. For example, the worker can compare an episode’s indexed subtitles with each candidate synopsis, then check the selected record against the season and episode numbers. Quality and runtime give the model context. They cannot establish identity on their own. Conflicts and uncertain matches leave the item unchanged.
+
+The monitor can send titles, candidate descriptions and technical details to the model. Short subtitle lines require **Dialogue excerpts** permission. The monitor allows up to 25 model calls per UTC day. Plugin lookups are separate. Once caught up, it waits for catalog changes, newly indexed subtitles or a scheduled retry.
+
+Only the plugin’s description and content rating can fill empty fields. Existing values, locks and deliberate clears are preserved. Open **Assistant › Monitoring › Library metadata** to see each decision and its evidence. Turn on **Changes only** and expand a match to see the exact additions. **Undo** removes all additions from that match and excludes the item from future fills. If an added field was edited or locked, the whole change stays in place.
+
 ## AI Upgrade
 
 If you already use Chat, open **Acquisition › Set up AI Upgrade** on a series or go to **Settings › Assistant**. Choose **Use Chat model** to copy your current Chat model and connection into AI Upgrade. The two choices are independent after setup. This can resume previously approved plans. New series still need approval.
@@ -141,9 +153,13 @@ The worker considers one eligible episode per pass. It retries searches daily an
 
 ### Review, file checks and restore
 
-**Assistant › Monitoring** is a read-only review of existing plans. Filter by activity or title, expand a series and open **Changes & trash** to see the evidence. **Manage on series** opens the AI Upgrade tab, where you can restore one original for 30 days. If the model is unavailable or AI is off, use **Settings › Assistant › Episode trash**. Restore requires unchanged files and exclusive ownership. Restored episodes are excluded from future automatic upgrades.
+**Assistant › Monitoring › Series upgrades** lists existing plans. Filter by activity or title, expand a series and open **Changes & trash** to see the evidence. **Manage on series** opens the AI Upgrade tab, where you can restore one original for 30 days. If the model is unavailable or AI is off, use **Settings › Assistant › Episode trash**. Restore requires unchanged files and exclusive ownership. Restored episodes are excluded from future automatic upgrades.
 
 The worker checks the container, runtime, subtitle availability and measured target, decodes the candidate and verifies file hashes. It compares five timed scenes for framing, motion, visible detail and compression or interlacing patterns. At least three must show a measurable gain in edge detail over a resized original. It compares primary audio timing at three points and checks for lost language tags or channels. A held replacement leaves both files available for review in Downloads. These samples can flag likely upscales and changes in the cut but cannot certify a master or prove lip sync.
+
+Select **Compare picture & sound** on a change to inspect up to five matching frame pairs. Enlarge a frame and switch between copies to check cropping or detail. If soundtrack checks ran, switch between the same moment in up to three pairs of 12-second mono clips. These clips help you compare speech and timing. Use normal playback to judge surround sound and fidelity.
+
+Prismedia verifies both file hashes before decoding, so large files can take a while. Comparisons run locally, one at a time, for up to 30 days after installation or creation of a held review. Both files must still be available and unchanged. No frames or audio go to a model.
 
 For optional spoken-language checks, configure the worker with a local multilingual whisper.cpp model at `PRISMEDIA_WHISPER_MODEL` and the CLI at `PRISMEDIA_WHISPER_PATH` (default `whisper-cli`). Supply both in the worker environment and restart it. No model is downloaded automatically. When configured, at least two confident detections on the candidate’s default soundtrack must agree with its label. Inconclusive checks hold the replacement. Without a model the report marks speech as unverified. Media samples stay local and are removed after the check.
 

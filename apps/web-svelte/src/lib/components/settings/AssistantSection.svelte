@@ -41,6 +41,7 @@
   import { TextField } from "$lib/components/forms";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import AssistantChatMenuCard from "./assistant/AssistantChatMenuCard.svelte";
+  import MetadataMonitor from "../assistant/MetadataMonitor.svelte";
   import UpgradeModelSetup from "./assistant/UpgradeModelSetup.svelte";
   import AssistantModelRoleCard from "./assistant/AssistantModelRoleCard.svelte";
   import AssistantProviderForm from "./assistant/AssistantProviderForm.svelte";
@@ -219,6 +220,7 @@
     </div>
     {#if !loading && !error}
       <UpgradeModelSetup {assignments} {providers} seriesId={page.url.searchParams.get("series")} onSave={saveAssignment} />
+      <MetadataMonitor settings />
     {/if}
   </Panel>
 

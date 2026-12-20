@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { ACQUISITION_STATUS } from "$lib/api/generated/codes";
 import Monitoring from "./+page.svelte";
 
+vi.mock("$app/state", () => ({ page: { url: new URL("http://localhost/assistant/monitoring") } }));
 const api = vi.hoisted(() => ({ listSeriesOptimizations: vi.fn(), getSeriesOptimization: vi.fn() }));
 vi.mock("$lib/api/generated/prismedia", () => api);
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));

@@ -268,8 +268,8 @@
         <Plus class="size-4" />
       </Button>
       {#if session.isAdmin}
-        <a href="/assistant/monitoring" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Review AI upgrades"
-          title="Review AI upgrades" onclick={() => onnavigate?.()}>
+        <a href="/assistant/monitoring" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Review AI monitoring"
+          title="Review AI monitoring" onclick={() => onnavigate?.()}>
           <Radar class="size-4" />
         </a>
         <a href={SETTINGS_HREF} class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Assistant settings"

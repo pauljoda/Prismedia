@@ -6,12 +6,14 @@
   import { ACQUISITION_STATUS } from "$lib/api/generated/codes";
   import { restoreEpisodeUpgrade } from "$lib/api/generated/prismedia";
   import { unwrapGenerated } from "$lib/api/generated-response";
+  import EpisodeEvidence from "./EpisodeEvidence.svelte";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import { useNsfw } from "$lib/nsfw/store.svelte";
 
-  let { seriesId, changes, onrestore }: {
+  let { seriesId, changes, onrestore, allowComparison = true }: {
     seriesId: string;
     changes: EpisodeUpgradeView[];
+    allowComparison?: boolean;
     onrestore?: () => Promise<void>;
   } = $props();
   const nsfw = useNsfw();
@@ -43,6 +45,11 @@
         <Button size="sm" variant="secondary" onclick={() => restore = item}><RotateCcw class="size-4" /> Restore</Button>
       {/if}
     </div>
+    {#if allowComparison && item.canCompare}
+      {#key item.restoredAt}
+        <EpisodeEvidence {seriesId} changeId={item.id} installed={!!item.installedAt} />
+      {/key}
+    {/if}
     {#if item.review}
       <details class="mt-3 rounded-md bg-surface-2 px-3 py-2">
         <summary class="cursor-pointer text-xs font-medium text-text-primary">{item.review.summary}</summary>

@@ -5,7 +5,9 @@
   import { unwrapGenerated } from "$lib/api/generated-response";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import UpgradeChanges from "./UpgradeChanges.svelte";
+  import { useSession } from "$lib/stores/session.svelte";
 
+  const session = useSession();
   const nsfw = useNsfw();
   let plans = $state.raw<SeriesOptimizationView[]>([]);
   let error = $state(false);
@@ -33,7 +35,7 @@
     <p class="my-2 text-sm text-text-secondary">Originals are recoverable for 30 days, even with AI off.</p>
     {#each plans as plan (plan.seriesId)}
       <h4 class="py-2 text-sm font-medium">{plan.title}</h4>
-      <UpgradeChanges seriesId={plan.seriesId} changes={plan.changes.filter(item => item.restoreUntil)} onrestore={refresh} />
+      <UpgradeChanges allowComparison={session.ai?.enabled === true} seriesId={plan.seriesId} changes={plan.changes.filter(item => item.restoreUntil)} onrestore={refresh} />
     {/each}
   </Panel>
 {/if}
