@@ -17,4 +17,6 @@ export interface MetadataOption {
   overview: string | null;
   evidence: string;
   conflict: boolean;
+  /** @nullable */
+  artworkThumbnail?: string | null;
 }

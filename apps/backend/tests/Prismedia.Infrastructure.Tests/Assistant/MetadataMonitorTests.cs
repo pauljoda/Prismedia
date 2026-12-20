@@ -53,8 +53,11 @@ public sealed class MetadataMonitorTests {
         Assert.Null(MonitorArtwork.Normalize("<html>Not an image</html>"u8.ToArray(), EntityFileRole.Cover));
         ImageCandidate Candidate(string name, int rank) => new(MediaImageKind.Poster.ToCode(), $"https://example.invalid/{name}",
             "fixture", rank, null, 1000, 1500);
-        var chosen = await artwork.ChooseAsync(EntityKind.Movie, [Candidate("flat", 100), Candidate("small", 90), Candidate("large", 1)], default);
-        Assert.Equal(600, chosen?.Width);
+        var chosen = await artwork.RankAsync(EntityKind.Movie, [Candidate("flat", 100), Candidate("small", 90), Candidate("large", 1)], default);
+        Assert.Equal([600, 300], chosen.Select(i => i.Width));
+        var padded = await artwork.RankAsync(EntityKind.Movie, [Candidate("padded", 99), Candidate("small", 1), Candidate("duplicate", 2)], default);
+        Assert.Equal([300, 800], padded.Select(i => i.Width));
+        Assert.True(padded[1].Padded);
     }
 
     [Theory]
@@ -236,6 +239,112 @@ public sealed class MetadataMonitorTests {
         Assert.Null(await monitor.ClaimAsync(default));
     }
 
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public async Task VisionChecksOnlyApprovedThumbnailsAndHoldsUnverifiedArtSeparately(bool cleanAlternative, bool revoke, bool exhausted) {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var admin = TestUserContext.Admin();
+        var provider = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        db.Users.Add(new() { Id = admin.UserId, Username = "admin", NormalizedUsername = "ADMIN", Enabled = true, Role = UserRole.Admin });
+        db.AssistantProviders.Add(new() { Id = provider, Name = "Local", Enabled = true, Kind = AssistantProviderKind.OpenAiCompatible,
+            EgressJson = System.Text.Json.JsonSerializer.Serialize(new[] { AssistantEgressCategory.Metadata.ToCode() }) });
+        db.AssistantModelAssignments.Add(new() { Role = AssistantModelRole.Background, ProviderId = provider, Model = "local" });
+        var parent = Guid.NewGuid();
+        db.Entities.Add(new() { Id = parent, Title = "Island Stories", KindCode = EntityKind.VideoSeries.ToCode(), CreatedAt = now, UpdatedAt = now });
+        db.Entities.Add(new() { Id = id, Title = Name, ParentEntityId = parent, KindCode = EntityKind.VideoEpisode.ToCode(), CreatedAt = now, UpdatedAt = now });
+        db.EntityFiles.Add(new() { Id = Guid.NewGuid(), EntityId = id, Role = EntityFileRole.Source, Path = "/sample.mkv" });
+        db.EntityPositions.Add(new() { EntityId = id, Code = EntityPositionCodes.Season, Value = 1 });
+        db.EntityPositions.Add(new() { EntityId = id, Code = EntityPositionCodes.Episode, Value = 2 });
+        db.EntityExternalIds.Add(new() { Id = Guid.NewGuid(), EntityId = id, Provider = Ids.Single().Key, Value = Ids.Single().Value });
+        await db.SaveChangesAsync();
+        using var folder = new TempCache();
+        using var transport = new HttpClient(new PosterFixture());
+        var model = new FakeModel { CleanAlternative = cleanAlternative };
+        var plugin = new Plugin { MoreArt = true };
+        var monitor = new EfMetadataMonitor(db, TimeProvider.System, admin, new(db, admin),
+            new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)), new EfAssistantAvailability(db, admin),
+            model, new EfIdentifyTargetEligibilityService(db), plugin, new(new EfSettingsPersistence(db)),
+            artwork: new MonitorArtwork(new AssetPathService(folder.Path), transport));
+        var request = new MetadataMonitorRequest(true, Coverage: new(Artwork: true, Vision: true));
+        Assert.False(await monitor.ConfigureAsync(request, default));
+        model.AllowImages = true;
+        Assert.True(await monitor.ConfigureAsync(request, default));
+        model.AllowImages = !revoke;
+        if (exhausted) await db.MetadataMonitors.ExecuteUpdateAsync(set => set.SetProperty(r => r.Calls, 25)
+            .SetProperty(r => r.Day, new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero)));
+        await monitor.ReviewAsync((await monitor.ClaimAsync(default))!, default);
+        db.ChangeTracker.Clear();
+        var view = await monitor.ReadAsync(false, 0, false, default);
+        Assert.Equal(exhausted ? 25 : revoke ? 0 : 1, view.Calls);
+        Assert.Equal(exhausted || revoke ? 0 : 1, model.Count);
+        if (!exhausted && !revoke) {
+            var sent = Assert.IsType<AssistantArtworkMessage>(Assert.Single(model.Request!.Messages));
+            Assert.Empty(model.Request.Tools);
+            Assert.DoesNotContain("https", sent.Text);
+            Assert.DoesNotContain("sample.mkv", sent.Text);
+            Assert.DoesNotContain(Synopsis, sent.Text);
+            Assert.Equal(2, sent.Thumbnails.Count);
+            using var large = SKBitmap.Decode(sent.Thumbnails[0]);
+            Assert.Equal(512, large.Height);
+        }
+        Assert.Equal(Synopsis, (await db.EntityDescriptions.SingleAsync()).Value);
+        if (cleanAlternative) {
+            var automatic = Assert.Single(view.Reviews);
+            Assert.Equal(0, view.PendingCount);
+            Assert.Contains("edition", automatic.Reason);
+            Assert.Contains(automatic.Additions, a => a.Value == "300 × 450");
+            Assert.NotNull(automatic.ArtworkPath);
+            return;
+        }
+        Assert.Equal(1, view.PendingCount);
+        var held = Assert.Single((await monitor.ReadAsync(false, 0, false, default, true)).Reviews);
+        Assert.Equal(2, held.Options.Count);
+        Assert.All(held.Options, option => Assert.NotNull(option.ArtworkThumbnail));
+        Assert.Empty(await db.EntityFiles.Where(f => f.Role == EntityFileRole.Poster).ToArrayAsync());
+        if (exhausted || revoke) return;
+        Assert.Contains("edition", held.Options[0].Evidence);
+        Assert.Contains("watermark", held.Options[1].Evidence);
+        var selection = new MetadataSelection(held.Options[0].Id);
+        var preview = Assert.IsType<MetadataPreview>(await monitor.SelectAsync(held.Id, selection, false, default));
+        Assert.Equal("600 × 900", Assert.Single(preview.Fields).Value);
+        var confirm = selection with { Revision = preview.Revision };
+        plugin.MoreArt = false;
+        Assert.Null(await monitor.SelectAsync(held.Id, confirm, false, default));
+        plugin.MoreArt = true;
+        Assert.NotNull(await monitor.SelectAsync(held.Id, confirm, false, default));
+        Assert.Null(await monitor.SelectAsync(held.Id, confirm, false, default));
+        Assert.Equal(1, model.Count);
+        Assert.Equal(0, (await monitor.ReadAsync(false, 0, false, default)).PendingCount);
+        Assert.True(await monitor.UndoAsync(held.Id, false, default));
+        Assert.Equal(Synopsis, (await db.EntityDescriptions.SingleAsync()).Value);
+        Assert.False(await db.EntityFiles.AnyAsync(f => f.Role == EntityFileRole.Poster));
+    }
+
+    [Fact]
+    public async Task VisionAbstainsOnPartialRepliesAndChecksVisibleIdentityIndependently() {
+        var model = new FakeModel { AllowImages = true };
+        var vision = (await model.ResolveAsync(AssistantModelRole.Vision, default))!;
+        var target = new ArtworkTarget(Name, [], null, 2001, 1, 2);
+        Task<ArtworkVerdict[]?> Check() => ArtworkAssessment.InspectAsync(vision, target, [[1]], default);
+        foreach (var answer in new[] { "yes", "[]", "[null]", """[{"Number":1,"Title":"Lost at sea"}]""" }) {
+            model.Response = answer;
+            Assert.Null(await Check());
+        }
+        var observed = new { Number = 1, Title = "Lost at Sea!", Year = 2001, Season = 1, Episode = 2, Edition = "",
+            WrongSubject = false, Watermark = false, Cropped = false, Placeholder = false, Uncertain = false };
+        foreach (var item in new[] { observed, observed with { Title = "Lost at sea 2" }, observed with { Year = 2004 },
+            observed with { Season = 3 }, observed with { Cropped = true }, observed with { Uncertain = true } }) {
+            model.Response = System.Text.Json.JsonSerializer.Serialize(new[] { item });
+            Assert.Equal(item == observed, Assert.Single((await Check())!).Suitable);
+        }
+    }
+
     private sealed class TempCache : IDisposable {
         private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory();
         public string Path => folder.FullName;
@@ -250,12 +359,17 @@ public sealed class MetadataMonitorTests {
 
     private sealed class PosterFixture : HttpMessageHandler {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
-            var size = request.RequestUri?.AbsolutePath switch { "/flat" => 900, "/large" => 600, _ => 300 };
+            var size = request.RequestUri?.AbsolutePath switch { "/flat" => 900, "/large" => 600, "/padded" => 800, _ => 300 };
             using var bitmap = new SKBitmap(size, size * 3 / 2);
             bitmap.Erase(SKColors.Teal);
             using var canvas = new SKCanvas(bitmap);
             using var paint = new SKPaint { Color = SKColors.White };
             if (size != 900) canvas.DrawCircle(size / 2, size * 3 / 4, size / 3, paint);
+            if (size == 800) {
+                paint.Color = SKColors.Black;
+                canvas.DrawRect(0, 0, size, 140, paint);
+                canvas.DrawRect(0, bitmap.Height - 140, size, 140, paint);
+            }
             using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
             return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(data.ToArray()) });
         }
@@ -263,22 +377,33 @@ public sealed class MetadataMonitorTests {
 
     private sealed class FakeModel : IAssistantModelResolver, IAssistantChatModel {
         public int Count;
+        public bool AllowImages, CleanAlternative;
+        public AssistantModelRequest? Request;
+        public string? Response;
         public Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, CancellationToken token) =>
             Task.FromResult<ResolvedAssistantModel?>(new(new(Guid.NewGuid(), "Local", AssistantProviderKind.OpenAiCompatible, "local",
-                new HashSet<AssistantEgressCategory> { AssistantEgressCategory.Metadata }), this));
+                new HashSet<AssistantEgressCategory> { AssistantEgressCategory.Metadata,
+                    AllowImages && role == AssistantModelRole.Vision ? AssistantEgressCategory.Artwork : AssistantEgressCategory.Frames }), this));
         public Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, AssistantModelSelection selection, CancellationToken token) =>
             throw new NotSupportedException();
         public async IAsyncEnumerable<AssistantModelUpdate> StreamAsync(AssistantModelRequest request,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token) {
             await Task.Yield();
             Count++;
-            yield return new AssistantTextDelta("2");
+            Request = request;
+            if (request.Messages[0] is AssistantArtworkMessage) {
+                var first = new { Number = 1, Title = Name, Year = 2001, Season = 1, Episode = 2, Edition = "Extended cut",
+                    WrongSubject = false, Watermark = false, Cropped = false, Placeholder = false, Uncertain = false };
+                yield return new AssistantTextDelta(Response ?? System.Text.Json.JsonSerializer.Serialize(new[] {
+                    first, first with { Number = 2, Edition = "", Watermark = !CleanAlternative }
+                }));
+            } else yield return new AssistantTextDelta("2");
         }
     }
 
     private sealed class Plugin : IIdentifyProviderService {
         internal int Lookups;
-        internal bool Ambiguous;
+        internal bool Ambiguous, MoreArt;
         internal string Studio = "Harbor Films";
         public Task<IReadOnlyList<PluginProvider>> ListProvidersAsync(string? kind, CancellationToken token) =>
             Task.FromResult<IReadOnlyList<PluginProvider>>([new("fixture", "Fixture", "1", true, true, false,
@@ -293,8 +418,10 @@ public sealed class MetadataMonitorTests {
                 [new("First Actor", CreditRole.Actor.ToCode(), "Captain", 0), new("Same Name", CreditRole.Actor.ToCode(), null, 1)],
                 new Dictionary<string, string> { [EntityDateType.Air.ToCode()] = "2001-02", [EntityDateType.Release.ToCode()] = "invalid" },
                 new Dictionary<string, int>(), new Dictionary<string, int> { [EntityPositionCodes.Episode] = 2, [EntityPositionCodes.Season] = 1 }, "PG");
+            var images = new List<ImageCandidate> { new(MediaImageKind.Poster.ToCode(), "https://example.invalid/test.jpg", provider, 1, null, null, null) };
+            if (MoreArt) images.Add(new(MediaImageKind.Poster.ToCode(), "https://example.invalid/large", provider, 2, null, null, null));
             return Task.FromResult(IdentifyPluginResponse.Match(new("fixture", provider, EntityKind.VideoEpisode, 1m, null, patch,
-                [new(MediaImageKind.Poster.ToCode(), "https://example.invalid/test.jpg", provider, 1, null, null, null)], [], [], id)));
+                images, [], [], id)));
         }
         public Task<bool> ApplyAsync(Guid id, EntityMetadataProposal proposal, IReadOnlyCollection<string> selectedFields,
             IReadOnlyDictionary<string, string?>? selectedImages, CancellationToken token, IIdentifyApplyProgressReporter? progress = null) =>

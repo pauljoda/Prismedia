@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Optionally check missing posters and covers with a Vision model. Compare visible titles, editions, watermarks and framing, and hold uncertain artwork for review without delaying other metadata.
+
 - Search metadata activity, compare uncertain matches against local evidence, and preview exact additions before confirming. Dismiss, reopen or recheck items from Monitoring.
 
 - Link existing genres, tags and studios on strong metadata matches. Compare poster and cover candidates by shape, resolution and contrast, and review private collection suggestions before adding items.

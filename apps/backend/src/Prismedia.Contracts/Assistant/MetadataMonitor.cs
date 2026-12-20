@@ -4,7 +4,7 @@ namespace Prismedia.Contracts.Assistant;
 
 /// <summary>Additional fields explicitly approved by the administrator. Older approvals grant none.</summary>
 public sealed record MetadataCoverage(bool Dates = false, bool Credits = false, bool Artwork = false, bool EpisodeIds = false,
-    bool Genres = false, bool Studios = false, bool Collections = false);
+    bool Genres = false, bool Studios = false, bool Collections = false, bool Vision = false);
 
 /// <summary>Human-readable snapshot of an added value. Internal storage paths and remote URLs stay private.</summary>
 public sealed record MetadataAddition(string Label, string Value);
@@ -23,7 +23,7 @@ public sealed record MetadataReview(Guid Id, Guid EntityId, EntityKind Kind, str
     IReadOnlyList<MetadataOption> Options, DateTimeOffset? DismissedAt, bool IsCollection, bool Stale, DateTimeOffset? RetryAt);
 
 /// <summary>Evidence for one server-held choice. No provider URLs, private identifiers or dialogue are exposed.</summary>
-public sealed record MetadataOption(Guid Id, string Title, int? Year, string? Overview, string Evidence, bool Conflict);
+public sealed record MetadataOption(Guid Id, string Title, int? Year, string? Overview, string Evidence, bool Conflict, string? ArtworkThumbnail = null);
 
 /// <summary>The exact missing fields proposed by a fresh lookup. Confirmation must match this preview.</summary>
 public sealed record MetadataPreview(string Revision, string? Match, IReadOnlyList<MetadataAddition> Fields, string? ArtworkPreview);

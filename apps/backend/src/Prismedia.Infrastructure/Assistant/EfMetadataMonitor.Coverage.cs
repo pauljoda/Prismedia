@@ -15,13 +15,14 @@ namespace Prismedia.Infrastructure.Assistant;
 
 internal sealed partial class EfMetadataMonitor {
     // Durable grants. A zero mask is the original description and rating approval.
-    private const int DateGrant = 1, CreditGrant = 2, ArtworkGrant = 4, EpisodeGrant = 8, GenreGrant = 16, StudioGrant = 32, CollectionGrant = 64;
+    private const int DateGrant = 1, CreditGrant = 2, ArtworkGrant = 4, EpisodeGrant = 8, GenreGrant = 16, StudioGrant = 32, CollectionGrant = 64, VisionGrant = 128;
     private static int Encode(MetadataCoverage scope) => (scope.Dates ? DateGrant : 0) | (scope.Credits ? CreditGrant : 0)
         | (scope.Artwork ? ArtworkGrant : 0) | (scope.EpisodeIds ? EpisodeGrant : 0)
-        | (scope.Genres ? GenreGrant : 0) | (scope.Studios ? StudioGrant : 0) | (scope.Collections ? CollectionGrant : 0);
+        | (scope.Genres ? GenreGrant : 0) | (scope.Studios ? StudioGrant : 0) | (scope.Collections ? CollectionGrant : 0)
+        | (scope.Artwork && scope.Vision ? VisionGrant : 0);
     private static MetadataCoverage Decode(int mask) => new((mask & DateGrant) != 0, (mask & CreditGrant) != 0,
         (mask & ArtworkGrant) != 0, (mask & EpisodeGrant) != 0, (mask & GenreGrant) != 0,
-        (mask & StudioGrant) != 0, (mask & CollectionGrant) != 0);
+        (mask & StudioGrant) != 0, (mask & CollectionGrant) != 0, (mask & VisionGrant) != 0);
 
     private static readonly string EpisodeKind = EntityKind.VideoEpisode.ToCode();
     private static readonly string PersonKind = EntityKind.Person.ToCode();
@@ -42,6 +43,8 @@ internal sealed partial class EfMetadataMonitor {
         internal int SeasonNumber;
         internal int EpisodeNumber;
         internal PreparedImage? Image;
+        internal StoredOption[]? ArtworkOptions;
+        internal string? ArtworkEvidence;
         internal string[] Tags = [];
         internal string? Studio;
         internal Dictionary<string, string> CollectionHints { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -116,8 +119,10 @@ internal sealed partial class EfMetadataMonitor {
             || await db.EntityFiles.AnyAsync(f => f.EntityId == entity.Id && Covers.Contains(f.Role), token)
             || await db.EntityMetadataFields.AnyAsync(f => f.EntityId == entity.Id && f.Field == MetadataPatchField.Images, token)) return;
         if (!manual && !await Current(lease).AnyAsync(token)) return;
-        plan.Image = await artwork.ChooseAsync(EntityKindRegistry.Require(entity.KindCode), proposal.Images, token);
-        if (plan.Image == null) review.Reason += " Artwork unavailable or unsuitable.";
+        var images = await artwork.RankAsync(EntityKindRegistry.Require(entity.KindCode), proposal.Images, token);
+        if (images.Length == 0) review.Reason += " Artwork unavailable or unsuitable.";
+        else if (scope.Vision && !manual) await AssessArtworkAsync(lease, facts, proposal, plan, images, token);
+        else plan.Image = images[0];
     }
 
     private async Task<bool> EpisodeAvailableAsync(EntityRow entity, FillPlan plan, CancellationToken token) {

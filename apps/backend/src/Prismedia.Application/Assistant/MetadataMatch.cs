@@ -26,7 +26,7 @@ public static partial class MetadataMatch {
     [GeneratedRegex(@"[\p{L}\p{Nd}]+", RegexOptions.CultureInvariant)]
     private static partial Regex Word();
     private static string[] Tokens(string text) => Word().Matches(text.ToLowerInvariant()).Select(m => m.Value).ToArray();
-    private static string Key(string text) => string.Join(' ', Tokens(text));
+    internal static string Key(string text) => string.Join(' ', Tokens(text));
     private static string Clip(string? text, int length) => string.IsNullOrWhiteSpace(text) ? "" : text[..Math.Min(text.Length, length)];
 
     /// <summary>Matches distinct synopsis terms across dialogue lines, never counting repeated words as new evidence.</summary>

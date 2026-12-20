@@ -12,14 +12,15 @@ using SkiaSharp;
 namespace Prismedia.Infrastructure.Assistant;
 
 /// <summary>One re-encoded image. Neither the original metadata nor the remote address enters history.</summary>
-internal sealed record PreparedImage(EntityFileRole Role, int Width, int Height, byte[] Jpeg, double Detail) {
+internal sealed record PreparedImage(EntityFileRole Role, int Width, int Height, byte[] Jpeg, double Detail, bool Padded) {
     internal string Hash => Convert.ToHexString(SHA256.HashData(Jpeg));
-    internal string? Thumbnail() {
+    internal string? Thumbnail() => Resize(320) is { } bytes ? Convert.ToBase64String(bytes) : null;
+    internal byte[]? Resize(int edge) {
         using var bitmap = SKBitmap.Decode(Jpeg);
-        var scale = Math.Min(1d, 320d / Math.Max(Height, Width));
+        var scale = Math.Min(1d, (double)edge / Math.Max(Height, Width));
         using var small = bitmap.Resize(new SKImageInfo((int)(Width * scale), (int)(Height * scale)), SKFilterQuality.High);
         using var data = small?.Encode(SKEncodedImageFormat.Jpeg, 80);
-        return data == null ? null : Convert.ToBase64String(data.ToArray());
+        return data?.ToArray();
     }
 }
 internal sealed record SavedImage(Guid Id, string Role, int Width, int Height, string Hash);
@@ -57,7 +58,7 @@ internal sealed class MonitorArtwork(AssetPathService assets) {
     };
 
     // Fetch at most three distinct sources. Provider hints decide which to inspect, never the final dimensions.
-    internal async Task<PreparedImage?> ChooseAsync(EntityKind kind, IReadOnlyList<ImageCandidate> images, CancellationToken token) {
+    internal async Task<PreparedImage[]> RankAsync(EntityKind kind, IReadOnlyList<ImageCandidate> images, CancellationToken token) {
         var presentation = EntityKindRegistry.Describe(kind).Presentation;
         var target = Math.Min(1d, (double)presentation.ThumbnailWidth / presentation.ThumbnailHeight);
         double Fit(int width, int height) => Math.Exp(-3 * Math.Abs(Math.Log(width / (height * target))));
@@ -65,18 +66,16 @@ internal sealed class MonitorArtwork(AssetPathService assets) {
             .Where(i => !string.IsNullOrWhiteSpace(i.Url)).DistinctBy(i => i.Url)
             .OrderByDescending(i => i.Width is > 0 && i.Height is > 0 ? Fit(i.Width.Value, i.Height.Value) : .5)
             .ThenByDescending(i => i.Rank).Take(3);
-        PreparedImage? best = null;
-        var bestScore = double.MinValue;
+        var ranked = new List<(PreparedImage Image, double Score)>();
         foreach (var candidate in shortlist) {
             var image = await FetchAsync(candidate.Url, ImageKindRoleResolver.RoleFor(candidate.Kind), token);
             if (image == null || image.Width > image.Height * 1.12 || image.Detail < .005) continue;
             var resolution = Math.Min(1, Math.Min(image.Width / 800d, image.Height / 1000d));
-            var score = 5 * Fit(image.Width, image.Height) + 3 * resolution + Math.Min(1, image.Detail * 5);
-            if (score <= bestScore) continue;
-            best = image;
-            bestScore = score;
+            var score = 5 * Fit(image.Width, image.Height) + 3 * resolution + Math.Min(1, image.Detail * 5)
+                - (image.Padded ? 3 : 0);
+            ranked.Add((image, score));
         }
-        return best;
+        return ranked.OrderByDescending(item => item.Score).Select(item => item.Image).DistinctBy(i => i.Hash).ToArray();
     }
 
     // Local contrast across a fixed grid discounts flat placeholders and costs the same for large originals.
@@ -90,6 +89,32 @@ internal sealed class MonitorArtwork(AssetPathService assets) {
             }
         }
         return sum / (47 * 47 * 3 * 255);
+    }
+
+    // Thick neutral bars on both sides can make a small, padded scan appear to have the right shape.
+    // Sample away from the outermost pixels to tolerate minor JPEG ringing and edge noise.
+    private static bool Padded(SKBitmap image) {
+        bool Bars(bool horizontal) {
+            var length = horizontal ? image.Width : image.Height;
+            var depth = horizontal ? image.Height : image.Width;
+            var black = 0;
+            var white = 0;
+            const int samples = 32;
+            for (var i = 1; i <= samples; i++) {
+                var along = length * i / (samples + 1);
+                for (var j = 1; j <= 4; j++) {
+                    var offset = depth * j / 50;
+                    for (var side = 0; side < 2; side++) {
+                        var across = side == 0 ? offset : depth - 1 - offset;
+                        var pixel = horizontal ? image.GetPixel(along, across) : image.GetPixel(across, along);
+                        if (pixel is { Red: < 18, Green: < 18, Blue: < 18 }) black++;
+                        if (pixel is { Red: > 237, Green: > 237, Blue: > 237 }) white++;
+                    }
+                }
+            }
+            return Math.Max(black, white) >= samples * 8 * .98;
+        }
+        return Bars(true) || Bars(false);
     }
 
     internal async Task<PreparedImage?> FetchAsync(string url, EntityFileRole role, CancellationToken token) {
@@ -116,7 +141,7 @@ internal sealed class MonitorArtwork(AssetPathService assets) {
         if (codec.GetPixels(bitmap.Info, bitmap.GetPixels()) != SKCodecResult.Success) return null;
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Jpeg, 90);
-        return data is { Size: > 0 and <= Limit } ? new(role, width, height, data.ToArray(), Detail(bitmap)) : null;
+        return data is { Size: > 0 and <= Limit } ? new(role, width, height, data.ToArray(), Detail(bitmap), Padded(bitmap)) : null;
     }
 
     internal static string Url(Guid entity, Guid id) => $"{AssetPaths.AssetsUrlPrefix}plugins/artwork/{entity}/{id:N}.jpg";

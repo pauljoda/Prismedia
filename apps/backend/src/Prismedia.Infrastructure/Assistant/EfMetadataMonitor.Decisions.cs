@@ -13,7 +13,7 @@ using Prismedia.Infrastructure.Plugins;
 namespace Prismedia.Infrastructure.Assistant;
 
 internal sealed partial class EfMetadataMonitor {
-    private sealed record StoredOption(MetadataOption Summary, Dictionary<string, string>? Ids, Guid? CollectionId);
+    private sealed record StoredOption(MetadataOption Summary, Dictionary<string, string>? Ids, Guid? CollectionId, string? ImageHash = null);
     private static StoredOption[] Options(string? json) => json == null ? [] : JsonSerializer.Deserialize<StoredOption[]>(json) ?? [];
 
     private static string? HoldOptions(EntitySearchCandidate[] choices, MetadataSignal[] signals, MetadataFacts facts) {
@@ -135,7 +135,9 @@ internal sealed partial class EfMetadataMonitor {
                 row.Match = target.Match;
                 row.Description = target.Description;
                 row.Classification = target.Classification;
-                row.Reason = $"Confirmed in review. {option.Summary.Evidence}.";
+                row.Reason = option.ImageHash != null
+                    ? $"{target.Reason} Artwork confirmed in review. {option.Summary.Evidence}."
+                    : $"Confirmed in review. {option.Summary.Evidence}.";
                 result = await SaveReviewAsync(current, row, plan, ct, selection);
             }, token);
         } catch {
@@ -152,7 +154,7 @@ internal sealed partial class EfMetadataMonitor {
 
     private async Task<bool> LookupHeldAsync(MetadataLease lease, EntityRow entity, MetadataReviewRow review, StoredOption option,
         FillPlan plan, CancellationToken token) {
-        if (option.Ids == null || review.Provider == null) return false;
+        if (option.Ids == null || review.Provider == null || option.ImageHash != null && !lease.Coverage.Artwork) return false;
         var config = await settings.GetAutoIdentifySettingsAsync(token);
         var allowed = (await plugins.ListProvidersAsync(entity.KindCode, token)).Where(p => p.Enabled && p.Installed
             && p.MissingAuthKeys.Count == 0 && (!p.IsNsfw || entity.IsNsfw && lease.IncludeNsfw)).ToArray();
@@ -162,13 +164,14 @@ internal sealed partial class EfMetadataMonitor {
         if (entity.ParentEntityId != null && facts.Parent == null) return false;
         using var slot = gate?.TryEnterBackground();
         if (gate != null && slot == null) return false;
-        var response = await plugins.IdentifyAsync(entity.Id, review.Provider, new IdentifyQuery(null, null, option.Ids),
+        var response = await plugins.IdentifyAsync(entity.Id, review.Provider, option.Ids.Count == 0 ? null : new IdentifyQuery(null, null, option.Ids),
             null, !lease.IncludeNsfw, token, cascadeChildren: false, hydrateRelationships: false);
         if (!response.Ok || response.Result is not { Patch: { } patch } proposal
             || proposal.TargetKind != EntityKindRegistry.Require(entity.KindCode) || proposal.TargetEntityId is { } id && id != entity.Id
             || (patch.Flags?.IsNsfw == true || ContentClassificationNsfwPolicy.IsMature(patch.Classification)) && !entity.IsNsfw
             || patch.RetiredExternalIds is { Count: > 0 }
-            || !option.Ids.Any(p => patch.ExternalIds.GetValueOrDefault(p.Key) == p.Value)
+            || (option.Ids.Count == 0 ? option.ImageHash == null || review.Match == null || patch.Title != review.Match
+                : !option.Ids.Any(p => patch.ExternalIds.GetValueOrDefault(p.Key) == p.Value))
             || option.Ids.Any(p => patch.ExternalIds.TryGetValue(p.Key, out var value) && value != p.Value)) return false;
         var candidate = Candidate(proposal);
         var numbers = EntityMetadataPositionRules.Normalize(patch);
@@ -178,6 +181,12 @@ internal sealed partial class EfMetadataMonitor {
                 || facts.Season != numbers.GetValueOrDefault(EntityPositionCodes.Season)
                 || facts.Episode != numbers.GetValueOrDefault(EntityPositionCodes.Episode))) return false;
         review.Match = Value(patch.Title, 300) ?? option.Summary.Title;
+        if (option.ImageHash is { } hash) {
+            if (artwork == null) return false;
+            var ranked = await artwork.RankAsync(proposal.TargetKind, proposal.Images, token);
+            plan.Image = ranked.SingleOrDefault(image => image.Hash == hash);
+            return plan.Image != null;
+        }
         review.Description = Value(patch.Description, 16000);
         review.Classification = Value(patch.Classification, 64);
         await PreparePlanAsync(lease, entity, review, plan, proposal, facts, numbers, token, manual: true);

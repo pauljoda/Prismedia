@@ -5,6 +5,7 @@ using Anthropic;
 using Microsoft.Extensions.AI;
 using OpenAI;
 using Prismedia.Application.Assistant;
+using Prismedia.Contracts.Media;
 using Prismedia.Domain.Entities;
 
 namespace Prismedia.Infrastructure.Assistant;
@@ -48,7 +49,9 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
         var messages = new List<ChatMessage> { new(ChatRole.System, request.SystemPrompt) };
         foreach (var message in request.Messages) messages.Add(ToChatMessage(message));
         var options = new ChatOptions {
-            MaxOutputTokens = settings.MaxOutputTokens ?? request.MaxOutputTokens,
+            MaxOutputTokens = request.Messages.Any(m => m is AssistantArtworkMessage)
+                ? Math.Min(settings.MaxOutputTokens ?? request.MaxOutputTokens, request.MaxOutputTokens)
+                : settings.MaxOutputTokens ?? request.MaxOutputTokens,
             Reasoning = settings.ReasoningEffort is { } effort ? new ReasoningOptions { Effort = ToEffort(effort) } : null,
             Tools = request.Tools.Count == 0 ? null : request.Tools
                 .Select(tool => (AITool)AIFunctionFactory.CreateDeclaration(tool.Name, tool.Description, tool.ParametersSchema))
@@ -84,6 +87,10 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
 
     private static ChatMessage ToChatMessage(AssistantModelMessage message) => message switch {
         AssistantUserMessage user => new ChatMessage(ChatRole.User, user.Text),
+        AssistantArtworkMessage artwork => new ChatMessage(ChatRole.User, [
+            new TextContent(artwork.Text),
+            .. artwork.Thumbnails.Select(bytes => (AIContent)new DataContent(bytes, MediaContentTypes.ImageJpeg))
+        ]),
         AssistantReplyMessage reply => new ChatMessage(ChatRole.Assistant, [
             .. string.IsNullOrEmpty(reply.Text) ? Array.Empty<AIContent>() : [new TextContent(reply.Text)],
             .. reply.ToolCalls.Select(call => (AIContent)new FunctionCallContent(call.CallId, call.Name,

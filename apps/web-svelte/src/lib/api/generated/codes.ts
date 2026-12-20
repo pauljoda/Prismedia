@@ -482,6 +482,7 @@ export const ASSISTANT_EGRESS_CATEGORY = {
   transcriptExcerpts: "transcript-excerpts",
   frames: "frames",
   audio: "audio",
+  artwork: "artwork",
 } as const;
 
 export type AssistantEgressCategoryCode = (typeof ASSISTANT_EGRESS_CATEGORY)[keyof typeof ASSISTANT_EGRESS_CATEGORY];

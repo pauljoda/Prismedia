@@ -19,5 +19,9 @@ public enum AssistantEgressCategory {
 
     /// <summary>Short audio clips.</summary>
     [Code("audio")]
-    Audio
+    Audio,
+
+    /// <summary>Downscaled poster and cover candidates from Identify plugins.</summary>
+    [Code("artwork")]
+    Artwork
 }

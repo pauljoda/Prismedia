@@ -84,6 +84,9 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
 
     public async Task<bool> ConfigureAsync(MetadataMonitorRequest request, CancellationToken token) {
         if (!user.IsAdmin || request.Enabled && (!user.AllowNsfw && request.IncludeNsfw || !(await access.ReadAsync(token)).UpgradeReady)) return false;
+        if (request.Enabled && request.Coverage is { Vision: true } scope
+            && (!scope.Artwork || await models.ResolveAsync(AssistantModelRole.Vision, token) is not { } vision
+                || !ArtworkAssessment.Allowed(vision.Profile))) return false;
         var row = await db.MetadataMonitors.SingleOrDefaultAsync(token);
         if (row == null) db.MetadataMonitors.Add(row = new());
         row.Revision = Guid.NewGuid();
@@ -248,14 +251,15 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
             var (receipt, file) = await artwork!.PublishAsync(id, plan.Image!, now, token);
             additions = additions with { Image = receipt };
             db.EntityFiles.Add(file);
-            review.Reason += " Artwork selected by shape, resolution and local contrast.";
+            if (plan.ArtworkEvidence == null && selection == null)
+                review.Reason += " Artwork selected by shape, resolution and local contrast.";
         }
         foreach (var field in additions.Links!.Select(link => link.Field).Distinct()) AddEvidence(field);
         if (additions.Credits.Length > 0) AddEvidence(MetadataPatchField.Credits);
         if (additions.Any) {
             entity.UpdatedAt = now;
             review.AdditionsJson = additions.Serialize();
-        } else if (review.Description == null && review.Classification == null && (offered || plan.Matched)) {
+        } else if (review.Description == null && review.Classification == null && (offered || plan.Matched) && plan.ArtworkOptions == null) {
             review.Reason += " No eligible missing fields to fill.";
         }
         if (review.Description != null) {
@@ -270,6 +274,7 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
         review.At = now;
         if (selection == null) db.MetadataReviews.Add(review);
         else review.OptionsJson = null;
+        RecordArtworkReview(review, plan);
         await SuggestCollectionsAsync(entity, plan, review, token);
         await db.SaveChangesAsync(token);
         return preview;

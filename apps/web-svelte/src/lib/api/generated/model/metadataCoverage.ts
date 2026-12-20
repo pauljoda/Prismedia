@@ -13,4 +13,5 @@ export interface MetadataCoverage {
   genres?: boolean;
   studios?: boolean;
   collections?: boolean;
+  vision?: boolean;
 }

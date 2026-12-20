@@ -13,6 +13,9 @@ public abstract record AssistantModelMessage;
 /// <summary>Text from the person.</summary>
 public sealed record AssistantUserMessage(string Text) : AssistantModelMessage;
 
+/// <summary>Bounded, server-reencoded JPEG candidates in the same order as their accompanying evidence.</summary>
+public sealed record AssistantArtworkMessage(string Text, IReadOnlyList<byte[]> Thumbnails) : AssistantModelMessage;
+
 /// <summary>A model reply, with any tool calls it made.</summary>
 public sealed record AssistantReplyMessage(string Text, IReadOnlyList<AssistantToolCallRequest> ToolCalls) : AssistantModelMessage;
 

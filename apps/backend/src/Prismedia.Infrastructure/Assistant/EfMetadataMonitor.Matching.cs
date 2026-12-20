@@ -100,9 +100,7 @@ internal sealed partial class EfMetadataMonitor {
             var model = await models.ResolveAsync(AssistantModelRole.Background, token);
             if (model == null || !model.Profile.Egress.Contains(AssistantEgressCategory.Metadata)) return;
             var today = Today;
-            if (await Current(lease).Where(r => r.Day == null || r.Day != today || r.Calls < DailyLimit)
-                .ExecuteUpdateAsync(set => set.SetProperty(r => r.Calls, r => r.Day == today ? r.Calls + 1 : 1)
-                    .SetProperty(r => r.Day, today), token) != 1) {
+            if (!await ReserveCallAsync(lease, today, token)) {
                 await Finish(lease, "Daily model limit reached. Resumes at midnight UTC.", today.AddDays(1), token);
                 return;
             }
