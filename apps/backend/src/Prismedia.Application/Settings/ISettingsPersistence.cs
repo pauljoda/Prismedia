@@ -13,6 +13,10 @@ public interface ISettingsPersistence {
     /// </summary>
     Task<IReadOnlyDictionary<string, string>> LoadSettingOverridesAsync(CancellationToken cancellationToken);
 
+    /// <summary>Reads current overrides for a preview, bypassing any cached snapshot.</summary>
+    Task<IReadOnlyDictionary<string, string>> LoadCurrentOverridesAsync(string[] keys, CancellationToken cancellationToken) =>
+        LoadSettingOverridesAsync(cancellationToken);
+
     /// <summary>
     /// Saves one normalized setting override as raw JSON.
     /// </summary>

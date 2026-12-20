@@ -44,6 +44,7 @@ internal sealed partial class AssistantAppActionCatalogBuilder(EndpointDataSourc
             if (!raw.StartsWith('/')) raw = "/" + raw;
             if (!raw.StartsWith(ApiPrefix, StringComparison.OrdinalIgnoreCase) ||
                 ExcludedPrefixes.Any(prefix => raw.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ||
+                endpoint.Metadata.GetMetadata<ExcludeFromAssistantCatalog>() is not null ||
                 endpoint.RoutePattern.Parameters.Any(parameter => parameter.IsCatchAll)) {
                 continue;
             }

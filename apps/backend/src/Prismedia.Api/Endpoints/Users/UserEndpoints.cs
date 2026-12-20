@@ -59,6 +59,7 @@ public static class UserEndpoints {
                 return ex.ToResult();
             }
         })
+            .WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithName("CreateUser")
             .WithSummary("Creates a user account.")
             .Produces<UserResponse>()
@@ -105,6 +106,7 @@ public static class UserEndpoints {
                 return ex.ToResult();
             }
         })
+            .WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithName("SetUserPassword")
             .WithSummary("Resets a user's password and signs them out everywhere.")
             .Produces(StatusCodes.Status204NoContent)

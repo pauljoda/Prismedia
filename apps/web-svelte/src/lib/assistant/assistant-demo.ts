@@ -13,6 +13,7 @@ import {
   ASSISTANT_PROPOSAL_STATUS,
   ASSISTANT_RUN_STATUS,
   ASSISTANT_TOOL_KIND,
+  SETTING_KEYS,
   ENTITY_KIND,
   EXTERNAL_ID_PROVIDER,
   type AssistantRunStatusCode,
@@ -259,15 +260,13 @@ export function buildAssistantDemo(library: AssistantDemoLibrary, scene: Assista
 
     user("u-app", "Turn on automatic subtitle downloads, and delete the Rainy day collection"),
     assistant("a-app", [
-      tool(ASSISTANT_TOOL_KIND.findAppActions, "t16", { query: "subtitle download setting" },
-        [{ id: "UpdateSettings", method: "PATCH", summary: "Update settings" }, { id: "GetSettings", method: "GET", summary: "Get settings" }]),
-      tool(ASSISTANT_TOOL_KIND.describeAppAction, "t17", { actionId: "UpdateSettings" }, { id: "UpdateSettings", method: "PATCH", summary: "Update settings" }),
-      tool(ASSISTANT_TOOL_KIND.readApp, "t18", { actionId: "GetSettings" }, { id: "GetSettings", summary: "Get settings", status: 200 }),
-      tool(ASSISTANT_TOOL_KIND.proposeAppAction, "t19", { actionId: "UpdateSettings" }, {}),
-      proposal(6, ASSISTANT_ACTION_KIND.appCommand, "Turn on automatic subtitle downloads", [], {
-        command: {
-          actionId: "UpdateSettings", method: "PATCH", path: "/api/settings", actionSummary: "Update settings",
-          body: { subtitles: { autoDownload: true, languages: ["en"] } },
+      tool(ASSISTANT_TOOL_KIND.findSettings, "t16", { query: "subtitle downloads" }, ["Automatically acquire missing subtitles"]),
+      tool(ASSISTANT_TOOL_KIND.proposeSetting, "t19", { key: SETTING_KEYS.subtitlesAutoDownloadEnabled, value: true }, {}),
+      proposal(6, ASSISTANT_ACTION_KIND.setSetting, "Automatically acquire missing subtitles", [], {
+        setting: {
+          key: SETTING_KEYS.subtitlesAutoDownloadEnabled, group: "Subtitles",
+          description: "Search configured providers for missing languages after checking local subtitles.",
+          before: false, after: true, beforeLabel: "Off", afterLabel: "On", applyHint: null,
         },
       }),
       tool(ASSISTANT_TOOL_KIND.proposeAppAction, "t20", { actionId: "DeleteCollection" }, {}),

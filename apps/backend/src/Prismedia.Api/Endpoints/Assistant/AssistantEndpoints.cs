@@ -167,6 +167,8 @@ internal static class AssistantEndpoints {
             var (outcome, proposal) = await proposals.DecideAsync(id, request.Approve, token);
             return outcome switch {
                 AssistantDecisionOutcome.Decided => Results.Ok(proposal),
+                AssistantDecisionOutcome.AdminRequired => Results.Json(new ApiProblem(ApiProblemCodes.AdminRequired, "Administrator access is required."),
+                    statusCode: StatusCodes.Status403Forbidden),
                 AssistantDecisionOutcome.AlreadyDecided => Results.Conflict(new ApiProblem(ApiProblemCodes.AssistantProposalDecided, "This proposal was already decided.")),
                 AssistantDecisionOutcome.Forbidden => Results.Json(new ApiProblem(ApiProblemCodes.RequestPermissionRequired, "You are not allowed to request content."),
                     statusCode: StatusCodes.Status403Forbidden),
@@ -184,6 +186,8 @@ internal static class AssistantEndpoints {
             var (outcome, proposal) = await proposals.UndoAsync(id, token);
             return outcome switch {
                 AssistantDecisionOutcome.Decided => Results.Ok(proposal),
+                AssistantDecisionOutcome.AdminRequired => Results.Json(new ApiProblem(ApiProblemCodes.AdminRequired, "Administrator access is required."),
+                    statusCode: StatusCodes.Status403Forbidden),
                 AssistantDecisionOutcome.AlreadyDecided => Results.Conflict(new ApiProblem(ApiProblemCodes.AssistantProposalDecided, "This change cannot be undone now.")),
                 _ => Missing("Proposal not found.")
             };
@@ -191,6 +195,7 @@ internal static class AssistantEndpoints {
             .WithName("UndoAssistantProposal")
             .WithSummary("Reverse a change I approved from the assistant, restoring what it replaced.")
             .Produces<AssistantProposalView>()
+            .Produces<ApiProblem>(StatusCodes.Status403Forbidden)
             .Produces<ApiProblem>(StatusCodes.Status404NotFound)
             .Produces<ApiProblem>(StatusCodes.Status409Conflict);
 

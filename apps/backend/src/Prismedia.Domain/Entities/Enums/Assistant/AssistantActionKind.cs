@@ -30,5 +30,9 @@ public enum AssistantActionKind {
     /// screen would, with the person's own permissions.
     /// </summary>
     [Code("app-command")]
-    AppCommand
+    AppCommand,
+
+    /// <summary>Changes one server preference if the preview still matches.</summary>
+    [Code("set-setting")]
+    SetSetting
 }

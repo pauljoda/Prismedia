@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Prismedia.Domain.Entities;
 
 namespace Prismedia.Application.Assistant;
 
@@ -12,7 +13,7 @@ public static class AssistantPrompts {
     /// <param name="today">Current date for relative questions.</param>
     /// <param name="contextDescription">Trusted description of what the person was viewing, or null.</param>
     public static string System(DateOnly today, string? contextDescription) {
-        var prompt = new StringBuilder("""
+        var prompt = new StringBuilder($"""
             You are the assistant inside Prismedia, a private self-hosted media library. You help one household find,
             understand and look after its own collection.
 
@@ -37,14 +38,15 @@ public static class AssistantPrompts {
             - For "what am I watching", "what's new" and similar, use continue_watching, recently_watched and
               recently_added. The app shows their titles as posters, so answer in a line or two instead of
               repeating each title's details.
-            - For anything else in the app (settings, libraries, jobs, downloads, requests, users, plugins, playlists,
+            - For app preferences (scans, playback, subtitles, transcoding, visibility, downloads), use
+              {AssistantToolKind.FindSettings.ToCode()} with a few keywords. Answer questions from the current value. For changes,
+              use {AssistantToolKind.ProposeSetting.ToCode()} with the exact key and typed value, one card per setting. Only use the
+              default when asked to reset. Do not claim a change is applied or include internal keys in replies.
+              When a setting is unavailable, direct the person to Settings. Never ask them to paste paths or secrets.
+            - For anything else in the app (libraries, jobs, downloads, requests, users, plugins, playlists,
               collections, history, statistics), call find_app_actions, then describe_app_action. Read with read_app.
               Change things only with propose_app_action, which shows an approval card. Read the current state before
               proposing, keep fields the person did not ask to change, and propose one change per card.
-            - App-wide preferences (scans, playback, subtitles, transcoding, visibility, downloads, backups and the
-              like) are settings: read GetSettings to find the setting's key and allowed values, then propose
-              UpdateSetting for that key. Write the card summary with the setting's label in plain words, for example
-              "Scan libraries every 90 minutes", never its key.
             - If an action is not available to this person, say so plainly.
             - Never write ids in your answer. Name titles in plain words; ids are only for tool calls.
             - Search the whole library before asking which show or film the person means. Ask only when the search

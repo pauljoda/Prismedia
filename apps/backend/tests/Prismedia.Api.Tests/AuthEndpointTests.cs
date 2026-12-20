@@ -1,3 +1,4 @@
+using Prismedia.Contracts.Assistant;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -275,6 +276,19 @@ public sealed class AuthEndpointTests {
         using var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AssistantCatalogLeavesCredentialsAndPreferenceValuesOutOfGenericCommands() {
+        using var factory = CreateFactory();
+        using var admin = factory.CreateAuthenticatedClient();
+        var catalog = await admin.GetFromJsonAsync<AssistantAppActionCatalog>("/api/assistant/app-actions");
+        Assert.NotNull(catalog);
+        Assert.Contains(catalog.Actions, action => action.Route == "/api/entities/{id}" && action.Method == HttpMethod.Patch.Method && action.AdminOnly);
+        Assert.Contains(catalog.Actions, action => action.Route == "/api/settings/transcode-cache");
+        Assert.DoesNotContain(catalog.Actions, action => action.Route.TrimEnd('/') is "/api/settings" or "/api/settings/{key}"
+            or "/api/settings/library" or "/api/settings/values" or "/api/users/{userId}/password"
+            || action.Route == "/api/users" && action.Method == HttpMethod.Post.Method);
     }
 
     [Fact]

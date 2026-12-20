@@ -31,6 +31,11 @@ public sealed class EfSettingsPersistence : ISettingsPersistence {
             .AsNoTracking()
             .ToDictionaryAsync(row => row.Key, row => row.ValueJson, StringComparer.Ordinal, cancellationToken);
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, string>> LoadCurrentOverridesAsync(string[] keys, CancellationToken cancellationToken) =>
+        await _db.AppSettings.AsNoTracking().Where(row => keys.Contains(row.Key))
+            .ToDictionaryAsync(row => row.Key, row => row.ValueJson, StringComparer.Ordinal, cancellationToken);
+
     public async Task SaveSettingOverrideAsync(string key, string valueJson, CancellationToken cancellationToken) {
         var now = DateTimeOffset.UtcNow;
         var row = await _db.AppSettings.FindAsync([key], cancellationToken);

@@ -115,6 +115,7 @@ public static class SettingsEndpoints {
             CancellationToken cancellationToken) =>
             settings.GetCatalogAsync(cancellationToken))
             .RequireAdmin()
+            .WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithName("GetSettings")
             .WithSummary("Gets the app-global settings catalog.");
 
@@ -123,6 +124,7 @@ public static class SettingsEndpoints {
             SettingsService settings,
             CancellationToken cancellationToken) =>
             settings.GetValuesAsync(keys ?? [], cancellationToken))
+            .WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithName("GetSettingValues")
             .WithSummary("Gets lightweight app-global setting values.");
 
@@ -131,6 +133,7 @@ public static class SettingsEndpoints {
             CancellationToken cancellationToken) =>
             settings.GetLibraryConfigAsync(cancellationToken))
             .RequireAdmin()
+            .WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithName("GetLibraryConfig")
             .WithSummary("Gets the settings catalog and watched roots for the settings page.");
 
@@ -145,6 +148,7 @@ public static class SettingsEndpoints {
             }
         })
             .RequireAdmin()
+            .WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithName("GetSetting")
             .WithSummary("Gets one app-global setting descriptor.")
             .Produces<SettingDescriptor>()
@@ -163,6 +167,7 @@ public static class SettingsEndpoints {
             }
         })
             .RequireAdmin()
+            .WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithName("UpdateSettings")
             .WithSummary("Updates multiple app-global settings.")
             .Produces<SettingsCatalogResponse>()
@@ -183,6 +188,7 @@ public static class SettingsEndpoints {
             }
         })
             .RequireAdmin()
+            .WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithName("UpdateSetting")
             .WithSummary("Updates one app-global setting.")
             .Produces<SettingDescriptor>()
@@ -200,6 +206,7 @@ public static class SettingsEndpoints {
             }
         })
             .RequireAdmin()
+            .WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithName("ResetSetting")
             .WithSummary("Removes one app-global setting override.")
             .Produces<SettingDescriptor>()

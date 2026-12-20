@@ -18,13 +18,28 @@ public sealed record AssistantProposalTarget(Guid EntityId, string Kind, string 
 /// <param name="CollectionId">For <c>add-to-collection</c>: an existing collection of the person's.</param>
 /// <param name="CollectionTitle">For <c>add-to-collection</c>: the collection's title, or the title of the one to create.</param>
 /// <param name="Command">For <c>app-command</c>: the command to run.</param>
+/// <param name="Setting">A validated preference change, including its original value.</param>
 public sealed record AssistantProposalValues(
     bool? Watched = null,
     bool? Favorite = null,
     int? Rating = null,
     Guid? CollectionId = null,
     string? CollectionTitle = null,
-    AssistantAppCommand? Command = null);
+    AssistantAppCommand? Command = null,
+    AssistantSettingChange? Setting = null);
+
+/// <summary>A server preference preview. The same values guard approval and undo.</summary>
+/// <param name="Key">Registry key.</param>
+/// <param name="Group">Settings section.</param>
+/// <param name="Description">Explanation from the settings registry.</param>
+/// <param name="Before">Effective value when proposed.</param>
+/// <param name="After">Validated replacement.</param>
+/// <param name="BeforeLabel">Readable original value.</param>
+/// <param name="AfterLabel">Readable replacement.</param>
+/// <param name="ApplyHint">When the new preference takes effect, if relevant.</param>
+public sealed record AssistantSettingChange(
+    string Key, string Group, string Description, JsonElement Before, JsonElement After,
+    string BeforeLabel, string AfterLabel, string? ApplyHint);
 
 /// <summary>
 /// One of the app's own commands, resolved and ready to run as the person who approves it.

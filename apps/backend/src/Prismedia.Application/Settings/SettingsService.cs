@@ -74,6 +74,13 @@ public sealed partial class SettingsService {
         return definition.ToDescriptor(value, isDefault);
     }
 
+    /// <summary>Reads only the selected preferences from storage so a preview reflects recent changes by another process.</summary>
+    public async Task<IReadOnlyDictionary<string, JsonElement>> PreviewValuesAsync(
+        IReadOnlyList<SettingDefinition> definitions, CancellationToken cancellationToken) {
+        var overrides = await _persistence.LoadCurrentOverridesAsync(definitions.Select(item => item.Key).ToArray(), cancellationToken);
+        return definitions.ToDictionary(item => item.Key, item => ResolveEffectiveValue(item, overrides).Value, StringComparer.Ordinal);
+    }
+
     /// <summary>
     /// Returns effective setting values keyed by setting key. An empty key list returns all values.
     /// </summary>

@@ -49,7 +49,7 @@ public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibr
             .OrderBy(cue => cue.StartSeconds).Take(200)
             .Select(cue => new { cue.Ordinal, cue.StartSeconds, cue.EndSeconds, cue.Text })
             .ToArrayAsync(cancellationToken);
-        return cues.Select(cue => (new SubtitleCue(cue.Ordinal, cue.StartSeconds, cue.EndSeconds, cue.Text), track.Language, track.Label)).ToArray();
+        return cues.Select(cue => (new SubtitleCue(cue.Ordinal, cue.StartSeconds, cue.EndSeconds, cue.Text), track.Language, (string?)track.Label)).ToArray();
     }
 
     /// <inheritdoc />

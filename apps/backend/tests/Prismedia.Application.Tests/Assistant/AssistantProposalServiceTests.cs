@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Prismedia.Application.Settings;
 using Microsoft.Extensions.Logging.Abstractions;
 using Prismedia.Application.Assistant;
 using Prismedia.Application.Collections;
@@ -127,16 +129,56 @@ public sealed class AssistantProposalServiceTests {
         Assert.Equal("Administrator access is required.", view.Result);
     }
 
+    [Fact]
+    public async Task SettingDecisionsRecheckAdministratorAccessAndPreserveLaterEdits() {
+        var member = new Harness();
+        var admin = new Harness(isAdmin: true);
+        var definition = AppSettings.Scan.IntervalMinutes;
+        var change = new AssistantSettingChange(definition.Key, definition.GroupLabel, definition.Description, definition.DefaultValue,
+            JsonSerializer.SerializeToElement(90), "60", "90", null);
+        var values = new AssistantProposalValues(Setting: change);
+        var card = admin.Add(AssistantActionKind.SetSetting, values);
+        member.Proposals.Items[card.Id] = card;
+        Assert.Equal(AssistantDecisionOutcome.AdminRequired, (await member.Service.DecideAsync(card.Id, true, default)).Outcome);
+        Assert.Null(member.Settings.Stored);
+        var saved = (await admin.Service.DecideAsync(card.Id, true, default)).Proposal!;
+        Assert.True(saved.CanUndo);
+        Assert.Equal("90", admin.Settings.Stored);
+        member.Proposals.Items[card.Id] = admin.Proposals.Items[card.Id];
+        Assert.Equal(AssistantDecisionOutcome.AdminRequired, (await member.Service.UndoAsync(card.Id, default)).Outcome);
+        var stale = admin.Add(AssistantActionKind.SetSetting, values);
+        Assert.Equal(AssistantProposalStatus.Failed.ToCode(), (await admin.Service.DecideAsync(stale.Id, true, default)).Proposal!.Status);
+        admin.Settings.Stored = "120";
+        var conflict = (await admin.Service.UndoAsync(card.Id, default)).Proposal!;
+        Assert.Equal(AssistantProposalStatus.Applied.ToCode(), conflict.Status);
+        Assert.Contains("newer value", conflict.Result);
+        Assert.Equal("120", admin.Settings.Stored);
+        admin.Settings.Stored = "90";
+        Assert.Equal(AssistantProposalStatus.Undone.ToCode(), (await admin.Service.UndoAsync(card.Id, default)).Proposal!.Status);
+        Assert.Null(admin.Settings.Stored);
+    }
+
+    private sealed class ConditionalSettings : IConditionalSettingWriter {
+        public string? Stored { get; set; }
+
+        public Task<bool> TryReplaceAsync(string key, string? expectedJson, string? replacementJson, CancellationToken cancellationToken) {
+            if (Stored != expectedJson) return Task.FromResult(false);
+            Stored = replacementJson;
+            return Task.FromResult(true);
+        }
+    }
+
     private sealed class Harness {
-        public Harness(Guid? userId = null, bool canRequest = true) {
+        public Harness(Guid? userId = null, bool canRequest = true, bool isAdmin = false) {
             // Entity and request services are never reached by these paths.
-            Service = new AssistantProposalService(Proposals, Runs, new NoSignal(), new Person(userId ?? Owner, canRequest),
-                null!, Collections, Collections, null!, new NoStates(), Commands, NullLogger<AssistantProposalService>.Instance);
+            Service = new AssistantProposalService(Proposals, Runs, new NoSignal(), new Person(userId ?? Owner, canRequest, isAdmin),
+                null!, Collections, Collections, null!, new NoStates(), Commands, Settings, NullLogger<AssistantProposalService>.Instance);
         }
 
         public MemoryProposals Proposals { get; } = new();
         public RecordingRuns Runs { get; } = new();
         public RecordingCollections Collections { get; } = new();
+        public ConditionalSettings Settings { get; } = new();
         public RecordingCommands Commands { get; } = new();
         public AssistantProposalService Service { get; }
 
@@ -250,14 +292,14 @@ public sealed class AssistantProposalServiceTests {
         public Task WaitForChangeAsync(Guid runId, TimeSpan timeout, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
-    private sealed class Person(Guid userId, bool canRequest) : ICurrentUserContext {
+    private sealed class Person(Guid userId, bool canRequest, bool isAdmin) : ICurrentUserContext {
         public bool IsAuthenticated => true;
         public bool IsSystem => false;
         public Guid UserId { get; } = userId;
         public Guid SessionId { get; } = Guid.NewGuid();
         public string Username => "member";
-        public UserRole Role => UserRole.Member;
-        public bool IsAdmin => false;
+        public UserRole Role => IsAdmin ? UserRole.Admin : UserRole.Member;
+        public bool IsAdmin => isAdmin;
         public bool AllowNsfw => false;
         public bool CanCreateLibraries => false;
         public bool CanRequestContent { get; } = canRequest;

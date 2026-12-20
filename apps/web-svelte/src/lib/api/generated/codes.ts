@@ -454,6 +454,7 @@ export const ASSISTANT_ACTION_KIND = {
   addToCollection: "add-to-collection",
   request: "request",
   appCommand: "app-command",
+  setSetting: "set-setting",
 } as const;
 
 export type AssistantActionKindCode = (typeof ASSISTANT_ACTION_KIND)[keyof typeof ASSISTANT_ACTION_KIND];
@@ -630,6 +631,8 @@ export const ASSISTANT_TOOL_KIND = {
   describeAppAction: "describe_app_action",
   readApp: "read_app",
   proposeAppAction: "propose_app_action",
+  findSettings: "find_settings",
+  proposeSetting: "propose_setting",
 } as const;
 
 export type AssistantToolKindCode = (typeof ASSISTANT_TOOL_KIND)[keyof typeof ASSISTANT_TOOL_KIND];

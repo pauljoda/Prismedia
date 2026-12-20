@@ -73,6 +73,7 @@ export * from './assistantProposalView.ts';
 export * from './assistantProviderAccountView.ts';
 export * from './assistantProviderTestResult.ts';
 export * from './assistantProviderView.ts';
+export * from './assistantSettingChange.ts';
 export * from './assistantStatus.ts';
 export * from './assistantUiMessage.ts';
 export * from './attachExistingExternalLibraryMountRequest.ts';

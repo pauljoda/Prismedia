@@ -100,6 +100,7 @@ public interface IAssistantTool {
 public static class AssistantJson {
     /// <summary>Web defaults with string enums disallowed and unknown members ignored.</summary>
     public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web) {
+        TypeInfoResolver = JsonSerializerOptions.Default.TypeInfoResolver,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 

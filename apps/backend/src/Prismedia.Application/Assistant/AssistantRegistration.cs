@@ -37,6 +37,8 @@ public static class AssistantRegistration {
         services.AddScoped<IAssistantTool, ContinueWatchingTool>();
         services.AddScoped<IAssistantTool, RecentlyWatchedTool>();
         services.AddScoped<IAssistantTool, RecentlyAddedTool>();
+        services.AddScoped<IAssistantTool, FindSettingsTool>();
+        services.AddScoped<IAssistantTool, ProposeSettingTool>();
         services.AddScoped<IAssistantTool, FindAppActionsTool>();
         services.AddScoped<IAssistantTool, DescribeAppActionTool>();
         services.AddScoped<IAssistantTool, ReadAppTool>();

@@ -537,6 +537,7 @@ public static class DependencyInjection {
         services.AddScoped<IJobGraphService, JobGraphService>();
         services.AddSingleton<SettingsSnapshotCache>();
         services.AddScoped<EfSettingsPersistence>();
+        services.AddScoped<IConditionalSettingWriter, EfConditionalSettingWriter>();
         services.AddScoped<ISettingsPersistence>(provider => new CachedSettingsPersistence(
             provider.GetRequiredService<EfSettingsPersistence>(),
             provider.GetRequiredService<SettingsSnapshotCache>(),

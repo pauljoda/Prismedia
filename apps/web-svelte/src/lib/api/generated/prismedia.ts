@@ -5457,6 +5457,11 @@ export type undoAssistantProposalResponse200 = {
   status: 200
 }
 
+export type undoAssistantProposalResponse403 = {
+  data: ApiProblem
+  status: 403
+}
+
 export type undoAssistantProposalResponse404 = {
   data: ApiProblem
   status: 404
@@ -5470,7 +5475,7 @@ export type undoAssistantProposalResponse409 = {
 export type undoAssistantProposalResponseSuccess = (undoAssistantProposalResponse200) & {
   headers: Headers;
 };
-export type undoAssistantProposalResponseError = (undoAssistantProposalResponse404 | undoAssistantProposalResponse409) & {
+export type undoAssistantProposalResponseError = (undoAssistantProposalResponse403 | undoAssistantProposalResponse404 | undoAssistantProposalResponse409) & {
   headers: Headers;
 };
 

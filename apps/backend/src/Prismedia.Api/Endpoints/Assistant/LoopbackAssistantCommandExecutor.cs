@@ -18,6 +18,7 @@ namespace Prismedia.Api.Endpoints.Assistant;
 internal sealed class LoopbackAssistantCommandExecutor(
     IHttpContextAccessor http,
     IServer server,
+    AssistantAppActionCatalogBuilder catalog,
     IHttpClientFactory clients) : IAssistantCommandExecutor {
     private const string ApiPrefix = "/api/";
     private const string JsonMediaType = "application/json";
@@ -30,6 +31,11 @@ internal sealed class LoopbackAssistantCommandExecutor(
         }
         if (!command.Path.StartsWith(ApiPrefix, StringComparison.Ordinal) || command.Path.Contains("..", StringComparison.Ordinal)) {
             return new AssistantCommandResult(false, StatusCodes.Status400BadRequest, "That is not an app command.");
+        }
+
+        // A saved card may predate a permission or tool change. Retired commands stay retired.
+        if (!catalog.Catalog.Actions.Any(action => action.Id == command.ActionId && action.Method == command.Method)) {
+            return new AssistantCommandResult(false, StatusCodes.Status409Conflict, "This command is no longer available. Ask for a new preview.");
         }
 
         using var request = new HttpRequestMessage(new HttpMethod(command.Method), command.Path);

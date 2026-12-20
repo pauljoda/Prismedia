@@ -78,3 +78,8 @@ internal sealed class AdminOnlyEndpointMetadata {
 internal sealed class RequestPermissionEndpointMetadata {
     internal static readonly RequestPermissionEndpointMetadata Instance = new();
 }
+
+/// <summary>These endpoints use dedicated tools or require private input outside chat.</summary>
+internal sealed class ExcludeFromAssistantCatalog {
+    internal static readonly ExcludeFromAssistantCatalog Instance = new();
+}

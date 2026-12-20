@@ -105,6 +105,10 @@ public sealed class CachedSettingsPersistence : ISettingsPersistence {
         return loaded;
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<string, string>> LoadCurrentOverridesAsync(string[] keys, CancellationToken cancellationToken) =>
+        await _inner.LoadCurrentOverridesAsync(keys, cancellationToken);
+
     public async Task SaveSettingOverrideAsync(string key, string valueJson, CancellationToken cancellationToken) {
         await _inner.SaveSettingOverrideAsync(key, valueJson, cancellationToken);
         _cache.InvalidateOverrides();

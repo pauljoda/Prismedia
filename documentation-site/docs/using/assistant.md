@@ -58,13 +58,19 @@ The assistant can prepare changes for you:
 - Add titles to one of your **collections**, or create a new one.
 - **Request** titles Prismedia tracks as wanted, if your account may request content.
 
-Each change appears as a card listing what it will affect. Nothing happens until you select **Approve**, which applies the change with the same permissions as doing it yourself elsewhere in Prismedia. **Decline** drops it. The card keeps its outcome, so reopening the conversation shows what was applied, declined, undone or failed.
+Each change appears as a card listing what it will affect. For a longer list, select **Show all titles** to review the full batch. Nothing happens until you select **Approve**, which applies the change with the same permissions as doing it yourself elsewhere in Prismedia. **Decline** drops it. The card keeps its outcome, so reopening the conversation shows what was applied, declined, undone or failed.
 
 Select **Undo** on an applied watched, favorite, rating or collection change to put back exactly what it replaced. Only titles the change actually altered are restored, and a collection the change created is removed again.
 
-### Anything else in the app
+### Server settings
 
-The assistant can also reach the rest of Prismedia: settings, libraries, jobs, downloads, requests, playlists, collections, history and, for administrators, users and plugins. Ask in plain words, such as *"Scan libraries every 90 minutes"* or *"Delete the Rainy day collection"*.
+Administrators can ask *"How often do my libraries scan?"* or *"Change the scan interval to 90 minutes."* Prismedia returns at most four matching preferences. The model receives their descriptions, current values, defaults and allowed choices. Server paths, account creation and password resets stay in Settings.
+
+Review **Before** and **Proposed** on the card, then select **Approve** or **Decline**. Use **Undo** to restore the previous value. If the setting has changed in the meantime, Prismedia keeps the newer value and you can ask for a fresh preview. Undo restores the preference only. It cannot reverse work already started while the setting was active.
+
+### Other app commands
+
+The assistant can also reach the rest of Prismedia, including libraries, jobs, downloads, requests, playlists, collections, history and, for administrators, users and plugins. Ask in plain words, such as *"Delete the Rainy day collection"*.
 
 It reads what it needs first, then prepares the change as a card that shows the exact request it will send, with the request body available to expand. It can only do what your account can do in the app, and it cannot sign in, set up accounts or change the assistant itself. A change that deletes something is marked **Can't be undone**; app changes like these cannot be undone from the card.
 

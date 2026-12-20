@@ -107,5 +107,13 @@ public enum AssistantToolKind {
 
     /// <summary>Proposes running one of the app's own commands that changes something.</summary>
     [Code("propose_app_action")]
-    ProposeAppAction
+    ProposeAppAction,
+
+    /// <summary>Looks up a small set of matching preferences and effective values.</summary>
+    [Code("find_settings")]
+    FindSettings,
+
+    /// <summary>Previews one validated preference change for administrator approval.</summary>
+    [Code("propose_setting")]
+    ProposeSetting
 }

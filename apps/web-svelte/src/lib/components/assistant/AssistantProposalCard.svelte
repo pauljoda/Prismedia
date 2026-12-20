@@ -6,7 +6,7 @@
   will send, and a delete is marked as permanent.
 -->
 <script lang="ts">
-  import { Check, ChevronRight, CircleAlert, Download, Eye, EyeOff, FolderPlus, Heart, HeartOff, LoaderCircle, Star, TerminalSquare, Trash2, Undo2, X } from "@lucide/svelte";
+  import { Check, ChevronRight, CircleAlert, Download, Eye, EyeOff, FolderPlus, Heart, HeartOff, LoaderCircle, Settings2, Star, TerminalSquare, Trash2, Undo2, X } from "@lucide/svelte";
   import { Button } from "@prismedia/ui-svelte";
   import type { AssistantProposalView } from "$lib/api/generated/model";
   import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
@@ -32,6 +32,7 @@
   let decided = $state<AssistantProposalView | null>(null);
   let pending = $state<"approve" | "decline" | "undo" | null>(null);
   let bodyOpen = $state(false);
+  let showAll = $state(false);
   let error = $state<string | null>(null);
 
   const current = $derived(decided ?? proposal);
@@ -40,6 +41,7 @@
   const targets = $derived(current.targets);
   const more = $derived(Math.max(0, targets.length - SHOWN));
   const command = $derived(current.action === ASSISTANT_ACTION_KIND.appCommand ? (current.values.command ?? null) : null);
+  const setting = $derived(current.action === ASSISTANT_ACTION_KIND.setSetting ? current.values.setting : null);
   const destructive = $derived(command?.method === DELETE_METHOD);
   const body = $derived(command?.body == null ? null : JSON.stringify(command.body, null, 2));
   const canUndo = $derived(Boolean(undo) && status === ASSISTANT_PROPOSAL_STATUS.applied && current.canUndo === true);
@@ -52,6 +54,7 @@
       case ASSISTANT_ACTION_KIND.rate: return Star;
       case ASSISTANT_ACTION_KIND.addToCollection: return FolderPlus;
       case ASSISTANT_ACTION_KIND.request: return Download;
+      case ASSISTANT_ACTION_KIND.setSetting: return Settings2;
       case ASSISTANT_ACTION_KIND.appCommand: return destructive ? Trash2 : TerminalSquare;
       default: return Check;
     }
@@ -119,7 +122,13 @@
       <Icon class="size-4" aria-hidden="true" />
     </span>
     <div class="min-w-0 flex-1">
+      {#if setting}
+        <p class="mb-0.5 text-mono-sm text-text-muted">{setting.group} · Server setting</p>
+      {/if}
       <p class="font-heading text-sm font-semibold text-text-primary">{current.summary}</p>
+      {#if setting}
+        <p class="mt-0.5 text-sm text-text-secondary">{setting.description}</p>
+      {/if}
       {#if current.action === ASSISTANT_ACTION_KIND.rate && current.values.rating}
         <p class="mt-0.5 flex gap-0.5 text-text-secondary" aria-label={`${current.values.rating} of 5 stars`}>
           {#each [1, 2, 3, 4, 5] as star (star)}
@@ -133,11 +142,27 @@
     </div>
   </div>
 
+  {#if setting}
+    <dl class="mt-2.5 grid grid-cols-2 divide-x divide-border-subtle rounded-sm border border-border-subtle bg-surface-2/60">
+      <div class="min-w-0 px-3 py-2">
+        <dt class="text-mono-sm text-text-muted">Before</dt>
+        <dd class="mt-0.5 text-sm [overflow-wrap:anywhere] text-text-secondary">{setting.beforeLabel}</dd>
+      </div>
+      <div class="min-w-0 px-3 py-2">
+        <dt class="text-mono-sm text-text-muted">{status === ASSISTANT_PROPOSAL_STATUS.applied || status === ASSISTANT_PROPOSAL_STATUS.undone ? "Approved" : "Proposed"}</dt>
+        <dd class="mt-0.5 text-sm font-semibold [overflow-wrap:anywhere] text-text-primary">{setting.afterLabel}</dd>
+      </div>
+    </dl>
+    {#if setting.applyHint}
+      <p class="mt-2 text-mono-sm text-text-muted">{setting.applyHint}</p>
+    {/if}
+  {/if}
+
   {#if command}
     <div class="mt-2.5 overflow-hidden rounded-sm border border-border-subtle bg-surface-2/60">
-      <div class="flex min-w-0 items-center gap-2 px-2.5 py-1.5 font-mono text-mono-sm">
+      <div class="flex min-w-0 items-start gap-2 px-2.5 py-1.5 font-mono text-mono-sm">
         <span class="assistant-method shrink-0 rounded-xs px-1.5 py-0.5 font-semibold" data-method={command.method}>{command.method}</span>
-        <span class="min-w-0 truncate text-text-secondary" title={command.path}>{command.path}</span>
+        <span class="min-w-0 [overflow-wrap:anywhere] text-text-secondary">{command.path}</span>
       </div>
       {#if body}
         <Button variant="ghost" size="xs" class="h-7 w-full justify-start gap-1 rounded-none border-t border-border-subtle px-2.5 font-mono text-mono-sm text-text-muted"
@@ -155,8 +180,8 @@
   {/if}
 
   {#if targets.length}
-    <ul class="mt-2.5 flex flex-col gap-1.5">
-      {#each targets.slice(0, SHOWN) as target (target.entityId)}
+    <ul class="mt-2.5 flex max-h-80 flex-col gap-1.5 overflow-y-auto">
+      {#each targets.slice(0, showAll ? targets.length : SHOWN) as target (target.entityId)}
         {@const href = resolveEntityHref(target.kind, target.entityId)}
         <li class="flex min-w-0 items-center gap-2.5">
           <AssistantArtwork entityId={target.entityId} class="w-12 shrink-0" />
@@ -172,7 +197,9 @@
       {/each}
     </ul>
     {#if more}
-      <p class="mt-1.5 text-mono-sm text-text-muted">+{more} more</p>
+      <Button variant="ghost" size="xs" class="mt-1.5" aria-expanded={showAll} onclick={() => (showAll = !showAll)}>
+        {showAll ? "Show fewer titles" : `Show all ${targets.length} titles`}
+      </Button>
     {/if}
   {/if}
 

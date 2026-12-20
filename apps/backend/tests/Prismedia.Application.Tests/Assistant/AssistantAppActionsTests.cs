@@ -54,6 +54,15 @@ public sealed class AssistantAppActionsTests {
     }
 
     [Fact]
+    public void AppReadsStayOnTheirRouteAndWithholdPrivateResponses() {
+        var values = new Dictionary<string, JsonElement> { ["id"] = JsonSerializer.SerializeToElement("..") };
+        Assert.Null(AssistantAppActions.BuildPath(Collection, values, null, false).Path);
+        var response = AssistantAppActions.Shape("""{"filePath":"/private/file","credentials":{"data":"private"},"paths":["private"]}""");
+        Assert.DoesNotContain("private", response);
+        Assert.DoesNotContain("private", AssistantAppActions.Shape("not JSON: private"));
+    }
+
+    [Fact]
     public void SecretsAreBlankedBeforeTheModelSeesAResponse() {
         var shaped = AssistantAppActions.Shape("""{"name":"qBittorrent","password":"hunter2","nested":{"apiKey":"k"},"outputTokens":12}""");
 

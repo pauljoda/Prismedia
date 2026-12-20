@@ -81,6 +81,7 @@ public static partial class AssistantAppActions {
         var path = action.Route;
         foreach (var parameter in action.Parameters.Where(item => item.Location == AssistantAppParameterLocation.Route.ToCode())) {
             if (Find(routeValues, parameter.Name) is not { Length: > 0 } value) return (null, $"Give a value for {parameter.Name}.");
+            if (value is "." or "..") return (null, $"Give a valid path segment for {parameter.Name}.");
             path = path.Replace("{" + parameter.Name + "}", Uri.EscapeDataString(value), StringComparison.Ordinal);
         }
         var pairs = new List<string>();
@@ -107,7 +108,7 @@ public static partial class AssistantAppActions {
             Redact(node);
             text = node?.ToJsonString() ?? string.Empty;
         } catch (JsonException) {
-            text = body;
+            return "The app returned a non-JSON response. Its contents were withheld.";
         }
         return text.Length <= MaxReadCharacters
             ? text
@@ -165,14 +166,14 @@ public static partial class AssistantAppActions {
     };
 
     /// <summary>Splits text into lower-case words, including the parts of camelCase and kebab-case names.</summary>
-    private static IEnumerable<string> Words(string text) =>
+    internal static IEnumerable<string> Words(string text) =>
         WordPattern().Matches(CamelBoundary().Replace(text, "$1 $2")).Select(match => match.Value.ToLowerInvariant());
 
     private static void Redact(JsonNode? node) {
         switch (node) {
             case JsonObject item:
                 foreach (var property in item.ToArray()) {
-                    if (SecretName().IsMatch(property.Key) && property.Value is JsonValue value && value.GetValueKind() == JsonValueKind.String) {
+                    if (SecretName().IsMatch(property.Key) && property.Value?.GetValueKind() is JsonValueKind.String or JsonValueKind.Array or JsonValueKind.Object) {
                         item[property.Key] = "[redacted]";
                     } else {
                         Redact(property.Value);
@@ -191,6 +192,6 @@ public static partial class AssistantAppActions {
     [GeneratedRegex("([a-z0-9])([A-Z])")]
     private static partial Regex CamelBoundary();
 
-    [GeneratedRegex("password|secret|api[-_]?key|token|credential|cookie|authorization|passphrase", RegexOptions.IgnoreCase)]
+    [GeneratedRegex("password|secret|api[-_]?key|token|credential|cookie|authorization|passphrase|paths?$|^directory$|^directories$", RegexOptions.IgnoreCase)]
     private static partial Regex SecretName();
 }

@@ -108,6 +108,7 @@
     ASSISTANT_TOOL_KIND.addToCollection,
     ASSISTANT_TOOL_KIND.requestTitles,
     ASSISTANT_TOOL_KIND.proposeAppAction,
+    ASSISTANT_TOOL_KIND.proposeSetting,
   ]);
 
   const TOOL_LABELS: Record<string, string> = {
@@ -126,6 +127,8 @@
     [ASSISTANT_TOOL_KIND.continueWatching]: "Checked what you’re watching",
     [ASSISTANT_TOOL_KIND.recentlyWatched]: "Checked what you watched recently",
     [ASSISTANT_TOOL_KIND.recentlyAdded]: "Checked what’s new",
+    [ASSISTANT_TOOL_KIND.findSettings]: "Searched settings",
+    [ASSISTANT_TOOL_KIND.proposeSetting]: "Prepared a setting change",
     [ASSISTANT_TOOL_KIND.findAppActions]: "Searched app actions",
     [ASSISTANT_TOOL_KIND.describeAppAction]: "Read how an action works",
     [ASSISTANT_TOOL_KIND.readApp]: "Read from the app",
@@ -170,7 +173,7 @@
     if (view.tool === ASSISTANT_TOOL_KIND.listChildren) return `${entityFacts(view).length} items`;
     if (view.tool === ASSISTANT_TOOL_KIND.readTranscript) return `${dialogueLines(view).length} lines`;
     if (SHELF_TOOLS.has(view.tool)) return count(entityFacts(view).length, "title");
-    if (view.tool === ASSISTANT_TOOL_KIND.findAppActions) return `${Array.isArray(view.output) ? view.output.length : 0} found`;
+    if (view.tool === ASSISTANT_TOOL_KIND.findSettings || view.tool === ASSISTANT_TOOL_KIND.findAppActions) return `${Array.isArray(view.output) ? view.output.length : 0} found`;
     if (view.tool === ASSISTANT_TOOL_KIND.describeAppAction || view.tool === ASSISTANT_TOOL_KIND.readApp) return actionSummary(view);
     return undefined;
   }

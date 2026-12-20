@@ -1,3 +1,5 @@
+using Prismedia.Application.Assistant.Tools;
+using Prismedia.Application.Settings;
 using Microsoft.Extensions.Logging;
 using Prismedia.Application.Collections;
 using Prismedia.Application.Entities;
@@ -119,7 +121,10 @@ public enum AssistantDecisionOutcome {
     AlreadyDecided,
 
     /// <summary>The caller may no longer make this change.</summary>
-    Forbidden
+    Forbidden,
+
+    /// <summary>A server preference requires current administrator access.</summary>
+    AdminRequired
 }
 
 /// <summary>
@@ -138,6 +143,7 @@ public sealed class AssistantProposalService(
     RequestCommitService requests,
     IAssistantUserStateReader states,
     IAssistantCommandExecutor commands,
+    IConditionalSettingWriter settings,
     ILogger<AssistantProposalService> logger) {
     /// <summary>Approves (applies) or declines proposal <paramref name="id"/> for the current person.</summary>
     public async Task<(AssistantDecisionOutcome Outcome, AssistantProposalView? Proposal)> DecideAsync(
@@ -148,6 +154,9 @@ public sealed class AssistantProposalService(
         if (approve && proposal.Action == AssistantActionKind.Request && !user.CanRequestContent) {
             return (AssistantDecisionOutcome.Forbidden, proposal.ToView());
         }
+
+        if (approve && proposal.Action == AssistantActionKind.SetSetting && !user.IsAdmin)
+            return (AssistantDecisionOutcome.AdminRequired, proposal.ToView());
 
         var claimed = approve ? AssistantProposalStatus.Applied : AssistantProposalStatus.Declined;
         if (!await proposals.TransitionAsync(id, AssistantProposalStatus.Pending, claimed, null, cancellationToken)) {
@@ -176,6 +185,8 @@ public sealed class AssistantProposalService(
     public async Task<(AssistantDecisionOutcome Outcome, AssistantProposalView? Proposal)> UndoAsync(Guid id, CancellationToken cancellationToken) {
         var proposal = await proposals.GetAsync(id, cancellationToken);
         if (proposal is null || proposal.UserId != user.UserId) return (AssistantDecisionOutcome.NotFound, null);
+        if (proposal.Action == AssistantActionKind.SetSetting && !user.IsAdmin)
+            return (AssistantDecisionOutcome.AdminRequired, proposal.ToView());
         if (!proposal.CanUndo) return (AssistantDecisionOutcome.AlreadyDecided, proposal.ToView());
         if (!await proposals.TransitionAsync(id, AssistantProposalStatus.Applied, AssistantProposalStatus.Undone, "Undone.", cancellationToken)) {
             return (AssistantDecisionOutcome.AlreadyDecided, (await proposals.GetAsync(id, cancellationToken))?.ToView());
@@ -248,6 +259,10 @@ public sealed class AssistantProposalService(
                     ? Applied.Failed("Nothing could be requested. The titles may be gone or have no provider to search.")
                     : new Applied(done == ids.Length ? "Requested." : $"Requested {done} of {ids.Length}.", null, null);
             }
+            case AssistantActionKind.SetSetting when values.Setting is { } change: {
+                var failure = await AssistantSettings.SaveAsync(settings, change, reverse: false, cancellationToken);
+                return failure is null ? new Applied("Saved.", null, new AssistantProposalUndo()) : Applied.Failed(failure);
+            }
             case AssistantActionKind.AppCommand when values.Command is { } command: {
                 var result = await commands.ExecuteAsync(command, cancellationToken);
                 return result.Succeeded
@@ -305,6 +320,8 @@ public sealed class AssistantProposalService(
                     await entities.RateAsync(state.EntityId, state.Rating, cancellationToken);
                 }
                 return null;
+            case AssistantActionKind.SetSetting when proposal.Values.Setting is { } change:
+                return await AssistantSettings.SaveAsync(settings, change, reverse: true, cancellationToken);
             case AssistantActionKind.AddToCollection when undo.CollectionId is { } collectionId:
                 if (undo.CreatedCollection) {
                     var deleted = await collections.DeleteAsync(collectionId, cancellationToken);
