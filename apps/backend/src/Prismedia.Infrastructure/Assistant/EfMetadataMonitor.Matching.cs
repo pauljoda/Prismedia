@@ -9,9 +9,6 @@ using Prismedia.Infrastructure.Plugins;
 namespace Prismedia.Infrastructure.Assistant;
 
 internal sealed partial class EfMetadataMonitor {
-    private static readonly string[] Dates = [EntityDateType.Release.ToCode(), EntityDateType.FirstAir.ToCode(),
-        EntityDateType.Air.ToCode(), EntityDateType.Premiere.ToCode(), EntityDateType.Publication.ToCode(), EntityDateType.TheatricalRelease.ToCode()];
-
     private async Task<MetadataFacts> FactsAsync(EntityRow entity, bool show, CancellationToken token) {
         var id = entity.Id;
         var parent = await Visible(show).AsNoTracking().SingleOrDefaultAsync(e => e.Id == entity.ParentEntityId, token);
@@ -30,16 +27,18 @@ internal sealed partial class EfMetadataMonitor {
             title = stripped;
             if (year == 0) year = parsed;
         }
+        var sources = await db.EntityFiles.Where(f => f.EntityId == id && f.Role == EntityFileRole.Source)
+            .Select(file => db.EntityFiles.Any(f => f.Role == EntityFileRole.Source && f.Path == file.Path && f.EntityId != id))
+            .Take(2).ToArrayAsync(token);
         var files = await (from source in db.MediaSources
             join file in db.EntityFiles on source.EntityFileId equals file.Id
             where source.EntityId == id && file.EntityId == id && file.Path == source.Path && file.Role == EntityFileRole.Source
-            select new { source.Width, source.Height, source.VideoCodec, source.DurationSeconds, source.FrameRate,
-                Shared = db.EntityFiles.Any(f => f.Role == EntityFileRole.Source && f.Path == file.Path && f.EntityId != id) })
+            select new { source.Width, source.Height, source.VideoCodec, source.DurationSeconds, source.FrameRate })
             .Take(2).ToArrayAsync(token);
-        var media = files is [{ Shared: false } fileInfo] ? fileInfo : null;
+        var media = sources is [false] && files is [var fileInfo] ? fileInfo : null;
         var track = await db.SubtitleCueIndexes.Where(i => i.EntityId == id && i.CueCount > 0 && !i.Unreadable)
             .OrderByDescending(i => i.CueCount).Select(i => (Guid?)i.SubtitleId).FirstOrDefaultAsync(token);
-        DialogueLine[] lines = track == null || files.Length > 1 || files.Any(f => f.Shared) ? [] :
+        DialogueLine[] lines = track == null || sources is not [false] || files.Length > 1 ? [] :
             await db.SubtitleCues.Where(c => c.EntityId == id && c.SubtitleId == track)
                 .OrderBy(c => c.Ordinal).Take(3000).Select(c => new DialogueLine(c.StartSeconds, c.Text.Substring(0, 240))).ToArrayAsync(token);
         return new(title, aliases, parent?.Title, series, year > 0 ? year : null,
@@ -48,7 +47,7 @@ internal sealed partial class EfMetadataMonitor {
             media == null ? null : $"{media.Width}×{media.Height} {media.VideoCodec} · {media.DurationSeconds:F0}s · {media.FrameRate:F2} fps", ids, lines);
     }
 
-    private async Task MatchAsync(MetadataLease lease, EntityRow entity, MetadataReviewRow review, CancellationToken token) {
+    private async Task MatchAsync(MetadataLease lease, EntityRow entity, MetadataReviewRow review, FillPlan plan, CancellationToken token) {
         var config = await settings.GetAutoIdentifySettingsAsync(token);
         var providers = await plugins.ListProvidersAsync(entity.KindCode, token);
         var allowed = providers.Where(p => p.Enabled && p.Installed && p.MissingAuthKeys.Count == 0 && (!p.IsNsfw || entity.IsNsfw && lease.IncludeNsfw)).ToArray();
@@ -148,7 +147,7 @@ internal sealed partial class EfMetadataMonitor {
         review.Classification = Value(patch.Classification, 64);
         review.Reason = final.Identity ? "Exact provider ID." : final.Year && !facts.IsEpisode ? "Title and release year agree."
             : $"{(final.Title ? "Title" : "Season and episode number")} and {final.Terms} distinct synopsis terms agree with subtitles at {TimeSpan.FromSeconds(final.Lines[0].Seconds):g}.";
-        if (review.Description == null && review.Classification == null) review.Reason += " No supported fields returned.";
+        await PreparePlanAsync(lease, entity, review, plan, proposal, facts, numbers, token);
 
         bool Allowed(EntityMetadataProposal item) =>
             EntityKindRegistry.Require(entity.KindCode) == item.TargetKind && (item.TargetEntityId == null || item.TargetEntityId == entity.Id)

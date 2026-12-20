@@ -114,6 +114,8 @@ public sealed class EntityImageAssetMutationService(
         var existing = await FindEntityFileAsync(entityId, fileRole, cancellationToken);
         if (existing is not null) {
             db.EntityFiles.Remove(existing);
+            if (fileRole is EntityFileRole.Poster or EntityFileRole.Cover)
+                await MetadataClearHistory.RememberClearAsync(db, entityId, MetadataPatchField.Images, cancellationToken);
         }
 
         entity.UpdatedAt = DateTimeOffset.UtcNow;

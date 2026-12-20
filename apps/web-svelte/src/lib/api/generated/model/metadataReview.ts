@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { EntityKind } from './entityKind.ts';
+import type { MetadataAddition } from './metadataAddition.ts';
 
 export interface MetadataReview {
   id: string;
@@ -26,4 +27,7 @@ export interface MetadataReview {
   sentExcerpts: boolean;
   /** @nullable */
   undoneAt: string | null;
+  additions: MetadataAddition[];
+  /** @nullable */
+  artworkPath: string | null;
 }

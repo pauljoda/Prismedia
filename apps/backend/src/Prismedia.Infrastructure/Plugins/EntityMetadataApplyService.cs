@@ -276,6 +276,8 @@ public sealed partial class EntityMetadataApplyService : IEntityMetadataPatchSer
         }
 
         if (fields.Contains(MetadataPatchField.ExternalIds.ToCode())) {
+            if (patch.ExternalIds.Count == 0 && await _db.EntityExternalIds.AnyAsync(row => row.EntityId == entity.Id, cancellationToken))
+                await MetadataClearHistory.RememberClearAsync(_db, entity.Id, MetadataPatchField.ExternalIds, cancellationToken);
             await ReplaceExternalIdsAsync(entity.Id, patch.ExternalIds, patch.Urls, cancellationToken);
         }
 

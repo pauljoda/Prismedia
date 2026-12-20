@@ -4,8 +4,10 @@
  * Prismedia.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { MetadataCoverage } from './metadataCoverage.ts';
 
 export interface MetadataMonitorRequest {
   enabled: boolean;
   includeNsfw?: boolean;
+  coverage?: null | MetadataCoverage;
 }

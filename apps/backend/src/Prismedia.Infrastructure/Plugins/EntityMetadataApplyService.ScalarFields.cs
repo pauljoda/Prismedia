@@ -4,6 +4,7 @@ using Prismedia.Contracts.Entities;
 using Prismedia.Contracts.Plugins;
 using Prismedia.Domain.Capabilities;
 using Prismedia.Domain.Entities;
+using Prismedia.Infrastructure.Persistence;
 using Prismedia.Infrastructure.Persistence.Entities;
 
 namespace Prismedia.Infrastructure.Plugins;
@@ -127,7 +128,9 @@ public sealed partial class EntityMetadataApplyService {
         // Re-sent codes are updated in place rather than removed and re-added: a removed row
         // stays Deleted in the change tracker, so the upsert's FindAsync would hand back a
         // doomed instance and the "update" would silently become a delete.
-        _db.EntityDates.RemoveRange(existing.Where(row => !incoming.Contains(row.Code)));
+        var removed = existing.Where(row => !incoming.Contains(row.Code)).ToArray();
+        if (removed.Length != 0) await MetadataClearHistory.RememberClearAsync(_db, entityId, MetadataPatchField.Dates, cancellationToken);
+        _db.EntityDates.RemoveRange(removed);
         await UpsertDatesAsync(entityId, dates, now, cancellationToken);
     }
 

@@ -628,6 +628,8 @@ export * from './manualReplacementSearchResult.ts';
 export * from './mappedLibraryFile.ts';
 export * from './mappedLibrarySnapshot.ts';
 export * from './matchPhotoBackupFileParams.ts';
+export * from './metadataAddition.ts';
+export * from './metadataCoverage.ts';
 export * from './metadataFieldResponse.ts';
 export * from './metadataMonitorRequest.ts';
 export * from './metadataMonitorView.ts';

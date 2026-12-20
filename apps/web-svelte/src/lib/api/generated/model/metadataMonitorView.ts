@@ -4,6 +4,7 @@
  * Prismedia.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { MetadataCoverage } from './metadataCoverage.ts';
 import type { MetadataReview } from './metadataReview.ts';
 
 export interface MetadataMonitorView {
@@ -17,4 +18,5 @@ export interface MetadataMonitorView {
   dailyLimit: number | string;
   reviews: MetadataReview[];
   hasMore: boolean;
+  coverage: MetadataCoverage;
 }

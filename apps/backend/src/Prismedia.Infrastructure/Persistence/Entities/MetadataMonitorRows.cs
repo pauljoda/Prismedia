@@ -6,6 +6,7 @@ public sealed class MetadataMonitorRow {
     public Guid UserId { get; set; }
     public bool Enabled { get; set; }
     public bool IncludeNsfw { get; set; }
+    public int Coverage { get; set; }
     public Guid Revision { get; set; }
     public Guid? Lease { get; set; }
     public DateTimeOffset Due { get; set; }
@@ -20,6 +21,8 @@ public sealed class MetadataReviewRow {
     public Guid EntityId { get; set; }
     public DateTimeOffset At { get; set; }
     public DateTimeOffset Version { get; set; }
+    public int Coverage { get; set; }
+    public string? AdditionsJson { get; set; }
     public string? Provider { get; set; }
     public string? Model { get; set; }
     public string? Match { get; set; }

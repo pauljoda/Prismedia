@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Prismedia.Contracts.Assistant;
+using Prismedia.Infrastructure.Media.Processing;
+using SkiaSharp;
 using Prismedia.Application.Assistant;
 using Prismedia.Application.Plugins;
 using Prismedia.Contracts.Plugins;
@@ -36,6 +39,21 @@ public sealed class MetadataMonitorTests {
     }
 
     [Fact]
+    public async Task ArtworkRequiresPublicHttpsAndDecodableImageData() {
+        using var folder = new TempCache();
+        using var transport = new HttpClient(new PosterFixture());
+        var artwork = new MonitorArtwork(new AssetPathService(folder.Path), transport);
+        foreach (var url in new[] { "http://example.org/cover", "https://localhost/cover",
+            "https://example.org:8443/cover", "https://user@example.org/cover" })
+            Assert.Null(await artwork.FetchAsync(url, EntityFileRole.Poster, default));
+        Assert.False(MonitorArtwork.IsPublic(System.Net.IPAddress.Loopback));
+        Assert.False(MonitorArtwork.IsPublic(System.Net.IPAddress.IPv6Loopback));
+        Assert.False(MonitorArtwork.IsPublic(new System.Net.IPAddress([169, 254, 1, 1])));
+        Assert.False(MonitorArtwork.IsPublic(new System.Net.IPAddress([172, 16, 1, 1])));
+        Assert.Null(MonitorArtwork.Normalize("<html>Not an image</html>"u8.ToArray(), EntityFileRole.Cover));
+    }
+
+    [Fact]
     public async Task FollowsIdentifyEvenWhenOffAndOnlyUndoesItsOwnUnchangedValues() {
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using var db = database.CreateContext();
@@ -48,7 +66,11 @@ public sealed class MetadataMonitorTests {
             EgressJson = System.Text.Json.JsonSerializer.Serialize(new[] { AssistantEgressCategory.Metadata.ToCode() }) });
         db.AssistantModelAssignments.Add(new() { Role = AssistantModelRole.Background, ProviderId = provider, Model = "local" });
         db.AppSettings.Add(new() { Key = Application.Settings.AppSettings.AutoIdentify.Enabled.Key, ValueJson = "false" });
-        db.Entities.Add(new() { Id = id, Title = Name, KindCode = EntityKind.VideoEpisode.ToCode(), CreatedAt = now, UpdatedAt = now });
+        var parent = Guid.NewGuid();
+        db.Entities.Add(new() { Id = parent, Title = "Island Stories", KindCode = EntityKind.VideoSeries.ToCode(), CreatedAt = now, UpdatedAt = now });
+        db.Entities.Add(new() { Id = id, Title = Name, ParentEntityId = parent, KindCode = EntityKind.VideoEpisode.ToCode(), CreatedAt = now, UpdatedAt = now });
+        foreach (var name in new[] { "First Actor", "Same Name", "Same Name" })
+            db.Entities.Add(new() { Id = Guid.NewGuid(), Title = name, KindCode = EntityKind.Person.ToCode(), CreatedAt = now, UpdatedAt = now });
         db.EntityFiles.Add(new() { Id = Guid.NewGuid(), EntityId = id, Role = EntityFileRole.Source, Path = "/sample.mkv" });
         db.EntityPositions.Add(new() { EntityId = id, Code = EntityPositionCodes.Season, Value = 1 });
         db.EntityPositions.Add(new() { EntityId = id, Code = EntityPositionCodes.Episode, Value = 2 });
@@ -62,10 +84,13 @@ public sealed class MetadataMonitorTests {
         var job = new JobRunRow { Id = Guid.NewGuid(), Type = JobType.AutoIdentify, Status = JobRunStatus.Running };
         db.JobRuns.Add(job);
         await db.SaveChangesAsync();
+        using var folder = new TempCache();
+        using var transport = new HttpClient(new PosterFixture());
         var model = new FakeModel();
         var monitor = new EfMetadataMonitor(db, TimeProvider.System, admin, new(db, admin),
             new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)), new EfAssistantAvailability(db, admin),
-            model, new EfIdentifyTargetEligibilityService(db), new Plugin(), new(new EfSettingsPersistence(db)));
+            model, new EfIdentifyTargetEligibilityService(db), new Plugin(), new(new EfSettingsPersistence(db)),
+            router: new Router(), artwork: new MonitorArtwork(new AssetPathService(folder.Path), transport));
         Assert.True(await monitor.ConfigureAsync(new(true), default));
         Assert.Null(await monitor.ClaimAsync(default));
         job.Status = JobRunStatus.Completed;
@@ -84,6 +109,46 @@ public sealed class MetadataMonitorTests {
         Assert.Equal(1, model.Count);
         Assert.Equal(Synopsis, (await db.EntityDescriptions.SingleAsync()).Value);
         Assert.Empty(await db.EntityClassifications.ToArrayAsync());
+        Assert.Empty(review.Additions);
+        Assert.Empty(await db.EntityDates.ToArrayAsync());
+        Assert.Empty(await db.EntityExternalIds.ToArrayAsync());
+        var expanded = new MetadataCoverage(true, true, true, true);
+        Assert.True(await monitor.ConfigureAsync(new(true, Coverage: expanded), default));
+        await monitor.ReviewAsync((await monitor.ClaimAsync(default))!, default);
+        db.ChangeTracker.Clear();
+        var history = await monitor.ReadAsync(false, 0, true, default);
+        Assert.Equal(expanded, history.Coverage);
+        var change = Assert.Single(history.Reviews, r => r.Id != review.Id);
+        Assert.Null(change.Description);
+        Assert.Equal(4, change.Additions.Count);
+        Assert.NotNull(change.ArtworkPath);
+        Assert.Contains(change.Additions, field => field.Value.Contains("First Actor") && !field.Value.Contains("Same Name"));
+        Assert.Single(await db.EntityRelationshipLinks.ToListAsync());
+        var air = await db.EntityDates.SingleAsync();
+        Assert.Equal("2001-02", air.Value);
+        Assert.Equal(DatePrecision.Month.ToCode(), air.Precision);
+        Assert.Equal("23", (await db.EntityExternalIds.SingleAsync()).Value);
+        var poster = await db.EntityFiles.SingleAsync(f => f.Role == EntityFileRole.Poster);
+        var file = new AssetPathService(folder.Path).ResolveAssetDiskPath(poster.Path)!;
+        var bytes = await File.ReadAllBytesAsync(file);
+        Assert.Equal(0xff, bytes[0]);
+        var changed = bytes.ToArray();
+        changed[^1] ^= 1;
+        await File.WriteAllBytesAsync(file, changed);
+        Assert.False(await monitor.UndoAsync(change.Id, false, default));
+        Assert.NotNull(await db.EntityDates.SingleAsync());
+        await File.WriteAllBytesAsync(file, bytes);
+        await db.EntityDates.ExecuteUpdateAsync(set => set.SetProperty(d => d.Value, "1999"));
+        Assert.False(await monitor.UndoAsync(change.Id, false, default));
+        await db.EntityDates.ExecuteUpdateAsync(set => set.SetProperty(d => d.Value, air.Value));
+        Assert.True(await monitor.UndoAsync(change.Id, false, default));
+        Assert.False(File.Exists(file));
+        Assert.Null((await monitor.ReadAsync(false, 0, true, default)).Reviews.Single(r => r.Id == change.Id).ArtworkPath);
+        Assert.Empty(await db.EntityDates.ToArrayAsync());
+        Assert.Empty(await db.EntityRelationshipLinks.ToArrayAsync());
+        Assert.Empty(await db.EntityExternalIds.ToArrayAsync());
+        Assert.Equal(3, await db.Entities.CountAsync(e => e.KindCode == EntityKind.Person.ToCode()));
+        Assert.Equal(Synopsis, (await db.EntityDescriptions.SingleAsync()).Value);
         await db.EntityDescriptions.ExecuteUpdateAsync(set => set.SetProperty(d => d.Value, "User edit"));
         Assert.False(await monitor.UndoAsync(review.Id, false, default));
         db.ChangeTracker.Clear();
@@ -92,9 +157,30 @@ public sealed class MetadataMonitorTests {
         Assert.Empty(await db.EntityDescriptions.ToArrayAsync());
         Assert.False(await monitor.UndoAsync(review.Id, false, default));
         await monitor.ReviewAsync((await monitor.ClaimAsync(default))!, default);
-        Assert.Equal(1, model.Count);
+        Assert.Equal(2, model.Count);
         Assert.True(await monitor.ConfigureAsync(new(false), default));
         Assert.Null(await monitor.ClaimAsync(default));
+    }
+
+    private sealed class TempCache : IDisposable {
+        private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory();
+        public string Path => folder.FullName;
+        public void Dispose() => folder.Delete(true);
+    }
+
+    private sealed class Router : IPluginIdentityRouter {
+        public Task<IReadOnlyList<PluginIdentityRoute>> ResolveAsync(string kind, IdentifyAction action,
+            IReadOnlyList<ExternalIdentity> ids, CancellationToken token) =>
+            Task.FromResult<IReadOnlyList<PluginIdentityRoute>>([new("fixture", ids.Single())]);
+    }
+
+    private sealed class PosterFixture : HttpMessageHandler {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) {
+            using var bitmap = new SKBitmap(300, 450);
+            bitmap.Erase(SKColors.Teal);
+            using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            return Task.FromResult(new HttpResponseMessage { Content = new ByteArrayContent(data.ToArray()) });
+        }
     }
 
     private sealed class FakeModel : IAssistantModelResolver, IAssistantChatModel {
@@ -121,9 +207,12 @@ public sealed class MetadataMonitorTests {
             bool cascadeChildren = true, IIdentifyCascadeSink? sink = null, bool hydrateRelationships = true) {
             if (query == null) return Task.FromResult(IdentifyPluginResponse.Candidates(EntityKind.VideoEpisode,
                 [new(new Dictionary<string, string> { ["catalog"] = "42" }, "An unrelated episode", null, "A garden.", null, null), Match]));
-            var patch = new EntityMetadataPatch(Name, Synopsis, Ids, [], [], null, [], new Dictionary<string, string>(),
-                new Dictionary<string, int>(), new Dictionary<string, int> { [EntityPositionCodes.Episode] = 2 }, "PG");
-            return Task.FromResult(IdentifyPluginResponse.Match(new("fixture", provider, EntityKind.VideoEpisode, 1m, null, patch, [], [], [], id)));
+            var patch = new EntityMetadataPatch(Name, Synopsis, Ids, [], [], null,
+                [new("First Actor", CreditRole.Actor.ToCode(), "Captain", 0), new("Same Name", CreditRole.Actor.ToCode(), null, 1)],
+                new Dictionary<string, string> { [EntityDateType.Air.ToCode()] = "2001-02", [EntityDateType.Release.ToCode()] = "invalid" },
+                new Dictionary<string, int>(), new Dictionary<string, int> { [EntityPositionCodes.Episode] = 2, [EntityPositionCodes.Season] = 1 }, "PG");
+            return Task.FromResult(IdentifyPluginResponse.Match(new("fixture", provider, EntityKind.VideoEpisode, 1m, null, patch,
+                [new(MediaImageKind.Poster.ToCode(), "https://example.invalid/test.jpg", provider, 1, null, null, null)], [], [], id)));
         }
         public Task<bool> ApplyAsync(Guid id, EntityMetadataProposal proposal, IReadOnlyCollection<string> selectedFields,
             IReadOnlyDictionary<string, string?>? selectedImages, CancellationToken token, IIdentifyApplyProgressReporter? progress = null) =>

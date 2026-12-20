@@ -13,6 +13,7 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.UserId).HasColumnName("user_id");
             entity.Property(row => row.Enabled).HasColumnName("enabled");
             entity.Property(row => row.IncludeNsfw).HasColumnName("include_nsfw");
+            entity.Property(row => row.Coverage).HasColumnName("coverage");
             entity.Property(row => row.Revision).HasColumnName("revision").IsConcurrencyToken();
             entity.Property(row => row.Lease).HasColumnName("lease").IsConcurrencyToken();
             entity.Property(row => row.Due).HasColumnName("due");
@@ -22,6 +23,8 @@ internal static partial class PrismediaModelConfiguration {
         });
         modelBuilder.Entity<MetadataReviewRow>(entity => {
             entity.ToTable("assistant_metadata_reviews");
+            entity.Property(row => row.Coverage).HasColumnName("coverage");
+            entity.Property(row => row.AdditionsJson).HasColumnName("additions").HasColumnType("jsonb");
             entity.HasKey(row => row.Id);
             entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(row => row.EntityId).HasColumnName("entity_id");

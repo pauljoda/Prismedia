@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Choose whether library metadata monitoring can add dates, cast and crew, episode IDs and missing artwork. Existing approvals stay unchanged. Review additions and undo each match in Monitoring.
+
 - Compare an original episode with its proposed or installed upgrade using side-by-side frames and switchable audio clips in Changes & trash.
 
 - Enable library-wide metadata monitoring to fill missing descriptions and content ratings from strong Identify matches. Review the evidence and undo each match individually.

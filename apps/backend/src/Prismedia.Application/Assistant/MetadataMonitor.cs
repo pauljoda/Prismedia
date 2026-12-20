@@ -8,7 +8,7 @@ using Prismedia.Domain.Entities;
 namespace Prismedia.Application.Assistant;
 
 /// <summary>Single-use permission to examine one item in the approving user's scope.</summary>
-public sealed record MetadataLease(Guid Id, Guid UserId, bool IncludeNsfw);
+public sealed record MetadataLease(Guid Id, Guid UserId, bool IncludeNsfw, MetadataCoverage Coverage);
 
 /// <summary>Durable controls and atomic, missing-only metadata edits.</summary>
 public interface IMetadataMonitor {

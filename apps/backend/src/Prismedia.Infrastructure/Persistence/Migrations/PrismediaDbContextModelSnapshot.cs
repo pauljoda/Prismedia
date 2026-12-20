@@ -5277,6 +5277,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("calls");
 
+                    b.Property<int>("Coverage")
+                        .HasColumnType("integer")
+                        .HasColumnName("coverage");
+
                     b.Property<DateTimeOffset?>("Day")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("day");
@@ -5322,6 +5326,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AdditionsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("additions");
+
                     b.Property<DateTimeOffset>("At")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("at");
@@ -5329,6 +5337,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.Property<string>("Classification")
                         .HasColumnType("text")
                         .HasColumnName("classification");
+
+                    b.Property<int>("Coverage")
+                        .HasColumnType("integer")
+                        .HasColumnName("coverage");
 
                     b.Property<string>("Description")
                         .HasColumnType("text")
