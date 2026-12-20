@@ -3,7 +3,7 @@
   chosen per kind of work, not here.
 -->
 <script lang="ts">
-  import { Button, Checkbox, Label, Panel, Select } from "@prismedia/ui-svelte";
+  import { Button, Checkbox, Label, Select } from "@prismedia/ui-svelte";
   import type { AssistantProviderView, SaveAssistantProviderRequest } from "$lib/api/generated/model";
   import { ASSISTANT_EGRESS_CATEGORY, ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
   import { TextField } from "$lib/components/forms";
@@ -48,8 +48,9 @@
   }
 </script>
 
-<Panel class="flex flex-col gap-4 p-4">
-  <h3 class="font-heading text-sm font-semibold text-text-primary">{provider ? "Edit connection" : "Add connection"}</h3>
+<form class="flex flex-col gap-4 rounded-sm border border-border-subtle bg-surface-1 p-3 sm:p-4" aria-label={provider ? `Edit ${provider.name}` : "Add connection"}
+  onsubmit={(event) => { event.preventDefault(); if (!saving && draft.name.trim() && !(needsEndpoint && !draft.endpoint?.trim())) submit(); }}>
+  {#if !provider}<p class="font-heading text-sm font-medium text-text-primary">Other provider</p>{/if}
   <div class="grid gap-4 md:grid-cols-2">
     <TextField label="Name" value={draft.name} onChange={(value) => (draft.name = value)} required />
     <div class="flex flex-col gap-1.5">
@@ -78,7 +79,7 @@
   <label class="flex items-center gap-2.5 text-sm"><Checkbox checked={draft.enabled} onchange={(checked) => (draft.enabled = checked)} />Enabled</label>
 
   <div class="flex gap-2">
-    <Button size="sm" disabled={saving || !draft.name.trim() || (needsEndpoint && !draft.endpoint?.trim())} onclick={submit}>Save</Button>
-    <Button variant="ghost" size="sm" onclick={onCancel}>Cancel</Button>
+    <Button type="submit" size="sm" disabled={saving || !draft.name.trim() || (needsEndpoint && !draft.endpoint?.trim())}>{saving ? "Saving…" : "Save"}</Button>
+    <Button type="button" variant="ghost" size="sm" onclick={onCancel}>Cancel</Button>
   </div>
-</Panel>
+</form>

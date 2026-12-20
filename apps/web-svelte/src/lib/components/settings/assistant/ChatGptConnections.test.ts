@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
 import ChatGptConnections from "./ChatGptConnections.svelte";
 import { finishChatGptConnection, listChatGptAccounts, startChatGptConnection } from "$lib/api/generated/prismedia";
@@ -10,8 +10,8 @@ vi.mock("$lib/api/generated/prismedia", () => ({
 }));
 
 it("requires personal consent and leaves dialogue, automation and both kinds of images off", async () => {
-  render(ChatGptConnections, { props: { providers: [], refresh: vi.fn() } });
-  await fireEvent.click(await screen.findByRole("button", { name: "Continue with ChatGPT" }));
+  const { component } = render(ChatGptConnections, { props: { providers: [], refresh: vi.fn() } });
+  await act(() => component.begin());
   const proceed = screen.getByRole("button", { name: "Continue with ChatGPT" });
   expect(proceed).toBeDisabled();
   expect(screen.queryByText(/Allow Vision/)).toBeNull();

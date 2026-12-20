@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Button, Checkbox, SearchInput, Toggle } from "@prismedia/ui-svelte";
+  import { ChevronDown } from "@lucide/svelte";
+  import { Badge, Button, Checkbox, SearchInput, Toggle } from "@prismedia/ui-svelte";
+  import SettingsRow from "$lib/components/settings/SettingsRow.svelte";
   import { configureMetadataMonitor, getMetadataMonitor, undoMetadataReview } from "$lib/api/generated/prismedia";
   import type { MetadataCoverage, MetadataMonitorView, MetadataReview } from "$lib/api/generated/model";
   import { assetUrl } from "$lib/api/orval-fetch";
@@ -48,6 +50,7 @@
   const visionDisclosure = $derived(coverage.vision
     ? "Vision (" + visionLabel + ") will receive title details and up to three plugin thumbnails in one additional call per artwork check. Uncertain images go to review. " : "");
   let approve = $state(false);
+  let customize = $state(false);
   let undo = $state.raw<MetadataReview | null>(null);
   let error = $state(false);
   let busy = $state(false);
@@ -132,84 +135,99 @@
 </script>
 
 {#if error}
-  <p class="text-sm text-error-text" role="alert">Couldn’t update metadata monitoring. <Button size="sm" onclick={refresh}>Retry</Button></p>
+  <p class={["text-sm text-error-text", settings && "py-4"]} role="alert">Couldn’t update metadata monitoring. <Button size="sm" variant="secondary" onclick={refresh}>Retry</Button></p>
 {:else if !view}
-  <p class="text-sm text-text-secondary" role="status">Reading metadata activity…</p>
+  <p class={["text-sm text-text-secondary", settings && "py-4"]} role="status">Reading metadata activity…</p>
 {:else if settings}
-  <div id="metadata-monitor" class="mt-3 grid gap-2 border-t border-border-subtle pt-4 text-sm">
-    <div class="flex items-center justify-between gap-4">
-      <label for="fill-metadata" class="font-medium">Fill missing library metadata</label>
-      <Toggle id="fill-metadata" ariaLabel="Fill missing library metadata" checked={view.enabled}
-        disabled={busy || ((!session.ai?.upgradeReady || missingVision) && !view.enabled)}
-        onchange={enabled => { if (enabled) approve = true; else void configure(false); }} />
-    </div>
-    <p class="max-w-prose text-text-secondary">After Identify finishes, use the AI Upgrade model to check plugin matches and add missing descriptions and content ratings. Works even when Auto Identify is off.</p>
-    {#if !session.ai?.upgradeReady}
-      <p class="text-xs text-text-secondary">Choose an AI Upgrade model with “Titles and descriptions” access first.</p>
-    {:else}
-      <div class="my-1 flex items-start gap-2">
-        <Checkbox id="check-frames" aria-describedby="frame-help" class="mt-1 shrink-0"
-          checked={!!coverage.frames} disabled={busy || (!frameLabel && !coverage.frames)} onchange={value => coverage.frames = value} />
-        <div class="min-w-0">
-          <label class="cursor-pointer" for="check-frames">Identify uncertain videos with Vision</label>
-          <p id="frame-help" class="mt-0.5 max-w-prose text-xs leading-relaxed text-text-secondary [overflow-wrap:anywhere]">
-            {#if frameLabel}
-              {frameLabel} receives up to five stills to read title cards, credits and scene details. Check the timestamps in activity.
-            {:else}
-              Choose a <a class="underline underline-offset-4" href="#assistant-models">Vision model</a> and allow “Titles and descriptions” and “Video frames” in <a class="underline underline-offset-4" href="#assistant-connections">Connections</a>.
-              {#if coverage.frames}Frame checks are unavailable until then.{/if}
-            {/if}
-          </p>
-        </div>
-      </div>
-      <fieldset disabled={busy} class="my-1 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <legend class="mb-2 font-medium">Optional fields and suggestions</legend>
-        {#each fields as field}
-          <div class="flex items-start gap-2">
-            <Checkbox id={"fill-" + field.key} aria-describedby={"help-" + field.key} class="mt-1 shrink-0"
-              checked={!!coverage[field.key]} onchange={value => {
-                coverage[field.key] = value;
-                if (field.key === "artwork" && !value) coverage.vision = false;
-              }} />
-            <div>
-              <label class="cursor-pointer" for={"fill-" + field.key}>{field.label}</label>
-              <p id={"help-" + field.key} class="mt-0.5 text-xs leading-relaxed text-text-secondary">{field.help}</p>
-              {#if field.key === "artwork" && coverage.artwork}
-                <div class="mt-2 flex items-start gap-2">
-                  <Checkbox id="check-artwork" aria-describedby="vision-help" class="mt-1 shrink-0"
-                    checked={!!coverage.vision} disabled={!visionLabel && !coverage.vision} onchange={value => coverage.vision = value} />
-                  <div class="min-w-0">
-                    <label class="cursor-pointer" for="check-artwork">Check artwork with Vision</label>
-                    <p id="vision-help" class="mt-0.5 text-xs leading-relaxed text-text-secondary [overflow-wrap:anywhere]">
-                      {#if visionLabel}
-                        {visionLabel} checks titles, editions, logos and cropping before automatic fills. Review uncertain images yourself.
-                      {:else}
-                        Choose a <a class="underline underline-offset-4" href="#assistant-models">Vision model</a> and allow “Titles and descriptions” and “Artwork thumbnails” in <a class="underline underline-offset-4" href="#assistant-connections">Connections</a>.
-                        {#if coverage.vision}Until then, artwork goes to review.{/if}
+  <SettingsRow id="metadata-monitor" label="Fill missing library metadata" for="fill-metadata" descriptionId="fill-metadata-help"
+    description="After Identify, the AI Upgrade model checks plugin matches and adds missing descriptions and content ratings. Works with Auto Identify off.">
+    {#snippet badge()}
+      {#if view?.enabled && view.includeNsfw}<Badge>Includes adult content</Badge>{/if}
+    {/snippet}
+    <Toggle id="fill-metadata" ariaLabel="Fill missing library metadata" ariaDescribedby="fill-metadata-help" checked={view.enabled}
+      disabled={busy || ((!session.ai?.upgradeReady || missingVision) && !view.enabled)}
+      onchange={enabled => { if (enabled) approve = true; else void configure(false); }} />
+    {#snippet detail()}
+      <div class="flex flex-col gap-3 text-sm">
+        {#if !session.ai?.upgradeReady}
+          <p class="text-xs text-text-secondary">Choose an AI Upgrade model with “Titles and descriptions” access first.</p>
+        {:else}
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button variant="ghost" size="sm" class="-ml-2" aria-expanded={customize} aria-controls="metadata-coverage"
+              onclick={() => (customize = !customize)}>
+              <ChevronDown class={["size-4 transition-transform duration-fast", customize && "rotate-180"]} />Fields and Vision
+            </Button>
+            <span class="min-w-0 flex-1 text-xs text-text-muted [overflow-wrap:anywhere]">Fills {selected}{coverage.frames || coverage.vision ? " · Vision checks on" : ""}{view?.enabled && changed ? " · Unsaved changes" : ""}</span>
+          </div>
+          {#if customize}
+            <div id="metadata-coverage" class="flex flex-col gap-4 rounded-sm border border-border-subtle bg-surface-1 p-3 sm:p-4">
+              <div class="flex items-start gap-2">
+                <Checkbox id="check-frames" aria-describedby="frame-help" class="mt-1 shrink-0"
+                  checked={!!coverage.frames} disabled={busy || (!frameLabel && !coverage.frames)} onchange={value => coverage.frames = value} />
+                <div class="min-w-0">
+                  <label class="cursor-pointer" for="check-frames">Identify uncertain videos with Vision</label>
+                  <p id="frame-help" class="mt-0.5 max-w-prose text-xs leading-relaxed text-text-secondary [overflow-wrap:anywhere]">
+                    {#if frameLabel}
+                      {frameLabel} receives up to five stills to read title cards, credits and scene details. Check the timestamps in activity.
+                    {:else}
+                      Choose a <a class="underline underline-offset-4" href="#assistant-models">Vision model</a> and allow “Titles and descriptions” and “Video frames” in <a class="underline underline-offset-4" href="#assistant-connections">Connections</a>.
+                      {#if coverage.frames}Frame checks are unavailable until then.{/if}
+                    {/if}
+                  </p>
+                </div>
+              </div>
+              <fieldset disabled={busy} class="grid gap-x-6 gap-y-3 border-t border-border-subtle pt-4 sm:grid-cols-2">
+                <legend class="sr-only">Optional fields and suggestions</legend>
+                {#each fields as field}
+                  <div class="flex items-start gap-2">
+                    <Checkbox id={"fill-" + field.key} aria-describedby={"help-" + field.key} class="mt-1 shrink-0"
+                      checked={!!coverage[field.key]} onchange={value => {
+                        coverage[field.key] = value;
+                        if (field.key === "artwork" && !value) coverage.vision = false;
+                      }} />
+                    <div>
+                      <label class="cursor-pointer" for={"fill-" + field.key}>{field.label}</label>
+                      <p id={"help-" + field.key} class="mt-0.5 text-xs leading-relaxed text-text-secondary">{field.help}</p>
+                      {#if field.key === "artwork" && coverage.artwork}
+                        <div class="mt-2 flex items-start gap-2">
+                          <Checkbox id="check-artwork" aria-describedby="vision-help" class="mt-1 shrink-0"
+                            checked={!!coverage.vision} disabled={!visionLabel && !coverage.vision} onchange={value => coverage.vision = value} />
+                          <div class="min-w-0">
+                            <label class="cursor-pointer" for="check-artwork">Check artwork with Vision</label>
+                            <p id="vision-help" class="mt-0.5 text-xs leading-relaxed text-text-secondary [overflow-wrap:anywhere]">
+                              {#if visionLabel}
+                                {visionLabel} checks titles, editions, logos and cropping before automatic fills. Review uncertain images yourself.
+                              {:else}
+                                Choose a <a class="underline underline-offset-4" href="#assistant-models">Vision model</a> and allow “Titles and descriptions” and “Artwork thumbnails” in <a class="underline underline-offset-4" href="#assistant-connections">Connections</a>.
+                                {#if coverage.vision}Until then, artwork goes to review.{/if}
+                              {/if}
+                            </p>
+                          </div>
+                        </div>
                       {/if}
-                    </p>
+                    </div>
                   </div>
+                {/each}
+              </fieldset>
+              {#if session.allowNsfw}
+                <label class="flex items-center gap-2 border-t border-border-subtle pt-4"><Checkbox checked={includeNsfw} onchange={value => includeNsfw = value} />Include adult content</label>
+              {/if}
+              {#if view?.enabled && changed}
+                <div class="flex flex-wrap gap-2">
+                  <Button size="sm" disabled={busy || missingVision} onclick={() => approve = true}>Review changes</Button>
+                  <Button size="sm" variant="ghost" disabled={busy} onclick={refresh}>Cancel</Button>
                 </div>
               {/if}
             </div>
-          </div>
-        {/each}
-      </fieldset>
-      {#if session.allowNsfw}
-        <label class="flex items-center gap-2"><Checkbox checked={includeNsfw} onchange={value => includeNsfw = value} />Include adult content</label>
-      {/if}
-      {#if view.enabled && changed}
-        <div class="flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy || missingVision} onclick={() => approve = true}>Review changes</Button>
-          <Button size="sm" variant="ghost" disabled={busy} onclick={refresh}>Cancel</Button>
+          {/if}
+        {/if}
+        <div class="flex flex-wrap justify-between gap-2 text-xs text-text-secondary">
+          <span class="font-mono text-mono-sm">{view?.enabled ? view.status : "Off"}</span>
+          <a href="/assistant/monitoring?view=metadata" class="underline underline-offset-4">Review activity and undo</a>
         </div>
-      {/if}
-    {/if}
-    <div class="flex flex-wrap justify-between gap-2 text-xs text-text-secondary">
-      <span>{view.enabled ? view.status : "Off"}{view.enabled && view.includeNsfw ? " · Includes adult content" : ""}</span>
-      <a href="/assistant/monitoring?view=metadata" class="underline underline-offset-4">Review activity and undo</a>
-    </div>
-  </div>
+      </div>
+    {/snippet}
+  </SettingsRow>
   {#if approve}
     <ConfirmDialog open title={view.enabled ? "Update library monitoring?" : "Fill missing metadata across the library?"}
       message={`Automatically fill missing ${selected} on strong Identify matches. ${coverage.collections ? "Private collection suggestions always require your approval. " : ""}${coverage.artwork ? "Image hosts will receive artwork requests. " : ""}${frameDisclosure}${visionDisclosure}Your model may receive titles, candidate descriptions, media details and permitted dialogue excerpts. Up to ${view.dailyLimit} model calls per UTC day. Provider charges may apply. ${includeNsfw ? "Adult content is included." : "Adult content is excluded."} Review and undo matches in Monitoring.`}

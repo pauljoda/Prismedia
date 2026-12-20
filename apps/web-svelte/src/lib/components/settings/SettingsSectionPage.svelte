@@ -31,6 +31,7 @@
   import AcquisitionSection from "$lib/components/settings/AcquisitionSection.svelte";
   import UpgradeRecovery from "$lib/components/assistant/UpgradeRecovery.svelte";
   import AssistantSection from "$lib/components/settings/AssistantSection.svelte";
+  import SettingsRow from "$lib/components/settings/SettingsRow.svelte";
   import AutoIdentifySection from "$lib/components/settings/AutoIdentifySection.svelte";
   import DatabaseBackupsSection from "$lib/components/settings/DatabaseBackupsSection.svelte";
   import DiagnosticsSection from "$lib/components/settings/DiagnosticsSection.svelte";
@@ -477,17 +478,20 @@
     <!-- ── Diagnostics ── -->
     <DiagnosticsSection />
   {:else if section.id === SETTING_SECTION.assistant}
-    <Panel class="mb-4 flex items-center justify-between gap-5 p-4">
-      <div>
-        <h3 class="font-heading text-sm font-semibold">Enable AI for this server</h3>
-        <p class="mt-1 max-w-prose text-sm text-text-secondary">Turn off Assistant for everyone and suspend series upgrades and metadata monitoring. Conversations, models and plans stay saved. Approved work can resume when AI is back on.</p>
-      </div>
-      {#if session.ai}
-        <Toggle ariaLabel="Enable AI for this server" checked={session.ai.enabled} disabled={savingAi} onchange={toggleAi} />
-      {:else if session.aiError}
-        <Button size="sm" onclick={() => session.refreshAi()}>Retry</Button>
-      {/if}
-    </Panel>
+    <section class="space-y-2.5">
+      <h2 class="text-kicker text-text-secondary">Server</h2>
+      <Panel class="px-4">
+        <SettingsRow label="Enable AI" for="assistant-enabled" descriptionId="assistant-enabled-description"
+          description="Turns Assistant off for everyone and pauses series upgrades and metadata monitoring. Conversations, models and plans stay saved.">
+          {#if session.ai}
+            <Toggle id="assistant-enabled" ariaLabel="Enable AI" ariaDescribedby="assistant-enabled-description"
+              checked={session.ai.enabled} disabled={savingAi} onchange={toggleAi} />
+          {:else if session.aiError}
+            <Button variant="secondary" size="sm" onclick={() => session.refreshAi()}>Retry</Button>
+          {/if}
+        </SettingsRow>
+      </Panel>
+    </section>
     {#if session.ai?.enabled}
       <AssistantSection />
     {/if}

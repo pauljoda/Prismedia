@@ -230,6 +230,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Assistant settings now use simple rows for connections, models and automation. Switch any model between your ChatGPT plan and an API key in one click, see which connection each kind of work uses and how it is billed, and turn connections on or off without removing them.
+
 - On the web, Home picks up soft background colors from the artwork visible in Continue and More in progress.
 
 - Home gives in-progress titles more room, aligns playback and reading controls, and makes shelf headings easier to scan.

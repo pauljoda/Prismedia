@@ -6,7 +6,7 @@
   import { untrack } from "svelte";
   import { Plus, X } from "@lucide/svelte";
   import AssistantModelMenu from "$lib/components/assistant/AssistantModelMenu.svelte";
-  import { Badge, Button, Panel, Select } from "@prismedia/ui-svelte";
+  import { Badge, Button, Select } from "@prismedia/ui-svelte";
   import { listAssistantChatModels, saveAssistantChatModels } from "$lib/api/generated/prismedia";
   import type { AssistantChatModelOption, AssistantChatModelsView, AssistantModelCatalogView, AssistantProviderView } from "$lib/api/generated/model";
   import { unwrapGenerated } from "$lib/api/generated-response";
@@ -20,9 +20,11 @@
     required: readonly string[];
     /** Changes whenever the Chat model assignment is saved, so the default is re-read. */
     revision: unknown;
+    /** Number of extra models in the menu, for the row summary. */
+    count?: number;
   }
 
-  let { providers, catalogs, loadCatalog, required, revision }: Props = $props();
+  let { providers, catalogs, loadCatalog, required, revision, count = $bindable(0) }: Props = $props();
 
   const MAX_OPTIONS = 12;
   let view = $state<AssistantChatModelsView | null>(null);
@@ -79,6 +81,7 @@
   }
 
   const extras = $derived(options.filter((option) => !option.isDefault));
+  $effect(() => { count = extras.length; });
 
   function details(option: AssistantChatModelOption) {
     return [option.providerName, option.contextLength ? formatTokens(Number(option.contextLength)) : null, price(option)]
@@ -91,16 +94,12 @@
   }
 </script>
 
-<Panel class="flex flex-col gap-3 p-4">
-  <div class="flex flex-wrap items-center gap-2">
-    <h4 class="font-heading text-sm font-semibold text-text-primary">Chat menu</h4>
-    <span class="font-mono text-mono-sm text-text-muted">{extras.length} / {MAX_OPTIONS}</span>
-  </div>
+<div class="flex flex-col gap-3 rounded-sm border border-border-subtle bg-surface-1 p-3 sm:p-4">
 
   {#if options.length}
-    <ul class="flex flex-col divide-y divide-border-subtle rounded-sm border border-border-subtle">
+    <ul class="flex flex-col divide-y divide-border-subtle" aria-label="Chat menu models">
       {#each options as option (`${option.providerId}|${option.model}`)}
-        <li class="flex min-w-0 items-center gap-3 px-3 py-2">
+        <li class="flex min-w-0 items-center gap-3 py-2">
           <div class="min-w-0 flex-1">
             <div class="flex min-w-0 items-center gap-2">
               <span class="truncate text-sm text-text-primary">{option.name}</span>
@@ -122,12 +121,12 @@
   {/if}
 
   {#if view && options.some((option) => option.isDefault) && extras.length < MAX_OPTIONS}
-    <div class="grid gap-2 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]">
+    <div class="grid gap-2 border-t border-border-subtle pt-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]">
       <Select
         options={enabledProviders.map((provider) => ({ value: provider.id, label: provider.name }))}
         value={providerId}
-        placeholder="Provider"
-        ariaLabel="Chat menu provider"
+        placeholder="Connection"
+        ariaLabel="Chat menu connection"
         onchange={(value) => { providerId = value; model = ""; }}
       />
       <AssistantModelMenu options={pickerOptions} selected={pickerOptions.find((item) => item.model === model) ?? null}
@@ -140,4 +139,5 @@
   {/if}
 
   {#if error}<p class="text-mono-sm text-error-text" role="alert">{error}</p>{/if}
-</Panel>
+  <p class="font-mono text-mono-sm text-text-muted">{extras.length} / {MAX_OPTIONS} extra models</p>
+</div>

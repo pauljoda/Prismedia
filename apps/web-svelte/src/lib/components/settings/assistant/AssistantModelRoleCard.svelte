@@ -1,37 +1,47 @@
 <!--
-  The model for one kind of work. Only providers' models that can do the work are offered; the
-  reasoning effort list comes from the chosen model.
+  Inline editor for the model behind one kind of work. Connections are offered as labelled choices
+  that say how each one is billed; only models able to do the work are listed, and the reasoning
+  effort list comes from the chosen model.
 -->
 <script lang="ts">
   import { untrack } from "svelte";
   import { RefreshCw } from "@lucide/svelte";
   import AssistantModelMenu from "$lib/components/assistant/AssistantModelMenu.svelte";
-  import { Badge, Button, Label, Panel, Select } from "@prismedia/ui-svelte";
+  import { Badge, Button, Label, Select, ToggleGroup } from "@prismedia/ui-svelte";
   import type { AssistantModelAssignmentView, AssistantModelCatalogView, AssistantProviderView } from "$lib/api/generated/model";
   import { ASSISTANT_EGRESS_CATEGORY, ASSISTANT_MODEL_ROLE, ASSISTANT_PROVIDER_KIND, ASSISTANT_REASONING_EFFORT } from "$lib/api/generated/codes";
   import { TextField } from "$lib/components/forms";
   import { CAPABILITY_LABELS, EFFORT_LABELS, ROLE_LABELS, isCompatible } from "./assistant-models";
+  import { BILLING_LABELS, billingOf } from "./assistant-providers";
 
   interface Props {
     assignment: AssistantModelAssignmentView;
     providers: AssistantProviderView[];
     catalogs: Record<string, AssistantModelCatalogView | "loading">;
     loadCatalog: (providerId: string, refresh?: boolean) => void;
+    /** Connection to start from instead of the saved one, such as after picking a billing mode. */
+    initialProviderId?: string | null;
     onSave: (role: string, providerId: string | null, model: string | null, effort: string | null, maxOutputTokens: number | null) => Promise<string | null>;
+    /** Closes the editor without saving. */
+    onCancel?: () => void;
   }
 
-  let { assignment, providers, catalogs, loadCatalog, onSave }: Props = $props();
+  let { assignment, providers, catalogs, loadCatalog, initialProviderId = null, onSave, onCancel }: Props = $props();
 
   const DEFAULT = "";
+  const uid = $props.id();
 
   // The form starts from the saved choice; edits stay local until saved.
   const saved = untrack(() => assignment);
+  const seeded = untrack(() => initialProviderId);
   // With a single connection there is nothing to choose.
   const enabledAtStart = untrack(() => providers.filter((provider) => provider.enabled));
-  let providerId = $state(saved.providerId ?? (enabledAtStart.length === 1 ? enabledAtStart[0].id : ""));
-  let model = $state(saved.model ?? "");
-  let effort = $state(saved.reasoningEffort ?? DEFAULT);
-  let maxTokens = $state(saved.maxOutputTokens == null ? "" : String(saved.maxOutputTokens));
+  const startProvider = seeded ?? saved.providerId ?? (enabledAtStart.length === 1 ? enabledAtStart[0].id : "");
+  const reseeded = !!seeded && seeded !== saved.providerId;
+  let providerId = $state(startProvider);
+  let model = $state(reseeded ? "" : (saved.model ?? ""));
+  let effort = $state(reseeded ? DEFAULT : (saved.reasoningEffort ?? DEFAULT));
+  let maxTokens = $state(reseeded || saved.maxOutputTokens == null ? "" : String(saved.maxOutputTokens));
   let saving = $state(false);
   let error = $state<string | null>(null);
 
@@ -50,7 +60,7 @@
     providerId !== (assignment.providerId ?? (enabledAtStart.length === 1 ? enabledAtStart[0].id : "")) || model !== (assignment.model ?? "") ||
       effort !== (assignment.reasoningEffort ?? DEFAULT) || maxTokens !== (assignment.maxOutputTokens == null ? "" : String(assignment.maxOutputTokens)),
   );
-  const fallbackLabel = $derived(assignment.fallbackRole ? ROLE_LABELS[assignment.fallbackRole] : null);
+  const roleLabel = $derived(ROLE_LABELS[assignment.role] ?? assignment.role);
 
   const pickerOptions = $derived(compatible.map(item => ({
     ...item, providerId, providerName: enabledProviders.find(provider => provider.id === providerId)?.name ?? "",
@@ -62,6 +72,7 @@
   });
 
   function chooseProvider(value: string) {
+    if (!value || value === providerId) return;
     providerId = value;
     maxTokens = "";
     model = "";
@@ -87,55 +98,64 @@
   }
 </script>
 
-<Panel class="flex flex-col gap-3 p-4">
-  <div class="flex flex-wrap items-center gap-2">
-    <h4 class="font-heading text-sm font-semibold text-text-primary">{ROLE_LABELS[assignment.role] ?? assignment.role}</h4>
-    {#each requires as label (label)}<Badge>{label}</Badge>{/each}
-    {#if !assignment.model && fallbackLabel}<span class="text-mono-sm text-text-muted">Uses {fallbackLabel}</span>{/if}
-  </div>
-
+<div class="flex flex-col gap-4 rounded-sm border border-border-subtle bg-surface-1 p-3 sm:p-4">
   {#if assignment.role === ASSISTANT_MODEL_ROLE.background}
     <p class="text-sm text-text-secondary">{needsMetadata ? "Edit this connection and allow “Titles and descriptions”, or choose another provider." : "Compares releases for approved series and checks plugin matches when library metadata monitoring is on. Provider charges may apply."}</p>
   {:else if assignment.role === ASSISTANT_MODEL_ROLE.vision}
     <p class="text-sm text-text-secondary">Checks artwork or helps identify videos in <a class="underline underline-offset-4" href="#metadata-monitor">metadata monitoring</a>. Allow “Titles and descriptions” plus “Artwork thumbnails” or “Video frames” for the checks you want.</p>
   {/if}
 
-  <div class="grid gap-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-    <Select
-      options={enabledProviders.map((provider) => ({ value: provider.id, label: provider.name }))}
-      value={providerId}
-      placeholder="Provider"
-      ariaLabel={`${ROLE_LABELS[assignment.role]} provider`}
-      onchange={chooseProvider}
-    />
+  <div class="flex flex-col gap-1.5">
+    <span id="{uid}-connection" class="text-label text-text-secondary">Connection</span>
+    {#if enabledProviders.length}
+      <ToggleGroup.Root type="single" variant="outline" spacing={2} aria-labelledby="{uid}-connection" class="flex flex-wrap justify-start"
+        bind:value={() => providerId, chooseProvider}>
+        {#each enabledProviders as provider (provider.id)}
+          <ToggleGroup.Item value={provider.id} aria-label={`${provider.name}, ${BILLING_LABELS[billingOf(provider)]}`}
+            class="h-auto min-h-control flex-col items-start gap-0 py-1.5 text-left data-[state=on]:border-border-accent data-[state=on]:bg-surface-3 data-[state=on]:shadow-[inset_3px_0_0_var(--color-text-secondary)]">
+            <span class="text-control font-medium text-text-primary">{provider.name}</span>
+            <span class="font-mono text-mono-sm text-text-muted">{BILLING_LABELS[billingOf(provider)]}</span>
+          </ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
+    {:else}
+      <p class="text-sm text-text-muted">Enable a connection first.</p>
+    {/if}
+  </div>
+
+  <div class="flex flex-col gap-1.5">
+    <span class="flex flex-wrap items-center gap-2 text-label text-text-secondary">
+      Model
+      {#each requires as label (label)}<Badge>{label}</Badge>{/each}
+    </span>
     <div class="flex min-w-0 gap-2">
       <div class="min-w-0 flex-1">
         <AssistantModelMenu options={pickerOptions} selected={pickerOptions.find((item) => item.model === model) ?? null}
-          placeholder={!providerId ? "Choose a provider" : catalog === "loading" ? "Loading…" : compatible.length ? "Choose" : "None available"}
+          placeholder={!providerId ? "Choose a connection" : catalog === "loading" ? "Loading…" : compatible.length ? "Choose" : "None available"}
           reasoning={false} disabled={!providerId || catalog === "loading"} onchoose={(option) => chooseModel(option.model)} />
       </div>
-      <Button variant="ghost" size="sm" disabled={!providerId || catalog === "loading"} aria-label="Reload models"
+      <Button variant="ghost" size="icon" disabled={!providerId || catalog === "loading"} aria-label={`Reload ${roleLabel} models`}
         onclick={() => loadCatalog(providerId, true)}>
-        <RefreshCw class="size-4" />
+        <RefreshCw class={catalog === "loading" ? "size-4 animate-spin" : "size-4"} />
       </Button>
     </div>
+    {#if catalog && catalog !== "loading" && catalog.error}
+      <p class="text-mono-sm text-error-text" role="alert">{catalog.error}</p>
+    {/if}
+    {#if chosen?.description}
+      <p class="text-mono-sm text-text-muted">{chosen.description}</p>
+    {/if}
   </div>
 
-  {#if catalog && catalog !== "loading" && catalog.error}
-    <p class="text-mono-sm text-error-text" role="alert">{catalog.error}</p>
-  {/if}
-  {#if chosen?.description}
-    <p class="text-mono-sm text-text-muted">{chosen.description}</p>
-  {/if}
-
-  <div class="grid gap-3 md:grid-cols-2">
+  <div class="grid gap-3 sm:grid-cols-2">
     <div class="flex flex-col gap-1.5">
-      <Label>Reasoning effort</Label>
+      <Label for="{uid}-effort">Reasoning effort</Label>
       <Select
+        id="{uid}-effort"
         options={[{ value: DEFAULT, label: "Model default" }, ...efforts.map((code) => ({ value: code, label: EFFORT_LABELS[code] ?? code }))]}
         value={effort}
         disabled={!model || efforts.length === 0}
-        ariaLabel="Reasoning effort"
+        ariaLabel={`${roleLabel} reasoning effort`}
         onchange={(value) => (effort = value)}
       />
     </div>
@@ -149,10 +169,11 @@
 
   {#if error}<p class="text-mono-sm text-error-text" role="alert">{error}</p>{/if}
 
-  <div class="flex gap-2">
-    <Button size="sm" disabled={saving || !dirty || !providerId || !model || needsMetadata} onclick={() => void save()}>Save</Button>
+  <div class="flex flex-wrap gap-2">
+    <Button size="sm" disabled={saving || !dirty || !providerId || !model || needsMetadata} onclick={() => void save()}>{saving ? "Saving…" : "Save"}</Button>
+    {#if onCancel}<Button variant="ghost" size="sm" disabled={saving} onclick={onCancel}>Cancel</Button>{/if}
     {#if assignment.model}
-      <Button variant="ghost" size="sm" disabled={saving} onclick={() => void save(true)}>Clear</Button>
+      <Button variant="ghost" size="sm" class="ml-auto" disabled={saving} onclick={() => void save(true)}>Clear</Button>
     {/if}
   </div>
-</Panel>
+</div>

@@ -1,5 +1,5 @@
 <!--
-  Assistant connections and models. A connection is any provider: OpenRouter by sign-in, any
+  Assistant connections, models and automation as inline settings rows. A connection is any provider: OpenRouter by sign-in, any
   OpenAI-compatible server (local or hosted) or the Anthropic API; none is preferred. Each kind of
   work then gets its own model, chosen only from models able to do it. Each connection receives
   only the data categories ticked for it, and there is never a silent fallback to another provider.
@@ -9,9 +9,10 @@
   import { useSession } from "$lib/stores/session.svelte";
   const session = useSession();
   import { page } from "$app/state";
+  import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { goto } from "$app/navigation";
-  import { ExternalLink, Plus } from "@lucide/svelte";
-  import { Badge, Button, Panel, StatusLed, buttonVariants } from "@prismedia/ui-svelte";
+  import { AlertTriangle, Bot, ExternalLink, Plus } from "@lucide/svelte";
+  import { Alert, Badge, Button, Panel, StatusLed, Toggle, buttonVariants } from "@prismedia/ui-svelte";
   import {
     completeOpenRouterConnection,
     createAssistantProvider,
@@ -44,10 +45,12 @@
   import AssistantChatMenuCard from "./assistant/AssistantChatMenuCard.svelte";
   import MetadataMonitor from "../assistant/MetadataMonitor.svelte";
   import UpgradeModelSetup from "./assistant/UpgradeModelSetup.svelte";
-  import AssistantModelRoleCard from "./assistant/AssistantModelRoleCard.svelte";
+  import AssistantModelRow from "./assistant/AssistantModelRow.svelte";
+  import SettingsRow from "./SettingsRow.svelte";
+  import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import AssistantProviderForm from "./assistant/AssistantProviderForm.svelte";
-  import { formatUsd } from "./assistant/assistant-models";
-  import { EGRESS_OPTIONS, kindLabel, openRouterCallback } from "./assistant/assistant-providers";
+  import { ROLE_LABELS, formatUsd } from "./assistant/assistant-models";
+  import { BILLING_LABELS, EGRESS_OPTIONS, billingOf, kindLabel, openRouterCallback } from "./assistant/assistant-providers";
 
   /** What the provider form is editing: a provider, a new one, or nothing. */
   type Editing = { provider: AssistantProviderView | null } | null;
@@ -78,6 +81,26 @@
   let deleting = $state<AssistantProviderView | null>(null);
   let signIn = $state<PendingSignIn | null>(null);
   let connecting = $state(false);
+  let toggling = $state<string | null>(null);
+  let chatGpt = $state<ReturnType<typeof ChatGptConnections> | null>(null);
+  let chatGptOpen = $state(false);
+  let chatMenuCount = $state(0);
+  let chatMenuOpen = $state(false);
+
+  // The side panel, when this layout provides one, shows the Chat default and its billing badge.
+  const assistant = (() => { try { return useAssistantSession(); } catch { return null; } })();
+
+  /** Refreshes the open side panel's model list and status after a default or connection changes. */
+  function syncPanel() {
+    if (!assistant?.open) return;
+    void assistant.refreshModels();
+    void assistant.refreshStatus();
+  }
+
+  /** Which kinds of work each connection currently serves, such as "Chat, Vision". */
+  const usage = $derived(Object.fromEntries(providers.map(provider => [provider.id,
+    assignments.filter(item => item.model && item.providerId === provider.id).map(item => ROLE_LABELS[item.role] ?? item.role).join(", ")])));
+  const adding = $derived(chatGptOpen || !!editing || !!signIn);
 
   onMount(() => {
     const code = page.url.searchParams.get("code");
@@ -104,6 +127,7 @@
       status = unwrapGenerated<AssistantStatus>(await getAssistantStatus(), "Couldn’t read assistant status.");
       error = null;
       void loadAccounts();
+      syncPanel();
     } catch (err) {
       error = err instanceof Error ? err.message : "Couldn’t load connections.";
     } finally {
@@ -188,6 +212,7 @@
       );
       assignments = assignments.map((item) => (item.role === role ? saved : item));
       void session.refreshAi();
+      syncPanel();
       status = unwrapGenerated<AssistantStatus>(await getAssistantStatus(), "Couldn’t read assistant status.");
       return null;
     } catch (err) {
@@ -205,6 +230,27 @@
     }
   }
 
+  async function setEnabled(provider: AssistantProviderView, enabled: boolean) {
+    toggling = provider.id;
+    try {
+      unwrapGenerated(await updateAssistantProvider(provider.id, {
+        name: provider.name, kind: provider.kind, endpoint: provider.endpoint, apiKey: null, clearApiKey: false,
+        enabled, egressCategories: [...provider.egressCategories],
+      }), "Couldn’t change the connection.");
+      error = null;
+      await refresh(true);
+    } catch (err) {
+      error = err instanceof Error ? err.message : "Couldn’t change the connection.";
+    } finally {
+      toggling = null;
+    }
+  }
+
+  function shares(provider: AssistantProviderView) {
+    const labels = EGRESS_OPTIONS.filter((option) => provider.egressCategories.includes(option.value)).map((option) => option.label);
+    return labels.length ? labels.join(", ") : "nothing";
+  }
+
   async function confirmDelete() {
     if (!deleting) return;
     await deleteAssistantProvider(deleting.id);
@@ -218,116 +264,164 @@
   }
 </script>
 
-<div class="flex flex-col gap-4">
+<div class="flex flex-col gap-5">
   {#if error}
-    <p class="text-sm text-error-text" role="alert">{error}</p>
+    <Alert.Root variant="destructive"><AlertTriangle /><Alert.Description>{error}</Alert.Description>
+      <Alert.Action><Button variant="secondary" size="sm" onclick={() => void refresh()}>Retry</Button></Alert.Action>
+    </Alert.Root>
   {/if}
 
-  <Panel class="p-4">
-    <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-      <span class="flex items-center gap-2">
-        <StatusLed status={status?.modelConfigured ? "active" : "idle"} />
-        {status?.modelConfigured ? `${status.providerName} · ${status.model}` : "No chat model: dialogue search only"}
-      </span>
-      <span class="font-mono text-mono-sm text-text-muted">{status ? `${status.indexedSubtitleTracks} subtitle tracks searchable` : ""}</span>
-    </div>
-    {#if !loading && !error}
-      <UpgradeModelSetup {assignments} {providers} seriesId={page.url.searchParams.get("series")} onSave={saveAssignment} />
-      <MetadataMonitor settings {visionLabel} {frameLabel} />
-    {/if}
-  </Panel>
+  {#if loading}
+    <StatePlaceholder icon={Bot} title="Loading assistant" busy />
+  {:else}
+    <section id="assistant-connections" class="scroll-mt-20 space-y-2.5">
+      <h2 class="text-kicker text-text-secondary">Connections</h2>
+      <Panel class="px-4">
+        <div class="divide-y divide-border-subtle">
+          <ChatGptConnections bind:this={chatGpt} bind:open={chatGptOpen} {providers} {usage} refresh={() => refresh(true)} />
 
-  <h3 id="assistant-connections" class="font-heading text-sm font-semibold text-text-primary">Connections</h3>
-
-  {#if !loading}
-    <div class="flex flex-col gap-2">
-      <ChatGptConnections {providers} refresh={() => refresh(true)} />
-      {#each shared as provider (provider.id)}
-        {@const result = tests[provider.id]}
-        {@const account = accounts[provider.id]}
-        {@const openRouter = provider.kind === ASSISTANT_PROVIDER_KIND.openRouter}
-        <Panel class="flex flex-col gap-3 p-4">
-          <div class="flex flex-wrap items-start gap-3">
-            <div class="min-w-56 flex-1">
-              <p class="flex flex-wrap items-center gap-2 font-heading text-sm font-semibold text-text-primary">
-                {provider.name}
-                {#if !provider.enabled}<Badge>Off</Badge>{/if}
-                {#if openRouter && !provider.hasApiKey}<Badge>Not signed in</Badge>{/if}
-              </p>
-              <p class="truncate font-mono text-mono-sm text-text-muted">
-                {kindLabel(provider.kind)}{provider.endpoint ? ` · ${provider.endpoint}` : ""}{account ? ` · ${spending(account)}` : ""}
-              </p>
-              <p class="mt-1 text-mono-sm text-text-muted">
-                Shares: {provider.egressCategories.length
-                  ? EGRESS_OPTIONS.filter((option) => provider.egressCategories.includes(option.value)).map((option) => option.label).join(", ")
-                  : "nothing"}
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              {#if openRouter}
-                <Button variant="outline" size="sm" disabled={connecting} onclick={() => void connectOpenRouter(provider.id)}>
-                  {provider.hasApiKey ? "Sign in again" : "Sign in"}
-                </Button>
+          {#each shared as provider (provider.id)}
+            {@const result = tests[provider.id]}
+            {@const account = accounts[provider.id]}
+            {@const openRouter = provider.kind === ASSISTANT_PROVIDER_KIND.openRouter}
+            {@const ready = provider.enabled && (!openRouter || provider.hasApiKey)}
+            <div class="flex flex-col gap-2 py-4 text-sm">
+              <div class="flex items-start gap-x-5">
+                <div class="min-w-0 flex-1">
+                  <p class="flex flex-wrap items-center gap-2 font-heading font-medium text-text-primary">
+                    <StatusLed status={ready ? "active" : "idle"} />
+                    {provider.name}
+                    {#if !provider.enabled}<Badge>Off</Badge>{/if}
+                    {#if openRouter && !provider.hasApiKey}<Badge>Not signed in</Badge>{/if}
+                  </p>
+                  <p class="mt-0.5 truncate font-mono text-mono-sm text-text-muted">
+                    {BILLING_LABELS[billingOf(provider)]} · {kindLabel(provider.kind)}{provider.endpoint ? ` · ${provider.endpoint}` : ""}{account ? ` · ${spending(account)}` : ""}
+                  </p>
+                  {#if usage[provider.id]}<p class="mt-0.5 text-text-secondary">Used for {usage[provider.id]}</p>{/if}
+                  <p class="mt-0.5 text-xs text-text-muted">Shares {shares(provider).toLowerCase()}</p>
+                  <div class="mt-3 flex flex-wrap items-center gap-2">
+                  {#if openRouter}
+                    <Button variant="secondary" size="sm" disabled={connecting} onclick={() => void connectOpenRouter(provider.id)}>
+                      {provider.hasApiKey ? "Sign in again" : "Sign in"}
+                    </Button>
+                  {/if}
+                  <Button variant="secondary" size="sm" disabled={result === "running" || !provider.enabled} onclick={() => void test(provider)}>
+                    {result === "running" ? "Testing…" : "Test"}
+                  </Button>
+                  <Button variant="ghost" size="sm" aria-expanded={editing?.provider?.id === provider.id}
+                    onclick={() => (editing = editing?.provider?.id === provider.id ? null : { provider })}>Edit</Button>
+                  <Button variant="ghost" size="sm" onclick={() => (deleting = provider)}>Remove</Button>
+                  </div>
+                </div>
+                <Toggle ariaLabel={`Use ${provider.name}`} checked={provider.enabled} disabled={toggling === provider.id}
+                  onchange={(value) => void setEnabled(provider, value)} />
+              </div>
+              {#if result && result !== "running"}
+                <p class="flex items-center gap-2 text-mono-sm {result.ok ? 'text-text-secondary' : 'text-error-text'}" role="status">
+                  <StatusLed status={result.ok ? "active" : "error"} />
+                  {result.ok ? `${result.message} · ${result.elapsedMilliseconds} ms` : result.message}
+                </p>
               {/if}
-              <Button variant="outline" size="sm" disabled={result === "running" || !provider.enabled} onclick={() => void test(provider)}>Test</Button>
-              <Button variant="outline" size="sm" onclick={() => (editing = { provider })}>Edit</Button>
-              <Button variant="ghost" size="sm" onclick={() => (deleting = provider)}>Remove</Button>
             </div>
-          </div>
-          {#if result && result !== "running"}
-            <p class="flex items-center gap-2 text-mono-sm {result.ok ? 'text-text-secondary' : 'text-error-text'}" role="status">
-              <StatusLed status={result.ok ? "active" : "error"} />
-              {result.ok ? `${result.message} · ${result.elapsedMilliseconds} ms` : result.message}
-            </p>
-          {/if}
-        </Panel>
-      {/each}
-    </div>
+            {#if editing?.provider?.id === provider.id}
+              <div class="py-4">
+                {#key provider.id}
+                  <AssistantProviderForm {provider} {saving} onSave={(id, request) => void saveProvider(id, request)} onCancel={() => (editing = null)} />
+                {/key}
+              </div>
+            {/if}
+          {/each}
 
-    {#if signIn}
-      <Panel class="flex flex-col gap-3 p-4">
-        <h3 class="font-heading text-sm font-semibold text-text-primary">OpenRouter code</h3>
-        <div class="flex flex-wrap items-end gap-2">
-          <div class="min-w-64 flex-1">
-            <TextField label="Code" value={signIn.code} onChange={(value) => signIn && (signIn.code = value)} autocomplete="off" />
-          </div>
-          <Button size="sm" disabled={connecting || !signIn.code.trim()}
-            onclick={() => signIn && void finishSignIn(signIn.start.state, signIn.code, signIn.providerId)}>Connect</Button>
-          <a class={buttonVariants({ variant: "ghost", size: "sm" })} href={signIn.start.authorizationUrl} target="_blank" rel="noopener">
-            <ExternalLink class="size-4" />Open OpenRouter
-          </a>
-          <Button variant="ghost" size="sm" onclick={() => (signIn = null)}>Cancel</Button>
+          {#if signIn}
+            <div class="flex flex-col gap-3 py-4">
+              <p class="font-heading text-sm font-medium text-text-primary">OpenRouter code</p>
+              <div class="flex flex-wrap items-end gap-2">
+                <div class="min-w-0 flex-1 basis-64">
+                  <TextField label="Code" value={signIn.code} onChange={(value) => signIn && (signIn.code = value)} autocomplete="off" />
+                </div>
+                <Button size="sm" disabled={connecting || !signIn.code.trim()}
+                  onclick={() => signIn && void finishSignIn(signIn.start.state, signIn.code, signIn.providerId)}>Connect</Button>
+                <a class={buttonVariants({ variant: "ghost", size: "sm" })} href={signIn.start.authorizationUrl} target="_blank" rel="noopener">
+                  <ExternalLink class="size-4" />Open OpenRouter
+                </a>
+                <Button variant="ghost" size="sm" onclick={() => (signIn = null)}>Cancel</Button>
+              </div>
+            </div>
+          {/if}
+
+          {#if editing && !editing.provider}
+            <div class="py-4">
+              <AssistantProviderForm provider={null} {saving} onSave={(id, request) => void saveProvider(id, request)} onCancel={() => (editing = null)} />
+            </div>
+          {/if}
+
+          {#if !adding}
+            {#if !providers.length}
+              <SettingsRow label="ChatGPT plan" description="Chat with your ChatGPT subscription. Requests use your plan limits.">
+                <Button size="sm" onclick={() => chatGpt?.begin()}>
+                  <img class="size-4 invert" src="/icons/model-labs/openai.svg" alt="" />Continue with ChatGPT
+                </Button>
+              </SettingsRow>
+              <SettingsRow label="OpenRouter" description="Hosted models from many labs, billed through your OpenRouter key.">
+                <Button variant="secondary" size="sm" disabled={connecting} onclick={() => void connectOpenRouter(null)}>Connect OpenRouter</Button>
+              </SettingsRow>
+              <SettingsRow label="Other provider" description="An OpenAI-compatible server such as Ollama or LM Studio, or the Anthropic API.">
+                <Button variant="secondary" size="sm" onclick={() => (editing = { provider: null })}>Add provider</Button>
+              </SettingsRow>
+            {:else}
+              <div class="flex flex-wrap items-center gap-2 py-3">
+                <Button variant="ghost" size="sm" onclick={() => chatGpt?.begin()}>
+                  <img class="size-4 invert" src="/icons/model-labs/openai.svg" alt="" />{providers.some(p => p.kind === ASSISTANT_PROVIDER_KIND.chatGpt) ? "Add ChatGPT account" : "Continue with ChatGPT"}
+                </Button>
+                <Button variant="ghost" size="sm" disabled={connecting} onclick={() => void connectOpenRouter(null)}><Plus class="size-4" />Connect OpenRouter</Button>
+                <Button variant="ghost" size="sm" onclick={() => (editing = { provider: null })}><Plus class="size-4" />Other provider</Button>
+              </div>
+            {/if}
+          {/if}
         </div>
       </Panel>
-    {/if}
+    </section>
 
-    {#if !editing && !signIn}
-      <div class="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" disabled={connecting} onclick={() => void connectOpenRouter(null)}>Connect OpenRouter</Button>
-        <Button variant="ghost" size="sm" onclick={() => (editing = { provider: null })}><Plus class="size-4" />Add connection</Button>
-      </div>
-    {/if}
-  {/if}
-
-  {#if editing}
-    {#key editing.provider?.id ?? "new"}
-      <AssistantProviderForm provider={editing.provider} {saving} onSave={(id, request) => void saveProvider(id, request)} onCancel={() => (editing = null)} />
-    {/key}
-  {/if}
-
-  {#if !loading && providers.length}
-    <h3 id="assistant-models" class="font-heading text-sm font-semibold text-text-primary">Models</h3>
-    <div class="flex flex-col gap-2">
-      {#each assignments as assignment (assignment.role)}
-        {#key assignment}
-          <AssistantModelRoleCard {assignment} providers={assignment.role === ASSISTANT_MODEL_ROLE.chat
-            ? providers : providers.filter(p => p.allowAutomation !== false)} {catalogs} {loadCatalog} onSave={saveAssignment} />
-        {/key}
-        {#if assignment.role === ASSISTANT_MODEL_ROLE.chat && shared.length}
-          <AssistantChatMenuCard providers={shared} {catalogs} {loadCatalog} required={assignment.requiredCapabilities} revision={assignment} />
+    {#if providers.length}
+      <section id="assistant-models" class="scroll-mt-20 space-y-2.5">
+        <h2 class="text-kicker text-text-secondary">Models</h2>
+        <Panel class="px-4">
+          <div class="divide-y divide-border-subtle">
+            {#each assignments as assignment (assignment.role)}
+              <AssistantModelRow {assignment} providers={assignment.role === ASSISTANT_MODEL_ROLE.chat
+                ? providers : providers.filter(p => p.allowAutomation !== false)} {catalogs} {loadCatalog} onSave={saveAssignment} />
+              {#if assignment.role === ASSISTANT_MODEL_ROLE.chat && shared.length}
+                <SettingsRow label="Chat menu" description={chatMenuCount ? `Chat model and ${chatMenuCount} more to switch between in chat` : "Only the Chat model"}>
+                  <Button variant="secondary" size="sm" aria-expanded={chatMenuOpen} aria-controls="assistant-chat-menu"
+                    onclick={() => (chatMenuOpen = !chatMenuOpen)}>{chatMenuOpen ? "Close" : "Edit"}</Button>
+                  {#snippet detail()}
+                    <div id="assistant-chat-menu" hidden={!chatMenuOpen}>
+                      <AssistantChatMenuCard providers={shared} {catalogs} {loadCatalog} required={assignment.requiredCapabilities}
+                        revision={assignment} bind:count={chatMenuCount} />
+                    </div>
+                  {/snippet}
+                </SettingsRow>
+              {/if}
+            {/each}
+          </div>
+        </Panel>
+        {#if status}
+          <p class="font-mono text-mono-sm text-text-muted">{status.indexedSubtitleTracks} subtitle tracks searchable</p>
         {/if}
-      {/each}
-    </div>
+      </section>
+    {/if}
+
+    {#if !error}
+      <section class="space-y-2.5">
+        <h2 class="text-kicker text-text-secondary">Automation</h2>
+        <Panel class="px-4">
+          <div class="divide-y divide-border-subtle">
+            <UpgradeModelSetup {assignments} {providers} seriesId={page.url.searchParams.get("series")} onSave={saveAssignment} />
+            <MetadataMonitor settings {visionLabel} {frameLabel} />
+          </div>
+        </Panel>
+      </section>
+    {/if}
   {/if}
 </div>
 

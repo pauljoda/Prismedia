@@ -4,6 +4,7 @@
   import type { AssistantModelAssignmentView, AssistantProviderView } from "$lib/api/generated/model";
   import { ENTITY_KIND, resolveEntityHref } from "$lib/entities/entity-codes";
   import { upgradeTabId } from "$lib/assistant/upgrade-tab";
+  import SettingsRow from "../SettingsRow.svelte";
 
   let { assignments, providers, seriesId, onSave }: {
     assignments: AssistantModelAssignmentView[];
@@ -34,10 +35,10 @@
 </script>
 
 {#if selected?.model && provider && upgrade}
-  <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-border-subtle pt-3 text-sm">
-    <div class="min-w-0 flex-1 basis-64">
+  <SettingsRow label="Series upgrades">
+    {#snippet description()}
       {#if configured && allowed}
-        <span role="status">AI Upgrade uses <strong class="break-all font-medium">{selected.model}</strong></span>
+        <span role="status">Uses <strong class="break-all font-medium text-text-primary">{selected.model}</strong></span>
       {:else if !provider.enabled}
         Enable {provider.name} or choose another connection for AI Upgrade.
       {:else if provider.allowAutomation === false}
@@ -45,17 +46,17 @@
       {:else if !allowed}
         To use {provider.name} for AI Upgrade, edit its connection and allow “Titles and descriptions”.
       {:else}
-        <p>Use <strong class="break-all font-medium">{selected.model}</strong> for AI Upgrade?</p>
-        <p class="mt-1 text-xs leading-relaxed text-text-secondary">Approved plans can send your instructions and release details to {provider.name} in the background. Provider charges may apply. Approved series and library metadata monitoring can resume. You approve each new series separately.</p>
+        <span class="block">Use <strong class="break-all font-medium text-text-primary">{selected.model}</strong> for AI Upgrade?</span>
+        <span class="mt-1 block text-xs leading-relaxed">Approved plans can send your instructions and release details to {provider.name} in the background. Provider charges may apply. Approved series and library metadata monitoring can resume. You approve each new series separately.</span>
       {/if}
-      {#if error}<p class="mt-1 text-error-text" role="alert">{error}</p>{/if}
-    </div>
+      {#if error}<span class="mt-1 block text-error-text" role="alert">{error}</span>{/if}
+    {/snippet}
     {#if allowed && !configured}
       <Button size="sm" variant="secondary" disabled={saving} onclick={reuse}>{saving ? "Saving…" : "Use Chat model"}</Button>
     {:else if allowed && returnId}
       <a class={buttonVariants({ variant: "secondary", size: "sm" })} href={resolveEntityHref(ENTITY_KIND.videoSeries, returnId) + "?tab=" + upgradeTabId}>Review series</a>
     {:else if allowed}
-      <a class="text-xs underline underline-offset-4" href="/series">Choose a series</a>
+      <a class={buttonVariants({ variant: "secondary", size: "sm" })} href="/series">Choose a series</a>
     {/if}
-  </div>
+  </SettingsRow>
 {/if}

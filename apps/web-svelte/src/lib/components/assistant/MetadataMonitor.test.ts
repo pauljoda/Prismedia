@@ -21,6 +21,8 @@ vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({ isAdmin: tru
 
 const coverage = { dates: false, credits: false, episodeIds: false, artwork: false };
 const data = { coverage, enabled: false, includeNsfw: false, calls: 0, dailyLimit: 25, reviews: [], hasMore: false };
+/** Opens the optional fields and Vision checks under the settings row. */
+const openCoverage = async () => fireEvent.click(await screen.findByRole("button", { name: "Fields and Vision" }));
 
 it("requires explicit library approval and leaves adult content out by default", async () => {
   api.getMetadataMonitor.mockResolvedValue({ status: 200, data });
@@ -36,6 +38,7 @@ it("requires another approval to expand an existing grant and names remote artwo
   api.configureMetadataMonitor.mockClear();
   api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, enabled: true } });
   render(MetadataMonitor, { props: { settings: true } });
+  await openCoverage();
   await fireEvent.click(await screen.findByRole("checkbox", { name: "Posters and covers" }));
   await fireEvent.click(screen.getByRole("checkbox", { name: "Episode IDs" }));
   await fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
@@ -111,6 +114,7 @@ it("requires a separate artwork grant and identifies the Vision model at approva
   api.configureMetadataMonitor.mockClear();
   api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, enabled: true, coverage: { ...coverage, artwork: true } } });
   const { rerender } = render(MetadataMonitor, { props: { settings: true } });
+  await openCoverage();
   const option = await screen.findByRole("checkbox", { name: "Check artwork with Vision" });
   expect(option).toBeDisabled();
   await rerender({ settings: true, visionLabel: "Home · Visual model" });
@@ -151,6 +155,7 @@ it("requires frame access separately from artwork and discloses stills before ap
   api.configureMetadataMonitor.mockClear();
   api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, enabled: true } });
   const { rerender } = render(MetadataMonitor, { props: { settings: true, visionLabel: "Artwork model" } });
+  await openCoverage();
   const option = await screen.findByRole("checkbox", { name: "Identify uncertain videos with Vision" });
   expect(option).toBeDisabled();
   await rerender({ settings: true, frameLabel: "Home · Visual model" });
