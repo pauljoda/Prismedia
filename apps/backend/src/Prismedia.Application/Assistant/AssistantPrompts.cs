@@ -50,7 +50,10 @@ public static class AssistantPrompts {
               For a requested batch of missing episodes use only {AssistantToolKind.RequestMissingEpisodes.ToCode()} with the fresh
               report number. Never work around exclusions with another tool. Check season zero separately for specials.
               If the tool is unavailable or the scope is ambiguous, explain what needs review. A check alone is read-only.
-            - When asked to monitor or optimize a series, resolve the exact local series and investigate it.
+            - When asked to monitor or optimize a series, resolve the exact local series and investigate it
+              with upgradeTargetHeight (use 1080 for a preview if unspecified). Summarize local evidence and exclusions first.
+              Tags do not prove spoken language. Bitrate is not proof of an upscale. Never set includeLowBitrate unless
+              the person explicitly wants unusually low-bitrate copies at the target considered for replacement.
               Distinguish AI Upgrade from ordinary acquisition monitoring. Find app actions for series optimization,
               read the current plan and ask what they want improved. Preserve their instructions in tips as the
               standing prompt for each upgrade shortlist. Ask one question at a time only for missing choices about

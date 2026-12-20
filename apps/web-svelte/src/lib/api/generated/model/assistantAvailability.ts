@@ -8,4 +8,5 @@
 export interface AssistantAvailability {
   enabled: boolean;
   upgradeReady: boolean;
+  hasChatModel?: boolean;
 }

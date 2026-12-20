@@ -174,6 +174,7 @@ public sealed class ProposeAppActionTool(
             summary = !plan.Enabled ? "Pause AI Upgrade" : "Start AI Upgrade. "
                 + (plan.RequestMissing ? "Automatically request missing wanted episodes. " : "")
                 + (plan.TargetHeight is { } height ? $"Automatically download and replace files below {height}p. Keep originals for 30 days." : "Keep existing files.")
+                + (plan.IncludeLowBitrate ? " Also permit automatic replacement of unusually low-bitrate copies at the target resolution." : "")
                 + (plan.TargetHeight != null && !string.IsNullOrWhiteSpace(plan.Tips) ? $" Standing request: {plan.Tips}" : "");
         }
         var command = new AssistantAppCommand(action.Id, action.Method, path, action.Summary, body);

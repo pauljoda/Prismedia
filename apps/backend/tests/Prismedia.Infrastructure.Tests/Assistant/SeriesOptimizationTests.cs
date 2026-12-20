@@ -88,6 +88,9 @@ public sealed class SeriesOptimizationTests {
         var providerId = Guid.NewGuid();
         db.AssistantProviders.Add(new() { Id = providerId, Name = "Local", Enabled = true, Kind = AssistantProviderKind.OpenAiCompatible,
             EgressJson = System.Text.Json.JsonSerializer.Serialize(new[] { AssistantEgressCategory.Metadata.ToCode() }) });
+        db.AssistantModelAssignments.Add(new() { Role = AssistantModelRole.Chat, ProviderId = providerId, Model = "chat" });
+        await db.SaveChangesAsync();
+        Assert.Equal(new AssistantAvailability(true, false, true), await access.ReadAsync(default));
         db.AssistantModelAssignments.Add(new() { Role = AssistantModelRole.Background, ProviderId = providerId, Model = "local" });
         await db.SaveChangesAsync();
         Assert.True((await access.ReadAsync(default)).UpgradeReady);
@@ -117,6 +120,47 @@ public sealed class SeriesOptimizationTests {
         var view = Assert.Single(await store.ListAsync(id, true, default));
         Assert.False(view.Preferences!.Enabled);
         Assert.DoesNotContain(view.History, item => item.Description == "Stale");
+    }
+
+    [Fact]
+    public async Task PreviewUsesBoundVideoTracksAndRechecksOutliersWithoutEnrollingTheSeries() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var admin = TestUserContext.Admin();
+        var id = Guid.NewGuid();
+        db.Entities.Add(new EntityRow { Id = id, KindCode = EntityKind.VideoSeries.ToCode(), Title = "Example" });
+        for (var index = 1; index <= 4; index++) {
+            var episode = Guid.NewGuid();
+            var file = Guid.NewGuid();
+            var source = Guid.NewGuid();
+            db.Entities.Add(new EntityRow { Id = episode, KindCode = EntityKind.VideoEpisode.ToCode(), ParentEntityId = id });
+            db.EntityPositions.Add(new() { EntityId = episode, Code = EntityPositionCodes.Season, Value = 1 });
+            db.EntityPositions.Add(new() { EntityId = episode, Code = EntityPositionCodes.Episode, Value = index });
+            db.EntityFiles.Add(new() { Id = file, EntityId = episode, Role = EntityFileRole.Source, Path = $"/private/{index}" });
+            db.MediaSources.Add(new() { Id = source, EntityId = episode, EntityFileId = file, Path = $"/private/{index}",
+                Width = 1920, Height = 1080, DurationSeconds = 1250, VideoCodec = "test", FrameRate = 24 });
+            db.MediaStreams.Add(new() { Id = Guid.NewGuid(), EntityId = episode, MediaSourceId = source, StreamIndex = 0,
+                Type = StreamKind.Video.ToCode(), BitRate = index == 1 ? 800000 : 5000000 });
+            db.MediaStreams.Add(new() { Id = Guid.NewGuid(), EntityId = episode, MediaSourceId = source, StreamIndex = 1,
+                Type = StreamKind.Audio.ToCode(), Language = "eng", Channels = 2 });
+        }
+        await db.SaveChangesAsync();
+        var visibility = new EfEntityLibraryVisibilityFilter(db, admin);
+        var reader = new EfAssistantSeriesReader(db, visibility, admin, new EfWantedSuppressionStore(db));
+        var store = new EfSeriesOptimizationStore(db, TimeProvider.System, admin, visibility);
+        var assessment = new SeriesAssessmentService(reader, new(reader, TimeProvider.System), store);
+        var allowed = Plan with { IncludeLowBitrate = true };
+        var preview = await assessment.ReadAsync(id, true, allowed, default);
+        var weak = Assert.Single(preview!.Episodes, item => item.Episode.CanSearch);
+        Assert.Contains("english", weak.Measurements);
+        Assert.DoesNotContain("/private", System.Text.Json.JsonSerializer.Serialize(preview));
+        Assert.False(await db.SeriesOptimizations.AnyAsync());
+        Assert.False(await db.Acquisitions.AnyAsync());
+        var selected = weak.Episode.EpisodeId;
+        Assert.False(await assessment.StillLowBitrateAsync(id, selected, true, Plan, default));
+        Assert.True(await assessment.StillLowBitrateAsync(id, selected, true, allowed, default));
+        await db.MediaStreams.Where(row => row.EntityId == selected).ExecuteUpdateAsync(set => set.SetProperty(row => row.BitRate, 5000000));
+        Assert.False(await assessment.StillLowBitrateAsync(id, selected, true, allowed, default));
     }
 
     [Fact]
@@ -151,9 +195,10 @@ public sealed class SeriesOptimizationTests {
             db.EpisodeUpgrades.Add(new EpisodeUpgradeRow { SeriesId = series, EpisodeId = episode, Revision = claim.Revision,
                 ParentId = parent, ChildId = child, Release = release, Title = "Episode", CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
+            var reader = new EfAssistantSeriesReader(db, visibility, admin, new EfWantedSuppressionStore(db));
             var recovery = new EpisodeRecovery(db, TimeProvider.System, new PostgresLibraryFileMutationGuard(data),
                 new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)), new VideoScanConcurrencyGate(),
-                new JobQueueService(db), admin, new EfAssistantSeriesReader(db, visibility, admin, new EfWantedSuppressionStore(db)), new(new(), new()));
+                new JobQueueService(db), admin, reader, new(new(), new()), new(reader, new(reader, TimeProvider.System), store));
             var files = new AtomicUpgradeFilePlan(owned, incoming, new(8, File.GetLastWriteTimeUtc(owned)),
                 new(8, File.GetLastWriteTimeUtc(incoming)), BookFormatTier.Unknown);
             var checkpoint = new AtomicUpgradeCheckpoint(Guid.NewGuid(), Guid.NewGuid(), parent, episode, source, EntityKind.VideoEpisode,
@@ -162,6 +207,7 @@ public sealed class SeriesOptimizationTests {
                 release, incoming, null, null, EntityKind.VideoEpisode);
             var inspection = new MediaUpgradePayloadInspection(480, 1080, false, false, 1400, 1400, ["eng"]);
             Assert.NotNull(await recovery.PrepareAsync(child, target, checkpoint, inspection with { CandidateDurationSeconds = 1000 }, default));
+            Assert.NotNull(await recovery.PrepareAsync(child, target, checkpoint, inspection with { OwnedResolutionTier = 1080 }, default));
             Assert.Null(await recovery.PrepareAsync(child, target, checkpoint, inspection, default));
             Assert.NotNull(await recovery.ValidateAsync(child, checkpoint, default));
             Assert.NotNull(await recovery.ReviewMediaAsync(child, checkpoint, default));

@@ -16,11 +16,13 @@ internal sealed class EfAssistantAvailability(PrismediaDbContext db, ICurrentUse
     public async Task<AssistantAvailability> ReadAsync(CancellationToken token) {
         var enabled = await EnabledAsync(token);
         if (!enabled || !user.IsAdmin) return new(enabled, false);
-        var provider = await (from choice in db.AssistantModelAssignments.AsNoTracking()
+        var providers = await (from choice in db.AssistantModelAssignments.AsNoTracking()
             join row in db.AssistantProviders.AsNoTracking() on choice.ProviderId equals row.Id
-            where choice.Role == AssistantModelRole.Background && choice.Model != "" && row.Enabled
-            select row).SingleOrDefaultAsync(token);
-        return new(true, provider != null && EfAssistantProviderStore.Egress(provider).Contains(AssistantEgressCategory.Metadata));
+            where (choice.Role == AssistantModelRole.Background || choice.Role == AssistantModelRole.Chat) && choice.Model != "" && row.Enabled
+            select new { choice.Role, Provider = row }).ToArrayAsync(token);
+        var ready = providers.Any(item => item.Role == AssistantModelRole.Background
+            && EfAssistantProviderStore.Egress(item.Provider).Contains(AssistantEgressCategory.Metadata));
+        return new(true, ready, providers.Any(item => item.Role == AssistantModelRole.Chat));
     }
 }
 

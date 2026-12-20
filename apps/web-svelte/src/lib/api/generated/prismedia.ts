@@ -29,6 +29,7 @@ import type {
   ApplyBulkEditRequest,
   ApplyIdentifyProposalRequest,
   ApplyIdentifyQueueItemRequest,
+  AssessSeriesUpgradeParams,
   AssistantAppActionCatalog,
   AssistantAvailability,
   AssistantChatModelsView,
@@ -409,6 +410,7 @@ import type {
   SearchVideoSubtitlesRequest,
   SearchVideoSubtitlesResponse,
   SendAssistantMessageRequest,
+  SeriesAssessment,
   SeriesOptimizationRequest,
   SeriesOptimizationView,
   SetContinueDismissedParams,
@@ -5026,7 +5028,7 @@ export const getConfigureSeriesOptimizationUrl = (seriesId: string,) => {
 }
 
 /**
- * @summary Enable or pause AI Upgrade for a series with a configured background model. Save the user request in tips. Ask before enabling automatic downloads for gaps and recurring replacements below 720, 1080, 2160 or null for no upgrades. Originals kept 30 days.
+ * @summary Enable or pause AI Upgrade for a series with a configured background model. Save the user request in tips. Ask before enabling automatic downloads for gaps and recurring replacements below 720, 1080, 2160 or null for no upgrades. Only include unusually low-bitrate copies at the target when explicitly requested. Originals kept 30 days.
  */
 export const configureSeriesOptimization = async (seriesId: string,
     seriesOptimizationRequest: SeriesOptimizationRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<configureSeriesOptimizationResponse> => {
@@ -5035,6 +5037,63 @@ export const configureSeriesOptimization = async (seriesId: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', seriesOptimizationRequest, options?.headers)
+  }
+);}
+
+
+
+export type assessSeriesUpgradeResponse200 = {
+  data: SeriesAssessment
+  status: 200
+}
+
+export type assessSeriesUpgradeResponse400 = {
+  data: void
+  status: 400
+}
+
+export type assessSeriesUpgradeResponse404 = {
+  data: void
+  status: 404
+}
+
+export type assessSeriesUpgradeResponseSuccess = (assessSeriesUpgradeResponse200) & {
+  headers: Headers;
+};
+export type assessSeriesUpgradeResponseError = (assessSeriesUpgradeResponse400 | assessSeriesUpgradeResponse404) & {
+  headers: Headers;
+};
+
+export type assessSeriesUpgradeResponse = (assessSeriesUpgradeResponseSuccess | assessSeriesUpgradeResponseError)
+
+export const getAssessSeriesUpgradeUrl = (seriesId: string,
+    params?: AssessSeriesUpgradeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/series-optimization/${seriesId}/assessment?${stringifiedParams}` : `/api/series-optimization/${seriesId}/assessment`
+}
+
+/**
+ * @summary Preview local episode quality, possible searches, gaps and exclusions without calling a provider.
+ */
+export const assessSeriesUpgrade = async (seriesId: string,
+    params?: AssessSeriesUpgradeParams, options?: Parameters<typeof orvalFetch>[1]): Promise<assessSeriesUpgradeResponse> => {
+
+  return orvalFetch<assessSeriesUpgradeResponse>(getAssessSeriesUpgradeUrl(seriesId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

@@ -8,10 +8,12 @@ namespace Prismedia.Application.Assistant.Tools;
 /// <summary>Scope for a local investigation. An explicit season zero limits the check to specials.</summary>
 public sealed record InvestigateSeriesArgs(
     [property: Description("Series id from title search. Defaults to the current title's series.")] Guid? SeriesId = null,
-    [property: Description("Optional season number. Use 0 for specials.")] int? SeasonNumber = null);
+    [property: Description("Optional season number. Use 0 for specials.")] int? SeasonNumber = null,
+    [property: Description("Optional administrator quality preview at 720, 1080 or 2160. Uses local probe data only.")] int? UpgradeTargetHeight = null);
 
 /// <summary>Reports coverage and conflicts from local records, independent of a model's interpretation.</summary>
-public sealed class InvestigateSeriesTool(IAssistantCatalogReader catalog, AssistantSeriesReview review) : AssistantTool<InvestigateSeriesArgs> {
+public sealed class InvestigateSeriesTool(IAssistantCatalogReader catalog, AssistantSeriesReview review,
+    IAssistantSeriesReader reader, SeriesAssessmentService assessments) : AssistantTool<InvestigateSeriesArgs> {
     /// <inheritdoc />
     protected override AssistantToolKind Kind => AssistantToolKind.InvestigateSeries;
     /// <inheritdoc />
@@ -30,14 +32,27 @@ public sealed class InvestigateSeriesTool(IAssistantCatalogReader catalog, Assis
         var season = arguments.SeasonNumber ?? (item.Kind == EntityKind.VideoSeason.ToCode() ? item.SeasonNumber : null);
         if (item.Kind == EntityKind.VideoSeason.ToCode() && season is null)
             return AssistantToolOutcome.Failed("The season is unnumbered. Check the parent series.");
-        var report = await review.CheckAsync(new AssistantSeriesScope(seriesId, season), context.HideNsfw, context.Authority.IsAdmin, cancellationToken);
-        if (report is null) return AssistantToolOutcome.Failed("The series is unavailable.");
+        if (arguments.UpgradeTargetHeight is not (null or 720 or 1080 or 2160))
+            return AssistantToolOutcome.Failed("Choose 720p, 1080p or 2160p for a quality assessment.");
+        var snapshot = await reader.ReadAsync(seriesId, context.HideNsfw, context.Authority.IsAdmin, cancellationToken);
+        if (snapshot is null) return AssistantToolOutcome.Failed("The series is unavailable.");
+        var report = review.Evaluate(snapshot, new(seriesId, season), context.Authority.IsAdmin);
         context.SeriesReports.Add(report);
         var text = new StringBuilder($"Report {context.SeriesReports.Count} for {report.Title} (series id {seriesId})")
             .Append(season.HasValue ? $", season {season}" : ", all seasons")
             .Append($". Local episodes: {report.Total}. Source attached: {report.Attached}. Without source: {report.Total - report.Attached}. ")
             .Append(report.CheckedActivity ? $"Eligible to request: {report.Targets().Count}." : "Acquisitions and monitors were not checked.")
             .Append(" No disk, playback or external provider verification.");
+        if (arguments.UpgradeTargetHeight is { } target && context.Authority.IsAdmin) {
+            var plan = new SeriesOptimizationRequest(false, false, target, null, null, null);
+            var preview = await assessments.AssessAsync(snapshot, report, plan, cancellationToken);
+            text.AppendLine().Append($"Local {target}p preview. {preview.Recommendation} Track tags are unverified. Low bitrate alone cannot establish quality.");
+            foreach (var row in preview.Episodes.Where(row => !row.Episode.Missing && (row.NeedsReview || row.Episode.CanSearch))
+                .OrderByDescending(row => row.CanIncludeLowBitrate).ThenByDescending(row => row.Episode.CanSearch).Take(16)) {
+                var episode = row.Episode;
+                text.AppendLine().Append($"S{episode.Season:00}E{episode.Episode:00} · {episode.Source} · {row.Measurements} · {string.Join(", ", episode.Reasons)}");
+            }
+        }
         foreach (var group in report.Findings.SelectMany(row => row.Notes).GroupBy(note => note).OrderByDescending(group => group.Count()).Take(20))
             text.AppendLine().Append(group.Key).Append(": ").Append(group.Count());
         foreach (var row in report.Findings.Take(32))

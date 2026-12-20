@@ -8,7 +8,12 @@ public sealed record SeriesReviewClaim(Guid SeriesId, Guid UserId, Guid Revision
     SeriesOptimizationRequest Preferences, Guid? Cursor, bool Resting, Guid[] KnownEpisodes);
 
 /// <summary>Measured stream tier and existing work observed for one episode.</summary>
-public sealed record EpisodeState(int? Tier, string? Source, bool Busy, bool Restored, bool Paused = false, bool Held = false);
+public sealed record EpisodeState(int? Tier, string? Source, bool Busy, bool Restored, bool Paused = false, bool Held = false,
+    EpisodeMediaFacts? Media = null, bool PreviouslyUpgraded = false);
+
+/// <summary>Cached probe facts for one uniquely bound source. Track labels are not verified speech.</summary>
+public sealed record EpisodeMediaFacts(int? Width, int? Height, string? Codec, double? FrameRate, double? Duration,
+    int? VideoBitRate, int AudioTracks, string[] Languages, int? Channels, int VideoTracks, int? TotalBitRate = null);
 
 /// <summary>Result of one bounded pass. A resting pass without a report consumes no history space.</summary>
 public sealed record SeriesReviewResult(string Description, SeriesOptimizationReport? Report = null,
@@ -48,7 +53,8 @@ public sealed class SeriesOptimizationService(ISeriesOptimizationStore store, IA
     /// <summary>Validates all recurring permissions before accepting the plan.</summary>
     public async Task<bool> ConfigureAsync(Guid id, SeriesOptimizationRequest plan, CancellationToken token) {
         if (plan.Enabled && !(await access.ReadAsync(token)).UpgradeReady) return false;
-        if (plan.Enabled && !plan.RequestMissing && plan.TargetHeight is null
+        if (plan.IncludeLowBitrate && plan.TargetHeight is null
+            || plan.Enabled && !plan.RequestMissing && plan.TargetHeight is null
             || plan.TargetHeight is not (null or 720 or 1080 or 2160)
             || plan.Tips?.Length > 2000 || plan.RequireReleaseText?.Length > 80 || plan.ExcludeReleaseText?.Length > 80
             || await reader.ReadAsync(id, !plan.ShowNsfw, true, token) is null) return false;

@@ -61,11 +61,15 @@ public sealed class AssistantSeriesReviewTests {
         await db.SaveChangesAsync();
 
         var visibility = new EfEntityLibraryVisibilityFilter(db, admin);
-        var review = new AssistantSeriesReview(new EfAssistantSeriesReader(db, visibility, admin, new EfWantedSuppressionStore(db)), TimeProvider.System);
-        var tool = new InvestigateSeriesTool(new EfAssistantCatalogReader(db, visibility), review);
+        var reader = new EfAssistantSeriesReader(db, visibility, admin, new EfWantedSuppressionStore(db));
+        var review = new AssistantSeriesReview(reader, TimeProvider.System);
+        var assessment = new SeriesAssessmentService(reader, review, new EfSeriesOptimizationStore(db, TimeProvider.System, admin, visibility));
+        var tool = new InvestigateSeriesTool(new EfAssistantCatalogReader(db, visibility), review, reader, assessment);
         var owner = new AssistantRunAuthority(AssistantAutonomyLevel.Investigate, true, true);
         var context = new AssistantToolContext(Guid.NewGuid(), admin.UserId, owner, true, series, new HashSet<AssistantEgressCategory>());
-        var result = await tool.InvokeAsync(JsonSerializer.SerializeToElement(new { }), context, default);
+        var result = await tool.InvokeAsync(JsonSerializer.SerializeToElement(new { upgradeTargetHeight = 1080 }), context, default);
+        Assert.Contains("Local 1080p preview", result.ModelText);
+        Assert.DoesNotContain("/private", result.ModelText);
         Assert.Null(result.Error);
         Assert.DoesNotContain("/private", result.Output.GetRawText());
         Assert.DoesNotContain("Private", result.ModelText);

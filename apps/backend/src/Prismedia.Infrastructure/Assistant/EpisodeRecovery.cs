@@ -19,7 +19,7 @@ namespace Prismedia.Infrastructure.Assistant;
 /// <summary>The per-attempt original stays beside the source, outside ordinary recycle-bin pruning.</summary>
 public sealed class EpisodeRecovery(PrismediaDbContext db, TimeProvider clock, ILibraryFileMutationGuard guard,
     IEntityLifecycleMutationLease lifecycle, VideoScanConcurrencyGate scans, IJobQueueService jobs,
-    ICurrentUserContext user, IAssistantSeriesReader reader, EpisodeSceneCheck scenes) : IEpisodeRecovery {
+    ICurrentUserContext user, IAssistantSeriesReader reader, EpisodeSceneCheck scenes, SeriesAssessmentService assessment) : IEpisodeRecovery {
     internal const int RetentionDays = 30;
     internal sealed record Receipt(Guid Attempt, Guid SourceId, string Path, string Original, string Installed,
         string? Quality, int Revision, int Score, double Duration, EpisodeMediaReview? Review = null) {
@@ -51,7 +51,8 @@ public sealed class EpisodeRecovery(PrismediaDbContext db, TimeProvider clock, I
             return "The series approval, release or container changed. Both copies were preserved.";
         var preferences = JsonSerializer.Deserialize<SeriesOptimizationRequest>(plan.PreferencesJson)!;
         if (preferences.TargetHeight is not { } goal || inspection is not { OwnedDurationSeconds: > 0, CandidateDurationSeconds: > 0 }
-            || inspection.CandidateResolutionTier < goal || inspection.OwnedResolutionTier >= goal
+            || inspection.CandidateResolutionTier < goal || inspection.OwnedResolutionTier > goal
+            || inspection.OwnedResolutionTier == goal && !await assessment.StillLowBitrateAsync(row.SeriesId, row.EpisodeId, plan.HideNsfw, preferences, token)
             || inspection.OwnedHasSubtitles && !inspection.CandidateHasSubtitles
             || inspection.CandidateAudioLanguages is not { Count: > 0 }
             || Math.Abs(inspection.CandidateDurationSeconds.Value / inspection.OwnedDurationSeconds.Value - 1) > 0.02)

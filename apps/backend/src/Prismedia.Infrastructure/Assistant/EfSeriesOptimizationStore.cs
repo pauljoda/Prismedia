@@ -137,7 +137,12 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
         var media = await (from source in db.MediaSources.AsNoTracking()
             join file in db.EntityFiles on source.EntityFileId equals file.Id
             where ids.Contains(source.EntityId) && source.EntityId == file.EntityId && source.Path == file.Path && file.Role == EntityFileRole.Source
-            select new { source.EntityId, source.Width, source.Height, source.VideoCodec }).ToArrayAsync(token);
+            select new { source.Id, source.EntityId, source.Width, source.Height, source.VideoCodec, source.FrameRate,
+                source.DurationSeconds, source.BitRate }).ToArrayAsync(token);
+        var sourceIds = media.Select(item => item.Id).ToArray();
+        var streams = (await db.MediaStreams.AsNoTracking().Where(item => sourceIds.Contains(item.MediaSourceId))
+            .Select(item => new { item.MediaSourceId, item.EntityId, item.Type, item.BitRate, item.Language, item.Channels, item.IsDefault, item.StreamIndex })
+            .ToArrayAsync(token)).ToLookup(item => (item.MediaSourceId, item.EntityId));
         var pending = await db.Acquisitions.Where(item => item.EntityId.HasValue && ids.Contains(item.EntityId.Value)
             && item.Status != AcquisitionStatus.Imported && item.Status != AcquisitionStatus.Cancelled && item.Status != AcquisitionStatus.Failed)
             .Select(item => new { Id = item.EntityId!.Value, Held = item.Status == AcquisitionStatus.ManualImportRequired
@@ -152,13 +157,26 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
         var paused = await db.Monitors.Where(row => row.EntityId.HasValue && scope.Contains(row.EntityId.Value)
             && (row.Status == MonitorStatus.Paused || row.Status == MonitorStatus.Stopping || row.Status == MonitorStatus.DeletingFiles))
             .Select(row => row.EntityId!.Value).ToArrayAsync(token);
-        var restored = await db.EpisodeUpgrades.Where(row => row.SeriesId == seriesId && row.RestoredAt != null)
-            .Select(row => row.EpisodeId).ToArrayAsync(token);
+        var installed = await db.EpisodeUpgrades.Where(row => row.SeriesId == seriesId && row.InstalledAt != null)
+            .Select(row => new { row.EpisodeId, row.RestoredAt }).ToArrayAsync(token);
+        var restored = installed.Where(item => item.RestoredAt != null).Select(item => item.EpisodeId).ToHashSet();
+        var upgraded = installed.Select(item => item.EpisodeId).ToHashSet();
         var lookup = media.ToLookup(item => item.EntityId);
         return ids.ToDictionary(id => id, id => {
             var stream = lookup[id].Count() == 1 ? lookup[id].First() : null;
+            EpisodeMediaFacts? facts = null;
+            if (stream is not null) {
+                var tracks = streams[(stream.Id, id)];
+                var audio = tracks.Where(item => item.Type == StreamKind.Audio.ToCode())
+                    .OrderByDescending(item => item.IsDefault).ThenBy(item => item.StreamIndex).ToArray();
+                var video = tracks.Where(item => item.Type == StreamKind.Video.ToCode()).ToArray();
+                var languages = audio.Select(item => ReleaseLanguageDetection.Canonicalize(item.Language ?? string.Empty))
+                    .Where(ReleaseLanguageDetection.KnownLanguages.Contains).Distinct().ToArray();
+                facts = new(stream.Width, stream.Height, stream.VideoCodec, stream.FrameRate, stream.DurationSeconds,
+                    video.Length == 1 ? video[0].BitRate : null, audio.Length, languages, audio.FirstOrDefault()?.Channels, video.Length, stream.BitRate);
+            }
             return new EpisodeState(VideoPayloadProfileValidation.ResolutionTier(stream?.Width, stream?.Height),
-                stream is null ? null : $"{stream.Width} × {stream.Height} {stream.VideoCodec}", busy.Contains(id), restored.Contains(id), paused.Contains(id) || paused.Contains(seriesId) || paused.Contains(parents.GetValueOrDefault(id)), held.Contains(id));
+                stream is null ? null : $"{stream.Width} × {stream.Height} {stream.VideoCodec}", busy.Contains(id), restored.Contains(id), paused.Contains(id) || paused.Contains(seriesId) || paused.Contains(parents.GetValueOrDefault(id)), held.Contains(id), facts, upgraded.Contains(id));
         });
     }
 }

@@ -2,7 +2,15 @@ namespace Prismedia.Contracts.Assistant;
 
 /// <summary>Explicit opt-in for a daily review. Searching configured indexers is a separate choice.</summary>
 public sealed record SeriesOptimizationRequest(bool Enabled, bool RequestMissing, int? TargetHeight,
-    string? RequireReleaseText, string? ExcludeReleaseText, string? Tips, bool ShowNsfw = false);
+    string? RequireReleaseText, string? ExcludeReleaseText, string? Tips, bool ShowNsfw = false, bool IncludeLowBitrate = false);
+
+/// <summary>Local evidence for the proposed plan. No searches, provider calls or changes are made.</summary>
+public sealed record SeriesAssessment(int Total, int Attached, int EligibleGaps, bool WaitingForTransfers,
+    string Recommendation, IReadOnlyList<EpisodeAssessment> Episodes);
+
+/// <summary>One visible episode, including exclusions and observations outside the requested goal.</summary>
+public sealed record EpisodeAssessment(EpisodeOptimizationFinding Episode, int? Tier, bool Outstanding, bool NeedsReview,
+    bool CanIncludeLowBitrate, string? Measurements);
 
 /// <summary>One episode-specific change, with a restore deadline only after installation.</summary>
 public sealed record EpisodeUpgradeView(Guid Id, Guid EpisodeId, string Title, string Release, DateTimeOffset CreatedAt,
@@ -35,4 +43,4 @@ public sealed record SeriesOptimizationView(Guid SeriesId, string Title, SeriesO
     IReadOnlyList<EpisodeUpgradeView> Changes);
 
 /// <summary>Navigation capabilities without exposing provider identities or credentials.</summary>
-public sealed record AssistantAvailability(bool Enabled, bool UpgradeReady);
+public sealed record AssistantAvailability(bool Enabled, bool UpgradeReady, bool HasChatModel = false);

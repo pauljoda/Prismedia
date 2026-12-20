@@ -30,12 +30,23 @@ internal static class AssistantEndpoints {
                 ? Results.Ok(view) : Results.NotFound())
             .WithName("GetSeriesOptimization").WithSummary("Review a series monitoring plan, episode searches, replacements and trash.")
             .Produces<SeriesOptimizationView>().Produces(404);
+        optimization.MapGet("/{seriesId:guid}/assessment", async (Guid seriesId, SeriesAssessmentService assessment,
+            IAssistantAvailability access, ICurrentUserContext user, CancellationToken token, int? targetHeight = null,
+            bool requestMissing = false, bool includeLowBitrate = false, bool showNsfw = false) => {
+            if (!await access.EnabledAsync(token)) return Results.NotFound();
+            if (targetHeight is not (null or 720 or 1080 or 2160) || includeLowBitrate && targetHeight is null)
+                return Results.BadRequest();
+            var plan = new SeriesOptimizationRequest(false, requestMissing, targetHeight, null, null, null, false, includeLowBitrate);
+            var preview = await assessment.ReadAsync(seriesId, !showNsfw || !user.AllowNsfw, plan, token);
+            return preview is null ? Results.NotFound() : Results.Ok(preview);
+        }).WithName("AssessSeriesUpgrade").WithSummary("Preview local episode quality, possible searches, gaps and exclusions without calling a provider.")
+            .Produces<SeriesAssessment>().Produces(400).Produces(404);
         optimization.MapPut("/{seriesId:guid}", async (Guid seriesId, SeriesOptimizationRequest request, SeriesOptimizationService service,
             ICurrentUserContext user, CancellationToken token) =>
             await service.ConfigureAsync(seriesId, request with { ShowNsfw = request.ShowNsfw && user.AllowNsfw }, token)
                 ? Results.NoContent() : Results.Conflict())
             .WithName(SeriesOptimizationService.ConfigureOperation)
-            .WithSummary("Enable or pause AI Upgrade for a series with a configured background model. Save the user request in tips. Ask before enabling automatic downloads for gaps and recurring replacements below 720, 1080, 2160 or null for no upgrades. Originals kept 30 days.")
+            .WithSummary("Enable or pause AI Upgrade for a series with a configured background model. Save the user request in tips. Ask before enabling automatic downloads for gaps and recurring replacements below 720, 1080, 2160 or null for no upgrades. Only include unusually low-bitrate copies at the target when explicitly requested. Originals kept 30 days.")
             .Produces(204).Produces(409);
         optimization.MapPost("/{seriesId:guid}/changes/{changeId:guid}/restore", async (Guid seriesId, Guid changeId,
             IEpisodeRecovery recovery, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) =>

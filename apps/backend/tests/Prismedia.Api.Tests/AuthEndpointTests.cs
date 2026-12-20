@@ -255,6 +255,7 @@ public sealed class AuthEndpointTests {
 
     [Theory]
     [InlineData("/api/jobs")]
+    [InlineData("/api/series-optimization/00000000-0000-0000-0000-000000000001/assessment")]
     [InlineData("/api/settings")]
     [InlineData("/api/files/detail?rootId=00000000-0000-0000-0000-000000000001")]
     [InlineData("/api/identify/queue")]
@@ -338,6 +339,7 @@ public sealed class AuthEndpointTests {
             builder.ConfigureServices(services => services.AddSingleton<IAssistantAvailability>(new Availability(false))));
         using var client = factory.CreateAuthenticatedClient();
         Assert.False((await client.GetFromJsonAsync<AssistantAvailability>("/api/assistant/availability"))!.Enabled);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/series-optimization/{Guid.NewGuid()}/assessment")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/assistant/providers")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/assistant/conversations")).StatusCode);
     }
