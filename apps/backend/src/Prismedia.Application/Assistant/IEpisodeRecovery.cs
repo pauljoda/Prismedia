@@ -19,3 +19,9 @@ public interface IEpisodeRecovery {
     /// <summary>Expires only receipts whose recorded recovery deadline has elapsed.</summary>
     Task ExpireAsync(CancellationToken token);
 }
+
+/// <summary>Reads only the measured moments from a verified recovery pair.</summary>
+public interface IEpisodeEvidence {
+    /// <summary>Returns no media when either file, ownership, visibility or retention has changed.</summary>
+    Task<Contracts.Assistant.EpisodeEvidence?> CompareAsync(Guid seriesId, Guid childId, bool hideNsfw, CancellationToken token);
+}

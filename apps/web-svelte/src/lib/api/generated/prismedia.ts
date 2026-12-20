@@ -81,6 +81,7 @@ import type {
   CommitRequestParams,
   CommitReviewedManagedRequestInput,
   CommitReviewedRequestParams,
+  CompareEpisodeUpgradeParams,
   CompleteOpenRouterConnectionRequest,
   ConnectionResponse,
   ConsumptionEventCreateRequest,
@@ -140,6 +141,7 @@ import type {
   EntityShelfResponse,
   EntityThumbnailBatchRequest,
   EntityThumbnailBatchResponse,
+  EpisodeEvidence,
   ExcludeFileParams,
   ExecutorInspectionResponse,
   ExternalLibraryMount,
@@ -166,6 +168,7 @@ import type {
   GetFileContentParams,
   GetFileDetailParams,
   GetJobGraphParams,
+  GetMetadataMonitorParams,
   GetOpdsAuthorBooksParams,
   GetOpdsAuthorsParams,
   GetOpdsCollectionBooksParams,
@@ -292,6 +295,8 @@ import type {
   MappedLibrarySnapshot,
   MatchPhotoBackupFileParams,
   MetadataFieldResponse,
+  MetadataMonitorRequest,
+  MetadataMonitorView,
   MissingChildrenCommitRequest,
   MissingChildrenCommitResponse,
   MomentSearchRequest,
@@ -431,6 +436,7 @@ import type {
   TranscodeCacheStatusResponse,
   UndoBulkEditParams,
   UndoBulkEditRequest,
+  UndoMetadataReviewParams,
   UnidentifiedKindCount,
   UpdateCheckResponse,
   UpdateConnectionRequest,
@@ -5153,6 +5159,60 @@ export const restoreEpisodeUpgrade = async (seriesId: string,
 
 
 
+export type compareEpisodeUpgradeResponse200 = {
+  data: EpisodeEvidence
+  status: 200
+}
+
+export type compareEpisodeUpgradeResponse404 = {
+  data: void
+  status: 404
+}
+
+export type compareEpisodeUpgradeResponseSuccess = (compareEpisodeUpgradeResponse200) & {
+  headers: Headers;
+};
+export type compareEpisodeUpgradeResponseError = (compareEpisodeUpgradeResponse404) & {
+  headers: Headers;
+};
+
+export type compareEpisodeUpgradeResponse = (compareEpisodeUpgradeResponseSuccess | compareEpisodeUpgradeResponseError)
+
+export const getCompareEpisodeUpgradeUrl = (seriesId: string,
+    changeId: string,
+    params?: CompareEpisodeUpgradeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/evidence/${seriesId}/${changeId}?${stringifiedParams}` : `/api/assistant/evidence/${seriesId}/${changeId}`
+}
+
+/**
+ * @summary Decode matched frames and audio from the verified pair for local review.
+ */
+export const compareEpisodeUpgrade = async (seriesId: string,
+    changeId: string,
+    params?: CompareEpisodeUpgradeParams, options?: Parameters<typeof orvalFetch>[1]): Promise<compareEpisodeUpgradeResponse> => {
+
+  return orvalFetch<compareEpisodeUpgradeResponse>(getCompareEpisodeUpgradeUrl(seriesId,changeId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
 export type getAssistantStatusResponse200 = {
   data: AssistantStatus
   status: 200
@@ -5951,6 +6011,142 @@ export const listAssistantAppActions = async ( options?: Parameters<typeof orval
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getMetadataMonitorResponse200 = {
+  data: MetadataMonitorView
+  status: 200
+}
+
+export type getMetadataMonitorResponseSuccess = (getMetadataMonitorResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getMetadataMonitorResponse = (getMetadataMonitorResponseSuccess)
+
+export const getGetMetadataMonitorUrl = (params?: GetMetadataMonitorParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/metadata-monitor?${stringifiedParams}` : `/api/assistant/metadata-monitor`
+}
+
+/**
+ * @summary Read library metadata monitoring and recent decisions.
+ */
+export const getMetadataMonitor = async (params?: GetMetadataMonitorParams, options?: Parameters<typeof orvalFetch>[1]): Promise<getMetadataMonitorResponse> => {
+
+  return orvalFetch<getMetadataMonitorResponse>(getGetMetadataMonitorUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type configureMetadataMonitorResponse204 = {
+  data: void
+  status: 204
+}
+
+export type configureMetadataMonitorResponse409 = {
+  data: void
+  status: 409
+}
+
+export type configureMetadataMonitorResponseSuccess = (configureMetadataMonitorResponse204) & {
+  headers: Headers;
+};
+export type configureMetadataMonitorResponseError = (configureMetadataMonitorResponse409) & {
+  headers: Headers;
+};
+
+export type configureMetadataMonitorResponse = (configureMetadataMonitorResponseSuccess | configureMetadataMonitorResponseError)
+
+export const getConfigureMetadataMonitorUrl = () => {
+
+
+
+
+  return `/api/assistant/metadata-monitor`
+}
+
+/**
+ * @summary Approve or disable library-wide missing metadata checks.
+ */
+export const configureMetadataMonitor = async (metadataMonitorRequest: MetadataMonitorRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<configureMetadataMonitorResponse> => {
+
+  return orvalFetch<configureMetadataMonitorResponse>(getConfigureMetadataMonitorUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', metadataMonitorRequest, options?.headers)
+  }
+);}
+
+
+
+export type undoMetadataReviewResponse204 = {
+  data: void
+  status: 204
+}
+
+export type undoMetadataReviewResponse409 = {
+  data: void
+  status: 409
+}
+
+export type undoMetadataReviewResponseSuccess = (undoMetadataReviewResponse204) & {
+  headers: Headers;
+};
+export type undoMetadataReviewResponseError = (undoMetadataReviewResponse409) & {
+  headers: Headers;
+};
+
+export type undoMetadataReviewResponse = (undoMetadataReviewResponseSuccess | undoMetadataReviewResponseError)
+
+export const getUndoMetadataReviewUrl = (reviewId: string,
+    params?: UndoMetadataReviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/metadata-monitor/${reviewId}/undo?${stringifiedParams}` : `/api/assistant/metadata-monitor/${reviewId}/undo`
+}
+
+/**
+ * @summary Undo unchanged fields added by a single automatic match.
+ */
+export const undoMetadataReview = async (reviewId: string,
+    params?: UndoMetadataReviewParams, options?: Parameters<typeof orvalFetch>[1]): Promise<undoMetadataReviewResponse> => {
+
+  return orvalFetch<undoMetadataReviewResponse>(getUndoMetadataReviewUrl(reviewId,params),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

@@ -7,7 +7,8 @@ using Prismedia.Infrastructure.Processes;
 namespace Prismedia.Infrastructure.Assistant;
 
 /// <summary>Local comparison of a decoded candidate against the episode it would replace. Any failed check holds both copies.</summary>
-public sealed class EpisodeSceneCheck(ProcessExecutor processes, MediaToolOptions tools, EpisodeSpeechOptions? speech = null) {
+public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaToolOptions tools, EpisodeSpeechOptions? speech = null) {
+    internal const string SceneLabel = "Scene", SoundtrackLabel = "Soundtrack";
     private static readonly double[] Fractions = [.17, .33, .51, .68, .83];
 
     /// <summary>Compares five aligned bursts and primary soundtracks under one time limit, retaining only measurements.</summary>
@@ -43,7 +44,7 @@ public sealed class EpisodeSceneCheck(ProcessExecutor processes, MediaToolOption
                 if (sample.FramingChanged) framing++;
                 if (sample.MotionChanged) motion++;
                 if (sample.Artifacts) artifacts++;
-                checks.Add(new("Scene", $"{sample.Agreement:P0} match · {sample.DetailGain:+0%;-0%;0%} edge detail"
+                checks.Add(new(SceneLabel, $"{sample.Agreement:P0} match · {sample.DetailGain:+0%;-0%;0%} edge detail"
                     + (sample.FramingChanged ? " · borders changed" : "") + (sample.MotionChanged ? " · motion changed" : "")
                     + (sample.Artifacts ? " · block or comb pattern" : ""), sample.Agreement >= .85, seconds));
             }

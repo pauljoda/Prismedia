@@ -54,6 +54,20 @@ public sealed class SeriesOptimizationTests {
             var scenes = new EpisodeSceneCheck(process, new());
             var result = await scenes.ReviewAsync(original, native, 9, default);
             Assert.True(result.Passed, result.Summary);
+            var samples = Assert.IsType<Contracts.Assistant.EpisodeEvidence>(await scenes.SamplesAsync(original, native, result, default));
+            Assert.Equal(5, samples.Frames.Count);
+            Assert.Equal(3, samples.Audio.Count);
+            var now = DateTimeOffset.UtcNow;
+            var row = new EpisodeUpgradeRow { CreatedAt = now };
+            var receipt = new EpisodeRecovery.Receipt(Guid.NewGuid(), Guid.NewGuid(), original, "", "", null, 0, 0, 9, result, native);
+            Assert.True(EpisodeRecovery.CanCompare(row, receipt, now));
+            Assert.False(EpisodeRecovery.CanCompare(row, receipt, now.AddDays(30)));
+            Assert.False(EpisodeRecovery.CanCompare(row, receipt with { Incoming = null }, now));
+            Assert.All(samples.Frames, pair => {
+                Assert.NotEqual(pair.Original, pair.Candidate);
+                Assert.Equal(0xff, Convert.FromBase64String(pair.Original)[0]);
+            });
+            Assert.All(samples.Audio, pair => Assert.True(Convert.FromBase64String(pair.Candidate).AsSpan().StartsWith("RIFF"u8)));
             Assert.Contains("Detail", (await scenes.ReviewAsync(original, scaled, 9, default)).Summary);
             Assert.Contains("Scene", (await scenes.ReviewAsync(original, other, 9, default)).Summary);
             Assert.Contains("Display", (await scenes.ReviewAsync(original, cropped, 9, default)).Summary);

@@ -23,4 +23,5 @@ export interface EpisodeUpgradeView {
   /** @nullable */
   previousQuality: string | null;
   review?: null | EpisodeMediaReview;
+  canCompare?: boolean;
 }

@@ -49,7 +49,7 @@ internal sealed partial class EpisodeAudio(ProcessExecutor processes, MediaToolO
             var second = await EnvelopeAsync(candidate, b.StreamIndex, start, path, token);
             var (score, lag) = Align(first, second);
             if (score >= .75 && Math.Abs(lag) <= 100) matches++;
-            checks.Add(new("Soundtrack", score < .75 ? "No clear match" : $"{score:P0} envelope match · {lag:+0;-0;0} ms offset",
+            checks.Add(new(EpisodeSceneCheck.SoundtrackLabel, score < .75 ? "No clear match" : $"{score:P0} envelope match · {lag:+0;-0;0} ms offset",
                 score < .75 ? null : Math.Abs(lag) <= 100, start));
             if (recognize && second.Length >= 150 && second.Max() > 100) {
                 var detected = await DetectAsync(path, token);

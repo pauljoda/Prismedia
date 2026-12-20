@@ -52,7 +52,7 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
                 var deadline = row.InstalledAt?.AddDays(EpisodeRecovery.RetentionDays);
                 return new EpisodeUpgradeView(row.ChildId, row.EpisodeId, row.Title, row.Release, row.CreatedAt,
                     row.InstalledAt, row.RestoredAt, row.RestoredAt is null && deadline > now ? deadline : null,
-                    item.Status?.ToCode(), receipt?.Quality, receipt?.Review);
+                    item.Status?.ToCode(), receipt?.Quality, receipt?.Review, EpisodeRecovery.CanCompare(row, receipt, now));
             }).ToArray();
             return new SeriesOptimizationView(title.Id, title.Title, preferences,
                 plan?.LeaseUntil > now, plan?.Resting == true, plan is { Enabled: true, Resting: false } ? plan.NextCheck : null, history, items);

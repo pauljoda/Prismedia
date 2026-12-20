@@ -15,7 +15,7 @@ public sealed record EpisodeAssessment(EpisodeOptimizationFinding Episode, int? 
 /// <summary>One episode-specific change, with a restore deadline only after installation.</summary>
 public sealed record EpisodeUpgradeView(Guid Id, Guid EpisodeId, string Title, string Release, DateTimeOffset CreatedAt,
     DateTimeOffset? InstalledAt, DateTimeOffset? RestoredAt, DateTimeOffset? RestoreUntil, string? Status, string? PreviousQuality,
-    EpisodeMediaReview? Review = null);
+    EpisodeMediaReview? Review = null, bool CanCompare = false);
 
 /// <summary>Bound to the exact original and incoming file hashes in the private recovery receipt.</summary>
 public sealed record EpisodeMediaReview(bool Passed, string Summary, IReadOnlyList<EpisodeMediaCheck> Checks);
@@ -44,3 +44,9 @@ public sealed record SeriesOptimizationView(Guid SeriesId, string Title, SeriesO
 
 /// <summary>Navigation capabilities without exposing provider identities or credentials.</summary>
 public sealed record AssistantAvailability(bool Enabled, bool UpgradeReady, bool HasChatModel = false);
+
+/// <summary>On-demand comparisons decoded locally from both verified files. Payloads are base64 JPEGs or PCM WAVs.</summary>
+public sealed record EpisodeEvidence(IReadOnlyList<EpisodeSample> Frames, IReadOnlyList<EpisodeSample> Audio);
+
+/// <summary>The same measured moment in the original and the proposed replacement.</summary>
+public sealed record EpisodeSample(double Seconds, string Detail, string Original, string Candidate);

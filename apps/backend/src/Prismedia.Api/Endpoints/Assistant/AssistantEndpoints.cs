@@ -67,6 +67,25 @@ internal static class AssistantEndpoints {
             return await next(context);
         });
 
+        group.MapGet("/evidence/{seriesId:guid}/{changeId:guid}", async (Guid seriesId, Guid changeId,
+            IEpisodeEvidence evidence, ICurrentUserContext user, HttpContext context, CancellationToken token, bool showNsfw = false) => {
+            context.Response.Headers.CacheControl = "private, no-store";
+            var pair = await evidence.CompareAsync(seriesId, changeId, !showNsfw || !user.AllowNsfw, token);
+            return pair is null ? Results.NotFound() : Results.Ok(pair);
+        }).RequireAdmin().WithName("CompareEpisodeUpgrade").WithSummary("Decode matched frames and audio from the verified pair for local review.")
+            .Produces<EpisodeEvidence>().Produces(404);
+
+        var metadata = group.MapGroup("/metadata-monitor").RequireAdmin();
+        metadata.MapGet("/", async (IMetadataMonitor monitor, CancellationToken token, bool showNsfw = false,
+            int offset = 0, bool changesOnly = false) => Results.Ok(await monitor.ReadAsync(showNsfw, offset, changesOnly, token)))
+            .WithName("GetMetadataMonitor").WithSummary("Read library metadata monitoring and recent decisions.").Produces<MetadataMonitorView>();
+        metadata.MapPut("/", async (MetadataMonitorRequest request, IMetadataMonitor monitor, CancellationToken token) =>
+            await monitor.ConfigureAsync(request, token) ? Results.NoContent() : Results.Conflict())
+            .WithName("ConfigureMetadataMonitor").WithSummary("Approve or disable library-wide missing metadata checks.").Produces(204).Produces(409);
+        metadata.MapPost("/{reviewId:guid}/undo", async (Guid reviewId, IMetadataMonitor monitor, CancellationToken token, bool showNsfw = false) =>
+            await monitor.UndoAsync(reviewId, showNsfw, token) ? Results.NoContent() : Results.Conflict())
+            .WithName("UndoMetadataReview").WithSummary("Undo unchanged fields added by a single automatic match.").Produces(204).Produces(409);
+
         group.MapGet("/status", async (AssistantProviderService providers, CancellationToken token) => Results.Ok(await providers.GetStatusAsync(token)))
             .WithName("GetAssistantStatus")
             .WithSummary("Report whether the assistant has a model and how much dialogue is searchable.")

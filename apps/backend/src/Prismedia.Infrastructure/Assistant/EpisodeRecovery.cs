@@ -17,12 +17,12 @@ using Prismedia.Infrastructure.Persistence.Entities;
 namespace Prismedia.Infrastructure.Assistant;
 
 /// <summary>The per-attempt original stays beside the source, outside ordinary recycle-bin pruning.</summary>
-public sealed class EpisodeRecovery(PrismediaDbContext db, TimeProvider clock, ILibraryFileMutationGuard guard,
+public sealed partial class EpisodeRecovery(PrismediaDbContext db, TimeProvider clock, ILibraryFileMutationGuard guard,
     IEntityLifecycleMutationLease lifecycle, VideoScanConcurrencyGate scans, IJobQueueService jobs,
-    ICurrentUserContext user, IAssistantSeriesReader reader, EpisodeSceneCheck scenes, SeriesAssessmentService assessment) : IEpisodeRecovery {
+    ICurrentUserContext user, IAssistantSeriesReader reader, EpisodeSceneCheck scenes, SeriesAssessmentService assessment) : IEpisodeRecovery, IEpisodeEvidence {
     internal const int RetentionDays = 30;
     internal sealed record Receipt(Guid Attempt, Guid SourceId, string Path, string Original, string Installed,
-        string? Quality, int Revision, int Score, double Duration, EpisodeMediaReview? Review = null) {
+        string? Quality, int Revision, int Score, double Duration, EpisodeMediaReview? Review = null, string? Incoming = null) {
         internal string Backup => OwnedFileReplacementArtifacts.CheckpointBackupPath(Path, Attempt);
         internal string Retired => OwnedFileReplacementArtifacts.CheckpointEvidencePath(Path, Attempt);
     }
@@ -60,7 +60,7 @@ public sealed class EpisodeRecovery(PrismediaDbContext db, TimeProvider clock, I
         if (row.ReceiptJson is not null && Read(row).Attempt == checkpoint.AttemptId) return null;
         var receipt = new Receipt(checkpoint.AttemptId, checkpoint.SourceFileId, checkpoint.Files.OwnedPath,
             await HashAsync(checkpoint.Files.OwnedPath, token), await HashAsync(checkpoint.Files.IncomingPath, token),
-            target.ParentOwnedMediaQuality, target.ParentOwnedMediaRevision, target.ParentOwnedFormatScore, inspection.OwnedDurationSeconds.Value);
+            target.ParentOwnedMediaQuality, target.ParentOwnedMediaRevision, target.ParentOwnedFormatScore, inspection.OwnedDurationSeconds.Value, Incoming: checkpoint.Files.IncomingPath);
         row.ReceiptJson = JsonSerializer.Serialize(receipt);
         await db.SaveChangesAsync(token);
         return null;

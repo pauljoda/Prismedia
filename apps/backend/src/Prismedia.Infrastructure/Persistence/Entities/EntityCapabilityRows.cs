@@ -145,6 +145,7 @@ public sealed class EntityPositionRow {
 }
 
 public sealed class EntityClassificationRow {
+    public const string PluginSystem = "plugin";
     public Guid EntityId { get; set; }
     public string? Value { get; set; }
     public string? System { get; set; }

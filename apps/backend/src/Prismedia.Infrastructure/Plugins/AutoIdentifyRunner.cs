@@ -304,7 +304,7 @@ public sealed class AutoIdentifyRunner(
         return (string.Join(' ', tokens), year);
     }
 
-    private static bool TryStripTrailingYear(string title, out string stripped, out int year) {
+    internal static bool TryStripTrailingYear(string title, out string stripped, out int year) {
         stripped = title;
         year = 0;
         if (title.Length < 6) {

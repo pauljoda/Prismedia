@@ -159,6 +159,7 @@ public static class DependencyInjection {
         services.AddHostedService<JobHistoryPruner>();
         services.AddHostedService<Assistant.AssistantRunWorker>();
         services.AddHostedService<Assistant.SeriesOptimizationWorker>();
+        services.AddHostedService<Assistant.MetadataMonitorWorker>();
         services.AddHostedService<Assistant.Moments.SubtitleCueIndexWorker>();
         services.AddHostedService<EntityLifecycleRecoveryWorker>();
         services.AddHostedService<MonitoredSearchWorker>();

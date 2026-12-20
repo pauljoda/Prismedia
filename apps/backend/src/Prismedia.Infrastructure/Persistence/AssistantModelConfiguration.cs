@@ -6,6 +6,40 @@ namespace Prismedia.Infrastructure.Persistence;
 
 internal static partial class PrismediaModelConfiguration {
     private static void ConfigureAssistantTables(ModelBuilder modelBuilder) {
+        modelBuilder.Entity<MetadataMonitorRow>(entity => {
+            entity.ToTable("assistant_metadata_monitor");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.Enabled).HasColumnName("enabled");
+            entity.Property(row => row.IncludeNsfw).HasColumnName("include_nsfw");
+            entity.Property(row => row.Revision).HasColumnName("revision").IsConcurrencyToken();
+            entity.Property(row => row.Lease).HasColumnName("lease").IsConcurrencyToken();
+            entity.Property(row => row.Due).HasColumnName("due");
+            entity.Property(row => row.Status).HasColumnName("status");
+            entity.Property(row => row.Day).HasColumnName("day");
+            entity.Property(row => row.Calls).HasColumnName("calls");
+        });
+        modelBuilder.Entity<MetadataReviewRow>(entity => {
+            entity.ToTable("assistant_metadata_reviews");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.EntityId).HasColumnName("entity_id");
+            entity.Property(row => row.At).HasColumnName("at");
+            entity.Property(row => row.Version).HasColumnName("version");
+            entity.Property(row => row.Provider).HasColumnName("provider");
+            entity.Property(row => row.Model).HasColumnName("model");
+            entity.Property(row => row.Match).HasColumnName("match");
+            entity.Property(row => row.Reason).HasColumnName("reason");
+            entity.Property(row => row.Description).HasColumnName("description");
+            entity.Property(row => row.Classification).HasColumnName("classification");
+            entity.Property(row => row.SentExcerpts).HasColumnName("sent_excerpts");
+            entity.Property(row => row.UndoneAt).HasColumnName("undone_at").IsConcurrencyToken();
+            entity.Property(row => row.RetryAt).HasColumnName("retry_at");
+            entity.HasOne<EntityRow>().WithMany().HasForeignKey(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(row => new { row.EntityId, row.Version });
+            entity.HasIndex(row => row.At);
+        });
         modelBuilder.Entity<EpisodeUpgradeRow>(entity => {
             entity.ToTable("assistant_episode_upgrades");
             entity.HasKey(row => row.ChildId);

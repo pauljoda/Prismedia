@@ -202,10 +202,10 @@ public sealed partial class EntityMetadataApplyService {
     private async Task UpsertClassificationAsync(Guid entityId, string? value, DateTimeOffset now, CancellationToken cancellationToken) {
         var existing = await _db.EntityClassifications.FindAsync([entityId], cancellationToken);
         if (existing is null) {
-            _db.EntityClassifications.Add(new EntityClassificationRow { EntityId = entityId, Value = value, System = "plugin", UpdatedAt = now });
+            _db.EntityClassifications.Add(new EntityClassificationRow { EntityId = entityId, Value = value, System = EntityClassificationRow.PluginSystem, UpdatedAt = now });
         } else {
             existing.Value = value;
-            existing.System = "plugin";
+            existing.System = EntityClassificationRow.PluginSystem;
             existing.UpdatedAt = now;
         }
     }
