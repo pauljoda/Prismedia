@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { useSession } from "$lib/stores/session.svelte";
+  import EpisodeOptimization from "$lib/components/assistant/EpisodeOptimization.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { Users, Building2, Calendar, CloudDownload, Info, SlidersHorizontal } from "@lucide/svelte";
+  import { Users, Building2, Calendar, CloudDownload, Info, Radar, SlidersHorizontal } from "@lucide/svelte";
   import EntityDetailPageState from "$lib/components/entities/EntityDetailPageState.svelte";
   import { useEntityDetailPage } from "$lib/components/entities/entity-detail-page-controller.svelte";
   import { episodeAvailable } from "$lib/entities/episode-playback";
@@ -48,6 +50,8 @@
   const homeId = homePlaybackId();
   let episodes = $state.raw<EntityThumbnail[]>([]);
 
+  const session = useSession();
+  const optimize = "optimize-episodes";
   const detail = useEntityDetailPage<EntityCardFull>({
     loadKey: () => page.params.id ?? "",
     load: ({ signal }) => loadSeries(signal),
@@ -120,6 +124,7 @@
     },
     ...contents.map(({ id }) => ({ id })),
     { id: "acquisition" },
+    { id: optimize },
   ]);
   const detailTabs = $derived.by((): EntityDetailTab[] => {
     if (!card) return [];
@@ -138,6 +143,7 @@
         sections: ["stats", "dates", "classification", "source", "links"],
         layout: "grid",
       },
+      ...(session.isAdmin ? [{ id: optimize, label: "Optimize episodes", icon: Radar, sections: [optimize] }] : []),
       ...(acq.visible
         ? [{ id: "acquisition", label: "Acquisition", icon: CloudDownload, sections: ["acquisition"] }]
         : []),
@@ -280,6 +286,8 @@
             dockControls={false} showPagination={false} emptyTitle="No seasons" emptyMessage="This series has no seasons." />
         {:else if section.id === "episodes"}
           <EpisodeList items={directEpisodes} season={null} currentId={seriesProgress?.currentEntityId} prefsKey={`series-${series.id}-videos`} />
+        {:else if section.id === optimize && session.isAdmin}
+          {#key series.id}<EpisodeOptimization seriesId={series.id} />{/key}
         {:else if section.id === "acquisition"}
           <EntityAcquisitionCard
             {acq}

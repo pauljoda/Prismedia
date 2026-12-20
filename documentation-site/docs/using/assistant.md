@@ -113,6 +113,17 @@ The assistant can also reach the rest of Prismedia, including libraries, jobs, d
 
 It reads what it needs first, then prepares the change as a card that shows the exact request it will send, with the request body available to expand. It can only do what your account can do in the app, and it cannot sign in, set up accounts or change the assistant itself. A change that deletes something is marked **Can't be undone**; app changes like these cannot be undone from the card.
 
+## Monitor a series
+
+Open **Assistant › Monitoring** or **Optimize episodes** on a series. You can also ask *“Monitor this series and help me choose which episodes to improve.”* An administrator approves one recurring plan. Review its scope carefully. Subsequent downloads and replacements run without individual prompts.
+
+- **Fill gaps** requests aired, wanted regular episodes already listed in the local catalog. Ambiguous numbering, suppressed requests and existing work stay out of the batch. Specials need separate review.
+- **Upgrade** sets a minimum resolution tier of 720p, 1080p or 2160p. Choose **Background episode reviews** under **Settings › Assistant** and allow metadata for that provider. Release text filters require or exclude a literal phrase. Tips guide selection and cannot guarantee a language or a particular edit.
+- The worker searches one eligible episode per pass using configured indexers. The model sees the series title, numbering, measured source details, tips and up to five matching release descriptions. A model call can incur charges. Empty shortlists and caught-up series use no model tokens.
+- An automatic replacement must satisfy the acquisition profile, keep the container, reach the measured target, preserve subtitle availability and stay within 2% of the original runtime. Prismedia decodes the candidate, compares five local frames and checks file hashes. These checks cannot confirm spoken language, artistic framing or real detail in an upscale.
+- **Review** shows the latest check. **Activity** lists recent passes. **Changes & trash** tracks each upgrade from transfer to installation. The original stays beside its source under a private backup suffix for 30 days, independently of ordinary recycle-bin settings. Allow space for both files. Restore requires unchanged files and exclusive ownership. Restoring excludes the episode from later automatic upgrades.
+- The worker retries searches daily, checks sooner after starting a transfer, and waits for new local episode listings when caught up. **Pause** stops new work and automatic installation. Existing transfers are preserved. Edits replace approval for the old plan, so earlier downloads may require review.
+
 ## Find a moment
 
 Describe what happens or quote what someone says. The assistant ranks matching episodes, films and videos:
@@ -155,6 +166,7 @@ Each kind of work has its own model, provider, reasoning effort and longest repl
 | --- | --- |
 | **Chat** | Tool calling. This is the model that answers questions. |
 | **Quick tasks** | Nothing extra. Uses the chat model when none is chosen. |
+| **Background episode reviews** | Metadata permission. This role has no fallback. |
 | **Vision** | Image input. Reserved for frame checks in later releases. |
 
 **Chat menu**, under the Chat model, lists the models people can choose in a conversation. The Chat model is always offered and is the default. Add up to twelve more. Each must support tool calling.

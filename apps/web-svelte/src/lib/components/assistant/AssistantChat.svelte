@@ -5,7 +5,7 @@
   centres the conversation in a reading column.
 -->
 <script lang="ts">
-  import { Check, Copy, Telescope, History, Maximize2, PenLine, Plus, RotateCcw, Settings2, X } from "@lucide/svelte";
+  import { Check, Copy, Telescope, History, Maximize2, PenLine, Plus, Radar, RotateCcw, Settings2, X } from "@lucide/svelte";
   import { onMount, type Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { Ai, Button, DropdownMenu, Textarea, buttonVariants, cn } from "@prismedia/ui-svelte";
@@ -268,6 +268,10 @@
         <Plus class="size-4" />
       </Button>
       {#if session.isAdmin}
+        <a href="/assistant/monitoring" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Series monitoring"
+          title="Series monitoring" onclick={() => onnavigate?.()}>
+          <Radar class="size-4" />
+        </a>
         <a href={SETTINGS_HREF} class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Assistant settings"
           title="Assistant settings" onclick={() => onnavigate?.()}>
           <Settings2 class="size-4" />

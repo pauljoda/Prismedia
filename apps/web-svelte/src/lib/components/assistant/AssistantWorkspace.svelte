@@ -6,7 +6,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
-  import { Check, MessagesSquare, PanelLeft, PanelRight, PenLine, Settings2 } from "@lucide/svelte";
+  import { Check, MessagesSquare, PanelLeft, PanelRight, PenLine, Radar, Settings2 } from "@lucide/svelte";
   import { Button, Sheet, TextInput, buttonVariants, cn } from "@prismedia/ui-svelte";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { useAppChrome } from "$lib/stores/app-chrome.svelte";
@@ -118,6 +118,9 @@
       <span class="flex-1"></span>
     {/if}
     {#if session.isAdmin}
+      <a href="/assistant/monitoring" class={buttonVariants({ variant: "ghost", size: "sm" })} aria-label="Series monitoring" title="Series monitoring">
+        <Radar class="size-4" /><span class="hidden sm:inline">Monitoring</span>
+      </a>
       <a href="/settings/assistant" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Assistant settings"
         title="Assistant settings">
         <Settings2 class="size-4" />

@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Set up episode monitoring from a series or the Assistant dashboard. Review activity, pause a plan or restore an individual episode from Changes & trash.
+
 - Administrators can approve recurring series plans in chat. The worker fills wanted gaps, checks upgrades and holds originals for 30 days. Searches stop when caught up and resume for new catalog episodes.
 
 - The assistant model menu now has lab shortcuts, favorites, search, capability and price filters, and per-model rates. New chats rotate full, editable suggestions. Open Tasks to follow work across conversations or review a chat’s estimated spend.

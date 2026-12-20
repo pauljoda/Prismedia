@@ -2,11 +2,13 @@
   import { onMount } from "svelte";
   import { ArrowUpRight, BookOpen, Clapperboard, Clock3, FolderPlus, ListChecks, Play, Search, Shuffle, Subtitles, Telescope, Tv } from "@lucide/svelte";
   import { Button } from "@prismedia/ui-svelte";
+  import { useSession } from "$lib/stores/session.svelte";
   import { ENTITY_KIND } from "$lib/api/generated/codes";
   import type { AssistantContextEntity } from "$lib/assistant/assistant-context.svelte";
 
   let { entity, onpick }: { entity: AssistantContextEntity | null; onpick: (prompt: string) => void } = $props();
 
+  const session = useSession();
   const decks = [
     [
       { icon: Subtitles, title: "Find a scene", prompt: "Find the episode where Pikachu gets sick. Show the lines and timestamps that match." },
@@ -47,6 +49,9 @@
     const focus = entity.kind === ENTITY_KIND.videoSeries
       ? { icon: ListChecks, title: "Check this series", prompt: "Compare this series with the episode guide. Separate missing episodes from pending requests." }
       : { icon: Search, title: "Explore this title", prompt: "What else in my library is connected to this title? Tell me what they have in common." };
+    if (entity.kind === ENTITY_KIND.videoSeries && session.isAdmin && index % 2 === 1) {
+      return [{ icon: Telescope, title: "Monitor this series", prompt: "Help me set up episode monitoring. Ask me about missing episodes, quality goals and release preferences before proposing a plan." }, ...deck.slice(1)];
+    }
     return [focus, ...deck.slice(1)];
   });
 </script>
