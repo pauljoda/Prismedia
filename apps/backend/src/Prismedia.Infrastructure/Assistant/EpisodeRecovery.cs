@@ -22,7 +22,7 @@ public sealed class EpisodeRecovery(PrismediaDbContext db, TimeProvider clock, I
     ICurrentUserContext user, IAssistantSeriesReader reader, EpisodeSceneCheck scenes) : IEpisodeRecovery {
     internal const int RetentionDays = 30;
     internal sealed record Receipt(Guid Attempt, Guid SourceId, string Path, string Original, string Installed,
-        string? Quality, int Revision, int Score, double Duration) {
+        string? Quality, int Revision, int Score, double Duration, EpisodeMediaReview? Review = null) {
         internal string Backup => OwnedFileReplacementArtifacts.CheckpointBackupPath(Path, Attempt);
         internal string Retired => OwnedFileReplacementArtifacts.CheckpointEvidencePath(Path, Attempt);
     }
@@ -35,7 +35,7 @@ public sealed class EpisodeRecovery(PrismediaDbContext db, TimeProvider clock, I
     }
 
     private IQueryable<SeriesOptimizationRow> Active(EpisodeUpgradeRow row) =>
-        db.SeriesOptimizations.Where(plan => plan.SeriesId == row.SeriesId && plan.Revision == row.Revision && plan.Enabled
+        db.SeriesOptimizations.Where(plan => !db.DisabledAi().Any() && plan.SeriesId == row.SeriesId && plan.Revision == row.Revision && plan.Enabled
             && db.Users.Any(account => account.Id == plan.UserId && account.Enabled && account.Role == UserRole.Admin
                 && (plan.HideNsfw || account.AllowNsfw)));
 
@@ -66,11 +66,21 @@ public sealed class EpisodeRecovery(PrismediaDbContext db, TimeProvider clock, I
     }
 
     /// <inheritdoc />
-    public async Task<bool> ScenesMatchAsync(Guid childId, AtomicUpgradeCheckpoint checkpoint, CancellationToken token) {
-        var row = await db.EpisodeUpgrades.AsNoTracking().SingleOrDefaultAsync(item => item.ChildId == childId, token);
-        if (row is null) return true;
-        if (row.ReceiptJson is null || Read(row).Attempt != checkpoint.AttemptId) return false;
-        return await scenes.MatchesAsync(checkpoint.Files.OwnedPath, checkpoint.Files.IncomingPath, Read(row).Duration, token);
+    public async Task<string?> ReviewMediaAsync(Guid childId, AtomicUpgradeCheckpoint checkpoint, CancellationToken token) {
+        var row = await db.EpisodeUpgrades.SingleOrDefaultAsync(item => item.ChildId == childId, token);
+        if (row is null) return null;
+        const string stale = "The replacement changed during review. Both copies were retained.";
+        if (row.ReceiptJson is null || Read(row).Attempt != checkpoint.AttemptId) return stale;
+        var receipt = Read(row);
+        if (!await Active(row).AnyAsync(token)) return "AI Upgrade is inactive.";
+        var review = await scenes.ReviewAsync(checkpoint.Files.OwnedPath, checkpoint.Files.IncomingPath, receipt.Duration, token);
+        // Sampling happens outside the lease. Do not overwrite a later attempt's evidence.
+        var updated = JsonSerializer.Serialize(receipt with { Review = review });
+        var changed = await db.EpisodeUpgrades.Where(item => item.ChildId == childId && item.InstalledAt == null
+            && item.ReceiptJson == row.ReceiptJson).ExecuteUpdateAsync(update => update.SetProperty(item => item.ReceiptJson, updated), token);
+        await db.Entry(row).ReloadAsync(token);
+        if (changed != 1) return stale;
+        return review.Passed ? null : review.Summary;
     }
 
     /// <inheritdoc />
@@ -80,6 +90,7 @@ public sealed class EpisodeRecovery(PrismediaDbContext db, TimeProvider clock, I
         if (row.ReceiptJson is null || await Active(row).ExecuteUpdateAsync(set => set.SetProperty(item => item.Enabled, true), token) != 1)
             return "The approved plan is no longer active.";
         var receipt = Read(row);
+        if (receipt.Review is not { Passed: true }) return receipt.Review?.Summary ?? "Local quality checks have not passed.";
         return receipt.Attempt == checkpoint.AttemptId && receipt.SourceId == checkpoint.SourceFileId
             && receipt.Original == await HashAsync(receipt.Path, token)
             && receipt.Installed == await HashAsync(checkpoint.Files.IncomingPath, token)

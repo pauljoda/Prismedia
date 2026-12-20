@@ -46,6 +46,8 @@ public sealed class SeriesOptimizationWorker(IServiceScopeFactory scopes, ILogge
         var user = await services.GetRequiredService<ISecurityPersistence>().GetUserAsync(claim.UserId, token);
         if (user is not { Enabled: true, Role: UserRole.Admin }) return new("The approving administrator is no longer active.");
         services.GetRequiredService<CurrentUserContextHolder>().Set(user, Guid.Empty);
+        if (!(await services.GetRequiredService<IAssistantAvailability>().ReadAsync(token)).UpgradeReady)
+            return new("AI Upgrade is waiting for a background model with metadata access.");
         return await services.GetRequiredService<OptimizeEpisodesSkill>().RunAsync(claim with { HideNsfw = claim.HideNsfw || !user.AllowNsfw }, token);
     }
 }

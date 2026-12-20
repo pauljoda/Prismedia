@@ -124,8 +124,8 @@ public sealed class AcquisitionUpgradeReplaceJobHandler(
         var verification = checkpoint is not null && MediaQualityLadder.IsVideoKind(target.ParentKind)
             ? await files.VerifyAsync(checkpoint, cancellationToken) : null;
         if (verification?.Verified is not null && recoveryBin is not null
-            && !await recoveryBin.ScenesMatchAsync(childId, checkpoint!, cancellationToken)) {
-            verification = new(null, "Five aligned scenes could not confirm the same episode. Both copies were retained.");
+            && await recoveryBin.ReviewMediaAsync(childId, checkpoint!, cancellationToken) is { } reason) {
+            verification = new(null, reason);
         }
         var installed = false;
         var executed = await ExecuteLeaseAsync(parentEntityId, target.ParentKind, async token => {

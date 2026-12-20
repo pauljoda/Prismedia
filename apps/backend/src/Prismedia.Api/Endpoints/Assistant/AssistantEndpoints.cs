@@ -35,7 +35,7 @@ internal static class AssistantEndpoints {
             await service.ConfigureAsync(seriesId, request with { ShowNsfw = request.ShowNsfw && user.AllowNsfw }, token)
                 ? Results.NoContent() : Results.Conflict())
             .WithName(SeriesOptimizationService.ConfigureOperation)
-            .WithSummary("Enable or pause recurring series monitoring. Request missing wanted episodes and automatically download and replace below-target episodes (720, 1080, 2160 or null for no upgrades). Ask for preferences before approval. Originals kept 30 days.")
+            .WithSummary("Enable or pause AI Upgrade for a series with a configured background model. Save the user request in tips. Ask before enabling automatic downloads for gaps and recurring replacements below 720, 1080, 2160 or null for no upgrades. Originals kept 30 days.")
             .Produces(204).Produces(409);
         optimization.MapPost("/{seriesId:guid}/changes/{changeId:guid}/restore", async (Guid seriesId, Guid changeId,
             IEpisodeRecovery recovery, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) =>
@@ -44,7 +44,17 @@ internal static class AssistantEndpoints {
             .WithName("RestoreEpisodeUpgrade").WithSummary("Restore the original for one unchanged upgraded episode from 30-day trash.")
             .Produces(204).Produces(409);
 
+        routes.MapGet("/api/assistant/availability", async (IAssistantAvailability access, CancellationToken token) =>
+            Results.Ok(await access.ReadAsync(token))).WithTags("Assistant").WithName("GetAssistantAvailability")
+            .WithSummary("Check AI availability for navigation without contacting providers.").Produces<AssistantAvailability>();
+
         var group = routes.MapGroup("/api/assistant").WithTags("Assistant");
+        group.AddEndpointFilter(async (context, next) => {
+            var http = context.HttpContext;
+            var access = http.RequestServices.GetRequiredService<IAssistantAvailability>();
+            if (!await access.EnabledAsync(http.RequestAborted)) return Results.NotFound();
+            return await next(context);
+        });
 
         group.MapGet("/status", async (AssistantProviderService providers, CancellationToken token) => Results.Ok(await providers.GetStatusAsync(token)))
             .WithName("GetAssistantStatus")

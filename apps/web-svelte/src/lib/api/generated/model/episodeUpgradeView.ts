@@ -4,6 +4,7 @@
  * Prismedia.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { EpisodeMediaReview } from './episodeMediaReview.ts';
 
 export interface EpisodeUpgradeView {
   id: string;
@@ -21,4 +22,5 @@ export interface EpisodeUpgradeView {
   status: string | null;
   /** @nullable */
   previousQuality: string | null;
+  review?: null | EpisodeMediaReview;
 }

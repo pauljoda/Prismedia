@@ -17,7 +17,7 @@ public sealed record ProposeSettingArgs(
 /// <summary>Registry-backed rules shared by discovery, previews and decisions.</summary>
 internal static class AssistantSettings {
     // Free text currently means server paths and executable names. Never send these to the model.
-    internal static bool Available(SettingDefinition definition) => definition.Type is
+    internal static bool Available(SettingDefinition definition) => definition != AppSettings.Assistant.Enabled && definition.Type is
         SettingValueType.Boolean or SettingValueType.Integer or SettingValueType.Decimal or SettingValueType.Select
         or SettingValueType.StringList or SettingValueType.StringMap or SettingValueType.WeightedTermList;
 

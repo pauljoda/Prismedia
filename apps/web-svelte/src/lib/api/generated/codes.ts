@@ -2109,6 +2109,7 @@ export const SETTING_KEYS = {
   acquisitionPreferredProtocol: "acquisition.preferredProtocol",
   acquisitionRecycleBinCleanupDays: "acquisition.recycleBinCleanupDays",
   acquisitionRecycleBinPath: "acquisition.recycleBinPath",
+  assistantEnabled: "assistant.enabled",
   autoIdentifyConfidenceThreshold: "autoIdentify.confidenceThreshold",
   autoIdentifyEnabled: "autoIdentify.enabled",
   autoIdentifyEntityKinds: "autoIdentify.entityKinds",

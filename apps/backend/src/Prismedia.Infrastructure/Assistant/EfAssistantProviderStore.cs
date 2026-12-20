@@ -82,6 +82,7 @@ public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCred
 
     /// <inheritdoc />
     public async Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, CancellationToken cancellationToken) {
+        if (await db.DisabledAi().AnyAsync(cancellationToken)) return null;
         var choices = await db.AssistantModelAssignments.AsNoTracking().ToDictionaryAsync(row => row.Role, cancellationToken);
         if (!choices.TryGetValue(role, out var choice)) {
             if (AssistantModelRoles.FallbackFor(role) is not { } fallback || !choices.TryGetValue(fallback, out choice)) return null;
@@ -97,6 +98,7 @@ public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCred
 
     /// <inheritdoc />
     public async Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, AssistantModelSelection selection, CancellationToken cancellationToken) {
+        if (await db.DisabledAi().AnyAsync(cancellationToken)) return null;
         var row = await db.AssistantProviders.AsNoTracking().FirstOrDefaultAsync(item => item.Id == selection.ProviderId && item.Enabled, cancellationToken);
         if (row is null) return null;
         var roleChoice = await db.AssistantModelAssignments.AsNoTracking().FirstOrDefaultAsync(item => item.Role == role, cancellationToken);
@@ -114,7 +116,7 @@ public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCred
         row.ApiKeyEncrypted is { } encrypted ? protector.Unprotect(row.Id, ApiKeyPurpose, encrypted, ProviderCredentialProtector.CurrentVersion) : null,
         row.Enabled, Egress(row), row.UpdatedAt);
 
-    private static HashSet<AssistantEgressCategory> Egress(AssistantProviderRow row) =>
+    internal static HashSet<AssistantEgressCategory> Egress(AssistantProviderRow row) =>
         (JsonSerializer.Deserialize<string[]>(row.EgressJson) ?? [])
             .Select(code => code.TryDecodeAs<AssistantEgressCategory>(out var category) ? category : (AssistantEgressCategory?)null)
             .OfType<AssistantEgressCategory>().ToHashSet();

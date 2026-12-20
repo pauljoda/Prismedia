@@ -27,7 +27,7 @@ public sealed class MediaProbeService {
         string? ffprobePath = null) {
         var result = await RunFfprobeAsync(
             ["-v", "error",
-             "-show_entries", "format=duration,size,bit_rate,format_name:stream=index,codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,bit_rate,sample_rate,channels,color_range,color_space,color_transfer,color_primaries:stream_side_data=side_data_type,dv_profile,dv_level,rpu_present_flag,el_present_flag,bl_present_flag,dv_bl_signal_compatibility_id:stream_tags=language,title:stream_disposition=default,forced,attached_pic",
+             "-show_entries", "format=duration,size,bit_rate,format_name:stream=index,codec_type,codec_name,pix_fmt,width,height,display_aspect_ratio,field_order,avg_frame_rate,bit_rate,sample_rate,channels,color_range,color_space,color_transfer,color_primaries:stream_side_data=side_data_type,dv_profile,dv_level,rpu_present_flag,el_present_flag,bl_present_flag,dv_bl_signal_compatibility_id:stream_tags=language,title:stream_disposition=default,forced,attached_pic",
              "-of", "json",
              filePath],
             cancellationToken,
@@ -123,6 +123,9 @@ public sealed class MediaProbeService {
         return new VideoProbeResult(
             duration, fileSize, width, height, frameRate, bitRate, codec, container,
             sampleRate, channels, audioCodec, streamResults) {
+            // prism-vocab: external
+            DisplayAspect = videoStream?.GetStringOrDefault("display_aspect_ratio"),
+            FieldOrder = videoStream?.GetStringOrDefault("field_order"),
             SubtitleStreams = streams.ValueKind == JsonValueKind.Array ? ReadTextSubtitleStreams(streams) : null
         };
     }
@@ -391,6 +394,10 @@ public sealed record VideoProbeResult(
     int? Channels,
     string? AudioCodec,
     IReadOnlyList<MediaStreamProbeResult>? Streams = null) {
+    /// <summary>Reported display ratio including non-square pixels.</summary>
+    public string? DisplayAspect { get; init; }
+    /// <summary>Reported video field order when known.</summary>
+    public string? FieldOrder { get; init; }
     /// <summary>Text subtitle streams from the same video probe; null means the adapter did not provide this inventory.</summary>
     public IReadOnlyList<SubtitleStreamInfo>? SubtitleStreams { get; init; }
 }

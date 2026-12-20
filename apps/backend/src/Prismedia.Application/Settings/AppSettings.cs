@@ -16,6 +16,14 @@ public static class AppSettings {
         new("5", "Lowest", "Smallest files, lowest quality.")
     ];
 
+    /// <summary>Server-wide opt-out, independent of provider credentials and device navigation preferences.</summary>
+    public static class Assistant {
+        public static readonly SettingGroupDefinition Group = new(
+            "assistant", "Assistant", "AI features across the server.", 15);
+        public static readonly SettingDefinition<bool> Enabled = Bool(
+            Group, "assistant.enabled", "Enable AI", "Show Assistant and allow chat and background AI upgrades for this server.", true, 10);
+    }
+
     public static class Visibility {
         public static readonly SettingGroupDefinition Group = new(
             "visibility", "Content Visibility", "Default adult-content visibility for new browsers.", 10);

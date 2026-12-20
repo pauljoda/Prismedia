@@ -8,7 +8,7 @@ public sealed record SeriesReviewClaim(Guid SeriesId, Guid UserId, Guid Revision
     SeriesOptimizationRequest Preferences, Guid? Cursor, bool Resting, Guid[] KnownEpisodes);
 
 /// <summary>Measured stream tier and existing work observed for one episode.</summary>
-public sealed record EpisodeState(int? Tier, string? Source, bool Busy, bool Restored, bool Paused = false);
+public sealed record EpisodeState(int? Tier, string? Source, bool Busy, bool Restored, bool Paused = false, bool Held = false);
 
 /// <summary>Result of one bounded pass. A resting pass without a report consumes no history space.</summary>
 public sealed record SeriesReviewResult(string Description, SeriesOptimizationReport? Report = null,
@@ -37,7 +37,7 @@ public interface IEpisodeUpgradeQueue {
 }
 
 /// <summary>Application policy for the setup approval and progress display.</summary>
-public sealed class SeriesOptimizationService(ISeriesOptimizationStore store, IAssistantSeriesReader reader) {
+public sealed class SeriesOptimizationService(ISeriesOptimizationStore store, IAssistantSeriesReader reader, IAssistantAvailability access) {
     /// <summary>Returns only visible plans. A single series also has a setup view before enrollment.</summary>
     public Task<IReadOnlyList<SeriesOptimizationView>> ListAsync(Guid? id, bool hideNsfw, CancellationToken token) =>
         store.ListAsync(id, hideNsfw, token);
@@ -47,10 +47,19 @@ public sealed class SeriesOptimizationService(ISeriesOptimizationStore store, IA
 
     /// <summary>Validates all recurring permissions before accepting the plan.</summary>
     public async Task<bool> ConfigureAsync(Guid id, SeriesOptimizationRequest plan, CancellationToken token) {
+        if (plan.Enabled && !(await access.ReadAsync(token)).UpgradeReady) return false;
         if (plan.Enabled && !plan.RequestMissing && plan.TargetHeight is null
             || plan.TargetHeight is not (null or 720 or 1080 or 2160)
-            || plan.Tips?.Length > 600 || plan.RequireReleaseText?.Length > 80 || plan.ExcludeReleaseText?.Length > 80
+            || plan.Tips?.Length > 2000 || plan.RequireReleaseText?.Length > 80 || plan.ExcludeReleaseText?.Length > 80
             || await reader.ReadAsync(id, !plan.ShowNsfw, true, token) is null) return false;
         return await store.ConfigureAsync(id, plan, token);
     }
+}
+
+/// <summary>Reads the live server switch and metadata permission without contacting a model.</summary>
+public interface IAssistantAvailability {
+    /// <summary>Checks the global AI permission.</summary>
+    Task<bool> EnabledAsync(CancellationToken token);
+    /// <summary>Reads capabilities for the signed-in account.</summary>
+    Task<AssistantAvailability> ReadAsync(CancellationToken token);
 }

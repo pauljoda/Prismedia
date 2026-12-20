@@ -32,26 +32,41 @@ public sealed class SeriesOptimizationTests {
     }
 
     [Fact]
-    public async Task ComparesFiveFramesAndRejectsAnUnrelatedCut() {
+    public async Task ComparesRealDetailAgainstUpscalingAndHoldsMismatchedAudioAndCuts() {
         var folder = Directory.CreateTempSubdirectory();
         try {
             var process = new Infrastructure.Processes.ProcessExecutor();
-            async Task<string> Sample(string file, string filter) {
+            async Task<string> Sample(string file, string filter, string delay = "anull") {
                 var path = Path.Combine(folder.FullName, file);
-                var result = await process.RunAsync("ffmpeg", ["-nostdin", "-v", "error", "-f", "lavfi", "-i", filter,
-                    "-t", "4", "-threads", "1", "-c:v", "ffv1", path], null, default);
+                var result = await process.RunAsync("ffmpeg", ["-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                    "testsrc2=size=640x360:rate=12," + filter, "-f", "lavfi", "-i",
+                    "aevalsrc=sin(440*2*PI*t)*(0.4+0.3*sin(7*t*t)):s=44100," + delay,
+                    "-t", "9", "-threads", "1", "-c:v", "ffv1", "-c:a", "pcm_s16le", "-metadata:s:a:0", "language=eng", path], null, default);
                 Assert.True(result.ExitCode == 0, result.StandardError);
                 return path;
             }
-            var original = await Sample("source.mkv", "testsrc2=size=320x180:rate=10");
-            var scaled = await Sample("scaled.mkv", "testsrc2=size=320x180:rate=10,scale=640:360");
-            var other = await Sample("other.mkv", "testsrc2=size=320x180:rate=10,hflip");
+            var original = await Sample("source.mkv", "scale=320:180");
+            var native = await Sample("native.mkv", "null");
+            var scaled = await Sample("scaled.mkv", "scale=320:180,scale=640:360");
+            var other = await Sample("other.mkv", "hflip");
+            var delayed = await Sample("delay.mkv", "null", "adelay=300");
+            var cropped = await Sample("cropped.mkv", "setdar=4/3");
             var scenes = new EpisodeSceneCheck(process, new());
-            Assert.True(await scenes.MatchesAsync(original, scaled, 4, default));
-            Assert.False(await scenes.MatchesAsync(original, other, 4, default));
+            var result = await scenes.ReviewAsync(original, native, 9, default);
+            Assert.True(result.Passed, result.Summary);
+            Assert.Contains("Detail", (await scenes.ReviewAsync(original, scaled, 9, default)).Summary);
+            Assert.Contains("Scene", (await scenes.ReviewAsync(original, other, 9, default)).Summary);
+            Assert.Contains("Display", (await scenes.ReviewAsync(original, cropped, 9, default)).Summary);
+            Assert.Contains("Soundtrack", (await scenes.ReviewAsync(original, delayed, 9, default)).Summary);
         } finally {
             folder.Delete(true);
         }
+    }
+
+    [Fact]
+    public void SpeechRequiresStrongLocalEvidence() {
+        Assert.Null(EpisodeAudio.ParseDetection("auto-detected language: en (p = 0.48)"));
+        Assert.Equal("hindi", EpisodeAudio.ParseDetection("auto-detected language: hi (p = 0.9321)"));
     }
 
     [Fact]
@@ -68,6 +83,22 @@ public sealed class SeriesOptimizationTests {
         db.ChangeTracker.Clear();
         var claim = Assert.IsType<SeriesReviewClaim>(await store.ClaimAsync(default));
         Assert.True(await store.CurrentAsync(claim, default));
+        var access = new EfAssistantAvailability(db, admin);
+        Assert.Equal(new AssistantAvailability(true, false), await access.ReadAsync(default));
+        var providerId = Guid.NewGuid();
+        db.AssistantProviders.Add(new() { Id = providerId, Name = "Local", Enabled = true, Kind = AssistantProviderKind.OpenAiCompatible,
+            EgressJson = System.Text.Json.JsonSerializer.Serialize(new[] { AssistantEgressCategory.Metadata.ToCode() }) });
+        db.AssistantModelAssignments.Add(new() { Role = AssistantModelRole.Background, ProviderId = providerId, Model = "local" });
+        await db.SaveChangesAsync();
+        Assert.True((await access.ReadAsync(default)).UpgradeReady);
+        var disabled = new AppSettingRow { Key = Application.Settings.AppSettings.Assistant.Enabled.Key, ValueJson = "false" };
+        db.AppSettings.Add(disabled);
+        await db.SaveChangesAsync();
+        Assert.Equal(new AssistantAvailability(false, false), await access.ReadAsync(default));
+        Assert.False(await store.CurrentAsync(claim, default));
+        Assert.False(await store.ConfigureAsync(id, Plan, default));
+        db.AppSettings.Remove(disabled);
+        await db.SaveChangesAsync();
         Assert.Null(await store.ClaimAsync(default));
         Assert.True(Assert.Single(await store.ListAsync(null, true, default)).Running);
         await store.FinishAsync(claim, new("Done", Completed: [Guid.NewGuid()]), default);
@@ -132,6 +163,22 @@ public sealed class SeriesOptimizationTests {
             var inspection = new MediaUpgradePayloadInspection(480, 1080, false, false, 1400, 1400, ["eng"]);
             Assert.NotNull(await recovery.PrepareAsync(child, target, checkpoint, inspection with { CandidateDurationSeconds = 1000 }, default));
             Assert.Null(await recovery.PrepareAsync(child, target, checkpoint, inspection, default));
+            Assert.NotNull(await recovery.ValidateAsync(child, checkpoint, default));
+            Assert.NotNull(await recovery.ReviewMediaAsync(child, checkpoint, default));
+            var held = Assert.Single(Assert.Single(await store.ListAsync(series, true, default)).Changes);
+            Assert.False(held.Review!.Passed);
+            db.Acquisitions.Add(new AcquisitionRow { Id = child, EntityId = episode, Kind = EntityKind.VideoEpisode,
+                UpgradeOfAcquisitionId = parent, Status = AcquisitionStatus.ManualImportRequired });
+            await db.SaveChangesAsync();
+            var state = (await store.InspectAsync(series, [episode], default))[episode];
+            Assert.True(state.Held);
+            Assert.False(state.Busy);
+            await db.Acquisitions.Where(item => item.Id == child).ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, AcquisitionStatus.Imported));
+            var pending = await db.EpisodeUpgrades.SingleAsync();
+            pending.ReceiptJson = System.Text.Json.JsonSerializer.Serialize(EpisodeRecovery.Read(pending) with {
+                Review = new(true, "Confirmed", [])
+            });
+            await db.SaveChangesAsync();
             File.WriteAllText(incoming, "tampered");
             Assert.NotNull(await recovery.ValidateAsync(child, checkpoint, default));
             File.WriteAllText(incoming, "upgraded");
@@ -140,6 +187,7 @@ public sealed class SeriesOptimizationTests {
             await recovery.InstalledAsync(child, checkpoint, default);
             Assert.True(await recovery.RetainAsync(child, checkpoint, default));
             var installed = Assert.Single(Assert.Single(await store.ListAsync(series, true, default)).Changes);
+            Assert.True(installed.Review!.Passed);
             Assert.Equal(installed.InstalledAt!.Value.AddDays(30), installed.RestoreUntil);
             File.WriteAllText(owned, "modified");
             Assert.False(await recovery.RestoreAsync(series, child, true, default));

@@ -332,6 +332,22 @@ public sealed class AuthEndpointTests {
         Assert.Equal(HttpStatusCode.Forbidden, removeProfile.StatusCode);
     }
 
+    [Fact]
+    public async Task DisabledAssistantAllowsCapabilityReadButBlocksChatAndProviderAccess() {
+        using var factory = CreateFactory().WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IAssistantAvailability>(new Availability(false))));
+        using var client = factory.CreateAuthenticatedClient();
+        Assert.False((await client.GetFromJsonAsync<AssistantAvailability>("/api/assistant/availability"))!.Enabled);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/assistant/providers")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/assistant/conversations")).StatusCode);
+    }
+
+    private sealed class Availability(bool enabled) : IAssistantAvailability {
+        public Task<bool> EnabledAsync(CancellationToken token) => Task.FromResult(enabled);
+        public Task<AssistantAvailability> ReadAsync(CancellationToken token) => Task.FromResult(new AssistantAvailability(enabled, false));
+    }
+
     private static WebApplicationFactory<Program> CreateFactory() =>
-        new WebApplicationFactory<Program>().WithTestAuth();
+        new WebApplicationFactory<Program>().WithTestAuth().WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services => services.AddSingleton<IAssistantAvailability>(new Availability(true))));
 }

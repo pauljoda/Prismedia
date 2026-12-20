@@ -6,8 +6,8 @@ namespace Prismedia.Application.Assistant;
 public interface IEpisodeRecovery {
     /// <summary>Binds one approval and original hash to the prepared acquisition before decoding begins.</summary>
     Task<string?> PrepareAsync(Guid childId, UpgradeReplaceTarget target, AtomicUpgradeCheckpoint checkpoint, MediaUpgradePayloadInspection? inspection, CancellationToken token);
-    /// <summary>Compares aligned local frames outside the catalog transaction.</summary>
-    Task<bool> ScenesMatchAsync(Guid childId, AtomicUpgradeCheckpoint checkpoint, CancellationToken token);
+    /// <summary>Records local media evidence outside the catalog transaction and returns a hold reason on failure.</summary>
+    Task<string?> ReviewMediaAsync(Guid childId, AtomicUpgradeCheckpoint checkpoint, CancellationToken token);
     /// <summary>Rechecks the approved plan and both hashes after verification, just before the swap.</summary>
     Task<string?> ValidateAsync(Guid childId, AtomicUpgradeCheckpoint checkpoint, CancellationToken token);
     /// <summary>Checks the installed and retained bytes under the acquisition transaction.</summary>

@@ -30,6 +30,7 @@ import type {
   ApplyIdentifyProposalRequest,
   ApplyIdentifyQueueItemRequest,
   AssistantAppActionCatalog,
+  AssistantAvailability,
   AssistantChatModelsView,
   AssistantConversationDetail,
   AssistantConversationSummary,
@@ -615,6 +616,42 @@ export const getGetDatabaseRestoreHealthUrl = () => {
 export const getDatabaseRestoreHealth = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<getDatabaseRestoreHealthResponse> => {
 
   return orvalFetch<getDatabaseRestoreHealthResponse>(getGetDatabaseRestoreHealthUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAssistantAvailabilityResponse200 = {
+  data: AssistantAvailability
+  status: 200
+}
+
+export type getAssistantAvailabilityResponseSuccess = (getAssistantAvailabilityResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getAssistantAvailabilityResponse = (getAssistantAvailabilityResponseSuccess)
+
+export const getGetAssistantAvailabilityUrl = () => {
+
+
+
+
+  return `/api/assistant/availability`
+}
+
+/**
+ * @summary Check AI availability for navigation without contacting providers.
+ */
+export const getAssistantAvailability = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantAvailabilityResponse> => {
+
+  return orvalFetch<getAssistantAvailabilityResponse>(getGetAssistantAvailabilityUrl(),
   {
     ...options,
     method: 'GET'
@@ -4989,7 +5026,7 @@ export const getConfigureSeriesOptimizationUrl = (seriesId: string,) => {
 }
 
 /**
- * @summary Enable or pause recurring series monitoring. Request missing wanted episodes and automatically download and replace below-target episodes (720, 1080, 2160 or null for no upgrades). Ask for preferences before approval. Originals kept 30 days.
+ * @summary Enable or pause AI Upgrade for a series with a configured background model. Save the user request in tips. Ask before enabling automatic downloads for gaps and recurring replacements below 720, 1080, 2160 or null for no upgrades. Originals kept 30 days.
  */
 export const configureSeriesOptimization = async (seriesId: string,
     seriesOptimizationRequest: SeriesOptimizationRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<configureSeriesOptimizationResponse> => {

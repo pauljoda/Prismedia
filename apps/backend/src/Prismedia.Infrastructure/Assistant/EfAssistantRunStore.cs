@@ -14,6 +14,7 @@ public sealed class EfAssistantRunStore(PrismediaDbContext db, TimeProvider cloc
     /// <inheritdoc />
     public async Task<AssistantRunSnapshot?> ClaimNextAsync(string workerId, CancellationToken cancellationToken) {
         var now = clock.GetUtcNow();
+        if (await db.DisabledAi().AnyAsync(cancellationToken)) return null;
         // SKIP LOCKED lets several worker processes claim without ever handing one run to two of them.
         var claimed = await db.Database.SqlQuery<Guid>($"""
             UPDATE assistant_runs SET status = {AssistantRunStatus.Running.ToCode()}, claimed_by = {workerId},
@@ -133,7 +134,7 @@ public sealed class EfAssistantRunStore(PrismediaDbContext db, TimeProvider cloc
 
     /// <inheritdoc />
     public Task<bool> IsCancelRequestedAsync(Guid runId, CancellationToken cancellationToken) =>
-        db.AssistantRuns.AsNoTracking().AnyAsync(run => run.Id == runId && run.CancelRequested, cancellationToken);
+        db.AssistantRuns.AsNoTracking().AnyAsync(run => run.Id == runId && (run.CancelRequested || db.DisabledAi().Any()), cancellationToken);
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<AssistantHistoryTurn>> LoadHistoryAsync(Guid conversationId, Guid beforeRunId, int maxTurns, CancellationToken cancellationToken) {

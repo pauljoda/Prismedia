@@ -4,6 +4,7 @@ using Prismedia.Application.Acquisition;
 using Prismedia.Application.Assistant;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
+using Prismedia.Infrastructure.Assistant;
 using Prismedia.Infrastructure.Persistence;
 using Prismedia.Infrastructure.Persistence.Entities;
 
@@ -121,11 +122,13 @@ public sealed class EfManualAcquisitionStore(
                     && (item.ParentEntityId == claim.SeriesId || db.Entities.Any(season => season.Id == item.ParentEntityId
                         && season.ParentEntityId == claim.SeriesId && season.KindCode == EntityKind.VideoSeason.ToCode())), cancellationToken)
                 || !OptimizeEpisodesSkill.Matches(claim.Preferences, candidates.Single().Release)
-                || await db.SeriesOptimizations.Where(item => item.SeriesId == claim.SeriesId && item.Revision == claim.Revision
+                || await db.SeriesOptimizations.Where(item => !db.DisabledAi().Any() && item.SeriesId == claim.SeriesId && item.Revision == claim.Revision
                     && item.Enabled && item.LeaseId == claim.Lease && item.LeaseUntil > DateTimeOffset.UtcNow)
                     .ExecuteUpdateAsync(set => set.SetProperty(item => item.Cursor, entityId), cancellationToken) != 1
                 || await db.EpisodeUpgrades.AnyAsync(item => item.SeriesId == claim.SeriesId && item.InstalledAt == null
-                    && db.Acquisitions.Any(acquisition => acquisition.Id == item.ChildId && acquisition.Status != AcquisitionStatus.Cancelled && acquisition.Status != AcquisitionStatus.Failed), cancellationToken))
+                    && db.Acquisitions.Any(acquisition => acquisition.Id == item.ChildId && acquisition.Status != AcquisitionStatus.Cancelled
+                        && acquisition.Status != AcquisitionStatus.Failed && (acquisition.Status != AcquisitionStatus.ManualImportRequired
+                            || item.EpisodeId == entityId || acquisition.EntityId != item.EpisodeId)), cancellationToken))
                 return null;
         }
         var parent = await db.Acquisitions

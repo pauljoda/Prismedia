@@ -93,6 +93,8 @@ public static class DependencyInjection {
         RegisterPersistence(services, connectionString);
         services.AddSingleton(new ManagedGeneratedSourceRoot(dataDir));
         RegisterMediaProcessing(services, mediaToolOptions, dataDir, cacheDir);
+        services.AddSingleton(new Assistant.EpisodeSpeechOptions(configuration["PRISMEDIA_WHISPER_MODEL"],
+            configuration["PRISMEDIA_WHISPER_PATH"] ?? "whisper-cli"));
         services.AddSingleton(new PrismediaBuildInfo(ResolveCurrentVersion(configuration, pathBase)));
         RegisterPluginsAndIdentify(services, configuration, pathBase, cacheDir);
         services.AddSingleton(new ConnectionSecretProtector(dataDir));
@@ -591,6 +593,7 @@ public static class DependencyInjection {
         services.AddScoped<EfManualAcquisitionStore>();
         services.AddScoped<Application.Assistant.IEpisodeUpgradeQueue>(provider => provider.GetRequiredService<EfManualAcquisitionStore>());
         services.AddScoped<Application.Assistant.ISeriesOptimizationStore, Assistant.EfSeriesOptimizationStore>();
+        services.AddScoped<Application.Assistant.IAssistantAvailability, Assistant.EfAssistantAvailability>();
         services.AddScoped<Assistant.EpisodeSceneCheck>();
         services.AddScoped<Application.Assistant.IEpisodeRecovery, Assistant.EpisodeRecovery>();
         services.AddScoped<IManualReplacementStore>(provider =>

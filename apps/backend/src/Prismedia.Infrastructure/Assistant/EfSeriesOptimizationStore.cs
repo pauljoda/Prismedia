@@ -48,10 +48,11 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
                     item.ReportJson is null ? null : JsonSerializer.Deserialize<SeriesOptimizationReport>(item.ReportJson))).ToArray();
             var items = changes.Where(item => item.Row.SeriesId == title.Id).Select(item => {
                 var row = item.Row;
+                var receipt = row.ReceiptJson is null ? null : EpisodeRecovery.Read(row);
                 var deadline = row.InstalledAt?.AddDays(EpisodeRecovery.RetentionDays);
                 return new EpisodeUpgradeView(row.ChildId, row.EpisodeId, row.Title, row.Release, row.CreatedAt,
                     row.InstalledAt, row.RestoredAt, row.RestoredAt is null && deadline > now ? deadline : null,
-                    item.Status?.ToCode(), row.ReceiptJson is null ? null : EpisodeRecovery.Read(row).Quality);
+                    item.Status?.ToCode(), receipt?.Quality, receipt?.Review);
             }).ToArray();
             return new SeriesOptimizationView(title.Id, title.Title, preferences,
                 plan?.LeaseUntil > now, plan?.Resting == true, plan is { Enabled: true, Resting: false } ? plan.NextCheck : null, history, items);
@@ -60,7 +61,7 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
 
     /// <inheritdoc />
     public async Task<bool> ConfigureAsync(Guid id, SeriesOptimizationRequest preferences, CancellationToken token) {
-        if (!user.IsAdmin) return false;
+        if (!user.IsAdmin || preferences.Enabled && await db.DisabledAi().AnyAsync(token)) return false;
         var row = await db.SeriesOptimizations.SingleOrDefaultAsync(item => item.SeriesId == id, token);
         if (row is null) {
             if (!preferences.Enabled) return false;
@@ -87,7 +88,8 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
         // Dormant plans do not run a review just to poll. Use the parent index to detect new catalog IDs.
         var episodes = db.Entities.Where(item => item.KindCode == EntityKind.VideoEpisode.ToCode()
             && !item.IsLibraryArchived && item.LifecycleClaimKind == null);
-        var due = db.SeriesOptimizations.AsNoTracking().Where(row => row.Enabled && row.NextCheck <= now
+        var disabled = db.DisabledAi();
+        var due = db.SeriesOptimizations.AsNoTracking().Where(row => !disabled.Any() && row.Enabled && row.NextCheck <= now
             && (row.LeaseUntil == null || row.LeaseUntil <= now)
             && (!row.Resting || episodes.Any(item => !row.KnownEpisodes.Contains(item.Id)
                 && (item.ParentEntityId == row.SeriesId || db.Entities.Any(season => season.Id == item.ParentEntityId
@@ -103,7 +105,7 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
 
     /// <inheritdoc />
     public Task<bool> CurrentAsync(SeriesReviewClaim claim, CancellationToken token) =>
-        db.SeriesOptimizations.AsNoTracking().AnyAsync(item => item.SeriesId == claim.SeriesId && item.Enabled
+        db.SeriesOptimizations.AsNoTracking().AnyAsync(item => !db.DisabledAi().Any() && item.SeriesId == claim.SeriesId && item.Enabled
             && item.Revision == claim.Revision && item.LeaseId == claim.Lease && item.LeaseUntil > clock.GetUtcNow()
             && db.Users.Any(account => account.Id == item.UserId && account.Enabled && account.Role == UserRole.Admin
                 && (item.HideNsfw || account.AllowNsfw)), token);
@@ -136,9 +138,14 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
             join file in db.EntityFiles on source.EntityFileId equals file.Id
             where ids.Contains(source.EntityId) && source.EntityId == file.EntityId && source.Path == file.Path && file.Role == EntityFileRole.Source
             select new { source.EntityId, source.Width, source.Height, source.VideoCodec }).ToArrayAsync(token);
-        var busy = await db.Acquisitions.Where(item => item.EntityId.HasValue && ids.Contains(item.EntityId.Value)
+        var pending = await db.Acquisitions.Where(item => item.EntityId.HasValue && ids.Contains(item.EntityId.Value)
             && item.Status != AcquisitionStatus.Imported && item.Status != AcquisitionStatus.Cancelled && item.Status != AcquisitionStatus.Failed)
-            .Select(item => item.EntityId!.Value).ToArrayAsync(token);
+            .Select(item => new { Id = item.EntityId!.Value, Held = item.Status == AcquisitionStatus.ManualImportRequired
+                && db.EpisodeUpgrades.Any(change => change.SeriesId == seriesId && change.EpisodeId == item.EntityId
+                    && change.ChildId == item.Id && change.InstalledAt == null) }).ToArrayAsync(token);
+        // A review hold reserves its own episode. Active transfers and imports still serialize the entire series.
+        var busy = pending.Where(item => !item.Held).Select(item => item.Id).ToHashSet();
+        var held = pending.Where(item => item.Held).Select(item => item.Id).ToHashSet();
         var parents = await db.Entities.Where(item => ids.Contains(item.Id) && item.ParentEntityId.HasValue)
             .Select(item => new { item.Id, Parent = item.ParentEntityId!.Value }).ToDictionaryAsync(item => item.Id, item => item.Parent, token);
         var scope = ids.Concat(parents.Values).Append(seriesId).Distinct().ToArray();
@@ -151,7 +158,7 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
         return ids.ToDictionary(id => id, id => {
             var stream = lookup[id].Count() == 1 ? lookup[id].First() : null;
             return new EpisodeState(VideoPayloadProfileValidation.ResolutionTier(stream?.Width, stream?.Height),
-                stream is null ? null : $"{stream.Width} × {stream.Height} {stream.VideoCodec}", busy.Contains(id), restored.Contains(id), paused.Contains(id) || paused.Contains(seriesId) || paused.Contains(parents.GetValueOrDefault(id)));
+                stream is null ? null : $"{stream.Width} × {stream.Height} {stream.VideoCodec}", busy.Contains(id), restored.Contains(id), paused.Contains(id) || paused.Contains(seriesId) || paused.Contains(parents.GetValueOrDefault(id)), held.Contains(id));
         });
     }
 }

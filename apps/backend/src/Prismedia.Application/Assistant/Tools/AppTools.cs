@@ -128,6 +128,7 @@ public sealed class ProposeAppActionTool(
     IAssistantAppGateway app,
     IAssistantCatalogReader catalog,
     IAssistantProposalStore proposals,
+    IAssistantAvailability availability,
     TimeProvider clock) : AppActionTool<ProposeAppActionArgs>(app) {
     /// <inheritdoc />
     protected override AssistantToolKind Kind => AssistantToolKind.ProposeAppAction;
@@ -167,10 +168,13 @@ public sealed class ProposeAppActionTool(
             catch (JsonException) { return AssistantToolOutcome.Failed("Review the monitoring plan fields."); }
             if (plan is null || !targets.Any(item => item.Kind == EntityKind.VideoSeries.ToCode()) || context.HideNsfw && plan.ShowNsfw)
                 return AssistantToolOutcome.Failed("Select a visible series and check the monitoring permissions.");
+            if (plan.Enabled && !(await availability.ReadAsync(cancellationToken)).UpgradeReady)
+                return AssistantToolOutcome.Failed("Choose an AI Upgrade model with metadata access in Settings › Assistant before setting up a plan.");
             body = JsonSerializer.SerializeToElement(plan, AssistantJson.Options);
-            summary = !plan.Enabled ? "Pause episode monitoring" : "Monitor this series. "
+            summary = !plan.Enabled ? "Pause AI Upgrade" : "Start AI Upgrade. "
                 + (plan.RequestMissing ? "Automatically request missing wanted episodes. " : "")
-                + (plan.TargetHeight is { } height ? $"Automatically download and replace files below {height}p. Keep originals for 30 days." : "Keep existing files.");
+                + (plan.TargetHeight is { } height ? $"Automatically download and replace files below {height}p. Keep originals for 30 days." : "Keep existing files.")
+                + (plan.TargetHeight != null && !string.IsNullOrWhiteSpace(plan.Tips) ? $" Standing request: {plan.Tips}" : "");
         }
         var command = new AssistantAppCommand(action.Id, action.Method, path, action.Summary, body);
         var proposal = new AssistantProposal(Guid.CreateVersion7(clock.GetUtcNow()), context.RunId, context.UserId, AssistantActionKind.AppCommand,

@@ -26,6 +26,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- AI Upgrade compares timed scenes and soundtracks before replacing episodes. Review checks for framing, detail, motion and audio timing, with optional local spoken-language detection.
+
+- Administrators can turn off AI for the whole server while keeping episode recovery available.
+
 - Set up episode monitoring from a series or the Assistant dashboard. Review activity, pause a plan or restore an individual episode from Changes & trash.
 
 - Administrators can approve recurring series plans in chat. The worker fills wanted gaps, checks upgrades and holds originals for 30 days. Searches stop when caught up and resume for new catalog episodes.

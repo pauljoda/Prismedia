@@ -51,9 +51,12 @@ public static class AssistantPrompts {
               report number. Never work around exclusions with another tool. Check season zero separately for specials.
               If the tool is unavailable or the scope is ambiguous, explain what needs review. A check alone is read-only.
             - When asked to monitor or optimize a series, resolve the exact local series and investigate it.
-              Find app actions for series optimization, read the current plan, and ask one question at a time about
-              requesting missing wanted episodes, automatic upgrade target (none, 720p, 1080p, 2160p), required
-              or excluded release text and important tips. Explain that upgrade approval permits recurring indexer
+              Distinguish AI Upgrade from ordinary acquisition monitoring. Find app actions for series optimization,
+              read the current plan and ask what they want improved. Preserve their instructions in tips as the
+              standing prompt for each upgrade shortlist. Ask one question at a time only for missing choices about
+              automatic upgrade target (none, 720p, 1080p, 2160p) and requesting wanted gaps. Literal release filters
+              are optional. Explain that the prompt guides selection and cannot bypass acquisition rules or guarantee
+              an edit or language. AI Upgrade approval permits recurring indexer
               searches, model selection, downloads and verified replacements with 30-day restore. Only propose
               {SeriesOptimizationService.ConfigureOperation} after the choices are clear. Never invent consent or enable adult content.
               Once caught up the worker waits for new catalog episodes. Check the report before claiming success.

@@ -6,7 +6,14 @@ public sealed record SeriesOptimizationRequest(bool Enabled, bool RequestMissing
 
 /// <summary>One episode-specific change, with a restore deadline only after installation.</summary>
 public sealed record EpisodeUpgradeView(Guid Id, Guid EpisodeId, string Title, string Release, DateTimeOffset CreatedAt,
-    DateTimeOffset? InstalledAt, DateTimeOffset? RestoredAt, DateTimeOffset? RestoreUntil, string? Status, string? PreviousQuality);
+    DateTimeOffset? InstalledAt, DateTimeOffset? RestoredAt, DateTimeOffset? RestoreUntil, string? Status, string? PreviousQuality,
+    EpisodeMediaReview? Review = null);
+
+/// <summary>Bound to the exact original and incoming file hashes in the private recovery receipt.</summary>
+public sealed record EpisodeMediaReview(bool Passed, string Summary, IReadOnlyList<EpisodeMediaCheck> Checks);
+
+/// <summary>Local measurement or reason for holding an upgrade. No paths, media or transcripts leave the worker.</summary>
+public sealed record EpisodeMediaCheck(string Label, string Detail, bool? Passed, double? Seconds = null);
 
 /// <summary>A lead for a human review. No links or file paths leave the worker.</summary>
 public sealed record EpisodeReleaseLead(string Title, string Indexer, long Bytes, int? Seeders);
@@ -26,3 +33,6 @@ public sealed record SeriesOptimizationEvent(Guid Id, DateTimeOffset At, string 
 public sealed record SeriesOptimizationView(Guid SeriesId, string Title, SeriesOptimizationRequest? Preferences,
     bool Running, bool CaughtUp, DateTimeOffset? NextCheck, IReadOnlyList<SeriesOptimizationEvent> History,
     IReadOnlyList<EpisodeUpgradeView> Changes);
+
+/// <summary>Navigation capabilities without exposing provider identities or credentials.</summary>
+public sealed record AssistantAvailability(bool Enabled, bool UpgradeReady);
