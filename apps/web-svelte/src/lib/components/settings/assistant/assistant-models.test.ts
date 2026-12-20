@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { AssistantModelInfo } from "$lib/api/generated/model";
-import { ASSISTANT_MODEL_CAPABILITY } from "$lib/api/generated/codes";
+import { ASSISTANT_MODEL_CAPABILITY, ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
 import { describeModel, groupByLab, isCompatible, modelLab } from "./assistant-models";
-import { openRouterCallback } from "./assistant-providers";
+import { billingOf, openRouterCallback } from "./assistant-providers";
 
 const model = (overrides: Partial<AssistantModelInfo>): AssistantModelInfo => ({
   id: "vendor/model", name: "Model", description: null, contextLength: null, capabilities: [], capabilitiesKnown: true,
@@ -57,5 +57,14 @@ describe("model labs", () => {
     ]);
     expect(groups.map((group) => group.lab.label)).toEqual(["Anthropic", "OpenAI", "Qwen"]);
     expect(groups[0].models.map((model) => model.model)).toEqual(["anthropic/claude-sonnet", "anthropic/claude-haiku"]);
+  });
+});
+
+describe("connection billing", () => {
+  it("treats only ChatGPT accounts as plan usage, whatever the endpoint", () => {
+    expect(billingOf({ kind: ASSISTANT_PROVIDER_KIND.chatGpt })).toBe("plan");
+    expect(billingOf({ kind: ASSISTANT_PROVIDER_KIND.openRouter })).toBe("api");
+    expect(billingOf({ kind: ASSISTANT_PROVIDER_KIND.openAiCompatible })).toBe("api");
+    expect(billingOf({ kind: ASSISTANT_PROVIDER_KIND.anthropic })).toBe("api");
   });
 });

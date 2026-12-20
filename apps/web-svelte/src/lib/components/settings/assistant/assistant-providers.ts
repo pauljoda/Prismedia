@@ -1,4 +1,5 @@
 import { ASSISTANT_EGRESS_CATEGORY, ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
+import type { AssistantProviderView } from "$lib/api/generated/model";
 
 /** Account controls for personal ChatGPT usage and credit limits. */
 export const CHATGPT_USAGE = "https://chatgpt.com/settings/usage";
@@ -31,4 +32,28 @@ export function kindLabel(kind: string): string {
 export function openRouterCallback(location: Pick<Location, "protocol" | "hostname" | "origin" | "pathname">): string | null {
   const local = location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname === "[::1]";
   return location.protocol === "https:" || local ? `${location.origin}${location.pathname}` : null;
+}
+
+/**
+ * How a connection's requests are paid for: a personal ChatGPT plan, or the provider's API billing
+ * for every other connection. Nothing is inferred from the endpoint, since a private address can
+ * still be a billed proxy.
+ */
+export type AssistantBilling = "plan" | "api";
+
+/** Display names for each billing mode. */
+export const BILLING_LABELS: Record<AssistantBilling, string> = {
+  plan: "ChatGPT plan",
+  api: "API key",
+};
+
+/** One-line billing detail shown under a mode choice. */
+export const BILLING_DETAILS: Record<AssistantBilling, string> = {
+  plan: "Uses your ChatGPT plan limits and credits",
+  api: "Billed through the provider’s API",
+};
+
+/** Billing mode of a connection: ChatGPT accounts use the plan, every other connection its API. */
+export function billingOf(provider: Pick<AssistantProviderView, "kind">): AssistantBilling {
+  return provider.kind === ASSISTANT_PROVIDER_KIND.chatGpt ? "plan" : "api";
 }
