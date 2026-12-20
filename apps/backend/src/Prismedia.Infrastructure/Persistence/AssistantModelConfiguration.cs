@@ -24,6 +24,9 @@ internal static partial class PrismediaModelConfiguration {
         modelBuilder.Entity<MetadataReviewRow>(entity => {
             entity.ToTable("assistant_metadata_reviews");
             entity.Property(row => row.Coverage).HasColumnName("coverage");
+            entity.Property(row => row.OptionsJson).HasColumnName("options").HasColumnType("jsonb");
+            entity.Property(row => row.DismissedAt).HasColumnName("dismissed_at").IsConcurrencyToken();
+            entity.Property(row => row.CollectionOwnerId).HasColumnName("collection_owner_id");
             entity.Property(row => row.AdditionsJson).HasColumnName("additions").HasColumnType("jsonb");
             entity.HasKey(row => row.Id);
             entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();

@@ -6,6 +6,7 @@
  */
 import type { EntityKind } from './entityKind.ts';
 import type { MetadataAddition } from './metadataAddition.ts';
+import type { MetadataOption } from './metadataOption.ts';
 
 export interface MetadataReview {
   id: string;
@@ -30,4 +31,11 @@ export interface MetadataReview {
   additions: MetadataAddition[];
   /** @nullable */
   artworkPath: string | null;
+  options: MetadataOption[];
+  /** @nullable */
+  dismissedAt: string | null;
+  isCollection: boolean;
+  stale: boolean;
+  /** @nullable */
+  retryAt: string | null;
 }

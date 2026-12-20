@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using Prismedia.Contracts.Media;
+using Prismedia.Contracts.Plugins;
+using Prismedia.Infrastructure.Plugins;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Media.Processing;
 using Prismedia.Infrastructure.Persistence.Entities;
@@ -10,7 +12,16 @@ using SkiaSharp;
 namespace Prismedia.Infrastructure.Assistant;
 
 /// <summary>One re-encoded image. Neither the original metadata nor the remote address enters history.</summary>
-internal sealed record PreparedImage(EntityFileRole Role, int Width, int Height, byte[] Jpeg);
+internal sealed record PreparedImage(EntityFileRole Role, int Width, int Height, byte[] Jpeg, double Detail) {
+    internal string Hash => Convert.ToHexString(SHA256.HashData(Jpeg));
+    internal string? Thumbnail() {
+        using var bitmap = SKBitmap.Decode(Jpeg);
+        var scale = Math.Min(1d, 320d / Math.Max(Height, Width));
+        using var small = bitmap.Resize(new SKImageInfo((int)(Width * scale), (int)(Height * scale)), SKFilterQuality.High);
+        using var data = small?.Encode(SKEncodedImageFormat.Jpeg, 80);
+        return data == null ? null : Convert.ToBase64String(data.ToArray());
+    }
+}
 internal sealed record SavedImage(Guid Id, string Role, int Width, int Height, string Hash);
 
 /// <summary>Fetches a bounded raster from a public HTTPS origin before the catalog transaction.</summary>
@@ -45,6 +56,42 @@ internal sealed class MonitorArtwork(AssetPathService assets) {
         _ => false
     };
 
+    // Fetch at most three distinct sources. Provider hints decide which to inspect, never the final dimensions.
+    internal async Task<PreparedImage?> ChooseAsync(EntityKind kind, IReadOnlyList<ImageCandidate> images, CancellationToken token) {
+        var presentation = EntityKindRegistry.Describe(kind).Presentation;
+        var target = Math.Min(1d, (double)presentation.ThumbnailWidth / presentation.ThumbnailHeight);
+        double Fit(int width, int height) => Math.Exp(-3 * Math.Abs(Math.Log(width / (height * target))));
+        var shortlist = images.Take(80).Where(i => ImageKindRoleResolver.RoleFor(i.Kind) is EntityFileRole.Poster or EntityFileRole.Cover)
+            .Where(i => !string.IsNullOrWhiteSpace(i.Url)).DistinctBy(i => i.Url)
+            .OrderByDescending(i => i.Width is > 0 && i.Height is > 0 ? Fit(i.Width.Value, i.Height.Value) : .5)
+            .ThenByDescending(i => i.Rank).Take(3);
+        PreparedImage? best = null;
+        var bestScore = double.MinValue;
+        foreach (var candidate in shortlist) {
+            var image = await FetchAsync(candidate.Url, ImageKindRoleResolver.RoleFor(candidate.Kind), token);
+            if (image == null || image.Width > image.Height * 1.12 || image.Detail < .005) continue;
+            var resolution = Math.Min(1, Math.Min(image.Width / 800d, image.Height / 1000d));
+            var score = 5 * Fit(image.Width, image.Height) + 3 * resolution + Math.Min(1, image.Detail * 5);
+            if (score <= bestScore) continue;
+            best = image;
+            bestScore = score;
+        }
+        return best;
+    }
+
+    // Local contrast across a fixed grid discounts flat placeholders and costs the same for large originals.
+    private static double Detail(SKBitmap bitmap) {
+        double sum = 0;
+        for (var y = 1; y < 48; y++) {
+            for (var x = 1; x < 48; x++) {
+                var pixel = bitmap.GetPixel(x * bitmap.Width / 48, y * bitmap.Height / 48);
+                var near = bitmap.GetPixel((x - 1) * bitmap.Width / 48, (y - 1) * bitmap.Height / 48);
+                sum += Math.Abs(pixel.Red - near.Red) + Math.Abs(pixel.Green - near.Green) + Math.Abs(pixel.Blue - near.Blue);
+            }
+        }
+        return sum / (47 * 47 * 3 * 255);
+    }
+
     internal async Task<PreparedImage?> FetchAsync(string url, EntityFileRole role, CancellationToken token) {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps ||
             uri.Port != 443 || uri.HostNameType != UriHostNameType.Dns || uri.UserInfo.Length != 0 || uri.IsLoopback) return null;
@@ -69,7 +116,7 @@ internal sealed class MonitorArtwork(AssetPathService assets) {
         if (codec.GetPixels(bitmap.Info, bitmap.GetPixels()) != SKCodecResult.Success) return null;
         using var image = SKImage.FromBitmap(bitmap);
         using var data = image.Encode(SKEncodedImageFormat.Jpeg, 90);
-        return data is { Size: > 0 and <= Limit } ? new(role, width, height, data.ToArray()) : null;
+        return data is { Size: > 0 and <= Limit } ? new(role, width, height, data.ToArray(), Detail(bitmap)) : null;
     }
 
     internal static string Url(Guid entity, Guid id) => $"{AssetPaths.AssetsUrlPrefix}plugins/artwork/{entity}/{id:N}.jpg";
@@ -86,7 +133,7 @@ internal sealed class MonitorArtwork(AssetPathService assets) {
             Remove(entity, id);
             throw;
         }
-        return (new(id, image.Role.ToCode(), image.Width, image.Height, Convert.ToHexString(SHA256.HashData(image.Jpeg))),
+        return (new(id, image.Role.ToCode(), image.Width, image.Height, image.Hash),
             new() { Id = id, EntityId = entity, Role = image.Role, Path = Url(entity, id), MimeType = MediaContentTypes.ImageJpeg,
                 SizeBytes = image.Jpeg.Length, Source = FileSourceKind.Custom.ToCode(), CreatedAt = now, UpdatedAt = now });
     }

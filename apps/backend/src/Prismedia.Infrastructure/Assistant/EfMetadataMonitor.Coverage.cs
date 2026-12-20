@@ -15,11 +15,13 @@ namespace Prismedia.Infrastructure.Assistant;
 
 internal sealed partial class EfMetadataMonitor {
     // Durable grants. A zero mask is the original description and rating approval.
-    private const int DateGrant = 1, CreditGrant = 2, ArtworkGrant = 4, EpisodeGrant = 8;
+    private const int DateGrant = 1, CreditGrant = 2, ArtworkGrant = 4, EpisodeGrant = 8, GenreGrant = 16, StudioGrant = 32, CollectionGrant = 64;
     private static int Encode(MetadataCoverage scope) => (scope.Dates ? DateGrant : 0) | (scope.Credits ? CreditGrant : 0)
-        | (scope.Artwork ? ArtworkGrant : 0) | (scope.EpisodeIds ? EpisodeGrant : 0);
+        | (scope.Artwork ? ArtworkGrant : 0) | (scope.EpisodeIds ? EpisodeGrant : 0)
+        | (scope.Genres ? GenreGrant : 0) | (scope.Studios ? StudioGrant : 0) | (scope.Collections ? CollectionGrant : 0);
     private static MetadataCoverage Decode(int mask) => new((mask & DateGrant) != 0, (mask & CreditGrant) != 0,
-        (mask & ArtworkGrant) != 0, (mask & EpisodeGrant) != 0);
+        (mask & ArtworkGrant) != 0, (mask & EpisodeGrant) != 0, (mask & GenreGrant) != 0,
+        (mask & StudioGrant) != 0, (mask & CollectionGrant) != 0);
 
     private static readonly string EpisodeKind = EntityKind.VideoEpisode.ToCode();
     private static readonly string PersonKind = EntityKind.Person.ToCode();
@@ -40,12 +42,16 @@ internal sealed partial class EfMetadataMonitor {
         internal int SeasonNumber;
         internal int EpisodeNumber;
         internal PreparedImage? Image;
+        internal string[] Tags = [];
+        internal string? Studio;
+        internal Dictionary<string, string> CollectionHints { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
     private sealed record SavedCredit(Guid Person, string Name, int Order, string Metadata, string Detail);
     private sealed record SavedIdentity(Guid Id, string Provider, string Value);
-    private sealed record Additions(Dictionary<string, string> Dates, SavedCredit[] Credits, SavedIdentity? Episode, SavedImage? Image) {
-        internal bool Any => Dates.Count > 0 || Credits.Length > 0 || Episode != null || Image != null;
+    private sealed record Additions(Dictionary<string, string> Dates, SavedCredit[] Credits, SavedIdentity? Episode, SavedImage? Image,
+        SavedLink[]? Links = null, SavedMembership? Membership = null) {
+        internal bool Any => Dates.Count > 0 || Credits.Length > 0 || Episode != null || Image != null || Links is { Length: > 0 } || Membership != null;
         internal string Serialize() => JsonSerializer.Serialize(this);
         internal static Additions Read(MetadataReviewRow review) => review.AdditionsJson == null ? new([], [], null, null)
             : JsonSerializer.Deserialize<Additions>(review.AdditionsJson) ?? throw new InvalidDataException("Missing review receipt.");
@@ -55,6 +61,9 @@ internal sealed partial class EfMetadataMonitor {
             if (Episode != null) values.Add(new("Episode ID", $"{Episode.Provider} · {Episode.Value}"));
             if (Image != null) values.Add(new(Image.Role == EntityFileRole.Poster.ToCode() ? "Poster" : "Cover", $"{Image.Width} × {Image.Height}"));
             if (Credits.Length > 0) values.Add(new("Credits", string.Join(", ", Credits.Select(c => $"{c.Name} ({c.Detail})"))));
+            foreach (var group in (Links ?? []).GroupBy(link => link.Field))
+                values.Add(new(group.Key == MetadataPatchField.Tags ? "Genres and tags" : "Studio", string.Join(", ", group.Select(link => link.Title))));
+            if (Membership != null) values.Add(new("Collection", Membership.Title));
             return values.ToArray();
         }
 
@@ -68,10 +77,15 @@ internal sealed partial class EfMetadataMonitor {
 
     // Resolve remote evidence before taking the catalog lock. Only verified plugin data enters this plan.
     private async Task PreparePlanAsync(MetadataLease lease, EntityRow entity, MetadataReviewRow review, FillPlan plan,
-        EntityMetadataProposal proposal, MetadataFacts facts, IReadOnlyDictionary<string, int> numbers, CancellationToken token) {
+        EntityMetadataProposal proposal, MetadataFacts facts, IReadOnlyDictionary<string, int> numbers, CancellationToken token, bool manual = false) {
         plan.Matched = true;
         var scope = lease.Coverage;
         var patch = proposal.Patch;
+        if (CreditOwners.Contains(entity.KindCode)) {
+            if (scope.Genres) plan.Tags = patch.Tags.Take(30).Select(t => Value(t, 120)).OfType<string>().Distinct().ToArray();
+            if (scope.Studios) plan.Studio = Value(patch.Studio, 180);
+        }
+        if (scope.Collections) GatherHints(plan, facts, proposal);
         if (scope.Dates) {
             foreach (var (code, raw) in EntityMetadataDateNormalization.Normalize(patch)) {
                 if (!ReleaseDates.Contains(code) || raw == null || raw.Length is not (4 or 7 or 10) && (raw.Length < 11 || raw[10] != 'T')) continue;
@@ -101,10 +115,8 @@ internal sealed partial class EfMetadataMonitor {
         if (!scope.Artwork || artwork == null || proposal.Images.Count == 0
             || await db.EntityFiles.AnyAsync(f => f.EntityId == entity.Id && Covers.Contains(f.Role), token)
             || await db.EntityMetadataFields.AnyAsync(f => f.EntityId == entity.Id && f.Field == MetadataPatchField.Images, token)) return;
-        var candidate = proposal.Images.Where(i => ImageKindRoleResolver.RoleFor(i.Kind) is EntityFileRole.Poster or EntityFileRole.Cover)
-            .OrderByDescending(i => i.Rank).FirstOrDefault();
-        if (candidate == null || !await Current(lease).AnyAsync(token)) return;
-        plan.Image = await artwork.FetchAsync(candidate.Url, ImageKindRoleResolver.RoleFor(candidate.Kind), token);
+        if (!manual && !await Current(lease).AnyAsync(token)) return;
+        plan.Image = await artwork.ChooseAsync(EntityKindRegistry.Require(entity.KindCode), proposal.Images, token);
         if (plan.Image == null) review.Reason += " Artwork unavailable or unsuitable.";
     }
 
@@ -143,14 +155,13 @@ internal sealed partial class EfMetadataMonitor {
             episode = new(row.Id, row.Provider, row.Value);
         }
         SavedCredit[] credits = protectedFields.Contains(MetadataPatchField.Credits) ? [] : await LinkCreditsAsync(entity, plan.Credits, now, token);
+        var links = await LinkReferencesAsync(entity, plan, protectedFields, now, token);
         SavedImage? image = null;
         if (plan.Image != null && artwork != null && !protectedFields.Contains(MetadataPatchField.Images)
             && !await db.EntityFiles.AnyAsync(f => f.EntityId == id && Covers.Contains(f.Role), token)) {
-            var (receipt, file) = await artwork.PublishAsync(id, plan.Image, now, token);
-            db.EntityFiles.Add(file);
-            image = receipt;
+            image = new(Guid.Empty, plan.Image.Role.ToCode(), plan.Image.Width, plan.Image.Height, plan.Image.Hash);
         }
-        return new(dates, credits, episode, image);
+        return new(dates, credits, episode, image, links);
     }
 
     private async Task<SavedCredit[]> LinkCreditsAsync(EntityRow entity, CreditPatch[] incoming, DateTimeOffset now, CancellationToken token) {
@@ -218,6 +229,7 @@ internal sealed partial class EfMetadataMonitor {
                 || !await artwork.UnchangedAsync(row, image, token)) return false;
             remove.Add(row);
         }
+        if (!await VerifyReferencesAsync(review, additions, remove, token)) return false;
         db.RemoveRange(remove);
         return true;
     }

@@ -19,4 +19,6 @@ export interface MetadataMonitorView {
   reviews: MetadataReview[];
   hasMore: boolean;
   coverage: MetadataCoverage;
+  /** @pattern ^-?(?:0|[1-9]\d*)$ */
+  pendingCount: number | string;
 }

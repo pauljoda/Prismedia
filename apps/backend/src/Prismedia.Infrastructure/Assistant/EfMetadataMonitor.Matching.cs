@@ -89,6 +89,7 @@ internal sealed partial class EfMetadataMonitor {
             .ThenByDescending(item => item.Signal.Terms).ToArray();
         var choices = ranked.Take(6).Select(item => item.Choice).ToArray();
         var signals = ranked.Select(item => item.Signal).ToArray();
+        review.OptionsJson = HoldOptions(choices, signals, facts);
         var pick = Array.FindIndex(signals, s => s.Identity);
         if (pick < 0) {
             if (!Enumerable.Range(0, signals.Length).Any(i => MetadataMatch.Unique(facts, signals, i))
@@ -109,11 +110,11 @@ internal sealed partial class EfMetadataMonitor {
             review.SentExcerpts = model.Profile.Egress.Contains(AssistantEgressCategory.TranscriptExcerpts) && signals.Take(choices.Length).Any(s => s.Lines.Length > 0);
             pick = await MetadataMatch.ChooseAsync(model.Chat, MetadataMatch.Prompt(facts, choices, signals, review.SentExcerpts), choices.Length, token);
         }
-        if (pick < 0) { review.Reason = "No confident selection. Review in Identify."; return; }
+        if (pick < 0) { review.Reason = "The model could not confidently choose a match."; return; }
         var chosen = choices[pick];
         review.Match = Value(chosen.Title, 300);
         if (!MetadataMatch.Unique(facts, signals, pick)) {
-            review.Reason = "Ambiguous candidates or insufficient evidence. Review in Identify.";
+            review.Reason = "Multiple plausible matches or insufficient evidence.";
             return;
         }
         if (proposal.Patch == null) {
@@ -143,6 +144,7 @@ internal sealed partial class EfMetadataMonitor {
             review.Reason = "The full plugin record did not confirm the match.";
             return;
         }
+        review.OptionsJson = null;
         review.Description = Value(patch.Description, 16000);
         review.Classification = Value(patch.Classification, 64);
         review.Reason = final.Identity ? "Exact provider ID." : final.Year && !facts.IsEpisode ? "Title and release year agree."

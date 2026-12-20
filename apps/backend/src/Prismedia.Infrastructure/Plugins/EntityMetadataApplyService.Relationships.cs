@@ -4,6 +4,7 @@ using Prismedia.Application.Plugins;
 using Prismedia.Contracts.Entities;
 using Prismedia.Contracts.Plugins;
 using Prismedia.Domain.Entities;
+using Prismedia.Infrastructure.Persistence;
 using Prismedia.Infrastructure.Persistence.Entities;
 
 namespace Prismedia.Infrastructure.Plugins;
@@ -25,10 +26,16 @@ public sealed partial class EntityMetadataApplyService {
         }
 
         if (fields.Contains(MetadataPatchField.Tags.ToCode())) {
+            if (!patch.Tags.Any(t => !string.IsNullOrWhiteSpace(t))
+                && await _db.EntityRelationshipLinks.AnyAsync(l => l.EntityId == owner.Id && l.RelationshipCode == RelationshipKind.Tags.ToCode(), cancellationToken))
+                await MetadataClearHistory.RememberClearAsync(_db, owner.Id, MetadataPatchField.Tags, cancellationToken);
             await ReplaceTagsAsync(owner.Id, patch.Tags, now, markNsfw: false, cancellationToken);
         }
 
         if (fields.Contains(MetadataPatchField.Studio.ToCode())) {
+            if (string.IsNullOrWhiteSpace(patch.Studio)
+                && await _db.EntityRelationshipLinks.AnyAsync(l => l.EntityId == owner.Id && l.RelationshipCode == RelationshipKind.Studio.ToCode(), cancellationToken))
+                await MetadataClearHistory.RememberClearAsync(_db, owner.Id, MetadataPatchField.Studio, cancellationToken);
             await RemoveRelationshipAsync(owner.Id, RelationshipKind.Studio.ToCode(), cancellationToken);
             if (!string.IsNullOrWhiteSpace(patch.Studio)) {
                 await SetStudioAsync(owner.Id, patch.Studio, now, markNsfw: false, cancellationToken);

@@ -10,4 +10,7 @@ export interface MetadataCoverage {
   credits?: boolean;
   artwork?: boolean;
   episodeIds?: boolean;
+  genres?: boolean;
+  studios?: boolean;
+  collections?: boolean;
 }

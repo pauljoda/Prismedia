@@ -113,6 +113,7 @@ import type {
   DescribePhotoSelectionParams,
   DeviceCleanupSettings,
   DiscoveryPageResponse,
+  DismissMetadataReviewParams,
   DownloadClientSaveRequest,
   DownloadClientSummary,
   DownloadClientTestRequest,
@@ -297,6 +298,8 @@ import type {
   MetadataFieldResponse,
   MetadataMonitorRequest,
   MetadataMonitorView,
+  MetadataPreview,
+  MetadataSelection,
   MissingChildrenCommitRequest,
   MissingChildrenCommitResponse,
   MomentSearchRequest,
@@ -371,6 +374,7 @@ import type {
   ProviderLibraryConnection,
   PutVisualFiltersParams,
   RatingUpdateRequest,
+  RecheckMetadataReviewParams,
   ReleaseCalendarEvent,
   ReleaseManagedHoldingRequest,
   RemotePathMappingSaveRequest,
@@ -414,6 +418,7 @@ import type {
   SearchRequestsByPluginParams,
   SearchVideoSubtitlesRequest,
   SearchVideoSubtitlesResponse,
+  SelectMetadataOptionParams,
   SendAssistantMessageRequest,
   SeriesAssessment,
   SeriesOptimizationRequest,
@@ -6097,6 +6102,161 @@ export const configureMetadataMonitor = async (metadataMonitorRequest: MetadataM
   {
     ...options,
     ...jsonRequestOptions('PUT', metadataMonitorRequest, options?.headers)
+  }
+);}
+
+
+
+export type selectMetadataOptionResponse200 = {
+  data: MetadataPreview
+  status: 200
+}
+
+export type selectMetadataOptionResponse409 = {
+  data: void
+  status: 409
+}
+
+export type selectMetadataOptionResponseSuccess = (selectMetadataOptionResponse200) & {
+  headers: Headers;
+};
+export type selectMetadataOptionResponseError = (selectMetadataOptionResponse409) & {
+  headers: Headers;
+};
+
+export type selectMetadataOptionResponse = (selectMetadataOptionResponseSuccess | selectMetadataOptionResponseError)
+
+export const getSelectMetadataOptionUrl = (reviewId: string,
+    params?: SelectMetadataOptionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/metadata-monitor/${reviewId}/select?${stringifiedParams}` : `/api/assistant/metadata-monitor/${reviewId}/select`
+}
+
+/**
+ * @summary Preview a stored choice or confirm its unchanged revision.
+ */
+export const selectMetadataOption = async (reviewId: string,
+    metadataSelection: MetadataSelection,
+    params?: SelectMetadataOptionParams, options?: Parameters<typeof orvalFetch>[1]): Promise<selectMetadataOptionResponse> => {
+
+  return orvalFetch<selectMetadataOptionResponse>(getSelectMetadataOptionUrl(reviewId,params),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', metadataSelection, options?.headers)
+  }
+);}
+
+
+
+export type recheckMetadataReviewResponse204 = {
+  data: void
+  status: 204
+}
+
+export type recheckMetadataReviewResponse409 = {
+  data: void
+  status: 409
+}
+
+export type recheckMetadataReviewResponseSuccess = (recheckMetadataReviewResponse204) & {
+  headers: Headers;
+};
+export type recheckMetadataReviewResponseError = (recheckMetadataReviewResponse409) & {
+  headers: Headers;
+};
+
+export type recheckMetadataReviewResponse = (recheckMetadataReviewResponseSuccess | recheckMetadataReviewResponseError)
+
+export const getRecheckMetadataReviewUrl = (reviewId: string,
+    params?: RecheckMetadataReviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/metadata-monitor/${reviewId}/recheck?${stringifiedParams}` : `/api/assistant/metadata-monitor/${reviewId}/recheck`
+}
+
+/**
+ * @summary Request another assessment for an unresolved item within the daily budget.
+ */
+export const recheckMetadataReview = async (reviewId: string,
+    params?: RecheckMetadataReviewParams, options?: Parameters<typeof orvalFetch>[1]): Promise<recheckMetadataReviewResponse> => {
+
+  return orvalFetch<recheckMetadataReviewResponse>(getRecheckMetadataReviewUrl(reviewId,params),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type dismissMetadataReviewResponse204 = {
+  data: void
+  status: 204
+}
+
+export type dismissMetadataReviewResponse409 = {
+  data: void
+  status: 409
+}
+
+export type dismissMetadataReviewResponseSuccess = (dismissMetadataReviewResponse204) & {
+  headers: Headers;
+};
+export type dismissMetadataReviewResponseError = (dismissMetadataReviewResponse409) & {
+  headers: Headers;
+};
+
+export type dismissMetadataReviewResponse = (dismissMetadataReviewResponseSuccess | dismissMetadataReviewResponseError)
+
+export const getDismissMetadataReviewUrl = (reviewId: string,
+    params: DismissMetadataReviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/metadata-monitor/${reviewId}/dismiss?${stringifiedParams}` : `/api/assistant/metadata-monitor/${reviewId}/dismiss`
+}
+
+/**
+ * @summary Dismiss or reopen a pending metadata decision.
+ */
+export const dismissMetadataReview = async (reviewId: string,
+    params: DismissMetadataReviewParams, options?: Parameters<typeof orvalFetch>[1]): Promise<dismissMetadataReviewResponse> => {
+
+  return orvalFetch<dismissMetadataReviewResponse>(getDismissMetadataReviewUrl(reviewId,params),
+  {
+    ...options,
+    method: 'PUT'
+
+
   }
 );}
 

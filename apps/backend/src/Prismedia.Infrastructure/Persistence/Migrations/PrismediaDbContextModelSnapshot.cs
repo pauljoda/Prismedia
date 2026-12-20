@@ -5338,6 +5338,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("classification");
 
+                    b.Property<Guid?>("CollectionOwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("collection_owner_id");
+
                     b.Property<int>("Coverage")
                         .HasColumnType("integer")
                         .HasColumnName("coverage");
@@ -5345,6 +5349,11 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text")
                         .HasColumnName("description");
+
+                    b.Property<DateTimeOffset?>("DismissedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dismissed_at");
 
                     b.Property<Guid>("EntityId")
                         .HasColumnType("uuid")
@@ -5357,6 +5366,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.Property<string>("Model")
                         .HasColumnType("text")
                         .HasColumnName("model");
+
+                    b.Property<string>("OptionsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("options");
 
                     b.Property<string>("Provider")
                         .HasColumnType("text")

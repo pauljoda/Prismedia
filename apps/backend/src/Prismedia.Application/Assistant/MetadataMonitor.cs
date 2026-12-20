@@ -12,7 +12,14 @@ public sealed record MetadataLease(Guid Id, Guid UserId, bool IncludeNsfw, Metad
 
 /// <summary>Durable controls and atomic, missing-only metadata edits.</summary>
 public interface IMetadataMonitor {
-    Task<MetadataMonitorView> ReadAsync(bool showNsfw, int offset, bool changesOnly, CancellationToken token);
+    Task<MetadataMonitorView> ReadAsync(bool showNsfw, int offset, bool changesOnly, CancellationToken token,
+        bool pendingOnly = false, string? search = null);
+    /// <summary>Resolve a stored choice without a model call. Commit only when the current preview matches the supplied revision.</summary>
+    Task<MetadataPreview?> SelectAsync(Guid reviewId, MetadataSelection selection, bool showNsfw, CancellationToken token);
+    /// <summary>Allow the latest unresolved review to be evaluated again using the current worker budget.</summary>
+    Task<bool> RecheckAsync(Guid reviewId, bool showNsfw, CancellationToken token);
+    /// <summary>Hide or reopen a current choice without editing catalog fields.</summary>
+    Task<bool> DismissAsync(Guid reviewId, bool dismissed, bool showNsfw, CancellationToken token);
     Task<bool> ConfigureAsync(MetadataMonitorRequest request, CancellationToken token);
     Task<bool> UndoAsync(Guid reviewId, bool showNsfw, CancellationToken token);
     Task<MetadataLease?> ClaimAsync(CancellationToken token);

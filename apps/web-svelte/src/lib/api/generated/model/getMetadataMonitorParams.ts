@@ -10,4 +10,6 @@ export type GetMetadataMonitorParams = {
   /** @pattern ^-?(?:0|[1-9]\d*)$ */
   offset?: number | string;
   changesOnly?: boolean;
+  pendingOnly?: boolean;
+  search?: string;
 };

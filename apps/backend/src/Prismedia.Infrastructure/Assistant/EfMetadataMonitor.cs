@@ -41,15 +41,28 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
     private IQueryable<MetadataMonitorRow> Current(MetadataLease lease) =>
         Active().Where(row => row.Lease == lease.Id && row.UserId == user.UserId && row.Due > Now);
 
-    public async Task<MetadataMonitorView> ReadAsync(bool showNsfw, int offset, bool changesOnly, CancellationToken token) {
+    public async Task<MetadataMonitorView> ReadAsync(bool showNsfw, int offset, bool changesOnly, CancellationToken token, bool pendingOnly = false, string? search = null) {
         if (!user.IsAdmin) throw new UnauthorizedAccessException();
         await visibility.RequiresCurrentUserVisibilityAsync(token);
         var config = await db.MetadataMonitors.AsNoTracking().SingleOrDefaultAsync(token);
-        var history = await (from review in db.MetadataReviews.AsNoTracking()
+        var query = from review in db.MetadataReviews.AsNoTracking()
             join entity in Visible(showNsfw) on review.EntityId equals entity.Id
-            where !changesOnly || review.Description != null || review.Classification != null || review.AdditionsJson != null
-            orderby review.At descending, review.Id descending
-            select new { Review = review, entity.KindCode, entity.Title })
+            where review.CollectionOwnerId == null || review.CollectionOwnerId == user.UserId
+            select new { Review = review, entity.KindCode, entity.Title, entity.UpdatedAt,
+                Superseded = review.CollectionOwnerId == null && db.MetadataReviews.Any(newer =>
+                    newer.EntityId == review.EntityId && newer.CollectionOwnerId == null && newer.At > review.At) };
+        var pending = query.Where(x => !x.Superseded && x.Review.OptionsJson != null && x.Review.DismissedAt == null
+            && x.Review.Version == x.UpdatedAt && !db.MetadataReviews.Any(other => other.EntityId == x.Review.EntityId
+                && other.CollectionOwnerId == null && other.UndoneAt != null));
+        var count = await pending.CountAsync(token);
+        if (pendingOnly) query = pending;
+        else if (changesOnly) query = query.Where(x => x.Review.Description != null || x.Review.Classification != null || x.Review.AdditionsJson != null);
+        if (Value(search, 180) is { } term) {
+            term = term.ToLowerInvariant();
+            query = query.Where(x => x.Title.ToLower().Contains(term) || x.Review.Provider != null && x.Review.Provider.ToLower().Contains(term)
+                || x.Review.Match != null && x.Review.Match.ToLower().Contains(term));
+        }
+        var history = await query.OrderByDescending(x => x.Review.At).ThenByDescending(x => x.Review.Id)
             .Skip(Math.Max(0, offset)).Take(PageSize + 1).ToArrayAsync(token);
         var receipts = history.ToDictionary(h => h.Review.Id, h => Additions.Read(h.Review));
         var images = receipts.Values.Select(item => item.Image?.Id).OfType<Guid>().ToArray();
@@ -63,8 +76,10 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
                     && file.EntityId == r.EntityId && file.UpdatedAt == r.At && file.Path == MonitorArtwork.Url(r.EntityId, image.Id)
                     ? file.Path : null;
                 return new MetadataReview(r.Id, r.EntityId, EntityKindRegistry.Require(item.KindCode), item.Title, r.At,
-                    r.Provider, r.Model, r.Match, r.Reason, r.Description, r.Classification, r.SentExcerpts, r.UndoneAt, receipt.Display(), preview);
-            }).ToArray(), history.Length > PageSize, Decode(config?.Coverage ?? 0));
+                    r.Provider, r.Model, r.Match, r.Reason, r.Description, r.Classification, r.SentExcerpts, r.UndoneAt, receipt.Display(), preview,
+                    Options(r.OptionsJson).Select(o => o.Summary).ToArray(), r.DismissedAt, r.CollectionOwnerId != null,
+                    r.Version != item.UpdatedAt || item.Superseded, r.RetryAt);
+            }).ToArray(), history.Length > PageSize, Decode(config?.Coverage ?? 0), count);
     }
 
     public async Task<bool> ConfigureAsync(MetadataMonitorRequest request, CancellationToken token) {
@@ -111,6 +126,14 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
              || scope.Credits && CreditOwners.Contains(row.KindCode)
                 && !db.EntityRelationshipLinks.Any(l => l.EntityId == row.Id && CreditCodes.Contains(l.RelationshipCode))
                 && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Credits)
+             || scope.Genres && CreditOwners.Contains(row.KindCode)
+                && !db.EntityRelationshipLinks.Any(l => l.EntityId == row.Id && l.RelationshipCode == TagsCode)
+                && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Tags)
+             || scope.Studios && CreditOwners.Contains(row.KindCode)
+                && !db.EntityRelationshipLinks.Any(l => l.EntityId == row.Id && l.RelationshipCode == StudioCode)
+                && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Studio)
+             || scope.Collections && Collectable.Contains(row.KindCode)
+                && db.CollectionDetails.Any(d => d.OwnerUserId == lease.UserId && d.Mode == CollectionMode.Manual && !d.IsShared)
              || scope.Artwork && !db.EntityFiles.Any(file => file.EntityId == row.Id && Covers.Contains(file.Role))
                 && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Images)
              || scope.EpisodeIds && row.KindCode == EpisodeKind && !db.EntityExternalIds.Any(ext => ext.EntityId == row.Id)
@@ -137,7 +160,7 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
         }
         var scope = Encode(lease.Coverage);
         var candidates = await Gaps(lease).AsNoTracking().Where(e => supported.Contains(e.KindCode))
-            .Where(entity => !db.MetadataReviews.Any(r => r.EntityId == entity.Id && (r.UndoneAt != null ||
+            .Where(entity => !db.MetadataReviews.Any(r => r.EntityId == entity.Id && r.CollectionOwnerId == null && (r.UndoneAt != null ||
                 (r.Coverage & scope) == scope && r.Version >= entity.UpdatedAt && (r.RetryAt == null || r.RetryAt > now)
                 && !db.SubtitleCueIndexes.Any(index => index.EntityId == entity.Id && index.IndexedAt > r.At && index.CueCount > 0))))
             .OrderByDescending(entity => entity.AutoIdentifyAttempts).ThenBy(entity => entity.UpdatedAt).ThenBy(entity => entity.Id)
@@ -158,10 +181,17 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
         var review = new MetadataReviewRow { Id = Guid.NewGuid(), EntityId = entity.Id, At = now, Version = entity.UpdatedAt, Coverage = scope };
         var plan = new FillPlan();
         try {
-            await MatchAsync(lease, entity, review, plan, token);
+            if (lease.Coverage.Collections && !await Gaps(lease with { Coverage = lease.Coverage with { Collections = false } })
+                .AnyAsync(e => e.Id == entity.Id, token)) {
+                await LocalCollectionHintsAsync(entity, plan, token);
+                review.Reason = "Checked local collection matches.";
+            } else {
+                await MatchAsync(lease, entity, review, plan, token);
+            }
         } catch (Exception ex) when (ex is not OperationCanceledException) {
             plan = new();
             review.Reason = "Lookup failed. Will retry tomorrow.";
+            review.OptionsJson = null;
             review.Match = null;
             review.RetryAt = Now.AddDays(1);
             review.Description = review.Classification = null;
@@ -175,6 +205,8 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
                     || !(await access.ReadAsync(ct)).UpgradeReady
                     || await Current(lease).ExecuteUpdateAsync(set => set.SetProperty(r => r.Lease, (Guid?)null)
                         .SetProperty(r => r.Due, Now).SetProperty(r => r.Status, "Checking remaining items."), ct) != 1) return;
+                await db.MetadataReviews.Where(r => r.EntityId == entity.Id && r.OptionsJson != null && r.CollectionOwnerId == null
+                    && r.DismissedAt == null).ExecuteUpdateAsync(set => set.SetProperty(r => r.OptionsJson, (string?)null), ct);
                 await SaveReviewAsync(current, review, plan, ct);
             }, token);
         } catch {
@@ -187,10 +219,12 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
             await thumbnails.EnsureAsync(entity.Id, token);
     }
 
-    private async Task SaveReviewAsync(EntityRow entity, MetadataReviewRow review, FillPlan plan, CancellationToken token) {
+    private async Task<MetadataPreview?> SaveReviewAsync(EntityRow entity, MetadataReviewRow review, FillPlan plan,
+        CancellationToken token, MetadataSelection? selection = null) {
         var id = entity.Id;
         var now = Now;
         if (plan.Episode != null && !await EpisodeAvailableAsync(entity, plan, token)) {
+            if (selection != null) return null;
             review.Reason = "Episode identity is in use or the numbering changed. Review in Identify.";
             review.Description = review.Classification = null;
             plan = new();
@@ -202,6 +236,21 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
         if (existing.Contains(MetadataPatchField.Classification) || await db.EntityClassifications.AnyAsync(d => d.EntityId == id, token))
             review.Classification = null;
         var additions = await ApplyPlanAsync(entity, plan, existing, now, token);
+        MetadataPreview? preview = null;
+        if (selection != null) {
+            preview = Preview(review, selection, additions, plan);
+            if (selection.Revision == null || preview?.Revision != selection.Revision) {
+                db.ChangeTracker.Clear();
+                return selection.Revision == null ? preview : null;
+            }
+        }
+        if (additions.Image != null) {
+            var (receipt, file) = await artwork!.PublishAsync(id, plan.Image!, now, token);
+            additions = additions with { Image = receipt };
+            db.EntityFiles.Add(file);
+            review.Reason += " Artwork selected by shape, resolution and local contrast.";
+        }
+        foreach (var field in additions.Links!.Select(link => link.Field).Distinct()) AddEvidence(field);
         if (additions.Credits.Length > 0) AddEvidence(MetadataPatchField.Credits);
         if (additions.Any) {
             entity.UpdatedAt = now;
@@ -219,8 +268,11 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
         }
         review.Version = entity.UpdatedAt;
         review.At = now;
-        db.MetadataReviews.Add(review);
+        if (selection == null) db.MetadataReviews.Add(review);
+        else review.OptionsJson = null;
+        await SuggestCollectionsAsync(entity, plan, review, token);
         await db.SaveChangesAsync(token);
+        return preview;
 
         void AddEvidence(MetadataPatchField field) {
             var evidence = new EntityMetadataFieldRow { EntityId = id, Field = field };
@@ -233,11 +285,14 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
     public async Task<bool> UndoAsync(Guid reviewId, bool showNsfw, CancellationToken token) {
         if (!user.IsAdmin) return false;
         await visibility.RequiresCurrentUserVisibilityAsync(token);
-        var id = await db.MetadataReviews.Where(row => row.Id == reviewId).Select(row => row.EntityId).SingleOrDefaultAsync(token);
-        if (id == Guid.Empty) return false;
+        var target = await db.MetadataReviews.AsNoTracking().SingleOrDefaultAsync(r => r.Id == reviewId
+            && (r.CollectionOwnerId == null || r.CollectionOwnerId == user.UserId), token);
+        if (target == null) return false;
+        var id = target.EntityId;
+        var membership = Additions.Read(target).Membership;
         var undone = false;
         SavedImage? removed = null;
-        await lifecycle.ExecuteAsync(id, async ct => {
+        await lifecycle.ExecuteManyAsync(membership == null ? [id] : [id, membership.Collection], async ct => {
             // A reused scope can still track the original values after a concurrent edit.
             db.ChangeTracker.Clear();
             var row = await db.MetadataReviews.SingleOrDefaultAsync(r => r.Id == reviewId && r.UndoneAt == null, ct);
@@ -253,7 +308,10 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
                 || !fields.ContainsKey(MetadataPatchField.Classification))) return;
             var additions = Additions.Read(row);
             if (additions.Credits.Length > 0 && !fields.ContainsKey(MetadataPatchField.Credits)) return;
+            var linkedFields = (additions.Links ?? []).Select(link => link.Field).Distinct().ToArray();
+            if (linkedFields.Any(field => !fields.ContainsKey(field))) return;
             if (!await RevertPlanAsync(row, additions, ct)) return;
+            foreach (var field in linkedFields) db.EntityMetadataFields.Remove(fields[field]);
             removed = additions.Image;
             if (additions.Credits.Length > 0) db.EntityMetadataFields.Remove(fields[MetadataPatchField.Credits]);
             if (row.Description != null) {
@@ -264,7 +322,8 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
                 db.EntityClassifications.Remove(classification!);
                 db.EntityMetadataFields.Remove(fields[MetadataPatchField.Classification]);
             }
-            row.UndoneAt = entity.UpdatedAt = Now;
+            row.UndoneAt = Now;
+            if (membership == null) entity.UpdatedAt = row.UndoneAt.Value;
             await db.SaveChangesAsync(ct);
             undone = true;
         }, token);
