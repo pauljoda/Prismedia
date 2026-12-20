@@ -15,14 +15,14 @@ namespace Prismedia.Infrastructure.Assistant;
 
 internal sealed partial class EfMetadataMonitor {
     // Durable grants. A zero mask is the original description and rating approval.
-    private const int DateGrant = 1, CreditGrant = 2, ArtworkGrant = 4, EpisodeGrant = 8, GenreGrant = 16, StudioGrant = 32, CollectionGrant = 64, VisionGrant = 128;
+    private const int DateGrant = 1, CreditGrant = 2, ArtworkGrant = 4, EpisodeGrant = 8, GenreGrant = 16, StudioGrant = 32, CollectionGrant = 64, VisionGrant = 128, FrameGrant = 256;
     private static int Encode(MetadataCoverage scope) => (scope.Dates ? DateGrant : 0) | (scope.Credits ? CreditGrant : 0)
         | (scope.Artwork ? ArtworkGrant : 0) | (scope.EpisodeIds ? EpisodeGrant : 0)
         | (scope.Genres ? GenreGrant : 0) | (scope.Studios ? StudioGrant : 0) | (scope.Collections ? CollectionGrant : 0)
-        | (scope.Artwork && scope.Vision ? VisionGrant : 0);
+        | (scope.Artwork && scope.Vision ? VisionGrant : 0) | (scope.Frames ? FrameGrant : 0);
     private static MetadataCoverage Decode(int mask) => new((mask & DateGrant) != 0, (mask & CreditGrant) != 0,
         (mask & ArtworkGrant) != 0, (mask & EpisodeGrant) != 0, (mask & GenreGrant) != 0,
-        (mask & StudioGrant) != 0, (mask & CollectionGrant) != 0, (mask & VisionGrant) != 0);
+        (mask & StudioGrant) != 0, (mask & CollectionGrant) != 0, (mask & VisionGrant) != 0, (mask & FrameGrant) != 0);
 
     private static readonly string EpisodeKind = EntityKind.VideoEpisode.ToCode();
     private static readonly string PersonKind = EntityKind.Person.ToCode();

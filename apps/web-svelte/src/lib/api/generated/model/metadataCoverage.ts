@@ -14,4 +14,5 @@ export interface MetadataCoverage {
   studios?: boolean;
   collections?: boolean;
   vision?: boolean;
+  frames?: boolean;
 }

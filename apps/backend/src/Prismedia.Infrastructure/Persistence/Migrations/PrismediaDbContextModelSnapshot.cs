@@ -5359,6 +5359,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("entity_id");
 
+                    b.Property<string>("FrameCheckJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("frame_check");
+
                     b.Property<string>("Match")
                         .HasColumnType("text")
                         .HasColumnName("match");

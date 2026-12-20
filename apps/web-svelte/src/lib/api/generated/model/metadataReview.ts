@@ -6,6 +6,7 @@
  */
 import type { EntityKind } from './entityKind.ts';
 import type { MetadataAddition } from './metadataAddition.ts';
+import type { MetadataFrameCheck } from './metadataFrameCheck.ts';
 import type { MetadataOption } from './metadataOption.ts';
 
 export interface MetadataReview {
@@ -38,4 +39,5 @@ export interface MetadataReview {
   stale: boolean;
   /** @nullable */
   retryAt: string | null;
+  frameCheck?: null | MetadataFrameCheck;
 }

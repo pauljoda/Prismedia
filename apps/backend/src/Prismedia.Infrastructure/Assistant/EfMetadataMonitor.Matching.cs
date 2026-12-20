@@ -64,19 +64,25 @@ internal sealed partial class EfMetadataMonitor {
             return;
         }
         EntityMetadataProposal? proposal = null;
+        var searched = false;
         foreach (var provider in providerIds.Take(3)) {
             using var slot = gate?.TryEnterBackground();
             if (gate != null && slot == null || !await Current(lease).AnyAsync(token)) return;
             var response = await plugins.IdentifyAsync(entity.Id, provider, null, null, !lease.IncludeNsfw, token,
                 cascadeChildren: false, hydrateRelationships: false);
+            searched |= response.Ok;
             if (!response.Ok || response.Result == null || response.Result.Patch == null && response.Result.Candidates.Count == 0) continue;
             proposal = response.Result;
             review.Provider = provider;
             break;
         }
         if (proposal == null) {
+            if (searched && (await InspectVideoAsync(lease, entity, review, token)).Length > 0) {
+                review.Reason = "No plugin match. Use the video evidence below to search in Identify.";
+                return;
+            }
             review.Reason = "No plugin match. Will check again in a week.";
-            review.RetryAt = Now.AddDays(7);
+            review.RetryAt ??= Now.AddDays(7);
             return;
         }
         if (!Allowed(proposal)) { review.Reason = "Plugin result does not match this target or visibility."; return; }
@@ -87,31 +93,52 @@ internal sealed partial class EfMetadataMonitor {
         if (ranked.Length > 6) ranked = ranked.OrderByDescending(item => item.Signal.Identity)
             .ThenByDescending(item => item.Signal.Strong(facts.IsEpisode)).ThenByDescending(item => item.Signal.Title)
             .ThenByDescending(item => item.Signal.Terms).ToArray();
+        var local = ranked.Select(r => r.Signal).ToArray();
+        var complete = proposal.Patch != null || proposal.Candidates.Count == results.Length;
+        var frames = !local.Any(s => s.Identity) && !Enumerable.Range(0, local.Length).Any(i => MetadataMatch.Unique(facts, local, i))
+            ? await InspectVideoAsync(lease, entity, review, token) : [];
+        FrameAgreement? Compare(EntitySearchCandidate choice) => frames.Length == 0 ? null :
+            FrameIdentification.Compare(facts, frames, choice, proposal.Patch?.Credits);
+        var assessed = ranked.Select(r => (Item: r, Visual: Compare(r.Choice))).ToArray();
+        if (frames.Length > 0) assessed = assessed.OrderBy(r => r.Item.Signal.Conflict || r.Visual!.Conflict)
+            .ThenByDescending(r => r.Visual!.Title).ThenByDescending(r => r.Item.Signal.Terms)
+            .ThenByDescending(r => r.Visual!.Credits).ThenByDescending(r => r.Visual!.Details).ToArray();
+        var visual = assessed.Select(r => r.Visual).ToArray();
+        ranked = assessed.Select(r => r.Item).ToArray();
         var choices = ranked.Take(6).Select(item => item.Choice).ToArray();
         var signals = ranked.Select(item => item.Signal).ToArray();
-        review.OptionsJson = HoldOptions(choices, signals, facts);
+        review.OptionsJson = HoldOptions(choices, signals, facts, visual);
+        bool Unique(int index) => frames.Length == 0 ? MetadataMatch.Unique(facts, signals, index)
+            : visual[index]!.Corroborated(signals[index], facts.IsEpisode)
+                && !frames.Any(f => f.Uncertain && f.Title != null)
+                && !Enumerable.Range(0, signals.Length).Any(i => i != index && !signals[i].Conflict &&
+                    (visual[i]!.Title || signals[i].Strong(facts.IsEpisode)));
         var pick = Array.FindIndex(signals, s => s.Identity);
         if (pick < 0) {
-            if (!Enumerable.Range(0, signals.Length).Any(i => MetadataMatch.Unique(facts, signals, i))
-                || proposal.Patch == null && proposal.Candidates.Count > results.Length) {
-                review.Reason = "Insufficient corroboration or conflicting catalog evidence.";
+            if (!complete || !Enumerable.Range(0, choices.Length).Any(Unique)) {
+                review.Reason = frames.Length == 0 ? "Insufficient corroboration or conflicting catalog evidence."
+                    : "Video evidence did not establish a single corroborated match.";
                 return;
             }
             var model = await models.ResolveAsync(AssistantModelRole.Background, token);
             if (model == null || !model.Profile.Egress.Contains(AssistantEgressCategory.Metadata)) return;
             var today = Today;
             if (!await ReserveCallAsync(lease, today, token)) {
+                if (frames.Length > 0) {
+                    review.Reason = "Frame check complete. Daily limit reached before confirmation.";
+                    return;
+                }
                 await Finish(lease, "Daily model limit reached. Resumes at midnight UTC.", today.AddDays(1), token);
                 return;
             }
             review.Model = model.Profile.Model;
             review.SentExcerpts = model.Profile.Egress.Contains(AssistantEgressCategory.TranscriptExcerpts) && signals.Take(choices.Length).Any(s => s.Lines.Length > 0);
-            pick = await MetadataMatch.ChooseAsync(model.Chat, MetadataMatch.Prompt(facts, choices, signals, review.SentExcerpts), choices.Length, token);
+            pick = await MetadataMatch.ChooseAsync(model.Chat, MetadataMatch.Prompt(facts, choices, signals, review.SentExcerpts, visual), choices.Length, token);
         }
         if (pick < 0) { review.Reason = "The model could not confidently choose a match."; return; }
         var chosen = choices[pick];
         review.Match = Value(chosen.Title, 300);
-        if (!MetadataMatch.Unique(facts, signals, pick)) {
+        if (!Unique(pick)) {
             review.Reason = "Multiple plausible matches or insufficient evidence.";
             return;
         }
@@ -133,9 +160,14 @@ internal sealed partial class EfMetadataMonitor {
         var numbers = EntityMetadataPositionRules.Normalize(patch);
         var confidence = proposal.Confidence ?? chosen.Confidence;
         if (confidence >= 2) confidence /= 100;
-        if (final.Conflict || !final.Strong(facts.IsEpisode) || !final.Identity && (confidence < (decimal)config.ConfidenceThreshold
+        var verified = Compare(Candidate(proposal));
+        var confirmed = verified == null ? final.Strong(facts.IsEpisode) :
+            verified.Corroborated(final, facts.IsEpisode) && chosen.ExternalIds.Count > 0;
+        var needsConfidence = !final.Identity || verified != null;
+        var needsNumbers = verified == null ? !final.Identity && !final.Title : facts.IsEpisode;
+        if (final.Conflict || !confirmed || needsConfidence && (verified != null && confidence == null || confidence < (decimal)config.ConfidenceThreshold
             || confidence > 1 || facts.IsEpisode && (facts.Episode is not > 0 || facts.Season is not > 0))
-            || !final.Identity && !final.Title && (facts.Parent == null || facts.Season != numbers.GetValueOrDefault(EntityPositionCodes.Season)
+            || needsNumbers && (facts.Parent == null || facts.Season != numbers.GetValueOrDefault(EntityPositionCodes.Season)
                 || facts.Episode != numbers.GetValueOrDefault(EntityPositionCodes.Episode))
             || numbers.TryGetValue(EntityPositionCodes.Season, out var season) && facts.Season.HasValue && facts.Season != season
             || numbers.TryGetValue(EntityPositionCodes.Episode, out var episode) && facts.Episode.HasValue && facts.Episode != episode) {
@@ -145,7 +177,9 @@ internal sealed partial class EfMetadataMonitor {
         review.OptionsJson = null;
         review.Description = Value(patch.Description, 16000);
         review.Classification = Value(patch.Classification, 64);
-        review.Reason = final.Identity ? "Exact provider ID." : final.Year && !facts.IsEpisode ? "Title and release year agree."
+        review.Reason = verified != null ? $"{verified.Evidence}. Confirmed by " +
+            (final.Year && !facts.IsEpisode ? "the local release year." : final.Terms >= 4 ? $"{final.Terms} subtitle terms." : "the catalog title.")
+            : final.Identity ? "Exact provider ID." : final.Year && !facts.IsEpisode ? "Title and release year agree."
             : $"{(final.Title ? "Title" : "Season and episode number")} and {final.Terms} distinct synopsis terms agree with subtitles at {TimeSpan.FromSeconds(final.Lines[0].Seconds):g}.";
         await PreparePlanAsync(lease, entity, review, plan, proposal, facts, numbers, token);
 

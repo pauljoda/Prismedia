@@ -22,6 +22,7 @@ public sealed class MetadataReviewRow {
     public DateTimeOffset At { get; set; }
     public DateTimeOffset Version { get; set; }
     public int Coverage { get; set; }
+    public string? FrameCheckJson { get; set; }
     public string? OptionsJson { get; set; }
     public DateTimeOffset? DismissedAt { get; set; }
     public Guid? CollectionOwnerId { get; set; }

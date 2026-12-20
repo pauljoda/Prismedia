@@ -345,6 +345,118 @@ public sealed class MetadataMonitorTests {
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FramesNeedIndependentApprovalAndCorroborationForMisnamedEpisodes(bool ambiguous) {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var admin = TestUserContext.Admin();
+        var provider = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        db.Users.Add(new() { Id = admin.UserId, Username = "admin", NormalizedUsername = "ADMIN", Enabled = true, Role = UserRole.Admin });
+        db.AssistantProviders.Add(new() { Id = provider, Name = "Local", Enabled = true, Kind = AssistantProviderKind.OpenAiCompatible,
+            EgressJson = System.Text.Json.JsonSerializer.Serialize(new[] { AssistantEgressCategory.Metadata.ToCode() }) });
+        db.AssistantModelAssignments.Add(new() { Role = AssistantModelRole.Background, ProviderId = provider, Model = "local" });
+        db.AppSettings.Add(new() { Key = Application.Settings.AppSettings.AutoIdentify.Enabled.Key, ValueJson = "false" });
+        var parent = Guid.NewGuid();
+        db.Entities.Add(new() { Id = parent, Title = "Island Stories", KindCode = EntityKind.VideoSeries.ToCode(), CreatedAt = now, UpdatedAt = now });
+        db.Entities.Add(new() { Id = id, Title = "Disc 3", ParentEntityId = parent, KindCode = EntityKind.VideoEpisode.ToCode(), CreatedAt = now, UpdatedAt = now });
+        db.EntityPositions.Add(new() { EntityId = id, Code = EntityPositionCodes.Season, Value = 1 });
+        db.EntityPositions.Add(new() { EntityId = id, Code = EntityPositionCodes.Episode, Value = 2 });
+        var subtitleId = Guid.NewGuid();
+        db.EntitySubtitles.Add(new() { Id = subtitleId, EntityId = id, Language = "en", Format = "vtt", SourceKey = subtitleId.ToString(),
+            StoragePath = "/sample.vtt", SourceFormat = "srt", CreatedAt = now });
+        db.SubtitleCueIndexes.Add(new() { EntityId = id, SubtitleId = subtitleId, CueCount = Lines.Length, IndexedAt = now });
+        foreach (var line in Lines) db.SubtitleCues.Add(new() { EntityId = id, SubtitleId = subtitleId, StartSeconds = line.Seconds,
+            EndSeconds = line.Seconds + 3, Text = line.Text, Language = "en", Ordinal = (int)line.Seconds });
+        using var folder = new TempCache();
+        var path = Path.Combine(folder.Path, "private-title.mkv");
+        var process = new Infrastructure.Processes.ProcessExecutor();
+        var video = await process.RunAsync("ffmpeg", ["-nostdin", "-v", "error", "-f", "lavfi", "-i",
+            "testsrc2=size=320x180:rate=4", "-t", "12", "-threads", "1", "-c:v", "ffv1", path], null, default);
+        Assert.True(video.ExitCode == 0, video.StandardError);
+        var root = Guid.NewGuid();
+        var source = Guid.NewGuid();
+        var file = Guid.NewGuid();
+        db.LibraryRoots.Add(new() { Id = root, Path = folder.Path, Label = "Fixture" });
+        db.EntityLibraryRoots.Add(new() { EntityId = parent, LibraryRootId = root });
+        db.EntityFiles.Add(new() { Id = file, EntityId = id, Path = path, SizeBytes = new FileInfo(path).Length });
+        db.MediaSources.Add(new() { Id = source, EntityId = id, EntityFileId = file, Path = path, DurationSeconds = 12 });
+        db.MediaStreams.Add(new() { Id = Guid.NewGuid(), EntityId = id, MediaSourceId = source, Type = StreamKind.Video.ToCode() });
+        await db.SaveChangesAsync();
+        var model = new FakeModel { AllowImages = true };
+        var sampler = new VideoFrameSampler(db, process, new());
+        var monitor = new EfMetadataMonitor(db, TimeProvider.System, admin, new(db, admin),
+            new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)), new EfAssistantAvailability(db, admin),
+            model, new EfIdentifyTargetEligibilityService(db), new Plugin { Ambiguous = ambiguous },
+            new(new EfSettingsPersistence(db)), sampler: sampler);
+        var request = new MetadataMonitorRequest(true, Coverage: new(Frames: true));
+        Assert.False(await monitor.ConfigureAsync(request, default));
+        model.AllowImages = false;
+        Assert.True(await monitor.ConfigureAsync(new(true), default));
+        await monitor.ReviewAsync((await monitor.ClaimAsync(default))!, default);
+        Assert.Equal(0, model.Count);
+        db.ChangeTracker.Clear();
+        Assert.True(await monitor.ConfigureAsync(request, default));
+        await monitor.ReviewAsync((await monitor.ClaimAsync(default))!, default);
+        db.ChangeTracker.Clear();
+        var view = await monitor.ReadAsync(false, 0, false, default);
+        var review = view.Reviews.First();
+        Assert.True(review.FrameCheck?.Samples.Count > 0, review.Reason + " " + review.FrameCheck?.Status);
+        var frames = review.FrameCheck!.Samples;
+        Assert.InRange(frames.Count, 1, 5);
+        Assert.Equal(Name, frames[0].Title);
+        Assert.All(frames, f => Assert.InRange(f.Seconds, 1, 11));
+        Assert.DoesNotContain(path, (await db.MetadataReviews.SingleAsync(r => r.Id == review.Id)).FrameCheckJson!);
+        var sent = Assert.IsType<AssistantFrameMessage>(Assert.Single(model.FrameRequest!.Messages));
+        Assert.Empty(model.FrameRequest.Tools);
+        Assert.DoesNotContain("private", sent.Text);
+        Assert.DoesNotContain(Name, sent.Text);
+        Assert.Equal(frames.Count, sent.Thumbnails.Count);
+        using var image = SKBitmap.Decode(sent.Thumbnails[0]);
+        Assert.InRange(image.Width, 1, 640);
+        Assert.InRange(image.Height, 1, 480);
+        Assert.Equal(ambiguous ? 1 : 2, view.Calls);
+        if (ambiguous) {
+            Assert.Empty(db.EntityDescriptions);
+            Assert.Equal(2, review.Options.Count);
+            Assert.Contains("Title card", review.Options[0].Evidence);
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-10));
+            Assert.Null(await monitor.SelectAsync(review.Id, new(review.Options[1].Id, null), false, default));
+        } else {
+            Assert.Equal(Synopsis, review.Description);
+            Assert.Contains("matching credits", review.Reason);
+            var prompt = Assert.IsType<AssistantUserMessage>(Assert.Single(model.Request!.Messages));
+            Assert.DoesNotContain("First Actor", prompt.Text);
+            Assert.DoesNotContain("private phrase", prompt.Text);
+            await monitor.ReviewAsync((await monitor.ClaimAsync(default))!, default);
+            Assert.Equal(2, model.Count);
+        }
+    }
+
+    [Fact]
+    public async Task FramesRejectPartialRepliesAndConflictingTextAndNeverPromoteSceneryAlone() {
+        var model = new FakeModel();
+        var vision = (await model.ResolveAsync(AssistantModelRole.Vision, default))!;
+        var facts = new MetadataFacts("Disc 3", [], "Island Stories", null, null, 1, 2, true, null,
+            new Dictionary<string, string>(), Lines);
+        var signal = MetadataMatch.Evaluate(facts, Match);
+        var frame = new MetadataFrame(40, Name, null, 1, 2, [], ["lighthouse"], false);
+        foreach (var bad in new[] { frame with { Episode = 3 }, frame with { Uncertain = true },
+            frame with { Title = null }, frame with { Title = "Island Stories" } }) {
+            Assert.False(FrameIdentification.Compare(facts, [bad], Match).Corroborated(signal, true));
+        }
+        Assert.False(FrameIdentification.Compare(facts, [frame, frame with { Title = "Another film" }], Match).Corroborated(signal, true));
+        Assert.False(FrameIdentification.Compare(facts, [frame], Match).Corroborated(signal with { Terms = 0 }, true));
+        Assert.True(FrameIdentification.Compare(facts, [frame], Match).Corroborated(signal, true));
+        foreach (var invalid in new[] { "[]", "[null]", """[{"Number":1,"Title":"Lost at sea"}]""", "yes" }) {
+            model.Response = invalid;
+            Assert.Null(await FrameIdentification.ReadAsync(vision, [new(4, [1])], default));
+        }
+    }
+
     private sealed class TempCache : IDisposable {
         private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory();
         public string Path => folder.FullName;
@@ -376,12 +488,14 @@ public sealed class MetadataMonitorTests {
     }
 
     private sealed class FakeModel : IAssistantModelResolver, IAssistantChatModel {
+        private readonly Guid provider = Guid.NewGuid();
+        public AssistantModelRequest? FrameRequest;
         public int Count;
         public bool AllowImages, CleanAlternative;
         public AssistantModelRequest? Request;
         public string? Response;
         public Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, CancellationToken token) =>
-            Task.FromResult<ResolvedAssistantModel?>(new(new(Guid.NewGuid(), "Local", AssistantProviderKind.OpenAiCompatible, "local",
+            Task.FromResult<ResolvedAssistantModel?>(new(new(provider, "Local", AssistantProviderKind.OpenAiCompatible, "local",
                 new HashSet<AssistantEgressCategory> { AssistantEgressCategory.Metadata,
                     AllowImages && role == AssistantModelRole.Vision ? AssistantEgressCategory.Artwork : AssistantEgressCategory.Frames }), this));
         public Task<ResolvedAssistantModel?> ResolveAsync(AssistantModelRole role, AssistantModelSelection selection, CancellationToken token) =>
@@ -391,13 +505,18 @@ public sealed class MetadataMonitorTests {
             await Task.Yield();
             Count++;
             Request = request;
-            if (request.Messages[0] is AssistantArtworkMessage) {
+            if (request.Messages[0] is AssistantFrameMessage frames) {
+                FrameRequest = request;
+                yield return new AssistantTextDelta(Response ?? System.Text.Json.JsonSerializer.Serialize(frames.Thumbnails.Select((_, i) =>
+                    new { Number = i + 1, Title = i == 0 ? Name : "", Year = 2001, Season = 1, Episode = 2,
+                        Credits = new[] { "First Actor" }, Details = new[] { "lighthouse" }, Uncertain = false })));
+            } else if (request.Messages[0] is AssistantArtworkMessage) {
                 var first = new { Number = 1, Title = Name, Year = 2001, Season = 1, Episode = 2, Edition = "Extended cut",
                     WrongSubject = false, Watermark = false, Cropped = false, Placeholder = false, Uncertain = false };
                 yield return new AssistantTextDelta(Response ?? System.Text.Json.JsonSerializer.Serialize(new[] {
                     first, first with { Number = 2, Edition = "", Watermark = !CleanAlternative }
                 }));
-            } else yield return new AssistantTextDelta("2");
+            } else yield return new AssistantTextDelta(FrameRequest == null ? "2" : "1");
         }
     }
 

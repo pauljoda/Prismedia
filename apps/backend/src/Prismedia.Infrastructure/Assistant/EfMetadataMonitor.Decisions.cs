@@ -16,7 +16,7 @@ internal sealed partial class EfMetadataMonitor {
     private sealed record StoredOption(MetadataOption Summary, Dictionary<string, string>? Ids, Guid? CollectionId, string? ImageHash = null);
     private static StoredOption[] Options(string? json) => json == null ? [] : JsonSerializer.Deserialize<StoredOption[]>(json) ?? [];
 
-    private static string? HoldOptions(EntitySearchCandidate[] choices, MetadataSignal[] signals, MetadataFacts facts) {
+    private static string? HoldOptions(EntitySearchCandidate[] choices, MetadataSignal[] signals, MetadataFacts facts, FrameAgreement?[] visual) {
         var list = new List<StoredOption>();
         for (var i = 0; i < choices.Length; i++) {
             var item = choices[i];
@@ -32,7 +32,8 @@ internal sealed partial class EfMetadataMonitor {
             if (signal.Title) evidence.Add("Matching title");
             if (signal.Year) evidence.Add("Matching year");
             if (signal.Terms > 0) evidence.Add($"{signal.Terms} synopsis terms in subtitles at {TimeSpan.FromSeconds(signal.Lines[0].Seconds):g}");
-            if (!signal.Conflict && !signal.Identity && !signal.Title && !signal.Year && signal.Terms == 0) evidence.Add("No independent match");
+            if (visual[i] is { Evidence.Length: > 0 } frame) evidence.Add(frame.Evidence);
+            if (visual[i]?.Title != true && !signal.Conflict && !signal.Identity && !signal.Title && !signal.Year && signal.Terms == 0) evidence.Add("No independent match");
             var overview = item.Overview is { Length: > 600 } text
                 ? text[..(char.IsHighSurrogate(text[599]) ? 599 : 600)] + "…" : item.Overview;
             list.Add(new(new(Guid.NewGuid(), title, item.Year, Value(overview, 602), string.Join(" · ", evidence), signal.Conflict),
@@ -124,7 +125,7 @@ internal sealed partial class EfMetadataMonitor {
                 db.ChangeTracker.Clear();
                 var row = await Held(reviewId, lease.IncludeNsfw).SingleOrDefaultAsync(r => r.DismissedAt == null, ct);
                 var current = await Gaps(lease).SingleOrDefaultAsync(e => e.Id == entity.Id && e.UpdatedAt == target.Version, ct);
-                if (current == null || row == null || row.OptionsJson != target.OptionsJson
+                if (current == null || row == null || row.OptionsJson != target.OptionsJson || !await SameVideoAsync(row, lease.IncludeNsfw, ct)
                     || !(await eligibility.EvaluateAsync(entity.Id, ct)).IsEligible
                     || !await Active().AnyAsync(r => r.Revision == config.Revision, ct)) return;
                 if (option.CollectionId is { } collection) {

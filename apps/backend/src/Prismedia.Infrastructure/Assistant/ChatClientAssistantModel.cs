@@ -49,7 +49,7 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
         var messages = new List<ChatMessage> { new(ChatRole.System, request.SystemPrompt) };
         foreach (var message in request.Messages) messages.Add(ToChatMessage(message));
         var options = new ChatOptions {
-            MaxOutputTokens = request.Messages.Any(m => m is AssistantArtworkMessage)
+            MaxOutputTokens = request.Messages.Any(m => m is AssistantImageMessage)
                 ? Math.Min(settings.MaxOutputTokens ?? request.MaxOutputTokens, request.MaxOutputTokens)
                 : settings.MaxOutputTokens ?? request.MaxOutputTokens,
             Reasoning = settings.ReasoningEffort is { } effort ? new ReasoningOptions { Effort = ToEffort(effort) } : null,
@@ -87,9 +87,9 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
 
     private static ChatMessage ToChatMessage(AssistantModelMessage message) => message switch {
         AssistantUserMessage user => new ChatMessage(ChatRole.User, user.Text),
-        AssistantArtworkMessage artwork => new ChatMessage(ChatRole.User, [
-            new TextContent(artwork.Text),
-            .. artwork.Thumbnails.Select(bytes => (AIContent)new DataContent(bytes, MediaContentTypes.ImageJpeg))
+        AssistantImageMessage images => new ChatMessage(ChatRole.User, [
+            new TextContent(images.Text),
+            .. images.Thumbnails.Select(bytes => (AIContent)new DataContent(bytes, MediaContentTypes.ImageJpeg))
         ]),
         AssistantReplyMessage reply => new ChatMessage(ChatRole.Assistant, [
             .. string.IsNullOrEmpty(reply.Text) ? Array.Empty<AIContent>() : [new TextContent(reply.Text)],

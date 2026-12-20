@@ -592,6 +592,7 @@ public static class DependencyInjection {
         services.AddScoped<IDetachedDownloadCleanupStore, EfDetachedDownloadCleanupStore>();
         services.AddScoped<EfManualAcquisitionStore>();
         services.AddScoped<Application.Assistant.IEpisodeUpgradeQueue>(provider => provider.GetRequiredService<EfManualAcquisitionStore>());
+        services.AddScoped<Assistant.VideoFrameSampler>();
         services.AddScoped<Assistant.MonitorArtwork>();
         services.AddScoped<Application.Assistant.IMetadataMonitor, Assistant.EfMetadataMonitor>();
         services.AddScoped<Application.Assistant.ISeriesOptimizationStore, Assistant.EfSeriesOptimizationStore>();

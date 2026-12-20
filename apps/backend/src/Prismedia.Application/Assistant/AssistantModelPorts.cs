@@ -14,7 +14,13 @@ public abstract record AssistantModelMessage;
 public sealed record AssistantUserMessage(string Text) : AssistantModelMessage;
 
 /// <summary>Bounded, server-reencoded JPEG candidates in the same order as their accompanying evidence.</summary>
-public sealed record AssistantArtworkMessage(string Text, IReadOnlyList<byte[]> Thumbnails) : AssistantModelMessage;
+public abstract record AssistantImageMessage(string Text, IReadOnlyList<byte[]> Thumbnails) : AssistantModelMessage;
+
+/// <summary>Plugin artwork, subject to the artwork permission.</summary>
+public sealed record AssistantArtworkMessage(string Text, IReadOnlyList<byte[]> Thumbnails) : AssistantImageMessage(Text, Thumbnails);
+
+/// <summary>Local video stills, subject to the separate video frames permission.</summary>
+public sealed record AssistantFrameMessage(string Text, IReadOnlyList<byte[]> Thumbnails) : AssistantImageMessage(Text, Thumbnails);
 
 /// <summary>A model reply, with any tool calls it made.</summary>
 public sealed record AssistantReplyMessage(string Text, IReadOnlyList<AssistantToolCallRequest> ToolCalls) : AssistantModelMessage;

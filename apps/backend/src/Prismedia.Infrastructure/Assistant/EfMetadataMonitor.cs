@@ -20,7 +20,7 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
     EfEntityLibraryVisibilityFilter visibility, IEntityLifecycleMutationLease lifecycle, IAssistantAvailability access,
     IAssistantModelResolver models, IIdentifyTargetEligibilityService eligibility, IIdentifyProviderService plugins,
     SettingsService settings, AutoIdentifyConcurrencyGate? gate = null, IPluginIdentityRouter? router = null,
-    MonitorArtwork? artwork = null, IGridThumbnailService? thumbnails = null) : IMetadataMonitor {
+    MonitorArtwork? artwork = null, IGridThumbnailService? thumbnails = null, VideoFrameSampler? sampler = null) : IMetadataMonitor {
     private const int DailyLimit = 25, PageSize = 20;
     private static readonly JobType[] Priority = [JobType.AutoIdentify, JobType.BulkIdentify, JobType.IdentifySearch,
         JobType.IdentifyApply, JobType.IdentifyCascade, JobType.IdentifyProviderCall, JobType.ImportMetadata,
@@ -78,7 +78,7 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
                 return new MetadataReview(r.Id, r.EntityId, EntityKindRegistry.Require(item.KindCode), item.Title, r.At,
                     r.Provider, r.Model, r.Match, r.Reason, r.Description, r.Classification, r.SentExcerpts, r.UndoneAt, receipt.Display(), preview,
                     Options(r.OptionsJson).Select(o => o.Summary).ToArray(), r.DismissedAt, r.CollectionOwnerId != null,
-                    r.Version != item.UpdatedAt || item.Superseded, r.RetryAt);
+                    r.Version != item.UpdatedAt || item.Superseded, r.RetryAt, ReceiptFor(r)?.Check);
             }).ToArray(), history.Length > PageSize, Decode(config?.Coverage ?? 0), count);
     }
 
@@ -87,6 +87,9 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
         if (request.Enabled && request.Coverage is { Vision: true } scope
             && (!scope.Artwork || await models.ResolveAsync(AssistantModelRole.Vision, token) is not { } vision
                 || !ArtworkAssessment.Allowed(vision.Profile))) return false;
+        if (request.Enabled && request.Coverage is { Frames: true }
+            && (await models.ResolveAsync(AssistantModelRole.Vision, token) is not { } frames
+                || !FrameIdentification.Allowed(frames.Profile))) return false;
         var row = await db.MetadataMonitors.SingleOrDefaultAsync(token);
         if (row == null) db.MetadataMonitors.Add(row = new());
         row.Revision = Guid.NewGuid();
@@ -204,7 +207,7 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
         try {
             await lifecycle.ExecuteAsync(entity.Id, async ct => {
                 var current = await Gaps(lease).SingleOrDefaultAsync(e => e.Id == entity.Id && e.UpdatedAt == entity.UpdatedAt, ct);
-                if (current == null || !(await eligibility.EvaluateAsync(entity.Id, ct)).IsEligible
+                if (current == null || !await SameVideoAsync(review, lease.IncludeNsfw, ct) || !(await eligibility.EvaluateAsync(entity.Id, ct)).IsEligible
                     || !(await access.ReadAsync(ct)).UpgradeReady
                     || await Current(lease).ExecuteUpdateAsync(set => set.SetProperty(r => r.Lease, (Guid?)null)
                         .SetProperty(r => r.Due, Now).SetProperty(r => r.Status, "Checking remaining items."), ct) != 1) return;
