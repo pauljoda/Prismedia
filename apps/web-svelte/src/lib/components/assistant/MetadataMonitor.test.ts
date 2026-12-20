@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
-import { ENTITY_KIND } from "$lib/api/generated/codes";
+import { ENTITY_KIND, IDENTIFY_QUEUE_STATE } from "$lib/api/generated/codes";
 import MetadataMonitor from "./MetadataMonitor.svelte";
 
 const api = vi.hoisted(() => ({
@@ -11,6 +11,10 @@ const api = vi.hoisted(() => ({
   configureMetadataMonitor: vi.fn(async () => ({ status: 204 })),
   undoMetadataReview: vi.fn(async () => ({ status: 204 })),
 }));
+const identify = vi.hoisted(() => ({ fetchOptionalIdentifyQueueItemStatus: vi.fn(), requestIdentifySearch: vi.fn() }));
+vi.mock("$lib/api/identify-client", () => identify);
+vi.mock("$app/navigation", () => ({ goto: navigate }));
+const navigate = vi.hoisted(() => vi.fn());
 vi.mock("$lib/api/generated/prismedia", () => api);
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({ isAdmin: true, allowNsfw: true, ai: { upgradeReady: true } }) }));
@@ -141,4 +145,56 @@ it("shows held artwork side by side and confirms the exact preview of the select
   expect(api.selectMetadataOption).toHaveBeenCalledTimes(1);
   await fireEvent.click(screen.getByRole("button", { name: "Add artwork" }));
   expect(api.selectMetadataOption).toHaveBeenLastCalledWith("art", { optionId: "second", revision: "verified" }, { showNsfw: false });
+});
+
+it("requires frame access separately from artwork and discloses stills before approval", async () => {
+  api.configureMetadataMonitor.mockClear();
+  api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, enabled: true } });
+  const { rerender } = render(MetadataMonitor, { props: { settings: true, visionLabel: "Artwork model" } });
+  const option = await screen.findByRole("checkbox", { name: "Identify uncertain videos with Vision" });
+  expect(option).toBeDisabled();
+  await rerender({ settings: true, frameLabel: "Home · Visual model" });
+  await fireEvent.click(option);
+  await fireEvent.click(screen.getByRole("button", { name: "Review changes" }));
+  expect(await screen.findByText(/Home · Visual model.*five stills.*burned-in subtitles/)).toBeVisible();
+  expect(api.configureMetadataMonitor).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(api.configureMetadataMonitor).toHaveBeenCalledWith({
+    enabled: true, includeNsfw: false, coverage: { ...coverage, frames: true },
+  }));
+});
+
+it("opens video evidence at the reported timestamp and keeps stale observations read-only", async () => {
+  const row = { id: "e", entityId: "clip", title: "Disc 3", kind: ENTITY_KIND.videoEpisode, reason: "Multiple matches",
+    at: "2026-12-01T00:00:00Z", frameCheck: { provider: "Home", model: "Vision", status: "Checked",
+      samples: [{ seconds: 68, title: "Lost at Sea", episode: 2, credits: ["First Actor"], details: ["lighthouse"], uncertain: true }] } };
+  api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, reviews: [row, { ...row, id: "s", stale: true }] } });
+  render(MetadataMonitor);
+  for (const summary of await screen.findAllByText("Video evidence · 1 frame")) await fireEvent.click(summary);
+  expect(screen.getAllByText("Lost at Sea · Episode 2")[0]).toBeVisible();
+  expect(screen.getAllByText("Uncertain reading")[0]).toBeVisible();
+  expect(screen.getAllByText("Credits · First Actor")[0]).toBeVisible();
+  await fireEvent.click(screen.getByRole("button", { name: "Play Disc 3 at 1:08" }));
+  expect(navigate).toHaveBeenCalledWith("/videos/clip?t=68", expect.objectContaining({ state: { episodePlay: { id: "clip", startOver: false } } }));
+  const search = screen.getByRole("button", { name: "Search Identify for “Lost at Sea”" });
+  await fireEvent.click(search);
+  expect(identify.requestIdentifySearch).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole("button", { name: "Search plugins" }));
+  await waitFor(() => expect(identify.requestIdentifySearch).toHaveBeenCalledWith("clip", null, { title: "Lost at Sea", requireChoice: true }, true));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Search plugins" })).toBeNull());
+  identify.fetchOptionalIdentifyQueueItemStatus.mockResolvedValueOnce({ state: IDENTIFY_QUEUE_STATE.queued });
+  await fireEvent.click(search);
+  await fireEvent.click(screen.getByRole("button", { name: "Search plugins" }));
+  await waitFor(() => expect(identify.fetchOptionalIdentifyQueueItemStatus).toHaveBeenCalledTimes(2));
+  expect(identify.requestIdentifySearch).toHaveBeenCalledTimes(1);
+});
+
+it("opens a film’s own player at the frame instead of its saved position", async () => {
+  const row = { id: "film-review", entityId: "film", title: "Island", kind: ENTITY_KIND.movie, reason: "Multiple matches",
+    at: "2026-12-01T00:00:00Z", frameCheck: { samples: [{ seconds: 91, title: "Island", credits: [], details: [] }] } };
+  api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, reviews: [row] } });
+  render(MetadataMonitor);
+  await fireEvent.click(await screen.findByText("Video evidence · 1 frame"));
+  await fireEvent.click(screen.getByRole("button", { name: "Play Island at 1:31" }));
+  expect(navigate).toHaveBeenCalledWith("/movies/film?t=91", expect.objectContaining({ state: { episodePlay: { id: "film", startOver: false } } }));
 });

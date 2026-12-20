@@ -8,10 +8,11 @@
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { useSession } from "$lib/stores/session.svelte";
+  import MetadataVideoEvidence from "./MetadataVideoEvidence.svelte";
   import MetadataDecision from "./MetadataDecision.svelte";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
 
-  let { settings = false, visionLabel = null }: { settings?: boolean; visionLabel?: string | null } = $props();
+  let { settings = false, visionLabel = null, frameLabel = null }: { settings?: boolean; visionLabel?: string | null; frameLabel?: string | null } = $props();
   const session = useSession();
   const nsfw = useNsfw();
   let view = $state.raw<MetadataMonitorView | null>(null);
@@ -36,11 +37,14 @@
   ] as const satisfies readonly { key: keyof MetadataCoverage; label: string; help: string }[];
   let coverage = $state<MetadataCoverage>({});
   const changed = $derived(view && (view.includeNsfw !== includeNsfw
+    || !!coverage.frames !== !!view.coverage?.frames
     || !!coverage.vision !== !!view.coverage?.vision
     || fields.some(field => !!coverage[field.key] !== !!view?.coverage?.[field.key])));
   const selected = $derived(["descriptions", "content ratings", ...fields.filter(field => field.key !== "collections" && coverage[field.key])
     .map(field => field.label.toLowerCase())].join(", "));
-  const missingVision = $derived(!!coverage.vision && !visionLabel);
+  const missingVision = $derived((!!coverage.vision && !visionLabel) || (!!coverage.frames && !frameLabel));
+  const frameDisclosure = $derived(coverage.frames
+    ? "Vision (" + frameLabel + ") will receive up to five stills per uncertain video in one additional call. Stills can include faces and burned-in subtitles. Observations and timestamps are saved in activity. " : "");
   const visionDisclosure = $derived(coverage.vision
     ? "Vision (" + visionLabel + ") will receive title details and up to three plugin thumbnails in one additional call per artwork check. Uncertain images go to review. " : "");
   let approve = $state(false);
@@ -143,6 +147,21 @@
     {#if !session.ai?.upgradeReady}
       <p class="text-xs text-text-secondary">Choose an AI Upgrade model with “Titles and descriptions” access first.</p>
     {:else}
+      <div class="my-1 flex items-start gap-2">
+        <Checkbox id="check-frames" aria-describedby="frame-help" class="mt-1 shrink-0"
+          checked={!!coverage.frames} disabled={busy || (!frameLabel && !coverage.frames)} onchange={value => coverage.frames = value} />
+        <div class="min-w-0">
+          <label class="cursor-pointer" for="check-frames">Identify uncertain videos with Vision</label>
+          <p id="frame-help" class="mt-0.5 max-w-prose text-xs leading-relaxed text-text-secondary [overflow-wrap:anywhere]">
+            {#if frameLabel}
+              {frameLabel} receives up to five stills to read title cards, credits and scene details. Check the timestamps in activity.
+            {:else}
+              Choose a <a class="underline underline-offset-4" href="#assistant-models">Vision model</a> and allow “Titles and descriptions” and “Video frames” in <a class="underline underline-offset-4" href="#assistant-connections">Connections</a>.
+              {#if coverage.frames}Frame checks are unavailable until then.{/if}
+            {/if}
+          </p>
+        </div>
+      </div>
       <fieldset disabled={busy} class="my-1 grid gap-x-6 gap-y-3 sm:grid-cols-2">
         <legend class="mb-2 font-medium">Optional fields and suggestions</legend>
         {#each fields as field}
@@ -193,7 +212,7 @@
   </div>
   {#if approve}
     <ConfirmDialog open title={view.enabled ? "Update library monitoring?" : "Fill missing metadata across the library?"}
-      message={`Automatically fill missing ${selected} on strong Identify matches. ${coverage.collections ? "Private collection suggestions always require your approval. " : ""}${coverage.artwork ? "Image hosts will receive artwork requests. " : ""}${visionDisclosure}Your model may receive titles, candidate descriptions, media details and permitted dialogue excerpts. Up to ${view.dailyLimit} model calls per UTC day. Provider charges may apply. ${includeNsfw ? "Adult content is included." : "Adult content is excluded."} Review and undo matches in Monitoring.`}
+      message={`Automatically fill missing ${selected} on strong Identify matches. ${coverage.collections ? "Private collection suggestions always require your approval. " : ""}${coverage.artwork ? "Image hosts will receive artwork requests. " : ""}${frameDisclosure}${visionDisclosure}Your model may receive titles, candidate descriptions, media details and permitted dialogue excerpts. Up to ${view.dailyLimit} model calls per UTC day. Provider charges may apply. ${includeNsfw ? "Adult content is included." : "Adult content is excluded."} Review and undo matches in Monitoring.`}
       confirmLabel={view.enabled ? "Save changes" : "Enable monitoring"} onConfirm={() => configure(true)} onClose={() => approve = false} />
   {/if}
 {:else}
@@ -228,6 +247,9 @@
           </div>
           <p class="break-words text-text-secondary">{row.match && row.match !== row.title ? row.match + " · " : ""}{row.reason}</p>
           <p class="break-words text-xs text-text-muted">{[row.provider, row.model, row.sentExcerpts && "Subtitle excerpts shared"].filter(Boolean).join(" · ")}</p>
+          {#if row.frameCheck}
+            <MetadataVideoEvidence {row} check={row.frameCheck} />
+          {/if}
           {#if added.length}
             <div class="flex items-start justify-between gap-3">
               <details class="min-w-0 flex-1">

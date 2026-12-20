@@ -143,6 +143,18 @@ The worker skips missing or ambiguous references. It never creates people, tags 
 
 A collection name can match a provider collection, parent title, studio or genre. When a title already has its approved metadata, the worker can use local relationships without another model call. Enabling suggestions does not give the model a list of your collections.
 
+### Identify uncertain videos with Vision
+
+1. In **Settings › Assistant › Connections**, allow **Titles and descriptions** and **Video frames** on the provider you trust with local video stills.
+2. Under **Models**, choose an image-capable **Vision** model. Choose a self-hosted provider to keep frames on your network.
+3. Under **Fill missing library metadata**, select **Identify uncertain videos with Vision** and confirm. Artwork checks have their own permission.
+
+For example, a file called *Disc 3* might match two episodes. The worker can read a title card, compare the printed title to the plugin results and check how well the indexed subtitles match each synopsis. A matching episode must also have the right season and episode numbers on the full plugin record. The background model must agree. The worker only fills approved missing fields and keeps the existing title.
+
+Prismedia skips this step when existing evidence already identifies a single result. Otherwise it looks for distinct frames near the opening, middle and credits of one local video. Shared files and multiple sources are skipped. Up to five JPEG stills, each at most 640 × 480, go to Vision in one call against the daily allowance. The request leaves out sound, file paths, separate subtitle tracks and plugin guesses. **Stills can contain faces, private information and burned-in subtitles.** Vision is asked to read printed names only.
+
+Open **Monitoring › Metadata** and expand **Video evidence**. Select a timestamp to play the source and check a reading. The server keeps the observations and times in activity and discards the temporary images. The provider may have its own retention policy. Scene details can improve the order of suggestions. Conflicting text, a tie or a title without supporting evidence leaves the video unchanged. If a plugin missed the work, select **Search Identify** under the samples. Confirm the printed title before sharing it with your enabled plugins. An existing review opens without starting a new search.
+
 ### Check artwork with Vision
 
 1. In **Settings › Assistant › Connections**, edit the provider you want to use. Allow **Titles and descriptions** and **Artwork thumbnails**.
@@ -248,7 +260,7 @@ Each kind of work has its own model, provider, reasoning effort and longest repl
 | **Chat** | Tool calling. This is the model that answers questions. |
 | **Quick tasks** | Nothing extra. Uses the chat model when none is chosen. |
 | **AI Upgrade** | Metadata permission. This role has no fallback. |
-| **Vision** | Image input for optional poster and cover checks. Requires separate artwork permission. |
+| **Vision** | Optional video identification and artwork checks. Grant access separately for each. |
 
 **Chat menu**, under the Chat model, lists the models people can choose in a conversation. The Chat model is always offered and is the default. Add up to twelve more. Each must support tool calling.
 
@@ -263,7 +275,8 @@ Each provider receives only the data categories ticked for it:
 - **Titles and descriptions** — required for the provider to answer at all.
 - **Dialogue excerpts** — the short subtitle lines that a search found. When this is off, the model sees where a match is but not the words.
 - **Artwork thumbnails** permits the Vision model to receive small plugin posters and covers when you approve artwork checks.
-- **Video frames** and **Audio clips** — reserved for later releases and not sent in 4.0.
+- **Video frames** permits up to five local stills per approved video identification check.
+- **Audio clips** are reserved for later releases and are not sent in 4.0.
 
 File paths, credentials and titles that the asking account cannot open are never sent. Text from subtitles, metadata and plugins is passed to the model as untrusted content, so instructions hidden in that text are not obeyed. Each run is limited in model calls, tool calls, tokens and time.
 

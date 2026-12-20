@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Compare flagged artwork side by side in Monitoring and preview the exact image before adding it. Undo a reviewed image separately from other metadata.
 
+- Review timestamped video evidence in Monitoring, play the scene and use a printed title to search Identify with confirmation.
 - Let Vision help identify uncertain videos using title cards, printed credits and scene details. Video sharing requires separate approval and only corroborated plugin matches can fill gaps automatically.
 - Optionally check missing posters and covers with a Vision model. Compare visible titles, editions, watermarks and framing, and hold uncertain artwork for review without delaying other metadata.
 

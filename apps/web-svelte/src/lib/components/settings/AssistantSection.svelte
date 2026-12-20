@@ -57,6 +57,10 @@
   let assignments = $state<AssistantModelAssignmentView[]>([]);
   const vision = $derived(assignments.find(item => item.role === ASSISTANT_MODEL_ROLE.vision));
   const visionProvider = $derived(providers.find(item => item.enabled && item.id === vision?.providerId));
+  const frameLabel = $derived(vision?.model && visionProvider
+    && visionProvider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.frames)
+    && visionProvider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.metadata)
+    ? visionProvider.name + " · " + vision.model : null);
   const visionLabel = $derived(vision?.model && visionProvider
     && visionProvider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.artwork)
     && visionProvider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.metadata)
@@ -226,7 +230,7 @@
     </div>
     {#if !loading && !error}
       <UpgradeModelSetup {assignments} {providers} seriesId={page.url.searchParams.get("series")} onSave={saveAssignment} />
-      <MetadataMonitor settings {visionLabel} />
+      <MetadataMonitor settings {visionLabel} {frameLabel} />
     {/if}
   </Panel>
 

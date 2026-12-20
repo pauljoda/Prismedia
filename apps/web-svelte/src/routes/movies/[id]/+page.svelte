@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { page } from "$app/state";
+  import { episodePlayIntent, requestedStartSeconds } from "$lib/entities/play-episode";
   import { homePlaybackId } from "$lib/entities/home-resume";
   import {
     Captions,
@@ -85,7 +86,8 @@
         resetPlayer();
         if (nextVideo && resumeId === nextMovie.id) {
           const saved = getConsumptionState(nextVideo.capabilities);
-          openPlayer(saved?.completedAt ? 0 : saved?.resumeSeconds ?? 0, true);
+          const at = intent?.id === nextVideo.id ? requestedStartSeconds(page.url) : null;
+          openPlayer(at ?? (saved?.completedAt ? 0 : saved?.resumeSeconds ?? 0), true);
           resumeId = null;
         }
       }
@@ -123,7 +125,8 @@
   let autoPlay = $state(false);
   let ended = $state(false);
   let pendingPosition = $state<number | null>(null);
-  let resumeId = $state(homePlaybackId());
+  const intent = episodePlayIntent();
+  let resumeId = $state(intent?.id ?? homePlaybackId());
   let playbackUpdateTimer: ReturnType<typeof setInterval> | null = null;
   let lastReportedTime = 0;
   const viewingActivityClock = new ConsumptionActivityClock();

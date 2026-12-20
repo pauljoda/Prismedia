@@ -95,7 +95,7 @@
   {#if assignment.role === ASSISTANT_MODEL_ROLE.background}
     <p class="text-sm text-text-secondary">{needsMetadata ? "Edit this connection and allow “Titles and descriptions”, or choose another provider." : "Compares releases for approved series and checks plugin matches when library metadata monitoring is on. Provider charges may apply."}</p>
   {:else if assignment.role === ASSISTANT_MODEL_ROLE.vision}
-    <p class="text-sm text-text-secondary">Checks plugin posters and covers when you enable Vision in <a class="underline underline-offset-4" href="#metadata-monitor">metadata monitoring</a>. Allow “Titles and descriptions” and “Artwork thumbnails” on this connection.</p>
+    <p class="text-sm text-text-secondary">Checks artwork or helps identify videos in <a class="underline underline-offset-4" href="#metadata-monitor">metadata monitoring</a>. Allow “Titles and descriptions” plus “Artwork thumbnails” or “Video frames” for the checks you want.</p>
   {/if}
 
   <div class="grid gap-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
