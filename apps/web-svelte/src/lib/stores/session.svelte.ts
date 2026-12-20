@@ -4,6 +4,9 @@
 // unresolved session. Auth transitions (login, logout, setup) use full-page navigations
 // so the whole app re-boots through the guard with clean state.
 
+import { getAssistantAvailability } from "$lib/api/generated/prismedia";
+import { unwrapGenerated } from "$lib/api/generated-response";
+import type { AssistantAvailability } from "$lib/api/generated/model";
 import { USER_ROLE } from "$lib/api/generated/codes";
 import { logout as logoutApi, fetchCurrentUser, type AuthUser } from "$lib/api/auth";
 import { createContext } from "$lib/utils/context";
@@ -14,6 +17,29 @@ export type SessionStatus = "authed" | "anonymous" | "needs-setup";
 
 export class SessionStore {
   user = $state<AuthUser | null>(null);
+  ai = $state.raw<AssistantAvailability | null>(null);
+  aiError = $state(false);
+  private aiRevision = 0;
+
+  /** Reload the server switch without resolving credentials or contacting a provider. */
+  async refreshAi() {
+    const ticket = ++this.aiRevision;
+    try {
+      const result = unwrapGenerated<AssistantAvailability>(await getAssistantAvailability(), "Couldn’t load AI availability.");
+      if (ticket === this.aiRevision) {
+        this.ai = result;
+        this.aiError = false;
+      }
+    } catch {
+      if (ticket === this.aiRevision) this.aiError = true;
+    }
+  }
+
+  /** Immediately remove entry points when an administrator disables the server switch. */
+  disableAi() {
+    this.aiRevision++;
+    this.ai = { enabled: false, upgradeReady: false };
+  }
   status = $state<SessionStatus>("anonymous");
 
   constructor(initial: { user: AuthUser | null; needsSetup: boolean }) {

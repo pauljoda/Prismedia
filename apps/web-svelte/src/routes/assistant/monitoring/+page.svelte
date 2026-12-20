@@ -1,13 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ArrowLeft, Check, Radar, Settings2 } from "@lucide/svelte";
-  import { Button, buttonVariants } from "@prismedia/ui-svelte";
+  import { ArrowLeft, Check, Radar, Settings2, CircleAlert, Pause, ChevronDown, Sparkles, RotateCcw } from "@lucide/svelte";
+  import { Button, SearchInput, Select, buttonVariants } from "@prismedia/ui-svelte";
   import { listSeriesOptimizations } from "$lib/api/generated/prismedia";
   import type { SeriesOptimizationView } from "$lib/api/generated/model";
-  import { ENTITY_KIND } from "$lib/api/generated/codes";
+  import { ACQUISITION_STATUS } from "$lib/api/generated/codes";
   import { unwrapGenerated } from "$lib/api/generated-response";
-  import { fetchEntities } from "$lib/api/entities";
-  import { EntityPicker } from "$lib/components/forms";
   import EpisodeOptimization from "$lib/components/assistant/EpisodeOptimization.svelte";
   import { useSession } from "$lib/stores/session.svelte";
   import { useAppChrome } from "$lib/stores/app-chrome.svelte";
@@ -20,12 +18,25 @@
   let selected = $state<string | null>(null);
   let error = $state(false);
   let generation = 0;
-  const active = $derived(selected ?? plans[0]?.seriesId);
+  let loading = $state(true);
+  let query = $state("");
+  const filters = [
+    { label: "All series", matches: (_: SeriesOptimizationView) => true },
+    { label: "Needs review", matches: held },
+    { label: "In progress", matches: (item: SeriesOptimizationView) => item.preferences?.enabled && !item.caughtUp },
+    { label: "Caught up", matches: (item: SeriesOptimizationView) => item.caughtUp },
+    { label: "Paused", matches: (item: SeriesOptimizationView) => !item.preferences?.enabled },
+    { label: "Recoverable", matches: (item: SeriesOptimizationView) => item.changes.some(change => change.restoreUntil) },
+  ];
+  let filter = $state(filters[0].label);
+  const shown = $derived(plans.filter(item => item.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
+    && filters.find(option => option.label === filter)?.matches(item)));
   const caughtUp = $derived(plans.filter(item => item.caughtUp).length);
   const recoverable = $derived(plans.reduce((count, item) => count + item.changes.filter(change => change.restoreUntil).length, 0));
-  async function search(query: string) {
-    const result = await fetchEntities({ query, kind: ENTITY_KIND.videoSeries, limit: 15, hideNsfw: nsfw.mode === "off" });
-    return result.items.map(item => ({ id: item.id, title: item.title, thumbnailUrl: null }));
+  const heldCount = $derived(plans.filter(held).length);
+  const date = (value: string) => new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  function held(item: SeriesOptimizationView) {
+    return item.changes.some(change => !change.installedAt && change.status === ACQUISITION_STATUS.manualImportRequired);
   }
   async function refresh() {
     if (!session.isAdmin) return;
@@ -34,11 +45,13 @@
       const data = unwrapGenerated<SeriesOptimizationView[]>(await listSeriesOptimizations({ showNsfw: nsfw.mode !== "off" }), "Couldn’t read plans.");
       if (ticket === generation) { plans = data; error = false; }
     } catch { if (ticket === generation) error = true; }
+    finally { if (ticket === generation) loading = false; }
   }
   $effect(() => chrome.setBreadcrumbs([{ label: "Assistant", href: "/assistant" }, { label: "Monitoring" }]));
   $effect(() => {
     nsfw.mode;
     plans = [];
+    loading = true;
     selected = null;
     void refresh();
     return () => { generation++; };
@@ -49,46 +62,86 @@
   });
 </script>
 
-<svelte:head><title>Series monitoring · Prismedia</title></svelte:head>
-<div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 sm:p-8">
-  <div class="flex items-center justify-between">
+<svelte:head><title>AI Upgrade · Monitoring · Prismedia</title></svelte:head>
+<div class="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-14 pt-2 sm:px-4 sm:pt-5">
+  <nav aria-label="Assistant navigation" class="flex items-center justify-between">
     <a href="/assistant" class={buttonVariants({ variant: "ghost", size: "sm" })}><ArrowLeft class="size-4" /> Assistant</a>
-    {#if session.isAdmin}<a href="/settings/assistant" class={buttonVariants({ variant: "ghost", size: "sm" })}><Settings2 class="size-4" /> Models</a>{/if}
-  </div>
-  <header>
-    <h1 class="font-heading text-2xl font-semibold text-text-primary">Series monitoring</h1>
-    <p class="mt-1 text-sm text-text-secondary">{plans.length} series · {caughtUp} caught up · {recoverable} originals in trash</p>
+    {#if session.isAdmin}<a href="/settings/assistant" class={buttonVariants({ variant: "ghost", size: "sm" })}><Settings2 class="size-4" /> AI settings</a>{/if}
+  </nav>
+  <header class="flex items-center gap-3">
+    <Sparkles class="size-6 shrink-0 text-text-secondary" />
+    <div>
+      <h1 class="font-heading text-2xl font-semibold tracking-tight text-text-primary">AI Upgrade</h1>
+      <p class="mt-1 text-sm text-text-secondary">Review your series, file checks and recent replacements.</p>
+    </div>
   </header>
   {#if !session.isAdmin}
-    <p>Only administrators can manage series monitoring.</p>
+    <p>Only administrators can review AI upgrades.</p>
+  {:else if loading}
+    <p role="status" class="text-sm text-text-secondary">Reading series activity…</p>
   {:else}
-    {#if error}<p role="alert">Couldn’t load monitored series. <Button size="sm" onclick={refresh}>Retry</Button></p>{/if}
-    <div class="grid items-start gap-5 md:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside class="flex min-w-0 flex-col gap-3">
-        <EntityPicker mode="single" values={[]} onChange={items => selected = items[0]?.id ?? null}
-          onSearch={search} placeholder="Find a series…" label="Monitor a series" />
-        <nav aria-label="Monitored series" class="flex max-h-52 flex-col gap-1 overflow-y-auto md:max-h-[60dvh]">
-          {#each plans as item (item.seriesId)}
-            <Button variant={active === item.seriesId ? "secondary" : "ghost"} class="h-auto justify-start py-3 text-left"
-              aria-pressed={active === item.seriesId} onclick={() => selected = item.seriesId}>
-              {#if item.caughtUp}<Check class="size-4" />{:else}<Radar class="size-4" />{/if}
-              <span class="min-w-0">
-                <span class="block truncate">{item.title}</span>
-                <span class="block text-xs font-normal text-text-muted">{item.caughtUp ? "Caught up" : item.running ? "Checking" : item.preferences?.enabled ? "Monitoring" : "Paused"}</span>
-              </span>
-            </Button>
-          {/each}
-        </nav>
-      </aside>
-      {#if active}
-        {#key active}<EpisodeOptimization seriesId={active} dashboard onchange={refresh} />{/key}
-      {:else}
-        <div class="grid justify-items-center gap-3 py-12 text-center">
-          <Radar class="size-8 text-text-muted" />
-          <h2 class="font-heading text-lg font-semibold">Which series should I look after?</h2>
-          <p class="max-w-sm text-sm text-text-secondary">Choose a series from your library to fill wanted gaps or improve older copies. Review the plan once and follow progress here.</p>
+    {#if error}<p role="alert">Couldn’t refresh series activity. <Button size="sm" onclick={refresh}>Retry</Button></p>{/if}
+    {#if !session.ai?.upgradeReady}
+      <p class="border-l-2 border-border-subtle pl-4 text-sm text-text-secondary">Choose a background model with metadata access in <a href="/settings/assistant" class="underline">AI settings</a> to use AI Upgrade on series pages.</p>
+    {/if}
+    {#if plans.length}
+      <dl class="grid grid-cols-2 gap-y-4 border-y border-border-subtle py-5 sm:grid-cols-4">
+        {#each ([["Series", plans.length, Radar], ["Caught up", caughtUp, Check], ["Needs review", heldCount, CircleAlert], ["In trash", recoverable, RotateCcw]] as const) as [label, value, Icon]}
+          <div class="pl-3 sm:pl-5 sm:not-first:border-l sm:not-first:border-border-subtle">
+            <dt class="flex items-center gap-2 text-xs text-text-secondary"><Icon class="size-3.5" />{label}</dt>
+            <dd class="mt-1 font-heading text-2xl font-semibold tabular-nums">{value}</dd>
+          </div>
+        {/each}
+      </dl>
+      <section aria-label="Monitored series">
+        <div class="mb-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
+          <SearchInput bind:value={query} ariaLabel="Filter monitored series" placeholder="Filter monitored series…" />
+          <Select ariaLabel="Filter by activity" value={filter} onchange={value => filter = value}
+            options={filters.map(({ label }) => ({ value: label, label }))} />
         </div>
-      {/if}
-    </div>
+        <div class="divide-y divide-border-subtle">
+          {#each shown as item (item.seriesId)}
+            {@const expanded = selected === item.seriesId}
+            {@const attention = held(item)}
+            {@const paused = !item.preferences?.enabled}
+            {@const Icon = attention ? CircleAlert : paused ? Pause : item.caughtUp ? Check : Radar}
+            {@const change = item.changes[0]}
+            <div class="min-w-0 py-1">
+              <Button variant="ghost" aria-expanded={expanded}
+                class="grid h-auto w-full grid-cols-[auto_minmax(0,1fr)_auto] gap-3 whitespace-normal px-2 py-4 text-left sm:grid-cols-[auto_minmax(0,1fr)_10rem_auto] sm:px-4"
+                onclick={() => selected = expanded ? null : item.seriesId}>
+                <Icon class="size-5 text-text-secondary" />
+                <span class="grid min-w-0 gap-1">
+                  <span class="break-words font-heading text-base font-medium text-text-primary">{item.title}</span>
+                  <span class="text-xs font-normal text-text-muted">
+                    {item.preferences?.targetHeight ? item.preferences.targetHeight + "p target" : "Keep existing copies"}
+                    {item.preferences?.requestMissing ? " · Fill gaps" : ""}
+                    {#if change} · {item.changes.length} {item.changes.length === 1 ? "change" : "changes"}{/if}
+                  </span>
+                </span>
+                <span class="col-start-2 grid gap-1 sm:col-start-3 sm:text-right">
+                  <span class="text-sm font-medium text-text-primary">{attention ? "Needs review" : paused ? "Paused" : item.running ? "Checking" : item.caughtUp ? "Caught up" : "Monitoring"}</span>
+                  <span class="text-xs font-normal text-text-muted">
+                    {attention ? "Check Downloads" : item.caughtUp ? "Waiting for new episodes" : item.nextCheck && !item.running ? "Next " + date(item.nextCheck) : change ? date(change.createdAt) : ""}
+                  </span>
+                </span>
+                <ChevronDown class={`col-start-3 row-start-1 size-4 text-text-muted transition-transform sm:col-start-4 ${expanded ? "rotate-180" : ""}`} />
+              </Button>
+              {#if expanded}
+                <div class="mb-4 mt-1"><EpisodeOptimization seriesId={item.seriesId} dashboard canManage={session.ai?.upgradeReady === true} /></div>
+              {/if}
+            </div>
+          {:else}
+            <p class="py-10 text-center text-sm text-text-secondary">No monitored series match this filter.</p>
+          {/each}
+        </div>
+      </section>
+    {:else if !error}
+      <section class="grid justify-items-center gap-3 border-t border-border-subtle py-16 text-center">
+        <Radar class="mb-2 size-9 text-text-muted" />
+        <h2 class="font-heading text-lg font-medium">No series to review yet</h2>
+        <p class="max-w-sm text-sm leading-relaxed text-text-secondary">Open a series and choose AI Upgrade, or <a class="underline" href="/assistant">ask Assistant</a> to improve it. Your first review will appear here.</p>
+      </section>
+    {/if}
   {/if}
 </div>

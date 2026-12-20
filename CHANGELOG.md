@@ -30,7 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Administrators can turn off AI for the whole server while keeping episode recovery available.
 
-- Set up episode monitoring from a series or the Assistant dashboard. Review activity, pause a plan or restore an individual episode from Changes & trash.
+- Describe your upgrade goals on a series or in chat. Review activity in Assistant monitoring, then open the series to manage the plan or restore individual originals.
 
 - Administrators can approve recurring series plans in chat. The worker fills wanted gaps, checks upgrades and holds originals for 30 days. Searches stop when caught up and resume for new catalog episodes.
 

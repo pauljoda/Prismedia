@@ -105,6 +105,7 @@
     compactHero = false,
     showFlagActions = true,
     tabs = [],
+    initialTabId,
     allowExternalAcquisitionTab = false,
     standaloneMetadataSectionIds = DEFAULT_STANDALONE_METADATA_SECTION_IDS,
     onMetadataSave,
@@ -240,7 +241,7 @@
     return [contentTabs[0], externalLibraryTab, ...contentTabs.slice(1)];
   });
   const hasTabs = $derived(visibleTabs.length > 0);
-  const activeTab = $derived(visibleTabs.find((tab) => tab.id === activeTabId) ?? visibleTabs[0] ?? null);
+  const activeTab = $derived(visibleTabs.find((tab) => tab.id === (activeTabId || initialTabId)) ?? visibleTabs[0] ?? null);
   const activeTabSections = $derived(activeTab ? sectionsForTab(activeTab) : []);
   const isExternalLibraryTab = $derived(activeTab?.id === externalLibraryTabId);
   const isStandaloneDetailsTab = $derived(activeTab?.id === standaloneDetailsTabId);

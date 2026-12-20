@@ -55,6 +55,8 @@ export interface EntityDetailSection {
 }
 
 export interface EntityDetailProps {
+  /** Select this visible tab on arrival until the user picks a tab. */
+  initialTabId?: string;
   card: EntityDetailCard;
   /** Current acquisition state shown once beside the title for wanted Entities. */
   wantedStatus?: AcquisitionStatus | null;

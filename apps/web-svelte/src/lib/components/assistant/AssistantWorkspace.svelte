@@ -118,7 +118,7 @@
       <span class="flex-1"></span>
     {/if}
     {#if session.isAdmin}
-      <a href="/assistant/monitoring" class={buttonVariants({ variant: "ghost", size: "sm" })} aria-label="Series monitoring" title="Series monitoring">
+      <a href="/assistant/monitoring" class={buttonVariants({ variant: "ghost", size: "sm" })} aria-label="Review AI upgrades" title="Review AI upgrades">
         <Radar class="size-4" /><span class="hidden sm:inline">Monitoring</span>
       </a>
       <a href="/settings/assistant" class={buttonVariants({ variant: "ghost", size: "icon-sm" })} aria-label="Assistant settings"

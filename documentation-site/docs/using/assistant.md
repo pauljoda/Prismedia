@@ -8,7 +8,9 @@ description: Find moments by dialogue, connect a model, and control what the ass
 
 The assistant answers questions about your library, such as *"Find me the episode where Pikachu is sick"*. Every answer is built from evidence that Prismedia found in your own library: subtitle lines with timestamps, episode overviews and titles. Each result shows that evidence, how strongly it supports the answer, and a button that plays from the matching moment.
 
-The assistant is a preview in 4.0. It changes nothing on its own: every change it prepares waits for you to approve it.
+The assistant is a preview in 4.0. Changes require approval. When you approve a recurring AI Upgrade plan, the worker can download and replace episodes within that plan without asking again.
+
+Administrators can turn off **Enable AI for this server** in **Settings › Assistant**. This hides the assistant across devices, blocks assistant requests and suspends background AI work. Existing downloads remain in Downloads. Saved conversations, models and plans remain available when AI returns. The 30-day recovery clock continues while AI is off.
 
 ## Open the assistant
 
@@ -113,16 +115,27 @@ The assistant can also reach the rest of Prismedia, including libraries, jobs, d
 
 It reads what it needs first, then prepares the change as a card that shows the exact request it will send, with the request body available to expand. It can only do what your account can do in the app, and it cannot sign in, set up accounts or change the assistant itself. A change that deletes something is marked **Can't be undone**; app changes like these cannot be undone from the card.
 
-## Monitor a series
+## AI Upgrade
 
-Open **Assistant › Monitoring** or **Optimize episodes** on a series. You can also ask *“Monitor this series and help me choose which episodes to improve.”* An administrator approves one recurring plan. Review its scope carefully. Subsequent downloads and replacements run without individual prompts.
+Choose a background model under **Settings › Assistant › AI Upgrade**. Its connection must be enabled and allow metadata. This makes the **AI Upgrade** tab appear on series pages for administrators.
 
-- **Fill gaps** requests aired, wanted regular episodes already listed in the local catalog. Ambiguous numbering, suppressed requests and existing work stay out of the batch. Specials need separate review.
-- **Upgrade** sets a minimum resolution tier of 720p, 1080p or 2160p. Choose **Background episode reviews** under **Settings › Assistant** and allow metadata for that provider. Release text filters require or exclude a literal phrase. Tips guide selection and cannot guarantee a language or a particular edit.
-- The worker searches one eligible episode per pass using configured indexers. The model sees the series title, numbering, measured source details, tips and up to five matching release descriptions. A model call can incur charges. Empty shortlists and caught-up series use no model tokens.
-- An automatic replacement must satisfy the acquisition profile, keep the container, reach the measured target, preserve subtitle availability and stay within 2% of the original runtime. Prismedia decodes the candidate, compares five local frames and checks file hashes. These checks cannot confirm spoken language, artistic framing or real detail in an upscale.
-- **Review** shows the latest check. **Activity** lists recent passes. **Changes & trash** tracks each upgrade from transfer to installation. The original stays beside its source under a private backup suffix for 30 days, independently of ordinary recycle-bin settings. Allow space for both files. Restore requires unchanged files and exclusive ownership. Restoring excludes the episode from later automatic upgrades.
-- The worker retries searches daily, checks sooner after starting a transfer, and waits for new local episode listings when caught up. **Pause** stops new work and automatic installation. Existing transfers are preserved. Edits replace approval for the old plan, so earlier downloads may require review.
+Open that tab or ask the assistant to set up AI Upgrade. Describe your preferences in your own words, for example *“Keep the original framing for each season. Prefer English dialogue and skip heavily smoothed transfers.”* The worker includes your standing request whenever it asks the model to choose among releases. Existing acquisition rules still apply. A prompt guides selection and cannot guarantee a language or edit.
+
+1. Choose when to stop upgrading. The suggested target is 1080p. You can also choose 720p, 2160p or keep existing copies. Optional release title filters require or exclude a literal phrase.
+2. Decide separately whether to request missing, aired episodes marked wanted. This uses ordinary acquisition rules. Specials, ambiguous numbering, suppressed requests and existing work stay out of the batch.
+3. Review the automatic download and replacement permissions, then approve once. You can edit or pause from the series. Editing replaces the previous approval. Earlier transfers may need review.
+
+The worker considers one eligible episode per pass. It retries searches daily and checks sooner after a handoff. The model receives the series title, numbering, source details, your request and up to five qualifying release descriptions. Provider charges may apply. Empty shortlists and caught-up series use no model tokens. New episodes in the local catalog wake a caught-up plan.
+
+### Review, file checks and restore
+
+**Assistant › Monitoring** is a read-only review of existing plans. Filter by activity or title, expand a series and open **Changes & trash** to see the evidence. **Manage on series** opens the AI Upgrade tab, where you can restore one original for 30 days. If the model is unavailable or AI is off, use **Settings › Assistant › Episode trash**. Restore requires unchanged files and exclusive ownership. Restored episodes are excluded from future automatic upgrades.
+
+The worker checks the container, runtime, subtitle availability and measured target, decodes the candidate and verifies file hashes. It compares five timed scenes for framing, motion, visible detail and compression or interlacing patterns. At least three must show a measurable gain in edge detail over a resized original. It compares primary audio timing at three points and checks for lost language tags or channels. A held replacement leaves both files available for review in Downloads. These samples can flag likely upscales and changes in the cut but cannot certify a master or prove lip sync.
+
+For optional spoken-language checks, configure the worker with a local multilingual whisper.cpp model at `PRISMEDIA_WHISPER_MODEL` and the CLI at `PRISMEDIA_WHISPER_PATH` (default `whisper-cli`). Supply both in the worker environment and restart it. No model is downloaded automatically. When configured, at least two confident detections on the candidate’s default soundtrack must agree with its label. Inconclusive checks hold the replacement. Without a model the report marks speech as unverified. Media samples stay local and are removed after the check.
+
+Recovery copies stay beside the original source under a private backup suffix, independently of ordinary recycle-bin settings. Allow space for both files.
 
 ## Find a moment
 
@@ -166,7 +179,7 @@ Each kind of work has its own model, provider, reasoning effort and longest repl
 | --- | --- |
 | **Chat** | Tool calling. This is the model that answers questions. |
 | **Quick tasks** | Nothing extra. Uses the chat model when none is chosen. |
-| **Background episode reviews** | Metadata permission. This role has no fallback. |
+| **AI Upgrade** | Metadata permission. This role has no fallback. |
 | **Vision** | Image input. Reserved for frame checks in later releases. |
 
 **Chat menu**, under the Chat model, lists the models people can choose in a conversation. The Chat model is always offered and is the default. Add up to twelve more. Each must support tool calling.

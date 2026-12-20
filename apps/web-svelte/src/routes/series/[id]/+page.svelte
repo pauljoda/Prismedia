@@ -51,7 +51,7 @@
   let episodes = $state.raw<EntityThumbnail[]>([]);
 
   const session = useSession();
-  const optimize = "optimize-episodes";
+  import { upgradeTabId as optimize } from "$lib/assistant/upgrade-tab";
   const detail = useEntityDetailPage<EntityCardFull>({
     loadKey: () => page.params.id ?? "",
     load: ({ signal }) => loadSeries(signal),
@@ -143,7 +143,7 @@
         sections: ["stats", "dates", "classification", "source", "links"],
         layout: "grid",
       },
-      ...(session.isAdmin ? [{ id: optimize, label: "Optimize episodes", icon: Radar, sections: [optimize] }] : []),
+      ...(session.isAdmin && session.ai?.upgradeReady ? [{ id: optimize, label: "AI Upgrade", readOnly: true, icon: Radar, sections: [optimize] }] : []),
       ...(acq.visible
         ? [{ id: "acquisition", label: "Acquisition", icon: CloudDownload, sections: ["acquisition"] }]
         : []),
@@ -250,6 +250,7 @@
       ratingBusy={detail.ratingBusy}
       posterSize="large"
       tabs={detailTabs}
+      initialTabId={page.url.searchParams.get("tab") === optimize ? optimize : undefined}
       sections={detailSections}
       actionButtons={heroActions}
       defaultCreditRole={CREDIT_ROLE.actor}
@@ -286,7 +287,7 @@
             dockControls={false} showPagination={false} emptyTitle="No seasons" emptyMessage="This series has no seasons." />
         {:else if section.id === "episodes"}
           <EpisodeList items={directEpisodes} season={null} currentId={seriesProgress?.currentEntityId} prefsKey={`series-${series.id}-videos`} />
-        {:else if section.id === optimize && session.isAdmin}
+        {:else if section.id === optimize && session.isAdmin && session.ai?.upgradeReady}
           {#key series.id}<EpisodeOptimization seriesId={series.id} />{/key}
         {:else if section.id === "acquisition"}
           <EntityAcquisitionCard

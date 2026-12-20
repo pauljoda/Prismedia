@@ -49,8 +49,8 @@
     const focus = entity.kind === ENTITY_KIND.videoSeries
       ? { icon: ListChecks, title: "Check this series", prompt: "Compare this series with the episode guide. Separate missing episodes from pending requests." }
       : { icon: Search, title: "Explore this title", prompt: "What else in my library is connected to this title? Tell me what they have in common." };
-    if (entity.kind === ENTITY_KIND.videoSeries && session.isAdmin && index % 2 === 1) {
-      return [{ icon: Telescope, title: "Monitor this series", prompt: "Help me set up episode monitoring. Ask me about missing episodes, quality goals and release preferences before proposing a plan." }, ...deck.slice(1)];
+    if (entity.kind === ENTITY_KIND.videoSeries && session.isAdmin && session.ai?.upgradeReady && index % 2 === 1) {
+      return [{ icon: Telescope, title: "Set up AI Upgrade", prompt: "Help me set up AI Upgrade for this series. Ask what I want improved, save my wording as the standing instructions and show me the plan before starting." }, ...deck.slice(1)];
     }
     return [focus, ...deck.slice(1)];
   });

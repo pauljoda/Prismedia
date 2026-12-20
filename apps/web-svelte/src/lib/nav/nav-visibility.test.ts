@@ -23,6 +23,15 @@ function member(canRequestContent: boolean): SessionStore {
 }
 
 describe("navItemVisible", () => {
+  it("hides Assistant until the server enables it and removes it again when disabled", () => {
+    const session = member(true);
+    expect(navItemVisible("/assistant", session)).toBe(false);
+    session.ai = { enabled: true, upgradeReady: false };
+    expect(navItemVisible("/assistant", session)).toBe(true);
+    session.disableAi();
+    expect(navItemVisible("/assistant", session)).toBe(false);
+  });
+
   it("keeps Needs attention exclusive to administrators", () => {
     const session = member(true);
     session.user!.canCreateLibraries = true;

@@ -121,12 +121,28 @@
   const assistantPage = $derived(page.url.pathname === "/assistant" || page.url.pathname.startsWith("/assistant/"));
   /** The panel's chosen width, never crowding the page below a usable canvas. */
   const assistantWidth = $derived(`min(${assistant.width}px, max(340px, 100vw - 560px))`);
-  const assistantPanelOpen = $derived(assistant.open && !assistantPage);
+  const assistantPanelOpen = $derived(session.ai?.enabled && assistant.open && !assistantPage);
+  $effect(() => {
+    if (session.ai?.enabled === false) untrack(() => {
+      if (assistant.open) assistant.setOpen(false);
+      assistant.reset();
+    });
+  });
+  onMount(() => {
+    const refresh = () => { if (!document.hidden && session.status === "authed") void session.refreshAi(); };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    const timer = setInterval(refresh, 30000);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  });
   onMount(() => {
     // ⌘J / Ctrl+J opens the assistant: the side panel on wide screens, its page on phones.
     const handler = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== "j" || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-      if (session.status !== "authed") return;
+      if (session.status !== "authed" || !session.ai?.enabled) return;
       event.preventDefault();
       if (window.matchMedia("(min-width: 768px)").matches) assistant.toggle();
       else void goto("/assistant");
@@ -397,7 +413,15 @@
     >
       <CanvasHeader />
       <div class={cn("flex-1 p-5", downloadsWorkspace && "min-h-0 overflow-hidden")}>
-        {@render pageContent()}
+        {#if assistantPage && !session.ai?.enabled}
+          <div class="mx-auto max-w-lg py-16 text-center text-sm text-text-secondary" role="status">
+            {#if session.aiError}Couldn’t load AI availability.
+            {:else if session.ai}AI is off for this server. {#if session.isAdmin}<a class="underline" href="/settings/assistant">Assistant settings</a>{/if}
+            {:else}Checking AI availability…{/if}
+          </div>
+        {:else}
+          {@render pageContent()}
+        {/if}
       </div>
     </main>
 

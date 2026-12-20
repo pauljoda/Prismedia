@@ -10,6 +10,7 @@ const ADMIN_ONLY_HREFS = new Set(["/files", "/identify", "/attention", "/downloa
  * is visible to every signed-in user.
  */
 export function navItemVisible(href: string, session: SessionStore): boolean {
+  if (href === "/assistant") return session.ai?.enabled === true;
   if (href === "/request") {
     return session.canRequestContent;
   }

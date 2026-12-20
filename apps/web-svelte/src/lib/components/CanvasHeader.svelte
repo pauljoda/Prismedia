@@ -231,7 +231,7 @@
         </kbd>
       </Button>
     {/if}
-    {#if !assistantPage}
+    {#if session.ai?.enabled && !assistantPage}
       <Button variant="ghost" size="icon-sm" onclick={openAssistant}
         class={cn("text-text-muted hover:text-text-primary", assistant.open && "md:bg-surface-2 md:text-text-primary")}
         aria-label="Assistant" aria-pressed={assistant.open} title={`Assistant (${assistantShortcutKbd})`}>

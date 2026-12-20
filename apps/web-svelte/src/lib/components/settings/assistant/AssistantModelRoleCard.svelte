@@ -8,7 +8,7 @@
   import AssistantModelMenu from "$lib/components/assistant/AssistantModelMenu.svelte";
   import { Badge, Button, Label, Panel, Select } from "@prismedia/ui-svelte";
   import type { AssistantModelAssignmentView, AssistantModelCatalogView, AssistantProviderView } from "$lib/api/generated/model";
-  import { ASSISTANT_REASONING_EFFORT } from "$lib/api/generated/codes";
+  import { ASSISTANT_MODEL_ROLE, ASSISTANT_REASONING_EFFORT } from "$lib/api/generated/codes";
   import { TextField } from "$lib/components/forms";
   import { CAPABILITY_LABELS, EFFORT_LABELS, ROLE_LABELS, isCompatible } from "./assistant-models";
 
@@ -89,6 +89,10 @@
     {#each requires as label (label)}<Badge>{label}</Badge>{/each}
     {#if !assignment.model && fallbackLabel}<span class="text-mono-sm text-text-muted">Uses {fallbackLabel}</span>{/if}
   </div>
+
+  {#if assignment.role === ASSISTANT_MODEL_ROLE.background}
+    <p class="text-sm text-text-secondary">Choose the background model that compares episode releases. Save a model from an enabled connection with metadata access to show the AI Upgrade tab on series pages.</p>
+  {/if}
 
   <div class="grid gap-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
     <Select

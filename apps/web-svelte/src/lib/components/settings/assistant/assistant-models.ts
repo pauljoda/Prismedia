@@ -23,7 +23,7 @@ export const ROLE_LABELS: Record<string, string> = {
   [ASSISTANT_MODEL_ROLE.chat]: "Chat",
   [ASSISTANT_MODEL_ROLE.utility]: "Quick tasks",
   [ASSISTANT_MODEL_ROLE.vision]: "Vision",
-  [ASSISTANT_MODEL_ROLE.background]: "Background episode reviews",
+  [ASSISTANT_MODEL_ROLE.background]: "AI Upgrade",
 };
 
 /** Whether a model can do work that needs every one of `required`. Unknown capabilities are trusted. */

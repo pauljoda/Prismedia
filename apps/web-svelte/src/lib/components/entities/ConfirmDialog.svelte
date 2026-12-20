@@ -62,7 +62,7 @@
           <AlertDialog.Media><AlertTriangle aria-hidden="true" /></AlertDialog.Media>
         {/if}
         <AlertDialog.Title>{title}</AlertDialog.Title>
-        <AlertDialog.Description>{message}</AlertDialog.Description>
+        <AlertDialog.Description class="max-h-[45dvh] overflow-y-auto whitespace-pre-wrap break-words">{message}</AlertDialog.Description>
       </AlertDialog.Header>
       {#if error}
         <Alert.Root variant="destructive"><Alert.Description>{error}</Alert.Description></Alert.Root>

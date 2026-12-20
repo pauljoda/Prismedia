@@ -153,7 +153,7 @@ export const settingsSections: readonly SettingsSection[] = [
     id: SETTING_SECTION.assistant,
     title: "Assistant",
     category: settingsCategories.server,
-    description: "Model providers and what they may receive",
+    description: "Enable AI, choose models and manage provider access",
     keywords: "AI LLM model OpenAI Anthropic Ollama local privacy chat",
     href: "/settings/assistant",
     icon: icon(Bot as unknown as Component<Record<string, unknown>>),

@@ -2,7 +2,7 @@
   import { settingTarget } from "$lib/settings/setting-target";
   import { onMount } from "svelte";
   import { Captions, Loader2, Search, Settings as SettingsIcon, ShieldUser } from "@lucide/svelte";
-  import { ToggleGroup, Dialog, Button, Field, Panel, StatusLed } from "@prismedia/ui-svelte";
+  import { Toggle, ToggleGroup, Dialog, Button, Field, Panel, StatusLed } from "@prismedia/ui-svelte";
   import {
     fetchLibraryConfig,
     fetchLibraryRoots,
@@ -29,6 +29,7 @@
   import SettingsControl from "$lib/components/settings/SettingsControl.svelte";
   import WeightedTermListControl from "$lib/components/settings/WeightedTermListControl.svelte";
   import AcquisitionSection from "$lib/components/settings/AcquisitionSection.svelte";
+  import UpgradeRecovery from "$lib/components/assistant/UpgradeRecovery.svelte";
   import AssistantSection from "$lib/components/settings/AssistantSection.svelte";
   import AutoIdentifySection from "$lib/components/settings/AutoIdentifySection.svelte";
   import DatabaseBackupsSection from "$lib/components/settings/DatabaseBackupsSection.svelte";
@@ -176,6 +177,22 @@
       value,
       isDefault: value === current.defaultValue,
     });
+  }
+
+  let savingAi = $state(false);
+  async function toggleAi(enabled: boolean) {
+    if (savingAi) return;
+    savingAi = true;
+    try {
+      await updateSetting(settingKeys.assistantEnabled, enabled);
+      if (!enabled) session.disableAi();
+      await session.refreshAi();
+      setError(null);
+    } catch {
+      setError("Couldn’t change AI availability.");
+    } finally {
+      savingAi = false;
+    }
   }
 
   async function autoSaveSetting(key: string, value: SettingValue): Promise<boolean> {
@@ -460,7 +477,23 @@
     <!-- ── Diagnostics ── -->
     <DiagnosticsSection />
   {:else if section.id === SETTING_SECTION.assistant}
-    <AssistantSection />
+    <Panel class="mb-4 flex items-center justify-between gap-5 p-4">
+      <div>
+        <h3 class="font-heading text-sm font-semibold">Enable AI for this server</h3>
+        <p class="mt-1 max-w-prose text-sm text-text-secondary">Turn off Assistant for everyone and suspend AI Upgrade. Conversations, models and plans stay saved. Approved work can resume when AI is back on.</p>
+      </div>
+      {#if session.ai}
+        <Toggle ariaLabel="Enable AI for this server" checked={session.ai.enabled} disabled={savingAi} onchange={toggleAi} />
+      {:else if session.aiError}
+        <Button size="sm" onclick={() => session.refreshAi()}>Retry</Button>
+      {/if}
+    </Panel>
+    {#if session.ai?.enabled}
+      <AssistantSection />
+    {/if}
+    {#if session.ai && !session.ai.upgradeReady}
+      <UpgradeRecovery />
+    {/if}
   {/if}
 </div>
 

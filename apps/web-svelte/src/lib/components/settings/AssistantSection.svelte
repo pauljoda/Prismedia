@@ -6,6 +6,8 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { useSession } from "$lib/stores/session.svelte";
+  const session = useSession();
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { ExternalLink, Plus } from "@lucide/svelte";
@@ -83,6 +85,7 @@
     try {
       providers = unwrapGenerated<AssistantProviderView[]>(await listAssistantProviders(), "Couldn’t load connections.");
       assignments = unwrapGenerated<AssistantModelAssignmentView[]>(await listAssistantModelAssignments(), "Couldn’t load models.");
+      void session.refreshAi();
       status = unwrapGenerated<AssistantStatus>(await getAssistantStatus(), "Couldn’t read assistant status.");
       error = null;
       void loadAccounts();
@@ -169,6 +172,7 @@
         "Couldn’t save the model.",
       );
       assignments = assignments.map((item) => (item.role === role ? saved : item));
+      void session.refreshAi();
       status = unwrapGenerated<AssistantStatus>(await getAssistantStatus(), "Couldn’t read assistant status.");
       return null;
     } catch (err) {
