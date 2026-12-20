@@ -127,18 +127,31 @@ The monitor can send titles, candidate descriptions and technical details to the
 
 ### Choose what to fill
 
-Descriptions and content ratings are included. Select any additional fields under **Also fill** before turning on the monitor. On an existing monitor, choose **Review changes** and confirm. Expanding coverage lets the worker revisit items it already checked. Turning a field off stops future fills and keeps earlier additions.
+Descriptions and content ratings are included. Select any additional fields under **Optional fields and suggestions** before turning on the monitor. On an existing monitor, choose **Review changes** and confirm. Expanding coverage lets the worker revisit items it already checked. Turning a field off stops future fills and keeps earlier additions.
 
 | Optional field | What the worker can add |
 | --- | --- |
 | Release and air dates | Missing release, premiere, broadcast and publication dates. A year or month stays at its original precision. |
 | Cast and crew | Credits on an item with an empty credit list. Each name must match one visible person in the library. The worker skips ambiguous names and never creates people. |
 | Episode IDs | A first external ID from an Identify plugin that supports lookup by that ID. The series or season must be visible, the season and episode numbers must match, and another episode cannot already own the ID. Titles, numbering, file locations and existing provider bindings stay intact. |
-| Posters and covers | One image when both slots are empty. The server contacts a public HTTPS image host, checks the image and saves a local JPEG. Private hosts and redirects are skipped. The model receives no image data. |
+| Genres and tags | Many plugins return genres as tags. When the list is empty, the worker links each name that matches one existing, visible tag. |
+| Studios | One existing studio with a unique matching name, only when the item has no studio. |
+| Posters and covers | One image when both slots are empty. The server can request up to three images from public HTTPS hosts, reject flat or unsuitable images and compare decoded dimensions, shape and contrast. The winner is saved as a local JPEG. The model receives no image data. |
+| Suggest collections | Suggestions for your private manual collections. Each addition needs confirmation. Shared and rule-based collections are excluded. |
+
+The worker skips missing or ambiguous references. It never creates people, tags or studios. It only adds relationships to items that own those fields. It will not change an entire series based on a single episode.
+
+A collection name can match a provider collection, parent title, studio or genre. When a title already has its approved metadata, the worker can use local relationships without another model call. Enabling suggestions does not give the model a list of your collections.
 
 ### Review and undo
 
-Open **Assistant › Monitoring › Library metadata** to see each decision and its evidence. Turn on **Changes only** and expand a match to see the added values, including a preview of any artwork still attached. **Undo** removes all additions from that match and excludes the item from future automatic fills. People linked by a credit stay in your library.
+Open **Assistant › Monitoring › Library metadata**. Search by title or provider across pages.
+
+- **Needs review** shows unresolved choices. Compare candidate years, summaries and matching evidence. A conflicting year or provider ID blocks the choice. Episode lookups also require matching season and episode numbers.
+- **Preview** retrieves the selected record from the plugin and shows only the additions still allowed. Check the proposed values and artwork before choosing **Confirm additions**. Confirmation repeats the lookup, including any artwork requests, and stops if the preview has changed. Neither step asks the model to choose again.
+- **Review collection** lets you preview a suggested destination. **Add to collection** appends the item without changing existing members.
+- **Dismiss** removes a suggestion from the queue. You can reopen it from **All activity** while the review is current. **Check again** requests a fresh assessment under your existing permissions and daily model limit. Use this for older unresolved entries that have no saved choices.
+- **Changes** shows exactly what was added. Expand a match for a preview of any artwork still attached. **Undo** removes all additions from that match and excludes the item from future automatic fills. People, tags and studios remain in your library. Undoing a collection addition removes just that membership.
 
 If an added value was edited, locked or used for a provider binding, or the artwork changed, the whole match stays in place. Existing approvals continue to cover only the fields previously selected.
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Button, Checkbox, Toggle } from "@prismedia/ui-svelte";
+  import { Button, Checkbox, SearchInput, Toggle } from "@prismedia/ui-svelte";
   import { configureMetadataMonitor, getMetadataMonitor, undoMetadataReview } from "$lib/api/generated/prismedia";
   import type { MetadataCoverage, MetadataMonitorView, MetadataReview } from "$lib/api/generated/model";
   import { assetUrl } from "$lib/api/orval-fetch";
@@ -8,6 +8,7 @@
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { useSession } from "$lib/stores/session.svelte";
+  import MetadataDecision from "./MetadataDecision.svelte";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
 
   let { settings = false }: { settings?: boolean } = $props();
@@ -15,18 +16,28 @@
   const nsfw = useNsfw();
   let view = $state.raw<MetadataMonitorView | null>(null);
   let changesOnly = $state(false);
+  let pendingOnly = $state(false);
+  let expanded = $state<string | null>(null);
+  let query = $state("");
+  let search = $state("");
+  let notice = $state("");
+  let loading = $state(false);
+  let previousMode: string | undefined;
   let offset = $state(0);
   let includeNsfw = $state(false);
   const fields = [
     { key: "dates", label: "Release and air dates", help: "Keep the precision supplied by the plugin." },
     { key: "credits", label: "Cast and crew", help: "Link existing people by unique name when credits are empty." },
     { key: "episodeIds", label: "Episode IDs", help: "Require matching season and episode numbers. Keep titles and numbering." },
-    { key: "artwork", label: "Posters and covers", help: "Download missing artwork from public HTTPS image hosts." },
+    { key: "genres", label: "Genres and tags", help: "Link unique existing tags when the list is empty." },
+    { key: "studios", label: "Studios", help: "Link one existing studio with a matching name." },
+    { key: "artwork", label: "Posters and covers", help: "Compare up to three images for shape, resolution and contrast." },
+    { key: "collections", label: "Suggest collections", help: "Review matches to your private manual collections before adding anything." },
   ] as const satisfies readonly { key: keyof MetadataCoverage; label: string; help: string }[];
   let coverage = $state<MetadataCoverage>({});
   const changed = $derived(view && (view.includeNsfw !== includeNsfw
     || fields.some(field => !!coverage[field.key] !== !!view?.coverage?.[field.key])));
-  const selected = $derived(["descriptions", "content ratings", ...fields.filter(field => coverage[field.key])
+  const selected = $derived(["descriptions", "content ratings", ...fields.filter(field => field.key !== "collections" && coverage[field.key])
     .map(field => field.label.toLowerCase())].join(", "));
   let approve = $state(false);
   let undo = $state.raw<MetadataReview | null>(null);
@@ -37,11 +48,13 @@
 
   async function refresh() {
     const current = ++ticket;
+    loading = true;
     try {
       const result = unwrapGenerated<MetadataMonitorView>(await getMetadataMonitor({
-        showNsfw: nsfw.mode !== "off", offset, changesOnly,
+        showNsfw: nsfw.mode !== "off", offset, changesOnly, pendingOnly, search: search || undefined,
       }), "Couldn’t load metadata monitoring.");
       if (current === ticket) {
+        if (offset && !result.reviews.length) { offset = Math.max(0, offset - 20); return; }
         view = result;
         coverage = { ...result.coverage };
         includeNsfw = result.includeNsfw && session.allowNsfw;
@@ -49,14 +62,36 @@
       }
     } catch {
       if (current === ticket) error = true;
+    } finally {
+      if (current === ticket) loading = false;
     }
   }
 
+  function filter(pending: boolean, changes: boolean) {
+    pendingOnly = pending;
+    changesOnly = changes;
+    offset = 0;
+    notice = "";
+  }
+
+  async function finish(message: string) {
+    expanded = null;
+    notice = message;
+    await refresh();
+  }
+
   $effect(() => {
-    nsfw.mode;
-    offset;
-    changesOnly;
-    view = null;
+    const term = query.trim().slice(0, 180);
+    const timer = setTimeout(() => { search = term; offset = 0; }, 250);
+    return () => clearTimeout(timer);
+  });
+  $effect(() => {
+    if (nsfw.mode !== previousMode) {
+      previousMode = nsfw.mode;
+      view = null;
+      notice = "";
+    }
+    expanded = null;
     undo = null;
     void refresh();
     return () => { ticket++; };
@@ -64,7 +99,7 @@
   onMount(() => {
     if (settings) return;
     const timer = setInterval(() => {
-      if (!document.hidden && !offset && !undo) void refresh();
+      if (!document.hidden && !offset && !undo && !expanded && !loading) void refresh();
     }, 30000);
     return () => clearInterval(timer);
   });
@@ -105,7 +140,7 @@
       <p class="text-xs text-text-secondary">Choose an AI Upgrade model with “Titles and descriptions” access first.</p>
     {:else}
       <fieldset disabled={busy} class="my-1 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <legend class="mb-2 font-medium">Also fill</legend>
+        <legend class="mb-2 font-medium">Optional fields and suggestions</legend>
         {#each fields as field}
           <div class="flex items-start gap-2">
             <Checkbox id={"fill-" + field.key} aria-describedby={"help-" + field.key} class="mt-1 shrink-0"
@@ -134,7 +169,7 @@
   </div>
   {#if approve}
     <ConfirmDialog open title={view.enabled ? "Update library monitoring?" : "Fill missing metadata across the library?"}
-      message={`Automatically fill missing ${selected} on strong Identify matches. ${coverage.artwork ? "Image hosts will receive artwork requests. " : ""}Your model may receive titles, candidate descriptions, media details and permitted dialogue excerpts. Up to ${view.dailyLimit} model calls per UTC day. Provider charges may apply. ${includeNsfw ? "Adult content is included." : "Adult content is excluded."} Review and undo matches in Monitoring.`}
+      message={`Automatically fill missing ${selected} on strong Identify matches. ${coverage.collections ? "Private collection suggestions always require your approval. " : ""}${coverage.artwork ? "Image hosts will receive artwork requests. " : ""}Your model may receive titles, candidate descriptions, media details and permitted dialogue excerpts. Up to ${view.dailyLimit} model calls per UTC day. Provider charges may apply. ${includeNsfw ? "Adult content is included." : "Adult content is excluded."} Review and undo matches in Monitoring.`}
       confirmLabel={view.enabled ? "Save changes" : "Enable monitoring"} onConfirm={() => configure(true)} onClose={() => approve = false} />
   {/if}
 {:else}
@@ -143,11 +178,22 @@
       <span>{view.enabled ? view.status : "Metadata monitoring is off."}</span>
       <a href="/settings/assistant#metadata-monitor" class="underline underline-offset-4">Manage in settings</a>
     </div>
-    <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-text-secondary">
-      <label class="flex items-center gap-2"><Checkbox checked={changesOnly} onchange={value => { changesOnly = value; offset = 0; }} />Changes only</label>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-1" role="group" aria-label="Metadata activity">
+        <Button size="sm" variant={!pendingOnly && !changesOnly ? "secondary" : "ghost"} aria-pressed={!pendingOnly && !changesOnly}
+          onclick={() => filter(false, false)}>All activity</Button>
+        <Button size="sm" variant={pendingOnly ? "secondary" : "ghost"} aria-pressed={pendingOnly}
+          onclick={() => filter(true, false)}>Needs review · {view.pendingCount ?? 0}</Button>
+        <Button size="sm" variant={changesOnly ? "secondary" : "ghost"} aria-pressed={changesOnly}
+          onclick={() => filter(false, true)}>Changes</Button>
+      </div>
+      <SearchInput bind:value={query} ariaLabel="Search metadata activity" placeholder="Title or provider…" class="w-full sm:max-w-64" />
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
+      <span role="status">{notice || (loading ? "Updating…" : "")}</span>
       <span class="font-mono">{view.calls} / {view.dailyLimit} model calls today · UTC</span>
     </div>
-    <div class="divide-y divide-border-subtle border-y border-border-subtle">
+    <div class="divide-y divide-border-subtle border-y border-border-subtle" aria-busy={loading}>
       {#each view.reviews as row (row.id)}
         {@const added = [row.description && "Description", row.classification && "Content rating",
           ...(row.additions ?? []).map(field => field.label)].filter(Boolean)}
@@ -177,11 +223,13 @@
               {#if !row.undoneAt}<Button variant="secondary" size="sm" onclick={() => undo = row}>Undo</Button>{/if}
             </div>
           {:else}
-            <span class="text-xs text-text-muted">No change</span>
+            <MetadataDecision {row} enabled={view.enabled && !!session.ai?.upgradeReady && (!row.isCollection || !!view.coverage?.collections)}
+              showNsfw={nsfw.mode !== "off"} expanded={expanded === row.id}
+              toggle={() => expanded = expanded === row.id ? null : row.id} {finish} />
           {/if}
         </article>
       {:else}
-        <p class="py-6 text-text-secondary">{changesOnly ? "No metadata changes yet." : "No reviews yet."}</p>
+        <p class="py-6 text-text-secondary">{search ? "No matching activity." : pendingOnly ? "Nothing needs review." : changesOnly ? "No metadata changes yet." : "No reviews yet."}</p>
       {/each}
     </div>
     {#if offset || view.hasMore}
@@ -193,7 +241,8 @@
   </div>
   {#if undo}
     <ConfirmDialog open title={"Undo metadata for " + undo.title + "?"}
-      message="Remove everything added by this match and exclude the item from future automatic fills. Changes to these fields or artwork will prevent undo. Linked people stay in your library."
+      message={undo.isCollection ? "Remove this item from the collection if its membership is unchanged. Other items stay in place."
+        : "Remove everything added by this match and exclude the item from future automatic fills. Changes to these fields or artwork will prevent undo. Linked people, studios and tags stay in your library."}
       confirmLabel="Undo match" onConfirm={revert} onClose={() => undo = null} />
   {/if}
 {/if}

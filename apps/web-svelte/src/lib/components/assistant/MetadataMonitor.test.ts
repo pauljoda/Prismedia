@@ -5,6 +5,9 @@ import MetadataMonitor from "./MetadataMonitor.svelte";
 
 const api = vi.hoisted(() => ({
   getMetadataMonitor: vi.fn(),
+  selectMetadataOption: vi.fn(),
+  dismissMetadataReview: vi.fn(async () => ({ status: 204 })),
+  recheckMetadataReview: vi.fn(async () => ({ status: 204 })),
   configureMetadataMonitor: vi.fn(async () => ({ status: 204 })),
   undoMetadataReview: vi.fn(async () => ({ status: 204 })),
 }));
@@ -63,4 +66,39 @@ it("distinguishes held matches from changes, confirms the selected undo and show
   await fireEvent.click(screen.getByRole("button", { name: "Undo match" }));
   expect(await screen.findByText(/later edits or locked fields/)).toBeVisible();
   expect(api.undoMetadataReview).toHaveBeenCalledWith("a", { showNsfw: false });
+});
+
+it("compares held results, blocks conflicts and confirms only the previewed values", async () => {
+  const row = { id: "review", entityId: "movie", title: "Island", kind: ENTITY_KIND.movie, reason: "Multiple matches",
+    at: "2026-12-01T00:00:00Z", options: [
+      { id: "old", title: "Island", year: 1980, evidence: "Wrong year", conflict: true },
+      { id: "match", title: "Island", year: 2001, evidence: "Matching title", conflict: false },
+    ] };
+  api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, enabled: true, pendingCount: 1, reviews: [row] } });
+  api.selectMetadataOption.mockResolvedValueOnce({ status: 200, data: { revision: "first", fields: [{ label: "Studio", value: "Harbor" }] } })
+    .mockResolvedValueOnce({ status: 409 });
+  render(MetadataMonitor);
+  await fireEvent.click(await screen.findByRole("button", { name: "Needs review · 1" }));
+  await waitFor(() => expect(api.getMetadataMonitor).toHaveBeenLastCalledWith(expect.objectContaining({ pendingOnly: true, changesOnly: false })));
+  await fireEvent.click(screen.getByRole("button", { name: "Compare 2 matches" }));
+  expect(screen.getByText("Blocked by conflict")).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /Preview/ })).toHaveLength(1);
+  await fireEvent.click(screen.getByRole("button", { name: "Preview Island, option 2" }));
+  expect(await screen.findByText("Harbor")).toBeVisible();
+  expect(api.selectMetadataOption).toHaveBeenCalledTimes(1);
+  await fireEvent.click(screen.getByRole("button", { name: "Confirm additions" }));
+  expect(await screen.findByText(/Couldn’t apply this preview/)).toBeVisible();
+  expect(api.selectMetadataOption).toHaveBeenLastCalledWith("review", { optionId: "match", revision: "first" }, { showNsfw: false });
+  expect(screen.queryByRole("button", { name: "Confirm additions" })).toBeNull();
+});
+
+it("can dismiss a private collection suggestion without adding a membership", async () => {
+  const row = { id: "suggest", entityId: "movie", title: "Island", kind: ENTITY_KIND.movie, reason: "Suggested private collection",
+    at: "2026-12-01T00:00:00Z", isCollection: true, options: [{ id: "one", title: "Adventure", evidence: "Genre" }] };
+  api.getMetadataMonitor.mockResolvedValueOnce({ status: 200, data: { ...data, enabled: true, coverage: { collections: true }, reviews: [row] } })
+    .mockResolvedValue({ status: 200, data: { ...data, reviews: [{ ...row, dismissedAt: row.at }] } });
+  render(MetadataMonitor);
+  await fireEvent.click(await screen.findByRole("button", { name: "Dismiss" }));
+  expect(await screen.findByRole("button", { name: "Reopen" })).toBeVisible();
+  expect(api.dismissMetadataReview).toHaveBeenCalledWith("suggest", { dismissed: true, showNsfw: false });
 });
