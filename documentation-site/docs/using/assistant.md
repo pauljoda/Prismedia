@@ -26,12 +26,27 @@ Administrators see a settings button in the assistant's header that opens **Sett
 
 Your conversations are private to your account. Use the history button in the panel, or the list on the full page, to reopen one. On the full page, each conversation's **⋯** menu renames or deletes it.
 
+An empty chat offers three starter prompts. Select one to edit it before sending, or choose **Shuffle** for another set. Suggestions rotate when you start a new chat.
+
+### Follow longer tasks
+
+Select **Tasks** above the conversation to keep an eye on work across your chats. The list stays open in this tab as you switch conversations. It shows up to 50 tasks, with active and paused work first, then pending reviews and recent history. Expand a task for tool steps, timing and limits. **Open chat** takes you to its evidence and approval cards.
+
+Each message normally has five active minutes, 12 model calls and 24 tool calls. Choose **Extended** before sending to allow 20 active minutes, 32 model calls and 64 tool calls for that message. This may cost more. Prismedia checks reported token usage between steps against a 200,000 token threshold, or 500,000 for Extended. A single call can cross that threshold.
+
+- **Pause** waits for the current response and its tools to finish. A final answer may complete first.
+- **Resume** uses the remaining limits and checks your access again. The assistant may reread evidence. If the original model changed or became unavailable, start a new task.
+- **Stop** keeps partial results. Check any outstanding cards before approving changes.
+
+Switching chats or closing the page leaves the worker running. If a worker is interrupted, the task can be marked failed. Its partial history remains available.
+
 ### Work with messages
 
 - **Copy** copies a message without its citation numbers.
 - **Try again** answers your last message again, using the model now chosen.
 - **Edit** changes your last message and answers it again. The earlier answer is replaced.
-- Each answer shows the model that wrote it and the tokens it used.
+- Replies with approval cards keep their history and Undo. Send a follow-up to revise one.
+- Each model answer shows its model and reported tokens. Select the cost above the conversation for input and output totals, including replaced attempts. Estimates use reported tokens and rates at execution time. Missing prices or usage produce a partial or unavailable estimate. Actual bills can differ due to caching, discounts or other fees.
 - In an empty message box, **↑** edits your last message. **Esc** stops a reply.
 
 ### What a reply shows
@@ -52,7 +67,9 @@ The assistant can see whether earlier cards are pending, applied, declined, fail
 
 ### Choose a model
 
-The menu under the message box chooses the model for this conversation, from the models an administrator offers in chat, grouped by the lab that made them, with each model's context size and price. Models that think before answering also offer a **reasoning effort**. The choice is saved with the conversation; a new conversation starts with the default.
+Open the model menu under the message box. Search by name, model ID, lab or connection. Select a lab icon or the star to narrow the list. Favorites are private to your account in this browser. **Filters** can sort by input price or narrow by rates, context size and capabilities. Rates are in USD per million input or output tokens. **Reset** clears the filters.
+
+Select a model, then choose a reasoning effort if available. The next message saves the choice to this conversation. A new chat starts with the configured default. Administrators can browse compatible models on enabled connections. Other accounts see only the models offered in **Chat menu**.
 
 ## Ask for changes
 
@@ -140,9 +157,9 @@ Each kind of work has its own model, provider, reasoning effort and longest repl
 | **Quick tasks** | Nothing extra. Uses the chat model when none is chosen. |
 | **Vision** | Image input. Reserved for frame checks in later releases. |
 
-**Chat menu**, under the Chat model, lists the models people can choose in a conversation. The Chat model is always offered and is the default. Add up to eleven more; each must support tool calling.
+**Chat menu**, under the Chat model, lists the models people can choose in a conversation. The Chat model is always offered and is the default. Add up to twelve more. Each must support tool calling.
 
-The model list shows only models that can do that work, with what each can do, its context size and its price per million input and output tokens. Local OpenAI-compatible servers do not report what their models can do, so every model they list is offered; choose one that supports tool calling for chat. **Reasoning effort** lists only the efforts the chosen model accepts. Prismedia never falls back to a different provider on its own.
+The model list shows only models that can do that work, with what each can do, its context size and its price per million input and output tokens. A connection that omits capability data can still offer models marked **Tools unverified**. Choose one that supports tool calling for chat. **Reasoning effort** lists only the efforts the chosen model accepts. Prismedia never falls back to a different provider on its own.
 
 ## Privacy
 

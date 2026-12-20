@@ -1,7 +1,3 @@
-<!--
-  A small tile naming the lab that made a model: its initials on a flat spectrum hue chosen from
-  the lab's name, so each lab keeps the same colour everywhere.
--->
 <script lang="ts">
   import { cn } from "@prismedia/ui-svelte";
   import type { ModelLab } from "$lib/components/settings/assistant/assistant-models";
@@ -14,6 +10,12 @@
 
   let { lab, size = "md", class: className }: Props = $props();
 
+  // Local Lobe Icons (MIT). Never request icons from a third party while browsing private models.
+  const icons = new Map(Object.entries({
+    openai: "openai", anthropic: "claude-color", google: "gemini-color", "x-ai": "grok", xai: "grok",
+    deepseek: "deepseek-color", qwen: "qwen-color", mistralai: "mistral-color", "meta-llama": "meta-color",
+  }));
+  const icon = $derived(icons.get(lab.key));
   const HUES = ["red", "orange", "yellow", "green", "cyan", "blue", "violet", "magenta"];
 
   const hue = $derived.by(() => {
@@ -23,9 +25,14 @@
   });
 </script>
 
-<span aria-hidden="true" style:--lab-hue={hue}
-  class={cn("grid shrink-0 place-items-center rounded-xs border font-mono leading-none font-semibold tracking-tight",
-    "border-[color-mix(in_srgb,var(--lab-hue)_55%,transparent)] bg-[color-mix(in_srgb,var(--lab-hue)_16%,var(--color-surface-2))] text-[color-mix(in_srgb,var(--lab-hue)_70%,white)]",
-    size === "sm" ? "size-4 text-[0.55rem]" : "size-6 text-[0.65rem]", className)}>
-  {lab.monogram}
-</span>
+{#if icon}
+  <img alt="" src={`/icons/model-labs/${icon}.svg`} class={cn("shrink-0", size === "sm" ? "size-4" : "size-5",
+    !icon.endsWith("-color") && "invert", className)} />
+{:else}
+  <span aria-hidden="true" style:--lab-hue={hue}
+    class={cn("grid shrink-0 place-items-center rounded-xs border font-mono leading-none font-semibold tracking-tight",
+      "border-[color-mix(in_srgb,var(--lab-hue)_55%,transparent)] bg-[color-mix(in_srgb,var(--lab-hue)_16%,var(--color-surface-2))] text-[color-mix(in_srgb,var(--lab-hue)_70%,white)]",
+      size === "sm" ? "size-4 text-[0.55rem]" : "size-6 text-[0.65rem]", className)}>
+    {lab.monogram}
+  </span>
+{/if}

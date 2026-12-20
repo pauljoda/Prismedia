@@ -20,6 +20,7 @@
     seriesReport,
     splitCitations,
     toolView,
+    TOOL_LABELS,
     type AssistantMessage,
     type AssistantPart,
     type AssistantToolView,
@@ -114,33 +115,6 @@
     ASSISTANT_TOOL_KIND.proposeAppAction,
     ASSISTANT_TOOL_KIND.proposeSetting,
   ]);
-
-  const TOOL_LABELS: Record<string, string> = {
-    [ASSISTANT_TOOL_KIND.searchMoments]: "Searched dialogue, overviews and titles",
-    [ASSISTANT_TOOL_KIND.recallTitles]: "Checked titles from an earlier reply",
-    [ASSISTANT_TOOL_KIND.findTitles]: "Looked up titles",
-    [ASSISTANT_TOOL_KIND.getEntity]: "Read details",
-    [ASSISTANT_TOOL_KIND.listChildren]: "Listed episodes",
-    [ASSISTANT_TOOL_KIND.readTranscript]: "Read dialogue",
-    [ASSISTANT_TOOL_KIND.searchProviderEpisodes]: "Checked the provider for missing episodes",
-    [ASSISTANT_TOOL_KIND.listCollections]: "Listed your collections",
-    [ASSISTANT_TOOL_KIND.markWatched]: "Prepared a watched change",
-    [ASSISTANT_TOOL_KIND.setFavorite]: "Prepared a favorites change",
-    [ASSISTANT_TOOL_KIND.rateTitles]: "Prepared a rating",
-    [ASSISTANT_TOOL_KIND.addToCollection]: "Prepared a collection change",
-    [ASSISTANT_TOOL_KIND.investigateSeries]: "Checked series coverage",
-    [ASSISTANT_TOOL_KIND.requestMissingEpisodes]: "Prepared episode requests",
-    [ASSISTANT_TOOL_KIND.requestTitles]: "Prepared a request",
-    [ASSISTANT_TOOL_KIND.continueWatching]: "Checked what you’re watching",
-    [ASSISTANT_TOOL_KIND.recentlyWatched]: "Checked what you watched recently",
-    [ASSISTANT_TOOL_KIND.recentlyAdded]: "Checked what’s new",
-    [ASSISTANT_TOOL_KIND.findSettings]: "Searched settings",
-    [ASSISTANT_TOOL_KIND.proposeSetting]: "Prepared a setting change",
-    [ASSISTANT_TOOL_KIND.findAppActions]: "Searched app actions",
-    [ASSISTANT_TOOL_KIND.describeAppAction]: "Read how an action works",
-    [ASSISTANT_TOOL_KIND.readApp]: "Read from the app",
-    [ASSISTANT_TOOL_KIND.proposeAppAction]: "Prepared an app change",
-  };
 
   /** Shelf reads that return titles. */
   const SHELF_TOOLS: ReadonlySet<string> = new Set([
@@ -260,6 +234,8 @@
 
   {#if run?.status === ASSISTANT_RUN_STATUS.failed}
     <p class="rounded-sm border border-error-muted px-3 py-2 text-sm text-error-text" role="alert">{run.message ?? "The assistant stopped."}</p>
+  {:else if run?.status === ASSISTANT_RUN_STATUS.paused}
+    <p class="text-xs text-text-secondary">Paused. Open Tasks to resume or stop this investigation.</p>
   {:else if run?.status === ASSISTANT_RUN_STATUS.cancelled}
     <p class="text-mono-sm text-text-muted">Stopped</p>
   {/if}

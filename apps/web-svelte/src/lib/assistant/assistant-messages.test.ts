@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { entityFacts, episodeTitle } from "./assistant-messages";
+import { ASSISTANT_RUN_STATUS } from "$lib/api/generated/codes";
+import { chatSpend, entityFacts, episodeTitle, type AssistantMessage, type AssistantRunData } from "./assistant-messages";
 
 describe("episodeTitle", () => {
   it("drops a repeated series name and episode code", () => {
@@ -19,4 +20,16 @@ describe("entityFacts", () => {
     expect(entityFacts({ id: "2", tool: "find_titles", state: "done", input: null, output: [facts, facts] })).toHaveLength(2);
     expect(entityFacts({ id: "3", tool: "find_titles", state: "running", input: null, output: null })).toEqual([]);
   });
+});
+
+it("sums one snapshot per reply with prior attempts, distinguishing missing prices from free usage", () => {
+  const reply = (id: string, data: Partial<AssistantRunData>): AssistantMessage => ({
+    id, role: "assistant", parts: [{ type: "data-run", data: {
+      runId: id, status: ASSISTANT_RUN_STATUS.completed, modelCalls: 1, inputTokens: 10, outputTokens: 5, ...data,
+    } }],
+  });
+  const priced = [reply("a", { estimatedUsd: 0.125, previous: { inputTokens: 22, outputTokens: 7, knownUsd: 0.25, incomplete: false } }),
+    reply("b", { estimatedUsd: 0 })];
+  expect(chatSpend(priced)).toEqual({ inputTokens: 42, outputTokens: 17, knownUsd: 0.375, incomplete: false });
+  expect(chatSpend([...priced, reply("c", {})])).toEqual({ inputTokens: 52, outputTokens: 22, knownUsd: 0.375, incomplete: true });
 });

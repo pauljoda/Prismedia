@@ -1,3 +1,4 @@
+import { modelKey } from "$lib/components/settings/assistant/assistant-models";
 import { AssistantArtworkCache } from "./assistant-artwork.svelte";
 import { Chat } from "@ai-sdk/svelte";
 import { DefaultChatTransport } from "ai";
@@ -45,16 +46,12 @@ const CONVERSATION_KEY = "prismedia-assistant-conversation";
 
 /** Per-send options frozen at the moment a message is sent. */
 interface SendBody {
+  extended?: boolean;
   context: AssistantContextRef | null;
   showNsfw: boolean;
   model: AssistantModelChoice | null;
   /** Answer the last message again instead of adding one; `text` replaces it when editing. */
   retry?: { text: string | null };
-}
-
-/** Identifies a chat model option. */
-export function modelKey(option: { providerId: string; model: string }): string {
-  return `${option.providerId}\u0000${option.model}`;
 }
 
 /**
@@ -82,6 +79,8 @@ export class AssistantSession {
   includeContext = $state(true);
   /** Artwork for Entities that replies mention. */
   readonly artwork: AssistantArtworkCache;
+  /** Invalidates task summaries after a local decision or conversation deletion. */
+  taskRevision = $state(0);
   status = $state.raw<AssistantStatus | null>(null);
   conversations = $state.raw<AssistantConversationSummary[]>([]);
   chat = $state.raw<Chat<AssistantMessage>>(undefined!);
@@ -163,21 +162,20 @@ export class AssistantSession {
 
   /** Reasoning effort the next message will use, or null for the model default. */
   get selectedEffort(): string | null {
-    if (this.choice) return this.choice.reasoningEffort ?? null;
+    if (this.choice) return this.choice.reasoningEffort ?? (this.selectedModel?.isDefault ? this.models?.defaultReasoningEffort ?? null : null);
     return this.models?.defaultReasoningEffort ?? null;
   }
 
   /** Chooses the model (and effort) for this conversation's next messages. */
   choose(option: AssistantChatModelOption, reasoningEffort: string | null) {
     const effort = reasoningEffort && option.reasoningEfforts.includes(reasoningEffort) ? reasoningEffort : null;
-    this.choice = option.isDefault && effort === (this.models?.defaultReasoningEffort ?? null)
-      ? null
-      : { providerId: option.providerId, model: option.model, reasoningEffort: effort };
+    // An omitted choice keeps the last saved model. Send an explicit selection even when returning to the default.
+    this.choice = { providerId: option.providerId, model: option.model, reasoningEffort: effort };
   }
 
   async refreshModels() {
     try {
-      this.models = unwrapGenerated<AssistantChatModelsView>(await listAssistantChatModels(), "Couldn’t load models.");
+      this.models = unwrapGenerated<AssistantChatModelsView>(await listAssistantChatModels({ includeCatalog: true }), "Couldn’t load models.");
     } catch {
       this.models = null;
     }
@@ -202,9 +200,10 @@ export class AssistantSession {
     }
   }
 
-  async send(text: string) {
+  async send(text: string, extended = false) {
     const entity = this.pendingContext;
     const body: SendBody = {
+      extended,
       context: entity ? { entityId: entity.id, route: null, positionSeconds: this.context.positionSeconds() } : null,
       showNsfw: this.showNsfw(),
       model: this.choice,
@@ -244,6 +243,7 @@ export class AssistantSession {
       approve ? "Couldn’t apply this." : "Couldn’t decline this.",
     );
     if (decided.status === ASSISTANT_PROPOSAL_STATUS.applied) void invalidateAll();
+    this.taskRevision++;
     return decided;
   }
 
@@ -264,8 +264,16 @@ export class AssistantSession {
   /** Stops the reply here and on the server. Partial output is kept. */
   async stop() {
     const runId = this.activeRunId;
-    await this.chat.stop();
-    if (runId) await cancelAssistantRun(runId).catch(() => undefined);
+    if (!runId) {
+      await this.chat.stop();
+      return;
+    }
+    // Keep listening for the final usage and stop event, even for partial replies.
+    try {
+      unwrapGenerated(await cancelAssistantRun(runId), "Couldn’t stop the task.", [204]);
+    } catch {
+      this.loadError = "Couldn’t stop the task. Check Tasks for its latest status.";
+    }
   }
 
   /** Starts an empty conversation without deleting the current one. */
@@ -310,6 +318,7 @@ export class AssistantSession {
 
   async deleteConversation(id: string) {
     await deleteAssistantConversation(id);
+    this.taskRevision++;
     if (this.conversationId === id) this.startNew();
     await this.refreshConversations();
   }
@@ -356,6 +365,7 @@ export class AssistantSession {
             body: {
               conversationId,
               text,
+              extended: options?.extended ?? false,
               context: options?.context ?? null,
               showNsfw: options?.showNsfw ?? false,
               model: options?.model ?? null,

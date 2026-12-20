@@ -5,11 +5,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { Plus, X } from "@lucide/svelte";
-  import { Badge, Button, Panel, SearchableSelect, Select } from "@prismedia/ui-svelte";
+  import AssistantModelMenu from "$lib/components/assistant/AssistantModelMenu.svelte";
+  import { Badge, Button, Panel, Select } from "@prismedia/ui-svelte";
   import { listAssistantChatModels, saveAssistantChatModels } from "$lib/api/generated/prismedia";
   import type { AssistantChatModelOption, AssistantChatModelsView, AssistantModelCatalogView, AssistantProviderView } from "$lib/api/generated/model";
   import { unwrapGenerated } from "$lib/api/generated-response";
-  import { describeModel, formatTokens, formatUsd, isCompatible } from "./assistant-models";
+  import { formatTokens, formatUsd, isCompatible } from "./assistant-models";
 
   interface Props {
     providers: AssistantProviderView[];
@@ -39,6 +40,11 @@
         !options.some((option) => option.providerId === providerId && option.model === item.id))
       : [],
   );
+
+  const pickerOptions = $derived(available.map(item => ({
+    ...item, providerId, providerName: enabledProviders.find(provider => provider.id === providerId)?.name ?? "",
+    model: item.id, isDefault: false,
+  })));
 
   $effect(() => {
     if (providerId && catalogs[providerId] === undefined) loadCatalog(providerId);
@@ -88,7 +94,7 @@
 <Panel class="flex flex-col gap-3 p-4">
   <div class="flex flex-wrap items-center gap-2">
     <h4 class="font-heading text-sm font-semibold text-text-primary">Chat menu</h4>
-    <span class="font-mono text-mono-sm text-text-muted">{options.length} / {MAX_OPTIONS}</span>
+    <span class="font-mono text-mono-sm text-text-muted">{extras.length} / {MAX_OPTIONS}</span>
   </div>
 
   {#if options.length}
@@ -115,7 +121,7 @@
     <p class="text-mono-sm text-text-muted">Choose a Chat model first.</p>
   {/if}
 
-  {#if view && options.some((option) => option.isDefault) && options.length < MAX_OPTIONS}
+  {#if view && options.some((option) => option.isDefault) && extras.length < MAX_OPTIONS}
     <div class="grid gap-2 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]">
       <Select
         options={enabledProviders.map((provider) => ({ value: provider.id, label: provider.name }))}
@@ -124,16 +130,9 @@
         ariaLabel="Chat menu provider"
         onchange={(value) => { providerId = value; model = ""; }}
       />
-      <SearchableSelect
-        label="Model"
-        searchLabel="Search models"
+      <AssistantModelMenu options={pickerOptions} selected={pickerOptions.find((item) => item.model === model) ?? null}
         placeholder={!providerId ? "Choose a provider" : catalog === "loading" ? "Loading…" : available.length ? "Add a model" : "None available"}
-        options={available.map((item) => ({ value: item.id, label: item.name, description: describeModel(item) || item.id }))}
-        value={model}
-        maxResults={150}
-        disabled={!providerId || catalog === "loading"}
-        onchange={(value) => (model = value)}
-      />
+        reasoning={false} disabled={!providerId || catalog === "loading"} onchoose={(option) => (model = option.model)} />
       <Button size="sm" disabled={saving || !model} onclick={() => void save([...extras, { providerId, model }])}>
         <Plus class="size-4" />Add
       </Button>

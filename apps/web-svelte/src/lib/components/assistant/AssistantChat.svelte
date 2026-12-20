@@ -5,7 +5,7 @@
   centres the conversation in a reading column.
 -->
 <script lang="ts">
-  import { Check, Copy, History, Maximize2, PenLine, Plus, RotateCcw, Settings2, X } from "@lucide/svelte";
+  import { Check, Copy, Telescope, History, Maximize2, PenLine, Plus, RotateCcw, Settings2, X } from "@lucide/svelte";
   import { onMount, type Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { Ai, Button, DropdownMenu, Textarea, buttonVariants, cn } from "@prismedia/ui-svelte";
@@ -15,10 +15,12 @@
   import type { AssistantProposalView } from "$lib/api/generated/model";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { useSession } from "$lib/stores/session.svelte";
-  import { formatTokens } from "$lib/components/settings/assistant/assistant-models";
+  import { formatTokens, formatUsd } from "$lib/components/settings/assistant/assistant-models";
   import { copyText } from "$lib/utils/clipboard";
   import AssistantArtwork from "./AssistantArtwork.svelte";
   import AssistantMark from "./AssistantMark.svelte";
+  import AssistantTasks from "./AssistantTasks.svelte";
+  import AssistantSuggestions from "./AssistantSuggestions.svelte";
   import AssistantModelMenu from "./AssistantModelMenu.svelte";
   import AssistantReply from "./AssistantReply.svelte";
   import AssistantWorking from "./AssistantWorking.svelte";
@@ -45,6 +47,7 @@
 
   const assistant = useAssistantSession();
   const session = useSession();
+  let extended = $state(false);
   let draft = $state("");
   let input: HTMLTextAreaElement | null = $state(null);
   let editing = $state<string | null>(null);
@@ -57,19 +60,26 @@
   const streaming = $derived(demo ? demo.streaming : assistant.busy);
   const lastMessage = $derived(messages.at(-1));
   /** Retry and edit need a saved conversation (or the gallery, where they do nothing). */
-  const canRevise = $derived(Boolean(demo) || Boolean(assistant.conversationId));
+  const paused = $derived(lastMessage && runData(lastMessage)?.status === ASSISTANT_RUN_STATUS.paused);
+  const canRevise = $derived(!paused && !lastMessage?.parts.some(part => part.type === "data-proposal")
+    && (Boolean(demo) || Boolean(assistant.conversationId)));
   const contextEntity = $derived(assistant.pendingContext);
   const status = $derived(assistant.status);
   const page = $derived(layout === "page");
   /** No model is connected: the empty state explains how to connect one. */
-  const needsSetup = $derived(!demo && status != null && !status.modelConfigured);
+  const needsSetup = $derived(!demo && status != null && !status.modelConfigured && !assistant.selectedModel);
+  $effect(() => {
+    void assistant.conversationId;
+    extended = false;
+  });
   const lastUserId = $derived(messages.findLast((message) => message.role === "user")?.id ?? null);
   const lastId = $derived(messages.at(-1)?.id ?? null);
   /** A failed reply already shows its own error; this covers failures before any reply exists. */
   const orphanError = $derived.by(() => {
-    if (demo || !assistant.loadError || streaming) return null;
+    if (demo || !assistant.loadError) return null;
+    if (streaming) return assistant.loadError;
     const last = lastMessage;
-    return last?.role === "assistant" && last.parts.some((part) => part.type === "data-run") ? null : assistant.loadError;
+    return last?.role === "assistant" && runData(last)?.status === ASSISTANT_RUN_STATUS.failed ? null : assistant.loadError;
   });
   const announcement = $derived.by(() => {
     const last = lastMessage;
@@ -87,12 +97,6 @@
       return view && seriesReport(view);
     }).length === 1;
   });
-
-  const suggestions = $derived(
-    assistant.context.entity
-      ? [`Find a moment in ${assistant.context.entity.title}`, "Which episode is this scene from?", "What’s missing from this series?"]
-      : ["Find the episode where…", "Which film has the line…", "What should I watch next?"],
-  );
 
   /** The last few conversations, to pick one back up from an empty chat. */
   const recent = $derived(demo ? [] : assistant.conversations.slice(0, 3));
@@ -151,7 +155,7 @@
   }
 
   function useSuggestion(text: string) {
-    draft = text.endsWith("…") ? text.slice(0, -1) + " " : text;
+    draft = text;
     input?.focus();
   }
 
@@ -174,7 +178,8 @@
   }
 
   function send(text: string) {
-    if (!demo) void assistant.send(text);
+    if (!demo) void assistant.send(text, extended);
+    extended = false;
   }
 
   function retry() {
@@ -217,7 +222,9 @@
   function runSummary(run: AssistantRunData) {
     const model = run.model ? run.model.slice(run.model.lastIndexOf("/") + 1) : null;
     const tokens = run.inputTokens != null && run.outputTokens != null ? `${formatTokens(run.inputTokens + run.outputTokens)} tokens` : null;
-    return [model, tokens].filter(Boolean).join(" · ");
+    const price = run.estimatedUsd != null && (!run.incomplete || run.estimatedUsd > 0)
+      ? `≈${formatUsd(run.estimatedUsd)}${run.incomplete ? " partial" : ""}` : null;
+    return [model, tokens, price].filter(Boolean).join(" · ");
   }
 </script>
 
@@ -280,8 +287,12 @@
     <div class="assistant-beam shrink-0" data-active={streaming || undefined} aria-hidden="true"></div>
   {/if}
 
+  {#if !demo}
+    <AssistantTasks />
+  {/if}
+
   {#if messages.length === 0}
-    <div class="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-10 overflow-y-auto px-5 py-8"
+    <div class="relative flex min-h-0 flex-1 flex-col items-center gap-7 overflow-y-auto px-4 py-6 [&>*]:shrink-0 [&>:nth-child(2)]:mt-auto [&>:last-child]:mb-auto"
       style:--assistant-field-ground={page ? "#000" : "var(--color-surface-1)"}>
       <div class="assistant-field" data-working={streaming || undefined} aria-hidden="true">
         {#each FIELD_POOLS as pool, index (index)}
@@ -314,15 +325,7 @@
           <p class="mt-3 text-mono-sm text-text-muted">Dialogue search works without one.</p>
         </div>
       {/if}
-      <div class={cn("relative grid w-full gap-2", page ? "max-w-2xl sm:grid-cols-3" : "max-w-sm")}>
-        {#each suggestions as suggestion, index (suggestion)}
-          <Button variant="outline" style="--assistant-hue: {SUGGESTION_HUES[index % SUGGESTION_HUES.length]}"
-            class="assistant-suggestion h-auto justify-start rounded-md bg-surface-2/80 py-2.5 pr-3.5 pl-4 text-left text-sm font-normal whitespace-normal text-text-secondary backdrop-blur-sm hover:text-text-primary"
-            onclick={() => useSuggestion(suggestion)}>
-            {suggestion}
-          </Button>
-        {/each}
-      </div>
+      <AssistantSuggestions entity={contextEntity} onpick={useSuggestion} />
       {#if recent.length}
         <div class={cn("relative flex w-full flex-col gap-0.5", page ? "max-w-2xl" : "max-w-sm")}>
           <p class="px-2 pb-1 font-mono text-mono-sm text-text-disabled">Recent</p>
@@ -415,13 +418,18 @@
         bind:value={draft}
         bind:ref={input}
         busy={streaming}
+        disabled={paused}
         class="assistant-composer"
-        placeholder="Ask about your library"
+        placeholder={paused ? "Resume or stop this task to continue" : "Ask about your library"}
         onsubmit={send}
         onkeydown={composerKeydown}
         onstop={() => { if (!demo) void assistant.stop(); }}
       >
         {#snippet header()}
+          {#if extended}
+            <p class="px-1.5 py-1 text-xs text-text-secondary">This message can use up to 20 minutes, 32 model calls and 64 tools.
+              Work stops after 500K reported tokens. Longer investigations may cost more.</p>
+          {/if}
           {#if contextEntity}
             <div class="flex items-center gap-1 px-1">
               <span class="inline-flex min-w-0 items-center gap-1.5 rounded-xs border border-border-subtle bg-surface-3 py-0.5 pr-0.5 pl-1.5 text-mono-sm text-text-secondary">
@@ -437,7 +445,14 @@
         {/snippet}
         {#snippet toolbar()}
           {#if assistant.models?.options.length}
-            <AssistantModelMenu disabled={streaming} />
+            <AssistantModelMenu disabled={streaming || paused} compact options={assistant.models.options} selected={assistant.selectedModel}
+              effort={assistant.choice?.reasoningEffort} defaultEffort={assistant.models.defaultReasoningEffort}
+              onchoose={(option, effort) => assistant.choose(option, effort)} onopen={() => void assistant.refreshModels()} />
+            <Button variant="ghost" size="xs" disabled={streaming || paused} aria-pressed={extended}
+              title="Allow a longer investigation for the next message" class="gap-1 px-1.5 text-text-muted aria-pressed:bg-surface-3 aria-pressed:text-text-primary"
+              onclick={() => (extended = !extended)}>
+              <Telescope class="size-3.5" /> Extended
+            </Button>
           {:else if status && !status.modelConfigured}
             <span class="px-1.5 text-mono-sm text-text-muted">
               Dialogue search only{#if session.isAdmin}

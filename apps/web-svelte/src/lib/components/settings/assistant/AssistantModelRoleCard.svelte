@@ -5,11 +5,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { RefreshCw } from "@lucide/svelte";
-  import { Badge, Button, Label, Panel, SearchableSelect, Select } from "@prismedia/ui-svelte";
+  import AssistantModelMenu from "$lib/components/assistant/AssistantModelMenu.svelte";
+  import { Badge, Button, Label, Panel, Select } from "@prismedia/ui-svelte";
   import type { AssistantModelAssignmentView, AssistantModelCatalogView, AssistantProviderView } from "$lib/api/generated/model";
   import { ASSISTANT_REASONING_EFFORT } from "$lib/api/generated/codes";
   import { TextField } from "$lib/components/forms";
-  import { CAPABILITY_LABELS, ROLE_LABELS, describeModel, isCompatible } from "./assistant-models";
+  import { CAPABILITY_LABELS, EFFORT_LABELS, ROLE_LABELS, isCompatible } from "./assistant-models";
 
   interface Props {
     assignment: AssistantModelAssignmentView;
@@ -21,11 +22,6 @@
 
   let { assignment, providers, catalogs, loadCatalog, onSave }: Props = $props();
 
-  const EFFORT_LABELS: Record<string, string> = {
-    [ASSISTANT_REASONING_EFFORT.low]: "Low",
-    [ASSISTANT_REASONING_EFFORT.medium]: "Medium",
-    [ASSISTANT_REASONING_EFFORT.high]: "High",
-  };
   const DEFAULT = "";
 
   // The form starts from the saved choice; edits stay local until saved.
@@ -44,13 +40,19 @@
   const models = $derived(catalog && catalog !== "loading" ? catalog.models : []);
   const compatible = $derived(models.filter((item) => isCompatible(item, assignment.requiredCapabilities)));
   const chosen = $derived(models.find((item) => item.id === model));
-  const efforts = $derived(chosen?.capabilitiesKnown === false ? Object.keys(EFFORT_LABELS) : (chosen?.reasoningEfforts ?? []));
+  const efforts = $derived(chosen?.capabilitiesKnown === false && !chosen.reasoningEfforts.length
+    ? [ASSISTANT_REASONING_EFFORT.low, ASSISTANT_REASONING_EFFORT.medium, ASSISTANT_REASONING_EFFORT.high] : (chosen?.reasoningEfforts ?? []));
   const requires = $derived(CAPABILITY_LABELS.filter(([code]) => assignment.requiredCapabilities.includes(code)).map(([, label]) => label));
   const dirty = $derived(
-    model !== (assignment.model ?? "") ||
+    providerId !== (assignment.providerId ?? (enabledAtStart.length === 1 ? enabledAtStart[0].id : "")) || model !== (assignment.model ?? "") ||
       effort !== (assignment.reasoningEffort ?? DEFAULT) || maxTokens !== (assignment.maxOutputTokens == null ? "" : String(assignment.maxOutputTokens)),
   );
   const fallbackLabel = $derived(assignment.fallbackRole ? ROLE_LABELS[assignment.fallbackRole] : null);
+
+  const pickerOptions = $derived(compatible.map(item => ({
+    ...item, providerId, providerName: enabledProviders.find(provider => provider.id === providerId)?.name ?? "",
+    model: item.id, isDefault: false,
+  })));
 
   $effect(() => {
     if (providerId && catalogs[providerId] === undefined) loadCatalog(providerId);
@@ -98,16 +100,9 @@
     />
     <div class="flex min-w-0 gap-2">
       <div class="min-w-0 flex-1">
-        <SearchableSelect
-          label="Model"
-          searchLabel="Search models"
+        <AssistantModelMenu options={pickerOptions} selected={pickerOptions.find((item) => item.model === model) ?? null}
           placeholder={!providerId ? "Choose a provider" : catalog === "loading" ? "Loading…" : compatible.length ? "Choose" : "None available"}
-          options={compatible.map((item) => ({ value: item.id, label: item.name, description: describeModel(item) || item.id }))}
-          value={model}
-          maxResults={150}
-          disabled={!providerId || catalog === "loading"}
-          onchange={chooseModel}
-        />
+          reasoning={false} disabled={!providerId || catalog === "loading"} onchoose={(option) => chooseModel(option.model)} />
       </div>
       <Button variant="ghost" size="sm" disabled={!providerId || catalog === "loading"} aria-label="Reload models"
         onclick={() => loadCatalog(providerId, true)}>

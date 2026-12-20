@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- The assistant model menu now has lab shortcuts, favorites, search, capability and price filters, and per-model rates. New chats rotate full, editable suggestions. Open Tasks to follow work across conversations or review a chat’s estimated spend.
+
 - Assistant tasks can keep working across chats, pause between steps and resume with their remaining time and call limits. Extended tasks get more time to investigate. Chats track estimated model costs, including retries, and administrators can browse compatible models from enabled connections.
 
 - Ask the assistant to check a series for missing episodes, duplicate numbering and shared files. Administrators can review existing activity and approve a request for eligible episodes together.

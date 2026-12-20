@@ -1,5 +1,13 @@
 import type { AssistantModelInfo } from "$lib/api/generated/model";
-import { ASSISTANT_MODEL_CAPABILITY, ASSISTANT_MODEL_ROLE } from "$lib/api/generated/codes";
+import { ASSISTANT_MODEL_CAPABILITY, ASSISTANT_MODEL_ROLE, ASSISTANT_REASONING_EFFORT } from "$lib/api/generated/codes";
+
+export const EFFORT_LABELS: Record<string, string> = {
+  [ASSISTANT_REASONING_EFFORT.none]: "None",
+  [ASSISTANT_REASONING_EFFORT.low]: "Low",
+  [ASSISTANT_REASONING_EFFORT.medium]: "Medium",
+  [ASSISTANT_REASONING_EFFORT.high]: "High",
+  [ASSISTANT_REASONING_EFFORT.extraHigh]: "Extra high",
+};
 
 /** Short labels for capability codes, in display order. */
 export const CAPABILITY_LABELS: ReadonlyArray<readonly [string, string]> = [
@@ -47,7 +55,8 @@ export function formatTokens(tokens: number): string {
 
 /** US dollars with cents, or more precision under a cent. */
 export function formatUsd(value: number): string {
-  return `$${value >= 0.01 || value === 0 ? value.toFixed(2) : trim(value, 4)}`;
+  if (value > 0 && value < 0.0001) return "<$0.0001";
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(value);
 }
 
 function trim(value: number, digits = 1): string {
@@ -104,4 +113,9 @@ function monogram(label: string): string {
   const capitals = word.match(/[A-Z]/g);
   if (capitals && capitals.length >= 2) return capitals.slice(0, 2).join("");
   return word.slice(0, 2).replace(/^./, (c) => c.toUpperCase());
+}
+
+/** Identifies a chat model option. */
+export function modelKey(option: { providerId: string; model: string }): string {
+  return `${option.providerId}\u0000${option.model}`;
 }

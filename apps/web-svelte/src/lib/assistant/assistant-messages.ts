@@ -20,6 +20,31 @@ export interface AssistantRunData {
   inputTokens?: number | null;
   outputTokens?: number | null;
   egressSent?: string[] | null;
+  estimatedUsd?: number | null;
+  incomplete?: boolean;
+  previous?: ChatSpend | null;
+}
+
+/** Known spend for one conversation, including replies replaced by a retry. */
+export interface ChatSpend {
+  inputTokens: number;
+  outputTokens: number;
+  knownUsd: number;
+  incomplete: boolean;
+}
+
+/** Each reply carries one cumulative snapshot, including any earlier attempts at that turn. */
+export function chatSpend(messages: readonly AssistantMessage[]): ChatSpend {
+  const total: ChatSpend = { inputTokens: 0, outputTokens: 0, knownUsd: 0, incomplete: false };
+  for (const message of messages) {
+    const run = runData(message);
+    if (!run) continue;
+    total.inputTokens += (run.inputTokens ?? 0) + (run.previous?.inputTokens ?? 0);
+    total.outputTokens += (run.outputTokens ?? 0) + (run.previous?.outputTokens ?? 0);
+    total.knownUsd += (run.estimatedUsd ?? 0) + (run.previous?.knownUsd ?? 0);
+    total.incomplete ||= Boolean(run.previous?.incomplete || run.incomplete || (run.modelCalls && run.estimatedUsd == null));
+  }
+  return total;
 }
 
 /** Custom data parts, keyed without their `data-` prefix. */
@@ -43,7 +68,7 @@ export interface AssistantToolView {
   errorText?: string;
 }
 
-const RUNNING_STATUSES: readonly string[] = [ASSISTANT_RUN_STATUS.queued, ASSISTANT_RUN_STATUS.running];
+const RUNNING_STATUSES: readonly string[] = [ASSISTANT_RUN_STATUS.queued, ASSISTANT_RUN_STATUS.running, ASSISTANT_RUN_STATUS.pausing];
 
 /** True while a run can still produce output. */
 export function isRunActive(status: string | null | undefined): boolean {
@@ -206,3 +231,31 @@ export function seriesReport(view: AssistantToolView): AssistantSeriesReport | n
   const report = view.output as AssistantSeriesReport | null;
   return report?.scope?.seriesId && Array.isArray(report.findings) ? report : null;
 }
+
+/** Human-readable activity in chat and in the task history. */
+export const TOOL_LABELS: Record<string, string> = {
+  [ASSISTANT_TOOL_KIND.searchMoments]: "Searched dialogue, overviews and titles",
+  [ASSISTANT_TOOL_KIND.recallTitles]: "Checked titles from an earlier reply",
+  [ASSISTANT_TOOL_KIND.findTitles]: "Looked up titles",
+  [ASSISTANT_TOOL_KIND.getEntity]: "Read details",
+  [ASSISTANT_TOOL_KIND.listChildren]: "Listed episodes",
+  [ASSISTANT_TOOL_KIND.readTranscript]: "Read dialogue",
+  [ASSISTANT_TOOL_KIND.searchProviderEpisodes]: "Checked the provider for missing episodes",
+  [ASSISTANT_TOOL_KIND.listCollections]: "Listed your collections",
+  [ASSISTANT_TOOL_KIND.markWatched]: "Prepared a watched change",
+  [ASSISTANT_TOOL_KIND.setFavorite]: "Prepared a favorites change",
+  [ASSISTANT_TOOL_KIND.rateTitles]: "Prepared a rating",
+  [ASSISTANT_TOOL_KIND.addToCollection]: "Prepared a collection change",
+  [ASSISTANT_TOOL_KIND.investigateSeries]: "Checked series coverage",
+  [ASSISTANT_TOOL_KIND.requestMissingEpisodes]: "Prepared episode requests",
+  [ASSISTANT_TOOL_KIND.requestTitles]: "Prepared a request",
+  [ASSISTANT_TOOL_KIND.continueWatching]: "Checked what you’re watching",
+  [ASSISTANT_TOOL_KIND.recentlyWatched]: "Checked what you watched recently",
+  [ASSISTANT_TOOL_KIND.recentlyAdded]: "Checked what’s new",
+  [ASSISTANT_TOOL_KIND.findSettings]: "Searched settings",
+  [ASSISTANT_TOOL_KIND.proposeSetting]: "Prepared a setting change",
+  [ASSISTANT_TOOL_KIND.findAppActions]: "Searched app actions",
+  [ASSISTANT_TOOL_KIND.describeAppAction]: "Read how an action works",
+  [ASSISTANT_TOOL_KIND.readApp]: "Read from the app",
+  [ASSISTANT_TOOL_KIND.proposeAppAction]: "Prepared an app change",
+};
