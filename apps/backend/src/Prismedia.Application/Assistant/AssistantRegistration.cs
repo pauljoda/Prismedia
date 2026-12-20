@@ -24,10 +24,17 @@ public static class AssistantRegistration {
         services.AddScoped<IAssistantTool, SearchMomentsTool>();
         services.AddScoped<IAssistantTool, FindTitlesTool>();
         services.AddScoped<IAssistantTool, RecallTitlesTool>();
+        services.AddScoped<AssistantSeriesReview>();
+        services.AddScoped<IAssistantTool, InvestigateSeriesTool>();
+        services.AddScoped<IAssistantTool, RequestMissingEpisodesTool>();
         services.AddScoped<IAssistantTool, GetEntityTool>();
         services.AddScoped<IAssistantTool, ListChildrenTool>();
         services.AddScoped<IAssistantTool, ReadTranscriptTool>();
         services.AddScoped<IAssistantTool, SearchProviderEpisodesTool>();
+        services.AddScoped<AssistantTitleRequest>(provider => {
+            var requests = provider.GetRequiredService<Requests.RequestCommitService>();
+            return (id, hideNsfw, token) => requests.RequestEntityAsync(id, hideNsfw, token);
+        });
         services.AddScoped<AssistantProposalService>();
         services.AddScoped<IAssistantTool, ListCollectionsTool>();
         services.AddScoped<IAssistantTool, MarkWatchedTool>();

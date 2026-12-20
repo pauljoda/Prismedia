@@ -1,15 +1,19 @@
+using System.Collections.Concurrent;
 using Prismedia.Application.Assistant.Tools;
 using Prismedia.Application.Settings;
 using Microsoft.Extensions.Logging;
 using Prismedia.Application.Collections;
 using Prismedia.Application.Entities;
-using Prismedia.Application.Requests;
+using Prismedia.Contracts.Requests;
 using Prismedia.Application.Security;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Contracts.Collections;
 using Prismedia.Domain.Entities;
 
 namespace Prismedia.Application.Assistant;
+
+/// <summary>Runs an approved title through the interactive request pipeline with the current visibility restrictions.</summary>
+public delegate Task<RequestCommitResponse?> AssistantTitleRequest(Guid id, bool hideNsfw, CancellationToken cancellationToken);
 
 /// <summary>
 /// A change the assistant proposed for one person. It is inert until that person decides it.
@@ -123,7 +127,7 @@ public enum AssistantDecisionOutcome {
     /// <summary>The caller may no longer make this change.</summary>
     Forbidden,
 
-    /// <summary>A server preference requires current administrator access.</summary>
+    /// <summary>The proposal requires current administrator access.</summary>
     AdminRequired
 }
 
@@ -139,10 +143,11 @@ public sealed class AssistantProposalService(
     ICurrentUserContext user,
     EntityCapabilityService entities,
     ICollectionCommandService collections,
-    RequestCommitService requests,
+    AssistantTitleRequest requestTitle,
     IAssistantUserStateReader states,
     IAssistantCommandExecutor commands,
     IConditionalSettingWriter settings,
+    AssistantSeriesReview series,
     ILogger<AssistantProposalService> logger) {
     /// <summary>Approves (applies) or declines proposal <paramref name="id"/> for the current person.</summary>
     public async Task<(AssistantDecisionOutcome Outcome, AssistantProposalView? Proposal)> DecideAsync(
@@ -154,10 +159,10 @@ public sealed class AssistantProposalService(
             return (AssistantDecisionOutcome.Forbidden, proposal.ToView());
         }
 
-        if (approve && proposal.Action == AssistantActionKind.SetSetting && !user.IsAdmin)
+        if (approve && (proposal.Action == AssistantActionKind.SetSetting || proposal.Values.Series is not null) && !user.IsAdmin)
             return (AssistantDecisionOutcome.AdminRequired, proposal.ToView());
 
-        var claimed = approve ? AssistantProposalStatus.Applied : AssistantProposalStatus.Declined;
+        var claimed = approve ? AssistantProposalStatus.Applying : AssistantProposalStatus.Declined;
         if (!await proposals.TransitionAsync(id, AssistantProposalStatus.Pending, claimed, null, cancellationToken)) {
             return (AssistantDecisionOutcome.AlreadyDecided, (await proposals.GetAsync(id, cancellationToken))?.ToView());
         }
@@ -167,14 +172,19 @@ public sealed class AssistantProposalService(
             Applied applied;
             try {
                 applied = await ApplyAsync(proposal, cancellationToken);
+            } catch (OperationCanceledException) {
+                applied = Applied.Failed("Interrupted before completion could be confirmed. Check the current state before retrying.");
             } catch (Exception exception) when (exception is not OperationCanceledException) {
                 logger.LogWarning(exception, "Applying assistant proposal {ProposalId} failed.", id);
                 applied = Applied.Failed("Something went wrong while applying this.");
             }
             decided = applied.Failure is null
-                ? decided with { Result = applied.Result, Undo = applied.Undo }
+                ? decided with { Status = AssistantProposalStatus.Applied, Result = applied.Result, Undo = applied.Undo }
                 : decided with { Status = AssistantProposalStatus.Failed, Result = applied.Failure };
-            await proposals.TransitionAsync(id, AssistantProposalStatus.Applied, decided.Status, decided.Result, cancellationToken, decided.Undo);
+            // The HTTP client can disconnect after a mutation. Persist its outcome even in that case.
+            using var finish = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            await proposals.TransitionAsync(id, claimed, decided.Status, decided.Result, finish.Token, decided.Undo);
+            return (AssistantDecisionOutcome.Decided, await RecordAsync(decided, finish.Token));
         }
 
         return (AssistantDecisionOutcome.Decided, await RecordAsync(decided, cancellationToken));
@@ -229,10 +239,19 @@ public sealed class AssistantProposalService(
                 return await ApplyPersonalAsync(proposal, ids, cancellationToken);
             case AssistantActionKind.AddToCollection:
                 return await AddToCollectionAsync(proposal, cancellationToken);
+            case AssistantActionKind.Request when values.Series is { } scope: {
+                if (!RequestingSeries.TryAdd(scope.SeriesId, 0))
+                    return Applied.Failed("Another assistant request for this series is in progress. Check again when it finishes.");
+                try {
+                    return await RequestEpisodesAsync(scope, proposal, ids, cancellationToken);
+                } finally {
+                    RequestingSeries.TryRemove(scope.SeriesId, out _);
+                }
+            }
             case AssistantActionKind.Request: {
                 var done = 0;
                 foreach (var id in ids) {
-                    if (await requests.RequestEntityAsync(id, !user.AllowNsfw, cancellationToken) is not null) done++;
+                    if (await requestTitle(id, !user.AllowNsfw, cancellationToken) is not null) done++;
                 }
                 return done == 0
                     ? Applied.Failed("Nothing could be requested. The titles may be gone or have no provider to search.")
@@ -251,6 +270,32 @@ public sealed class AssistantProposalService(
             default:
                 return Applied.Failed("This action is not supported.");
         }
+    }
+
+    // Approval is API-only. Reject overlapping batches in this API process and never queue stale approvals.
+    private static readonly ConcurrentDictionary<Guid, byte> RequestingSeries = new();
+
+    private async Task<Applied> RequestEpisodesAsync(AssistantSeriesScope scope, AssistantProposal proposal, Guid[] ids, CancellationToken cancellationToken) {
+        if (!await series.StillEligibleAsync(scope, proposal.Targets, !user.AllowNsfw, cancellationToken))
+            return Applied.Failed("The series or its requests changed. Check the series again. No requests were started.");
+        var started = 0;
+        foreach (var id in ids) {
+            try {
+                if (started > 0 && !await series.StillEligibleAsync(scope, [proposal.Targets[started]], !user.AllowNsfw, cancellationToken)) break;
+                var response = await requestTitle(id, !user.AllowNsfw, cancellationToken);
+                if (response?.Items.Any(item => item.EntityId == id && item.Outcome == RequestCommitOutcome.Requested
+                    && (item.AcquisitionId != null || item.JobGraphId != null)) != true) break;
+                started++;
+            } catch (OperationCanceledException) {
+                return Applied.Failed($"Interrupted after confirming {started} of {ids.Length} requests in order. Check Downloads before retrying.");
+            } catch (Exception exception) {
+                logger.LogWarning(exception, "Stopped episode requests for proposal {ProposalId}.", proposal.Id);
+                break;
+            }
+        }
+        return started == ids.Length
+            ? new Applied($"Requested {started} of {ids.Length}. Check Downloads for progress.", null, null)
+            : Applied.Failed($"Confirmed {started} of {ids.Length} requests in order. Stopped at the first unconfirmed request. Check Downloads before retrying.");
     }
 
     private async Task<Applied> ApplyPersonalAsync(AssistantProposal proposal, Guid[] ids, CancellationToken cancellationToken) {

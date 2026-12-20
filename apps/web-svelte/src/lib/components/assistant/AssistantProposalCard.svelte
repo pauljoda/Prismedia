@@ -73,6 +73,7 @@
 
   const outcome = $derived.by(() => {
     switch (status) {
+      case ASSISTANT_PROPOSAL_STATUS.applying: return "Approved. Completion hasn’t been confirmed yet.";
       case ASSISTANT_PROPOSAL_STATUS.applied: return current.result ?? "Done.";
       case ASSISTANT_PROPOSAL_STATUS.declined: return "Declined";
       case ASSISTANT_PROPOSAL_STATUS.failed: return current.result ?? "Couldn’t apply this.";
@@ -179,6 +180,10 @@
     {/if}
   {/if}
 
+  {#if open && current.values.series}
+    <p class="mt-2 text-sm text-text-secondary">Approval starts searches and monitoring for the listed episodes. Downloads may start automatically. This can’t be undone in chat.</p>
+  {/if}
+
   {#if targets.length}
     <ul class="mt-2.5 flex max-h-80 flex-col gap-1.5 overflow-y-auto">
       {#each targets.slice(0, showAll ? targets.length : SHOWN) as target (target.entityId)}
@@ -221,6 +226,7 @@
         role="status"
       >
         {#if status === ASSISTANT_PROPOSAL_STATUS.applied}<Check class="size-3.5" aria-hidden="true" />
+        {:else if status === ASSISTANT_PROPOSAL_STATUS.applying}<LoaderCircle class="size-3.5 motion-safe:animate-spin" aria-hidden="true" />
         {:else if status === ASSISTANT_PROPOSAL_STATUS.failed}<CircleAlert class="size-3.5" aria-hidden="true" />
         {:else if status === ASSISTANT_PROPOSAL_STATUS.undone}<Undo2 class="size-3.5" aria-hidden="true" />
         {:else}<X class="size-3.5" aria-hidden="true" />{/if}

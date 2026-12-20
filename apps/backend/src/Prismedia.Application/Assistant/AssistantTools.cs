@@ -54,6 +54,9 @@ public sealed class AssistantToolContext(
     /// <summary>Earlier runs of this conversation, most recent first. Never provided by the model.</summary>
     internal IReadOnlyList<Guid> PriorRuns { get; set; } = [];
 
+    /// <summary>Reports are numbered within one run. Earlier runs never authorize a request.</summary>
+    internal List<AssistantSeriesReport> SeriesReports { get; } = [];
+
     /// <summary>Evidence recorded so far, in order.</summary>
     public IReadOnlyList<AssistantEvidenceView> Evidence => _evidence;
 

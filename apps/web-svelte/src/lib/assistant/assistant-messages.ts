@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import type { AssistantEvidenceView, AssistantProposalView, MomentCandidate, ProviderEpisodeCandidate } from "$lib/api/generated/model";
+import type { AssistantEvidenceView, AssistantProposalView, AssistantSeriesScope, MomentCandidate, ProviderEpisodeCandidate } from "$lib/api/generated/model";
 import { ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, type AssistantRunStatusCode } from "$lib/api/generated/codes";
 
 /** Message metadata sent with the stream's first chunk. */
@@ -180,4 +180,29 @@ export function splitCitations(text: string): ({ text: string } | { refs: string
   }
   if (last < text.length) pieces.push({ text: text.slice(last) });
   return pieces;
+}
+
+/** A series check comes through the tool stream. Optional numbers are omitted when unknown. */
+export interface AssistantSeriesReport {
+  scope: Pick<AssistantSeriesScope, "seriesId"> & Partial<Pick<AssistantSeriesScope, "seasonNumber">>;
+  title: string;
+  total: number;
+  attached: number;
+  checkedActivity: boolean;
+  findings: {
+    id: string;
+    title: string;
+    season?: number;
+    episode?: number;
+    attached: boolean;
+    eligible: boolean;
+    notes: string[];
+  }[];
+}
+
+/** Only a completed investigation can display a report. */
+export function seriesReport(view: AssistantToolView): AssistantSeriesReport | null {
+  if (view.tool !== ASSISTANT_TOOL_KIND.investigateSeries || view.state !== "done") return null;
+  const report = view.output as AssistantSeriesReport | null;
+  return report?.scope?.seriesId && Array.isArray(report.findings) ? report : null;
 }

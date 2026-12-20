@@ -18,6 +18,7 @@ public sealed record AssistantProposalTarget(Guid EntityId, string Kind, string 
 /// <param name="CollectionId">For <c>add-to-collection</c>: an existing collection of the person's.</param>
 /// <param name="CollectionTitle">For <c>add-to-collection</c>: the collection's title, or the title of the one to create.</param>
 /// <param name="Command">For <c>app-command</c>: the command to run.</param>
+/// <param name="Series">The catalog scope to recheck before applying an episode request.</param>
 /// <param name="Setting">A validated preference change, including its original value.</param>
 public sealed record AssistantProposalValues(
     bool? Watched = null,
@@ -26,7 +27,11 @@ public sealed record AssistantProposalValues(
     Guid? CollectionId = null,
     string? CollectionTitle = null,
     AssistantAppCommand? Command = null,
-    AssistantSettingChange? Setting = null);
+    AssistantSettingChange? Setting = null,
+    AssistantSeriesScope? Series = null);
+
+/// <summary>One existing series and an optional season. Season zero explicitly selects specials.</summary>
+public sealed record AssistantSeriesScope(Guid SeriesId, int? SeasonNumber);
 
 /// <summary>A server preference preview. The same values guard approval and undo.</summary>
 /// <param name="Key">Registry key.</param>

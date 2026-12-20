@@ -70,6 +70,20 @@ Select **Undo** to reverse changes to watched status, favorites and ratings. Pri
 
 For collections you own, **Undo** removes only the entries added by that card. If the card created a collection, Undo can remove it while it remains private and unchanged. An older card without a record of the exact entries will ask you to review the collection instead.
 
+### Check a series and request missing episodes
+
+Open a series and ask *“Check season 2. Which episodes are missing, and which ones already have work in progress?”* With a tool-capable chat model, the assistant counts visible episodes with a source attached and flags missing sources, conflicting numbers, shared files and attached episodes still marked wanted. A shared file can legitimately contain several episodes.
+
+This check reads local catalog records for up to 5,000 visible episodes per series. It cannot establish that a file plays correctly or identify episodes absent from the catalog. Ask for a separate metadata provider search to look for other episodes.
+
+Administrators also see monitor, acquisition and history checks. Ask *“Prepare a request for the eligible episodes”* or use **Draft a request** on the latest report to fill the message box. You can edit the episode numbers before sending. Preparing a card starts no searches.
+
+- Only wanted episodes without a source, with unambiguous numbering and a confirmed air date through today (UTC), qualify. Ask for specials separately.
+- The assistant holds back previously removed items and episodes with recorded activity on the episode, its parent season or the series. That includes paused monitors and past failures.
+- An administrator with request permission can approve up to 50 episodes per card. Review the list first. Approval can start searches, monitoring and downloads. **There is no Undo for requests.**
+
+Prismedia rechecks the entire selection before starting. It processes episodes in order and rechecks each remaining episode before requesting it. If it cannot confirm a request, it stops and reports how many were confirmed. Earlier requests can continue. Check **Downloads** before trying again.
+
 ### Server settings
 
 Administrators can ask *"How often do my libraries scan?"* or *"Change the scan interval to 90 minutes."* Prismedia returns at most four matching preferences. The model receives their descriptions, current values, defaults and allowed choices. Server paths, account creation and password resets stay in Settings.
@@ -131,6 +145,8 @@ Each kind of work has its own model, provider, reasoning effort and longest repl
 The model list shows only models that can do that work, with what each can do, its context size and its price per million input and output tokens. Local OpenAI-compatible servers do not report what their models can do, so every model they list is offered; choose one that supports tool calling for chat. **Reasoning effort** lists only the efforts the chosen model accepts. Prismedia never falls back to a different provider on its own.
 
 ## Privacy
+
+For an administrator’s series check, the chat model can receive episode titles, source counts and activity summaries, including monitor status and the last acquisition event.
 
 Each provider receives only the data categories ticked for it:
 

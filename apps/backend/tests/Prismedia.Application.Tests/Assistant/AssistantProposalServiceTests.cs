@@ -7,6 +7,7 @@ using Prismedia.Application.Security;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Contracts.Collections;
 using Prismedia.Contracts.Entities;
+using Prismedia.Contracts.Requests;
 using Prismedia.Domain.Assistant;
 using Prismedia.Domain.Entities;
 
@@ -68,6 +69,62 @@ public sealed class AssistantProposalServiceTests {
 
         Assert.Equal(AssistantDecisionOutcome.Forbidden, outcome);
         Assert.Equal(AssistantProposalStatus.Pending, harness.Proposals.Items[proposal.Id].Status);
+    }
+
+    [Fact]
+    public async Task EpisodeBatchChecksCurrentAdminAndRejectsStaleTargetsBeforeRequests() {
+        var scope = new AssistantSeriesScope(Guid.NewGuid(), 2);
+        var admin = new Harness(isAdmin: true);
+        var card = admin.Add(AssistantActionKind.Request, new AssistantProposalValues(Series: scope));
+        var member = new Harness();
+        member.Proposals.Items[card.Id] = card;
+        Assert.Equal(AssistantDecisionOutcome.AdminRequired, (await member.Service.DecideAsync(card.Id, true, default)).Outcome);
+        var result = (await admin.Service.DecideAsync(card.Id, true, default)).Proposal!;
+        Assert.Equal(AssistantProposalStatus.Failed.ToCode(), result.Status);
+        Assert.Contains("No requests were started", result.Result);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EpisodeBatchRecordsOnlyConfirmedRequestsAndNeverReplays(bool interrupt) {
+        var scope = new AssistantSeriesScope(Guid.NewGuid(), 1);
+        var reader = new ReadySeries();
+        var review = new AssistantSeriesReview(reader, TimeProvider.System);
+        var report = (await review.CheckAsync(scope, true, true, default))!;
+        var calls = new List<Guid>();
+        using var connection = new CancellationTokenSource();
+        Task<RequestCommitResponse?> Request(Guid id, bool hideNsfw, CancellationToken token) {
+            calls.Add(id);
+            if (interrupt && calls.Count == 2) connection.Cancel();
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult<RequestCommitResponse?>(new RequestCommitResponse(null, [
+                new RequestCommitItem("", "Episode", RequestCommitOutcome.Requested, id, Guid.NewGuid())
+            ]));
+        }
+
+        var admin = new Harness(isAdmin: true, review: review, request: Request);
+        var card = admin.Add(AssistantActionKind.Request, new AssistantProposalValues(Series: scope)) with { Targets = report.Targets() };
+        admin.Proposals.Items[card.Id] = card;
+        var result = (await admin.Service.DecideAsync(card.Id, true, connection.Token)).Proposal!;
+        Assert.Equal((interrupt ? AssistantProposalStatus.Failed : AssistantProposalStatus.Applied).ToCode(), result.Status);
+        Assert.Contains(interrupt ? "1 of 3" : "3 of 3", result.Result);
+        Assert.False(result.CanUndo);
+        Assert.Equal(AssistantDecisionOutcome.AlreadyDecided, (await admin.Service.DecideAsync(card.Id, true, default)).Outcome);
+        Assert.Equal(card.Targets.Take(interrupt ? 2 : 3).Select(item => item.EntityId), calls);
+        Assert.Single(admin.Runs.Events);
+    }
+
+    private sealed class ReadySeries : IAssistantSeriesReader {
+        private readonly AssistantSeriesSnapshot series = new("Series", Enumerable.Range(1, 3).Select(number =>
+            new AssistantEpisodeSnapshot(Guid.NewGuid(), "Episode", 1, number, false, false, true, 0, false, "2020-01-01", [])).ToArray());
+        public Task<AssistantSeriesSnapshot?> ReadAsync(Guid seriesId, bool hideNsfw, bool includeActivity, CancellationToken cancellationToken) =>
+            Task.FromResult<AssistantSeriesSnapshot?>(series);
+    }
+
+    private sealed class UnavailableSeries : IAssistantSeriesReader {
+        public Task<AssistantSeriesSnapshot?> ReadAsync(Guid seriesId, bool hideNsfw, bool includeActivity, CancellationToken cancellationToken) =>
+            Task.FromResult<AssistantSeriesSnapshot?>(null);
     }
 
     [Fact]
@@ -226,10 +283,10 @@ public sealed class AssistantProposalServiceTests {
     }
 
     private sealed class Harness {
-        public Harness(Guid? userId = null, bool canRequest = true, bool isAdmin = false) {
-            // Entity and request services are never reached by these paths.
+        public Harness(Guid? userId = null, bool canRequest = true, bool isAdmin = false,
+            AssistantSeriesReview? review = null, AssistantTitleRequest? request = null) {
             Service = new AssistantProposalService(Proposals, Runs, new NoSignal(), new Person(userId ?? Owner, canRequest, isAdmin),
-                null!, Collections, null!, States, Commands, Settings, NullLogger<AssistantProposalService>.Instance);
+                null!, Collections, request!, States, Commands, Settings, review ?? new AssistantSeriesReview(new UnavailableSeries(), TimeProvider.System), NullLogger<AssistantProposalService>.Instance);
         }
 
         public MemoryProposals Proposals { get; } = new();

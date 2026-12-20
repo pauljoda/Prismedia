@@ -43,9 +43,11 @@ public abstract class ProposalTool<TArgs>(IAssistantCatalogReader catalog, IAssi
     protected async Task<(IReadOnlyList<AssistantEntityFacts>? Titles, string? Error)> ResolveAsync(
         IReadOnlyList<Guid>? ids, AssistantToolContext context, CancellationToken cancellationToken) {
         if (ids is not { Count: > 0 }) return (null, "Give at least one title id.");
+        var distinct = ids.Distinct().Take(MaxTargets + 1).ToArray();
+        if (distinct.Length > MaxTargets) return (null, $"Choose at most {MaxTargets} titles. No partial card was created.");
         var found = new List<AssistantEntityFacts>();
         var missing = new List<Guid>();
-        foreach (var id in ids.Distinct().Take(MaxTargets)) {
+        foreach (var id in distinct) {
             if (await catalog.GetAsync(id, context.HideNsfw, cancellationToken) is { } facts) {
                 found.Add(facts);
             } else {
@@ -118,7 +120,8 @@ public sealed class MarkWatchedTool(IAssistantCatalogReader catalog, IAssistantP
         if (titles is null) return AssistantToolOutcome.Failed(error!);
         var leaves = new List<AssistantEntityFacts>();
         foreach (var title in titles) await CollectLeavesAsync(title, context.HideNsfw, leaves, depth: 0, cancellationToken);
-        var distinct = leaves.DistinctBy(item => item.Id).Take(MaxTargets).ToArray();
+        var distinct = leaves.DistinctBy(item => item.Id).ToArray();
+        if (leaves.Count > MaxTargets) return AssistantToolOutcome.Failed($"Choose a smaller group of at most {MaxTargets} titles. No partial card was created.");
         if (distinct.Length == 0) return AssistantToolOutcome.Failed("None of those titles has anything in the library to mark.");
         var watched = arguments.Value ?? true;
         var what = titles.Count == 1 && distinct.Length > 1
@@ -133,8 +136,9 @@ public sealed class MarkWatchedTool(IAssistantCatalogReader catalog, IAssistantP
             if (title.Owned) leaves.Add(title);
             return;
         }
+        if (title.ChildCount > 400) throw new AssistantRunException("Choose a smaller season or episode range. No partial card was created.");
         foreach (var child in await _catalog.ListChildrenAsync(title.Id, hideNsfw, 400, cancellationToken)) {
-            if (leaves.Count >= MaxTargets) return;
+            if (leaves.Count > MaxTargets) return;
             await CollectLeavesAsync(child, hideNsfw, leaves, depth + 1, cancellationToken);
         }
     }
@@ -248,6 +252,8 @@ public sealed class RequestTitlesTool(IAssistantCatalogReader catalog, IAssistan
     protected override async Task<AssistantToolOutcome> RunAsync(TitleActionArgs arguments, AssistantToolContext context, CancellationToken cancellationToken) {
         var (titles, error) = await ResolveAsync(arguments.EntityIds, context, cancellationToken);
         if (titles is null) return AssistantToolOutcome.Failed(error!);
+        if (titles.Any(title => context.SeriesReports.Any(report => report.Scope.SeriesId == (title.SeriesId ?? title.Id))))
+            return AssistantToolOutcome.Failed("Use the reviewed episode request tool for this series. Do not override exclusions.");
         var owned = titles.Where(title => title.Owned && title.ChildCount == 0).ToArray();
         if (owned.Length == titles.Count) return AssistantToolOutcome.Failed("Those titles are already in the library.");
         var wanted = titles.Except(owned).ToArray();

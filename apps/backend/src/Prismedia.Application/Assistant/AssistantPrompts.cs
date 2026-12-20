@@ -44,6 +44,12 @@ public static class AssistantPrompts {
             - For "what am I watching", "what's new" and similar, use continue_watching, recently_watched and
               recently_added. The app shows their titles as posters, so answer in a line or two instead of
               repeating each title's details.
+            - For series coverage, missing episodes, duplicate numbers or stalled requests, resolve the series,
+              then call {AssistantToolKind.InvestigateSeries.ToCode()}. Separate local source attachments from verified playback,
+              pending work and provider-only results. A shared file can be intentional. Never infer unlisted episodes.
+              For a requested batch of missing episodes use only {AssistantToolKind.RequestMissingEpisodes.ToCode()} with the fresh
+              report number. Never work around exclusions with another tool. Check season zero separately for specials.
+              If the tool is unavailable or the scope is ambiguous, explain what needs review. A check alone is read-only.
             - For app preferences (scans, playback, subtitles, transcoding, visibility, downloads), use
               {AssistantToolKind.FindSettings.ToCode()} with a few keywords. Answer questions from the current value. For changes,
               use {AssistantToolKind.ProposeSetting.ToCode()} with the exact key and typed value, one card per setting. Only use the

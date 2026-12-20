@@ -9,9 +9,9 @@
   import { onMount, type Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { Ai, Button, DropdownMenu, Textarea, buttonVariants, cn } from "@prismedia/ui-svelte";
-  import { runData, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
+  import { runData, seriesReport, toolView, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
   import { demoProposal } from "$lib/assistant/assistant-demo";
-  import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
+  import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS, ASSISTANT_RUN_STATUS } from "$lib/api/generated/codes";
   import type { AssistantProposalView } from "$lib/api/generated/model";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { useSession } from "$lib/stores/session.svelte";
@@ -75,6 +75,17 @@
     const last = lastMessage;
     if (streaming || last?.role !== "assistant") return "";
     return plainText(last);
+  });
+
+  // Only offer a follow-up for one unambiguous, completed report. Never replace a draft.
+  const canDraftRequest = $derived.by(() => {
+    if (demo || streaming || draft || editing || !session.isAdmin || !lastMessage || lastMessage.role !== "assistant") return false;
+    if (runData(lastMessage)?.status !== ASSISTANT_RUN_STATUS.completed) return false;
+    if (lastMessage.parts.some((part) => part.type === "data-proposal")) return false;
+    return lastMessage.parts.filter((part) => {
+      const view = toolView(part);
+      return view && seriesReport(view);
+    }).length === 1;
   });
 
   const suggestions = $derived(
@@ -366,7 +377,8 @@
           <div class="assistant-turn flex gap-3">
             <span class="mt-0.5 hidden sm:block"><AssistantMark size={22} working={live} /></span>
             <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-              <AssistantReply {message} streaming={live} {decide} {undo} {onnavigate} />
+              <AssistantReply {message} streaming={live} {decide} {undo} {onnavigate}
+                onfollowup={message.id === lastId && canDraftRequest ? useSuggestion : undefined} />
               {#if !live}
                 <div class="flex flex-wrap items-center gap-0.5">
                   {@render copyButton(message)}

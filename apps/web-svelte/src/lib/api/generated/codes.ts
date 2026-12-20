@@ -560,6 +560,7 @@ export const ASSISTANT_PROPOSAL_STATUS = {
   declined: "declined",
   failed: "failed",
   undone: "undone",
+  applying: "applying",
 } as const;
 
 export type AssistantProposalStatusCode = (typeof ASSISTANT_PROPOSAL_STATUS)[keyof typeof ASSISTANT_PROPOSAL_STATUS];
@@ -613,6 +614,7 @@ export const ASSISTANT_TOOL_KIND = {
   readTranscript: "read_transcript",
   searchProviderEpisodes: "search_provider_episodes",
   investigateSeries: "investigate_series",
+  requestMissingEpisodes: "request_missing_episodes",
   probeFile: "probe_file",
   diagnosePlayback: "diagnose_playback",
   verifyFile: "verify_file",

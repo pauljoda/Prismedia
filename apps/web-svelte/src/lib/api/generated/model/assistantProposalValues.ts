@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AssistantAppCommand } from './assistantAppCommand.ts';
+import type { AssistantSeriesScope } from './assistantSeriesScope.ts';
 import type { AssistantSettingChange } from './assistantSettingChange.ts';
 
 export interface AssistantProposalValues {
@@ -23,4 +24,5 @@ export interface AssistantProposalValues {
   collectionTitle?: string | null;
   command?: null | AssistantAppCommand;
   setting?: null | AssistantSettingChange;
+  series?: null | AssistantSeriesScope;
 }

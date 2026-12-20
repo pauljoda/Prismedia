@@ -37,6 +37,10 @@ public enum AssistantToolKind {
     [Code("investigate_series")]
     InvestigateSeries,
 
+    /// <summary>Prepares a request for eligible gaps identified by a series check in the same run.</summary>
+    [Code("request_missing_episodes")]
+    RequestMissingEpisodes,
+
     /// <summary>Probes one file's streams and display geometry.</summary>
     [Code("probe_file")]
     ProbeFile,

@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Ask the assistant to check a series for missing episodes, duplicate numbering and shared files. Administrators can review existing activity and approve a request for eligible episodes together.
+
 - Refer to titles from earlier assistant replies by position, even after a shelf changes. Follow-up answers can take your approval decisions into account.
 
 - Administrators can look up a setting in chat, compare its current and proposed values, then approve or undo the change. Newer edits are preserved. Expand a batch change to review every title before approval.

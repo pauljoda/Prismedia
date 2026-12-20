@@ -148,7 +148,7 @@ export function buildAssistantDemo(library: AssistantDemoLibrary, scene: Assista
 
   const children: AssistantEntityFacts[] = episodes.slice(0, 9).map((item, index) => ({
     id: item.id, kind: item.kind ?? episodeKind, title: item.title, parentTitle: "Season 1", seriesId, seriesTitle,
-    seasonNumber: 1, episodeNumber: index + 1, owned: index !== 2 && index !== 6, isWanted: index === 6, childCount: 0,
+    seasonNumber: 1, episodeNumber: index + 1, owned: index !== 2 && index !== 6, isWanted: index === 2, childCount: 0,
   }));
 
   const missing: ProviderEpisodeCandidate[] = [
@@ -209,6 +209,21 @@ export function buildAssistantDemo(library: AssistantDemoLibrary, scene: Assista
         text: "Season 1 is missing **two episodes**:\n\n1. **S01E03 The Lighthouse Keeper**, already tracked as wanted\n2. **S01E07 Snowbound**, not tracked yet\n\nRequest the first directly, or open the season to add both.",
       },
       run(ASSISTANT_RUN_STATUS.completed, { inputTokens: 3010, outputTokens: 142 }),
+    ]),
+
+    user("u-check", "Check the catalog first and prepare a request for the wanted episode if it’s clear."),
+    assistant("a-check", [
+      tool(ASSISTANT_TOOL_KIND.investigateSeries, "series-check", { seriesId, seasonNumber: 1 }, {
+        scope: { seriesId, seasonNumber: 1 }, title: seriesTitle, total: 9, attached: 7, checkedActivity: true,
+        findings: [
+          { id: ep(2).id, title: ep(2).title, season: 1, episode: 3, attached: false, eligible: true, notes: ["Ready to request"] },
+          { id: ep(6).id, title: ep(6).title, season: 1, episode: 7, attached: false, eligible: false, notes: ["Not marked wanted"] },
+        ],
+      }),
+      tool(ASSISTANT_TOOL_KIND.requestMissingEpisodes, "draft-episodes", { reportNumber: 1 }, { count: 1 }),
+      proposal(9, ASSISTANT_ACTION_KIND.request, "Request S01E03", [ep(2)], { series: { seriesId, seasonNumber: 1 } }),
+      { type: "text", text: "Only **S01E03** is marked wanted. I found no existing requests for it. Nothing has started." },
+      run(ASSISTANT_RUN_STATUS.completed),
     ]),
 
     user("u3", "Compare what I have like this, as a table"),

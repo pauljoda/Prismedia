@@ -17,6 +17,7 @@
     momentCandidates,
     providerCandidates,
     runData,
+    seriesReport,
     splitCitations,
     toolView,
     type AssistantMessage,
@@ -30,6 +31,7 @@
   import AssistantDialogue from "./AssistantDialogue.svelte";
   import AssistantEpisodeList from "./AssistantEpisodeList.svelte";
   import AssistantProposalCard from "./AssistantProposalCard.svelte";
+  import AssistantSeriesCheck from "./AssistantSeriesCheck.svelte";
   import AssistantSteps, { type AssistantStepView } from "./AssistantSteps.svelte";
   import AssistantTitleResults from "./AssistantTitleResults.svelte";
   import AssistantWorking from "./AssistantWorking.svelte";
@@ -44,9 +46,10 @@
     /** Reverses an applied proposal. */
     undo?: (id: string) => Promise<AssistantProposalView>;
     onnavigate?: () => void;
+    onfollowup?: (draft: string) => void;
   }
 
-  let { message, streaming, decide, undo, onnavigate }: Props = $props();
+  let { message, streaming, decide, undo, onnavigate, onfollowup }: Props = $props();
 
   const evidence = $derived(evidenceByRef(message));
   const run = $derived(runData(message));
@@ -107,6 +110,7 @@
     ASSISTANT_TOOL_KIND.rateTitles,
     ASSISTANT_TOOL_KIND.addToCollection,
     ASSISTANT_TOOL_KIND.requestTitles,
+    ASSISTANT_TOOL_KIND.requestMissingEpisodes,
     ASSISTANT_TOOL_KIND.proposeAppAction,
     ASSISTANT_TOOL_KIND.proposeSetting,
   ]);
@@ -124,6 +128,8 @@
     [ASSISTANT_TOOL_KIND.setFavorite]: "Prepared a favorites change",
     [ASSISTANT_TOOL_KIND.rateTitles]: "Prepared a rating",
     [ASSISTANT_TOOL_KIND.addToCollection]: "Prepared a collection change",
+    [ASSISTANT_TOOL_KIND.investigateSeries]: "Checked series coverage",
+    [ASSISTANT_TOOL_KIND.requestMissingEpisodes]: "Prepared episode requests",
     [ASSISTANT_TOOL_KIND.requestTitles]: "Prepared a request",
     [ASSISTANT_TOOL_KIND.continueWatching]: "Checked what you’re watching",
     [ASSISTANT_TOOL_KIND.recentlyWatched]: "Checked what you watched recently",
@@ -222,6 +228,10 @@
               <MissingEpisodeCard {candidate} rank={rank + 1} {onnavigate} />
             {/each}
           </div>
+        {/if}
+        {@const report = seriesReport(view)}
+        {#if report}
+          <AssistantSeriesCheck {report} {onnavigate} {onfollowup} />
         {/if}
         {@const facts = entityFacts(view)}
         {#if facts.length && view.tool === ASSISTANT_TOOL_KIND.listChildren}

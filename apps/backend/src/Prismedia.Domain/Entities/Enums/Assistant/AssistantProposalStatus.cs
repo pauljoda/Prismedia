@@ -20,5 +20,9 @@ public enum AssistantProposalStatus {
 
     /// <summary>Applied, then reversed by the person.</summary>
     [Code("undone")]
-    Undone
+    Undone,
+
+    /// <summary>Approval claimed, but the server has not confirmed completion.</summary>
+    [Code("applying")]
+    Applying
 }

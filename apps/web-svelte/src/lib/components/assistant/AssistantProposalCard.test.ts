@@ -29,3 +29,19 @@ it("shows both setting values before approval and reflects the stored undo decis
   expect(await screen.findByText("Undone")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });
+
+it("warns before requesting episodes and does not present an in-flight approval as completed", async () => {
+  const proposal: AssistantProposalView = {
+    id: "request", runId: "run", action: ASSISTANT_ACTION_KIND.request, summary: "Request S01E03",
+    status: ASSISTANT_PROPOSAL_STATUS.pending, targets: [], result: null,
+    values: { series: { seriesId: "series", seasonNumber: 1 } },
+  };
+  const decide = vi.fn().mockResolvedValue({ ...proposal, status: ASSISTANT_PROPOSAL_STATUS.applying });
+  render(AssistantProposalCard, { props: { proposal, decide } });
+  expect(screen.getByText(/Downloads may start automatically/)).toBeVisible();
+  expect(decide).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  expect(await screen.findByText(/Completion hasn’t been confirmed/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  expect(screen.queryByText("Done.")).toBeNull();
+});

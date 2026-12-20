@@ -264,6 +264,8 @@ public sealed class AssistantAgentLoop(
         AssistantToolOutcome outcome;
         try {
             outcome = await tool.InvokeAsync(arguments, context, timeout.Token);
+        } catch (AssistantRunException exception) {
+            outcome = AssistantToolOutcome.Failed(exception.Message);
         } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
             outcome = AssistantToolOutcome.Failed("The tool took too long and was stopped.");
         } catch (Exception exception) when (exception is not OperationCanceledException) {
