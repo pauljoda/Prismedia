@@ -397,7 +397,7 @@
                   {#snippet detail()}
                     <div id="assistant-chat-menu" hidden={!chatMenuOpen}>
                       <AssistantChatMenuCard providers={shared} {catalogs} {loadCatalog} required={assignment.requiredCapabilities}
-                        revision={assignment} bind:count={chatMenuCount} />
+                        revision={assignment} bind:count={chatMenuCount} onSaved={syncPanel} />
                     </div>
                   {/snippet}
                 </SettingsRow>

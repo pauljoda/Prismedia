@@ -22,9 +22,11 @@
     revision: unknown;
     /** Number of extra models in the menu, for the row summary. */
     count?: number;
+    /** Reload any open chat picker only after the server accepts the menu change. */
+    onSaved: () => void;
   }
 
-  let { providers, catalogs, loadCatalog, required, revision, count = $bindable(0) }: Props = $props();
+  let { providers, catalogs, loadCatalog, required, revision, onSaved, count = $bindable(0) }: Props = $props();
 
   const MAX_OPTIONS = 12;
   let view = $state<AssistantChatModelsView | null>(null);
@@ -34,6 +36,7 @@
   let error = $state<string | null>(null);
 
   const enabledProviders = $derived(providers.filter((provider) => provider.enabled));
+  const chatDefault = $derived(view?.options.find(option => option.isDefault));
   const options = $derived(view?.options.filter(option => !option.usesChatGptPlan) ?? []);
   const catalog = $derived(providerId ? catalogs[providerId] : undefined);
   const available = $derived(
@@ -49,6 +52,10 @@
   })));
 
   $effect(() => {
+    if (!enabledProviders.some(item => item.id === providerId)) {
+      providerId = enabledProviders[0]?.id ?? "";
+      model = "";
+    }
     if (providerId && catalogs[providerId] === undefined) loadCatalog(providerId);
   });
 
@@ -74,6 +81,7 @@
       );
       error = null;
       model = "";
+      onSaved();
     } catch (err) {
       error = err instanceof Error ? err.message : "Couldn’t save the chat menu.";
     }
@@ -96,6 +104,9 @@
 
 <div class="flex flex-col gap-3 rounded-sm border border-border-subtle bg-surface-1 p-3 sm:p-4">
 
+  {#if chatDefault?.usesChatGptPlan}
+    <p class="text-sm text-text-secondary">Your ChatGPT plan is private. Other users can choose the API models you add here.</p>
+  {/if}
   {#if options.length}
     <ul class="flex flex-col divide-y divide-border-subtle" aria-label="Chat menu models">
       {#each options as option (`${option.providerId}|${option.model}`)}
@@ -116,11 +127,11 @@
         </li>
       {/each}
     </ul>
-  {:else if view}
+  {:else if view && !chatDefault}
     <p class="text-mono-sm text-text-muted">Choose a Chat model first.</p>
   {/if}
 
-  {#if view && options.some((option) => option.isDefault) && extras.length < MAX_OPTIONS}
+  {#if chatDefault && extras.length < MAX_OPTIONS}
     <div class="grid gap-2 border-t border-border-subtle pt-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]">
       <Select
         options={enabledProviders.map((provider) => ({ value: provider.id, label: provider.name }))}
