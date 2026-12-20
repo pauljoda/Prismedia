@@ -7,6 +7,7 @@
   import { disconnectChatGpt, finishChatGptConnection, listChatGptAccounts, startChatGptConnection, updateChatGptConnection } from "$lib/api/generated/prismedia";
   import { unwrapGenerated } from "$lib/api/generated-response";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
+  import AssistantConnectionMark from "./AssistantConnectionMark.svelte";
   import { CHATGPT_USAGE } from "./assistant-providers";
 
   /**
@@ -150,7 +151,9 @@
   {@const account = accounts.find(item => item.providerId === provider.id)}
   {@const live = !!account?.connected && !account.paused}
   <div class="flex flex-col gap-2 py-4 text-sm">
-    <div class="flex flex-col gap-3">
+    <div class="flex items-start gap-x-4">
+      <AssistantConnectionMark {provider} />
+      <div class="flex min-w-0 flex-1 flex-col gap-3">
       <div class="min-w-0">
         <p class="flex flex-wrap items-center gap-2 font-heading font-medium text-text-primary">
           <StatusLed status={live ? "active" : "idle"} />
@@ -177,6 +180,7 @@
         {#if !account?.connected || account.paused}
           <Button size="sm" variant="secondary" disabled={busy} onclick={() => edit(provider, true)}>Sign in again</Button>
         {/if}
+      </div>
       </div>
     </div>
     {#if account?.notice}<p class="text-xs text-text-secondary">{account.notice}</p>{/if}

@@ -1,92 +1,86 @@
 <!--
-  One kind of work as a settings row: the model in use, how it is billed, and an inline editor.
-  When both a ChatGPT plan and an API connection can do the work, a two-way switch moves between
-  them without disabling or deleting either; the last model picked on each connection is
-  remembered in this browser, so switching back is one click.
+  One kind of work as a row of the routing table: its model, a choice per connection, and an inline
+  editor. Picking another connection never disables or deletes the current one. The last model
+  used on each connection is remembered in this browser, so moving work back is one click;
+  otherwise the editor opens on the picked connection.
 -->
 <script lang="ts">
-  import { Badge, Button, ToggleGroup } from "@prismedia/ui-svelte";
+  import { slide } from "svelte/transition";
+  import { Badge, Button, dur, ease, prefersReducedMotion } from "@prismedia/ui-svelte";
   import type { AssistantModelAssignmentView, AssistantModelCatalogView, AssistantProviderView } from "$lib/api/generated/model";
-  import { ASSISTANT_MODEL_ROLE } from "$lib/api/generated/codes";
-  import SettingsRow from "../SettingsRow.svelte";
+  import { ASSISTANT_MODEL_ROLE, ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
+  import AssistantLabMark from "$lib/components/assistant/AssistantLabMark.svelte";
+  import AssistantConnectionMark from "./AssistantConnectionMark.svelte";
   import AssistantModelRoleCard from "./AssistantModelRoleCard.svelte";
-  import { ROLE_LABELS } from "./assistant-models";
-  import { BILLING_DETAILS, BILLING_LABELS, billingOf, type AssistantBilling } from "./assistant-providers";
+  import { EFFORT_LABELS, ROLE_LABELS, modelLab } from "./assistant-models";
+  import { BILLING_LABELS, billingOf } from "./assistant-providers";
 
   interface Props {
     assignment: AssistantModelAssignmentView;
     /** Connections allowed to do this work. */
     providers: AssistantProviderView[];
+    /** Every enabled connection, in table column order. */
+    columns: AssistantProviderView[];
     catalogs: Record<string, AssistantModelCatalogView | "loading">;
     loadCatalog: (providerId: string, refresh?: boolean) => void;
     onSave: (role: string, providerId: string | null, model: string | null, effort: string | null, maxOutputTokens: number | null) => Promise<string | null>;
   }
 
-  let { assignment, providers, catalogs, loadCatalog, onSave }: Props = $props();
+  let { assignment, providers, columns, catalogs, loadCatalog, onSave }: Props = $props();
 
-  /** A model picked on one connection, remembered so a mode switch can restore it. */
+  /** A model picked on one connection, remembered so moving work back can restore it. */
   type Choice = { model: string; effort: string | null; maxTokens: number | null };
 
-  const MODES: AssistantBilling[] = ["plan", "api"];
   const id = $props.id();
   let open = $state(false);
   let seed = $state<string | null>(null);
-  let switching = $state(false);
+  let pending = $state<string | null>(null);
   let error = $state<string | null>(null);
 
   const label = $derived(ROLE_LABELS[assignment.role] ?? assignment.role);
   const provider = $derived(providers.find(item => item.id === assignment.providerId));
-  const enabled = $derived(providers.filter(item => item.enabled));
-  const modes = $derived(MODES.filter(mode => enabled.some(item => billingOf(item) === mode)));
-  // Chat always shows the plan/API switch; other work shows it while its editor is open.
-  const showModes = $derived(modes.length > 1 && (assignment.role === ASSISTANT_MODEL_ROLE.chat || open));
-  const active = $derived(assignment.model && provider ? billingOf(provider) : null);
-  const seededMode = $derived(open && seed ? billingOf(providers.find(item => item.id === seed) ?? { kind: "" }) : null);
+  const current = $derived(assignment.model ? assignment.providerId : null);
   const catalog = $derived(assignment.providerId ? catalogs[assignment.providerId] : undefined);
   const modelName = $derived(catalog && catalog !== "loading"
     ? catalog.models.find(item => item.id === assignment.model)?.name ?? assignment.model : assignment.model);
+  const lab = $derived(assignment.model ? modelLab({ model: assignment.model, name: modelName ?? "", providerName: provider?.name ?? "",
+    usesChatGptPlan: provider?.kind === ASSISTANT_PROVIDER_KIND.chatGpt }) : null);
   const fallback = $derived(assignment.fallbackRole ? ROLE_LABELS[assignment.fallbackRole] : null);
   const unset = $derived(assignment.role === ASSISTANT_MODEL_ROLE.chat ? "Not set · dialogue search only"
-    : fallback ? `Not set · uses the ${fallback} model` : "Not set");
+    : fallback ? `Uses the ${fallback} model` : "Not set");
+  const motion = $derived({ duration: prefersReducedMotion() ? 0 : dur.moderate, easing: ease.enter });
 
   $effect(() => {
     if (assignment.providerId && catalogs[assignment.providerId] === undefined) loadCatalog(assignment.providerId);
   });
 
-  // Remember the saved choice so a later switch back to this connection restores it.
+  // Remember the saved choice so a later move back to this connection restores it.
   $effect(() => {
-    if (assignment.providerId && assignment.model && provider) {
-      remember(provider, { model: assignment.model, effort: assignment.reasoningEffort ?? null, maxTokens: assignment.maxOutputTokens == null ? null : Number(assignment.maxOutputTokens) });
+    if (assignment.providerId && assignment.model) {
+      remember(assignment.providerId, { model: assignment.model, effort: assignment.reasoningEffort ?? null,
+        maxTokens: assignment.maxOutputTokens == null ? null : Number(assignment.maxOutputTokens) });
     }
   });
 
-  function key(...parts: string[]) {
-    return ["prismedia.assistant", assignment.role, ...parts].join(".");
+  function key(providerId: string) {
+    return ["prismedia.assistant", assignment.role, "choice", providerId].join(".");
   }
 
-  function remember(target: AssistantProviderView, choice: Choice) {
-    try {
-      localStorage.setItem(key("choice", target.id), JSON.stringify(choice));
-      localStorage.setItem(key("mode", billingOf(target)), target.id);
-    } catch {
-      // Remembering is a convenience only.
-    }
+  function remember(providerId: string, choice: Choice) {
+    try { localStorage.setItem(key(providerId), JSON.stringify(choice)); } catch { /* A convenience only. */ }
   }
 
-  function recall(target: AssistantProviderView): Choice | null {
+  function recall(providerId: string): Choice | null {
     try {
-      const value = JSON.parse(localStorage.getItem(key("choice", target.id)) ?? "null");
+      const value = JSON.parse(localStorage.getItem(key(providerId)) ?? "null");
       return value && typeof value.model === "string" ? value : null;
     } catch {
       return null;
     }
   }
 
-  function preferred(mode: AssistantBilling): AssistantProviderView | undefined {
-    const candidates = enabled.filter(item => billingOf(item) === mode);
-    let last: string | null = null;
-    try { last = localStorage.getItem(key("mode", mode)); } catch { last = null; }
-    return candidates.find(item => item.id === last) ?? candidates[0];
+  function allowed(column: AssistantProviderView) {
+    return providers.some(item => item.id === column.id && item.enabled);
   }
 
   function edit(providerId: string | null) {
@@ -95,72 +89,91 @@
     open = true;
   }
 
-  async function switchTo(mode: string) {
-    if (!mode || mode === active || switching) return;
-    const target = preferred(mode as AssistantBilling);
-    if (!target) return;
-    const choice = recall(target);
-    if (!choice) {
-      edit(target.id);
+  function close() {
+    open = false;
+    seed = null;
+  }
+
+  async function choose(column: AssistantProviderView) {
+    if (pending) return;
+    if (column.id === current) {
+      if (!open) edit(null);
       return;
     }
-    switching = true;
-    error = await onSave(assignment.role, target.id, choice.model, choice.effort, choice.maxTokens);
-    switching = false;
-    if (error) edit(target.id);
+    const choice = recall(column.id);
+    if (!choice) {
+      edit(column.id);
+      return;
+    }
+    pending = column.id;
+    error = await onSave(assignment.role, column.id, choice.model, choice.effort, choice.maxTokens);
+    pending = null;
+    if (error) edit(column.id);
+    else close();
   }
 
   async function save(role: string, providerId: string | null, model: string | null, effort: string | null, maxTokens: number | null) {
     const result = await onSave(role, providerId, model, effort, maxTokens);
-    if (!result) {
-      open = false;
-      seed = null;
-    }
+    if (!result) close();
     return result;
   }
 </script>
 
-<SettingsRow {label} id={`assistant-role-${assignment.role}`}>
-  {#snippet badge()}
-    {#if active}<Badge>{BILLING_LABELS[active]}</Badge>{/if}
-  {/snippet}
-  {#snippet description()}
-    {#if assignment.model}
-      <span class="text-text-primary">{modelName}</span><span class="text-text-muted">{" · "}{provider?.name ?? "Unavailable connection"}</span>{#if provider && !provider.enabled}<span class="text-text-muted">{" · "}connection off</span>{/if}
+<div class="routing-row" id={`assistant-role-${assignment.role}`}>
+  <div class="routing-work">
+    <span class="font-heading text-sm font-medium text-text-primary">{label}</span>
+  </div>
+
+  <div class="routing-model min-w-0">
+    {#if assignment.model && lab}
+      <span class="flex min-w-0 items-center gap-2 text-sm">
+        <AssistantLabMark {lab} size="sm" />
+        <span class="truncate text-text-primary" title={assignment.model}>{modelName}</span>
+        {#if assignment.reasoningEffort}<span class="shrink-0 font-mono text-mono-sm text-text-muted">{EFFORT_LABELS[assignment.reasoningEffort] ?? assignment.reasoningEffort}</span>{/if}
+        {#if provider && !provider.enabled}<Badge>Connection off</Badge>{/if}
+      </span>
     {:else}
-      {unset}
+      <span class="text-sm text-text-muted">{unset}</span>
     {/if}
-  {/snippet}
-  <Button variant="secondary" size="sm" aria-expanded={open} aria-controls={`${id}-editor`}
-    onclick={() => (open ? (open = false, seed = null) : edit(null))}>
-    {open ? "Close" : assignment.model ? "Change" : "Choose"}
-  </Button>
-  {#snippet detail()}
-    {#if showModes || open || error}
-    <div class="flex flex-col gap-3">
-      {#if showModes}
-        <ToggleGroup.Root type="single" variant="outline" spacing={2} aria-label={`${label} billing`}
-          class="grid w-full grid-cols-2 items-stretch sm:max-w-xl" disabled={switching}
-          bind:value={() => seededMode ?? active ?? "", value => void switchTo(value)}>
-          {#each modes as mode (mode)}
-            <ToggleGroup.Item value={mode}
-              class="h-full min-w-0 flex-col items-start justify-start gap-0.5 whitespace-normal px-3 py-2 text-left data-[state=on]:border-border-accent data-[state=on]:bg-surface-3 data-[state=on]:shadow-[inset_3px_0_0_var(--color-text-secondary)]">
-              <span class="text-control font-medium text-text-primary">{BILLING_LABELS[mode]}</span>
-              <span class="text-caption text-text-muted">{BILLING_DETAILS[mode]}</span>
-            </ToggleGroup.Item>
-          {/each}
-        </ToggleGroup.Root>
+  </div>
+
+  <div class="routing-choices" role="group" aria-label={`${label} connection`}>
+    {#each columns as column (column.id)}
+      {@const active = column.id === current}
+      {#if allowed(column)}
+        <button type="button" class="routing-cell" aria-pressed={active} aria-busy={pending === column.id}
+          aria-label={`${label} on ${column.name}, ${BILLING_LABELS[billingOf(column)]}`}
+          data-state={pending === column.id ? "pending" : active ? "on" : open && seed === column.id ? "target" : "off"} disabled={!!pending && pending !== column.id}
+          onclick={() => void choose(column)}>
+          <span class="routing-dot" aria-hidden="true"></span>
+          <span class="routing-cell-text">
+            <AssistantConnectionMark provider={column} size="sm" class="size-5 rounded-xs border-0 bg-transparent" />
+            <span class="truncate">{column.name}</span>
+            <span class="font-mono text-mono-sm text-text-muted">{BILLING_LABELS[billingOf(column)]}</span>
+          </span>
+        </button>
+      {:else}
+        <span class="routing-cell routing-cell-off">
+          <span aria-hidden="true">—</span><span class="sr-only">{column.name} can’t do {label.toLowerCase()} work</span>
+        </span>
       {/if}
-      {#if error && !open}<p class="text-mono-sm text-error-text" role="alert">{error}</p>{/if}
-      {#if open}
-        <div id={`${id}-editor`}>
-          {#key `${seed}|${assignment.providerId}|${assignment.model}`}
-            <AssistantModelRoleCard {assignment} {providers} {catalogs} {loadCatalog} initialProviderId={seed}
-              onSave={save} onCancel={() => { open = false; seed = null; }} />
-          {/key}
-        </div>
-      {/if}
+    {/each}
+  </div>
+
+  <div class="routing-action">
+    <Button variant="secondary" size="sm" aria-expanded={open} aria-controls={`${id}-editor`} aria-label={`${open ? "Close" : assignment.model ? "Change" : "Choose"} ${label} model`}
+      onclick={() => (open ? close() : edit(null))}>
+      {open ? "Close" : assignment.model ? "Change" : "Choose"}
+    </Button>
+  </div>
+
+  {#if error && !open}<p class="routing-detail text-mono-sm text-error-text" role="alert">{error}</p>{/if}
+  {#if open}
+    <div id={`${id}-editor`} class="routing-detail" transition:slide={motion}>
+      {#key `${seed}|${assignment.providerId}|${assignment.model}`}
+        <AssistantModelRoleCard {assignment} {providers} {catalogs} {loadCatalog} initialProviderId={seed}
+          onSave={save} onCancel={close} />
+      {/key}
     </div>
-    {/if}
-  {/snippet}
-</SettingsRow>
+  {/if}
+</div>

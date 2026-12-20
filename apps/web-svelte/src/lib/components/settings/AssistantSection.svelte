@@ -11,7 +11,7 @@
   import { page } from "$app/state";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
   import { goto } from "$app/navigation";
-  import { AlertTriangle, Bot, ExternalLink, Plus } from "@lucide/svelte";
+  import { AlertTriangle, Bot, ExternalLink, Plus, Server } from "@lucide/svelte";
   import { Alert, Badge, Button, Panel, StatusLed, Toggle, buttonVariants } from "@prismedia/ui-svelte";
   import {
     completeOpenRouterConnection,
@@ -28,6 +28,7 @@
     updateAssistantProvider,
   } from "$lib/api/generated/prismedia";
   import type {
+    AssistantChatModelOption,
     AssistantModelAssignmentView,
     AssistantModelCatalogView,
     AssistantProviderAccountView,
@@ -45,11 +46,13 @@
   import AssistantChatMenuCard from "./assistant/AssistantChatMenuCard.svelte";
   import MetadataMonitor from "../assistant/MetadataMonitor.svelte";
   import UpgradeModelSetup from "./assistant/UpgradeModelSetup.svelte";
-  import AssistantModelRow from "./assistant/AssistantModelRow.svelte";
+  import AssistantRoutingTable from "./assistant/AssistantRoutingTable.svelte";
+  import AssistantConnectionMark from "./assistant/AssistantConnectionMark.svelte";
+  import AssistantLabMark from "$lib/components/assistant/AssistantLabMark.svelte";
   import SettingsRow from "./SettingsRow.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import AssistantProviderForm from "./assistant/AssistantProviderForm.svelte";
-  import { ROLE_LABELS, formatUsd } from "./assistant/assistant-models";
+  import { ROLE_LABELS, formatUsd, modelLab } from "./assistant/assistant-models";
   import { BILLING_LABELS, EGRESS_OPTIONS, billingOf, kindLabel, openRouterCallback } from "./assistant/assistant-providers";
 
   /** What the provider form is editing: a provider, a new one, or nothing. */
@@ -86,6 +89,13 @@
   let chatGptOpen = $state(false);
   let chatMenuCount = $state(0);
   let chatMenuOpen = $state(false);
+  let chatMenuEntries = $state<AssistantChatModelOption[]>([]);
+  const chatAssignment = $derived(assignments.find(item => item.role === ASSISTANT_MODEL_ROLE.chat));
+  /** Column detail for the routing table: plan accounts by name, API connections by balance. */
+  const columnNotes = $derived(Object.fromEntries(providers.flatMap(provider => {
+    const account = accounts[provider.id];
+    return account?.remainingUsd != null ? [[provider.id, `${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(account.remainingUsd))} left`]] : [];
+  })));
 
   // The side panel, when this layout provides one, shows the Chat default and its billing badge.
   const assistant = (() => { try { return useAssistantSession(); } catch { return null; } })();
@@ -286,7 +296,8 @@
             {@const openRouter = provider.kind === ASSISTANT_PROVIDER_KIND.openRouter}
             {@const ready = provider.enabled && (!openRouter || provider.hasApiKey)}
             <div class="flex flex-col gap-2 py-4 text-sm">
-              <div class="flex items-start gap-x-5">
+              <div class="flex items-start gap-x-4">
+                <AssistantConnectionMark {provider} />
                 <div class="min-w-0 flex-1">
                   <p class="flex flex-wrap items-center gap-2 font-heading font-medium text-text-primary">
                     <StatusLed status={ready ? "active" : "idle"} />
@@ -358,14 +369,17 @@
           {#if !adding}
             {#if !providers.length}
               <SettingsRow label="ChatGPT plan" description="Chat with your ChatGPT subscription. Requests use your plan limits.">
+                {#snippet media()}<AssistantConnectionMark provider={{ kind: ASSISTANT_PROVIDER_KIND.chatGpt, name: "ChatGPT" }} />{/snippet}
                 <Button size="sm" onclick={() => chatGpt?.begin()}>
                   <img class="size-4 invert" src="/icons/model-labs/openai.svg" alt="" />Continue with ChatGPT
                 </Button>
               </SettingsRow>
               <SettingsRow label="OpenRouter" description="Hosted models from many labs, billed through your OpenRouter key.">
+                {#snippet media()}<AssistantConnectionMark provider={{ kind: ASSISTANT_PROVIDER_KIND.openRouter, name: "OpenRouter" }} />{/snippet}
                 <Button variant="secondary" size="sm" disabled={connecting} onclick={() => void connectOpenRouter(null)}>Connect OpenRouter</Button>
               </SettingsRow>
               <SettingsRow label="Other provider" description="An OpenAI-compatible server such as Ollama or LM Studio, or the Anthropic API.">
+                {#snippet media()}<span aria-hidden="true" class="grid size-9 place-items-center rounded-sm border border-border-subtle bg-surface-2 text-text-secondary"><Server class="size-4" /></span>{/snippet}
                 <Button variant="secondary" size="sm" onclick={() => (editing = { provider: null })}>Add provider</Button>
               </SettingsRow>
             {:else}
@@ -386,24 +400,38 @@
       <section id="assistant-models" class="scroll-mt-20 space-y-2.5">
         <h2 class="text-kicker text-text-secondary">Models</h2>
         <Panel class="px-4">
-          <div class="divide-y divide-border-subtle">
-            {#each assignments as assignment (assignment.role)}
-              <AssistantModelRow {assignment} providers={assignment.role === ASSISTANT_MODEL_ROLE.chat
-                ? providers : providers.filter(p => p.allowAutomation !== false)} {catalogs} {loadCatalog} onSave={saveAssignment} />
-              {#if assignment.role === ASSISTANT_MODEL_ROLE.chat && shared.length}
-                <SettingsRow label="Chat menu" description={chatMenuCount ? `Chat model and ${chatMenuCount} more to switch between in chat` : "Only the Chat model"}>
-                  <Button variant="secondary" size="sm" aria-expanded={chatMenuOpen} aria-controls="assistant-chat-menu"
-                    onclick={() => (chatMenuOpen = !chatMenuOpen)}>{chatMenuOpen ? "Close" : "Edit"}</Button>
-                  {#snippet detail()}
-                    <div id="assistant-chat-menu" hidden={!chatMenuOpen}>
-                      <AssistantChatMenuCard providers={shared} {catalogs} {loadCatalog} required={assignment.requiredCapabilities}
-                        revision={assignment} bind:count={chatMenuCount} onSaved={syncPanel} />
-                    </div>
-                  {/snippet}
-                </SettingsRow>
+          <AssistantRoutingTable {assignments} {providers} {catalogs} {loadCatalog} onSave={saveAssignment} notes={columnNotes}>
+            {#snippet afterChat()}
+              {#if chatAssignment && shared.length}
+                <div class="routing-row" id="assistant-chat-menu-row">
+                  <div class="routing-work"><span class="font-heading text-sm font-medium text-text-primary">Chat menu</span></div>
+                  <div class="routing-model routing-model-span flex min-w-0 items-center gap-2 text-sm">
+                    {#if chatMenuEntries.length}
+                      <span class="flex shrink-0 -space-x-1" aria-hidden="true">
+                        {#each chatMenuEntries.slice(0, 5) as entry (`${entry.providerId}|${entry.model}`)}
+                          <span class="grid size-6 place-items-center rounded-full border border-border-subtle bg-surface-2 ring-2 ring-surface-1">
+                            <AssistantLabMark lab={modelLab(entry)} size="sm" />
+                          </span>
+                        {/each}
+                      </span>
+                      <span class="truncate text-text-secondary">{chatMenuCount} more {chatMenuCount === 1 ? "model" : "models"} to switch to in chat</span>
+                    {:else}
+                      <span class="text-text-muted">Only the Chat model</span>
+                    {/if}
+                  </div>
+                  <div class="routing-choices"></div>
+                  <div class="routing-action">
+                    <Button variant="secondary" size="sm" aria-expanded={chatMenuOpen} aria-controls="assistant-chat-menu"
+                      onclick={() => (chatMenuOpen = !chatMenuOpen)}>{chatMenuOpen ? "Close" : "Edit"}</Button>
+                  </div>
+                  <div id="assistant-chat-menu" class="routing-detail" hidden={!chatMenuOpen}>
+                    <AssistantChatMenuCard providers={shared} {catalogs} {loadCatalog} required={chatAssignment.requiredCapabilities}
+                      revision={chatAssignment} bind:count={chatMenuCount} bind:entries={chatMenuEntries} onSaved={syncPanel} />
+                  </div>
+                </div>
               {/if}
-            {/each}
-          </div>
+            {/snippet}
+          </AssistantRoutingTable>
         </Panel>
         {#if status}
           <p class="font-mono text-mono-sm text-text-muted">{status.indexedSubtitleTracks} subtitle tracks searchable</p>

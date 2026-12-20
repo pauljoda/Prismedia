@@ -230,7 +230,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
-- Assistant settings now use simple rows for connections, models and automation. Switch any model between your ChatGPT plan and an API key in one click, see which connection each kind of work uses and how it is billed, and turn connections on or off without removing them. Keep your ChatGPT plan private while offering API models to other users. Changes to the Chat menu refresh the open side panel.
+- Assistant settings are redesigned around a routing table. See which connection handles Chat, quick tasks, Vision and AI Upgrade, and how each is billed (ChatGPT plan or API key, with the remaining balance). Move work to another connection in one click. Connections show their marks and what they're used for, and can be turned off without being removed. Keep your ChatGPT plan private while offering API models to other users. Changes to the Chat menu refresh the open side panel.
 
 - On the web, Home picks up soft background colors from the artwork visible in Continue and More in progress.
 

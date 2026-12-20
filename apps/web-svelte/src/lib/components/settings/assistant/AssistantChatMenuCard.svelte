@@ -22,11 +22,13 @@
     revision: unknown;
     /** Number of extra models in the menu, for the row summary. */
     count?: number;
+    /** Extra models in the menu, for the row summary's marks. */
+    entries?: AssistantChatModelOption[];
     /** Reload any open chat picker only after the server accepts the menu change. */
     onSaved: () => void;
   }
 
-  let { providers, catalogs, loadCatalog, required, revision, onSaved, count = $bindable(0) }: Props = $props();
+  let { providers, catalogs, loadCatalog, required, revision, onSaved, count = $bindable(0), entries = $bindable([]) }: Props = $props();
 
   const MAX_OPTIONS = 12;
   let view = $state<AssistantChatModelsView | null>(null);
@@ -89,7 +91,7 @@
   }
 
   const extras = $derived(options.filter((option) => !option.isDefault));
-  $effect(() => { count = extras.length; });
+  $effect(() => { count = extras.length; entries = extras; });
 
   function details(option: AssistantChatModelOption) {
     return [option.providerName, option.contextLength ? formatTokens(Number(option.contextLength)) : null, price(option)]

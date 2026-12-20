@@ -16,6 +16,8 @@
     descriptionId?: string;
     /** Short description, or richer description markup. */
     description?: string | Snippet;
+    /** Leading identity mark, such as a connection's logo. */
+    media?: Snippet;
     /** Optional label adornment, such as a status badge. */
     badge?: Snippet;
     /** The control, aligned to the end on wide rows and wrapped below on narrow ones. */
@@ -26,11 +28,12 @@
     class?: string;
   }
 
-  let { label, for: control, descriptionId, description, badge, children, detail, id, class: className }: Props = $props();
+  let { label, for: control, descriptionId, description, media, badge, children, detail, id, class: className }: Props = $props();
 </script>
 
 <div {id} class={cn("py-4", className)}>
   <Field.Field orientation="horizontal" class="flex-wrap gap-x-5 gap-y-3">
+    {#if media}<div class="shrink-0">{@render media()}</div>{/if}
     <Field.Content class="min-w-0 basis-56">
       {#if control}
         <Field.Label for={control} class="flex-wrap">{label}{@render badge?.()}</Field.Label>
