@@ -35,6 +35,43 @@ public sealed class AssistantAgentLoopTrajectoryTests {
     }
 
     [Fact]
+    public async Task EachPartOfAResumedRunKeepsItsOwnRatesAndCountsMissingUsageAsPartial() {
+        var rates = new ModelRates();
+        var model = new ScriptedModel([
+            [Call("first", AssistantToolKind.SearchMoments, new { }), new AssistantUsageUpdate(10, 4)],
+            [Call("second", AssistantToolKind.SearchMoments, new { })],
+            Text("Done.")
+        ]);
+        var harness = new Harness(model, prices: rates);
+        AssistantUsageEvent Latest() => harness.Store.Events.Last(item => item.Kind == AssistantEventKind.Usage)
+            .Payload.Deserialize<AssistantUsageEvent>(AssistantJson.Options)!;
+
+        harness.Store.PauseAfterTool = true;
+        await harness.RunAsync(Member);
+        var before = Latest();
+        Assert.False(before.Incomplete);
+        Assert.Equal(0.000003m, before.EstimatedUsd);
+
+        rates.Input = 1m;
+        harness.Store.PauseAfterTool = false;
+        await harness.ResumeAsync(Member, new AssistantCheckpoint(before, "", [AssistantToolKind.SearchMoments.ToCode()], 1, false));
+        var after = Latest();
+        Assert.Equal(3, after.ModelCalls);
+        Assert.True(after.Incomplete);
+        Assert.Equal(0.0000155m, after.EstimatedUsd);
+    }
+
+    private sealed class ModelRates : IAssistantModelCatalog {
+        public decimal Input { get; set; } = 0.1m;
+        public Task<AssistantModelCatalogView?> GetAsync(Guid providerId, bool refresh, CancellationToken cancellationToken) =>
+            Task.FromResult<AssistantModelCatalogView?>(new(providerId, [new AssistantModelInfo("script", "Script", null, null,
+                [AssistantModelCapability.Tools.ToCode()], true, [], Input, 0.5m)], null));
+
+        public Task<AssistantProviderAccountView?> GetAccountAsync(Guid providerId, CancellationToken cancellationToken) =>
+            Task.FromResult<AssistantProviderAccountView?>(null);
+    }
+
+    [Fact]
     public async Task FabricatedCitationsAreMarkedUnverifiedInTheStoredAnswer() {
         var model = new ScriptedModel([[Call("c1", AssistantToolKind.SearchMoments, new { question = "sparky sick" })], Text("Episode 3 [e1]. Episode 9 [e7].")]);
         var harness = new Harness(model);
@@ -174,7 +211,8 @@ public sealed class AssistantAgentLoopTrajectoryTests {
             string toolText = "Sparky, you are burning up!",
             AssistantRunBudget? budget = null,
             IReadOnlySet<AssistantEgressCategory>? egress = null,
-            IAssistantTitleRecall? recall = null) {
+            IAssistantTitleRecall? recall = null,
+            IAssistantModelCatalog? prices = null) {
             var profile = new AssistantModelProfile(Guid.NewGuid(), "Scripted", AssistantProviderKind.OpenAiCompatible, "script",
                 egress ?? new HashSet<AssistantEgressCategory> { AssistantEgressCategory.Metadata, AssistantEgressCategory.TranscriptExcerpts });
             StagingTool = new CountingTool(AssistantToolKind.PreviewCatalogRepair, AssistantToolRisk.Stage);
@@ -184,7 +222,7 @@ public sealed class AssistantAgentLoopTrajectoryTests {
             if (recall is not null) tools.Add(new RecallTitlesTool(recall));
             var registry = new AssistantToolRegistry(tools);
             _loop = new AssistantAgentLoop(Store, new NoSignal(), new FixedResolver(new ResolvedAssistantModel(profile, model)), registry,
-                new EmptyCatalog(), TimeProvider.System, NullLogger<AssistantAgentLoop>.Instance);
+                new EmptyCatalog(), TimeProvider.System, NullLogger<AssistantAgentLoop>.Instance, prices);
             _run = new AssistantRunSnapshot(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), AssistantRunOrigin.Chat, "Find it",
                 null, null, HideNsfw: true, null, AssistantAutonomyLevel.Investigate, budget ?? AssistantRunBudget.ChatTurn);
         }
