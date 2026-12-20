@@ -159,9 +159,16 @@ public sealed class AssistantAgentLoop(
         var specs = offered.Select(tool => new AssistantToolSpec(tool.Descriptor.Kind.ToCode(), tool.Descriptor.Description, tool.Descriptor.Schema)).ToArray();
         var messages = new List<AssistantModelMessage>();
         if (run.ConversationId is { } conversationId) {
-            foreach (var turn in await runs.LoadHistoryAsync(conversationId, run.RunId, HistoryTurns, cancellationToken)) {
+            var history = await runs.LoadHistoryAsync(conversationId, run.RunId, HistoryTurns, cancellationToken);
+            context.PriorRuns = history.Reverse().Select(turn => turn.RunId).ToArray();
+            foreach (var turn in history) {
                 messages.Add(new AssistantUserMessage(turn.UserText));
-                if (!string.IsNullOrWhiteSpace(turn.AssistantText)) messages.Add(new AssistantReplyMessage(turn.AssistantText!, []));
+                var reply = turn.AssistantText;
+                if (turn.Cards.Count > 0) {
+                    var decisions = turn.Cards.Select((card, index) => $"{index + 1}. {card.Action.ToCode()} ({card.Status.ToCode()})");
+                    reply += "\nPrismedia card states in order: " + string.Join(", ", decisions);
+                }
+                if (!string.IsNullOrWhiteSpace(reply)) messages.Add(new AssistantReplyMessage(reply, []));
             }
         }
         messages.Add(new AssistantUserMessage(run.Prompt));
@@ -327,7 +334,7 @@ public sealed class AssistantAgentLoop(
 
         public Task ToolResultAsync(string callId, string tool, AssistantToolOutcome outcome, CancellationToken token) =>
             AppendAsync(AssistantRunEventDraft.Of(AssistantEventKind.ToolResult,
-                new AssistantToolResultEvent(callId, tool, outcome.Output, outcome.Error)), token);
+                new AssistantToolResultEvent(callId, tool, outcome.Output, outcome.Error, outcome.TitleIds)), token);
 
         public Task ProposalAsync(Contracts.Assistant.AssistantProposalView proposal, CancellationToken token) =>
             AppendAsync(AssistantRunEventDraft.Of(AssistantEventKind.Proposal, new AssistantProposalEvent(proposal)), token);

@@ -23,6 +23,7 @@ public static class AssistantRegistration {
 
         services.AddScoped<IAssistantTool, SearchMomentsTool>();
         services.AddScoped<IAssistantTool, FindTitlesTool>();
+        services.AddScoped<IAssistantTool, RecallTitlesTool>();
         services.AddScoped<IAssistantTool, GetEntityTool>();
         services.AddScoped<IAssistantTool, ListChildrenTool>();
         services.AddScoped<IAssistantTool, ReadTranscriptTool>();

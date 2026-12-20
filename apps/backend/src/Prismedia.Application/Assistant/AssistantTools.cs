@@ -51,6 +51,9 @@ public sealed class AssistantToolContext(
     /// <summary>Data categories the model provider may receive. Empty when no model is involved.</summary>
     public IReadOnlySet<AssistantEgressCategory> Egress { get; } = egress;
 
+    /// <summary>Earlier runs of this conversation, most recent first. Never provided by the model.</summary>
+    internal IReadOnlyList<Guid> PriorRuns { get; set; } = [];
+
     /// <summary>Evidence recorded so far, in order.</summary>
     public IReadOnlyList<AssistantEvidenceView> Evidence => _evidence;
 
@@ -81,7 +84,7 @@ public sealed class AssistantToolContext(
 /// <param name="ModelText">Observation for the model, citing evidence by reference. Treated as untrusted when sent.</param>
 /// <param name="Output">Structured result for clients.</param>
 /// <param name="Error">Set when the call failed; the model sees it and may try something else.</param>
-public sealed record AssistantToolOutcome(string ModelText, JsonElement Output, string? Error = null) {
+public sealed record AssistantToolOutcome(string ModelText, JsonElement Output, string? Error = null, IReadOnlyList<Guid>? TitleIds = null) {
     /// <summary>A failed call.</summary>
     public static AssistantToolOutcome Failed(string error) =>
         new(error, JsonSerializer.SerializeToElement(new { error }, AssistantJson.Options), error);

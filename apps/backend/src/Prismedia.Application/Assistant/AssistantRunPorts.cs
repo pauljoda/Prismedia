@@ -58,7 +58,10 @@ public sealed record AssistantRunEvent(Guid RunId, long Sequence, AssistantEvent
 public sealed record AssistantRunState(Guid RunId, Guid UserId, Guid? ConversationId, Guid AssistantMessageId, AssistantRunStatus Status);
 
 /// <summary>An earlier exchange replayed to the model for continuity.</summary>
-public sealed record AssistantHistoryTurn(string UserText, string? AssistantText);
+public sealed record AssistantHistoryTurn(string UserText, string? AssistantText, Guid RunId, IReadOnlyList<AssistantCardState> Cards);
+
+/// <summary>Only action and decision codes cross turns. Never replay command bodies or setting values.</summary>
+public sealed record AssistantCardState(AssistantActionKind Action, AssistantProposalStatus Status);
 
 /// <summary>Persistence of runs and their event logs.</summary>
 public interface IAssistantRunStore {
@@ -115,7 +118,8 @@ public sealed record AssistantTextEvent(string SegmentId, string Delta);
 public sealed record AssistantToolCallEvent(string ToolCallId, string Tool, JsonElement Input);
 
 /// <summary>Payload of a <see cref="AssistantEventKind.ToolResult"/> event.</summary>
-public sealed record AssistantToolResultEvent(string ToolCallId, string Tool, JsonElement Output, string? Error);
+public sealed record AssistantToolResultEvent(string ToolCallId, string Tool, JsonElement Output, string? Error,
+    IReadOnlyList<Guid>? TitleIds = null);
 
 /// <summary>Payload of a <see cref="AssistantEventKind.Evidence"/> event.</summary>
 public sealed record AssistantEvidenceEvent(AssistantEvidenceView Evidence);

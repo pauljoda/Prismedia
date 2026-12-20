@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Prismedia.Application.Assistant;
+using Prismedia.Application.Assistant.Tools;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Assistant;
 using Prismedia.Domain.Entities;
@@ -115,6 +116,32 @@ public sealed class AssistantAgentLoopTrajectoryTests {
         Assert.Contains("withheld", observation);
     }
 
+    [Fact]
+    public async Task FollowUpUsesOnlyPriorResultsAndDoesNotRenumberUnavailableTitles() {
+        var prior = Guid.NewGuid();
+        var model = new ScriptedModel([[Call("previous", AssistantToolKind.RecallTitles, new { })], Text("The second title.")]);
+        var harness = new Harness(model, recall: new PreviousList(prior));
+        harness.Store.History = [new AssistantHistoryTurn("Show me the list", "Here it is.", prior,
+            [new AssistantCardState(AssistantActionKind.SetFavorite, AssistantProposalStatus.Declined)])];
+        await harness.RunAsync(Member);
+        var messages = model.Requests[1].Messages;
+        Assert.Contains(AssistantProposalStatus.Declined.ToCode(), messages.OfType<AssistantReplyMessage>().First().Text);
+        var result = Assert.Single(messages.OfType<AssistantToolResultMessage>());
+        Assert.Contains("1. Unavailable", result.Content);
+        Assert.Contains("2. " + EntityKind.Movie.ToCode(), result.Content);
+        Assert.Contains("Second", result.Content);
+        Assert.DoesNotContain(harness.Store.Events, item => item.Kind == AssistantEventKind.Proposal);
+    }
+
+    private sealed class PreviousList(Guid prior) : IAssistantTitleRecall {
+        public Task<IReadOnlyList<AssistantRecalledList>> RecallAsync(Guid runId, Guid userId, bool hideNsfw, CancellationToken cancellationToken) {
+            Assert.Equal(prior, runId);
+            Assert.True(hideNsfw);
+            var title = new AssistantEntityFacts(Guid.NewGuid(), EntityKind.Movie.ToCode(), "Second", null, null, null, null, null, null, null, null, null, true, false, 0, []);
+            return Task.FromResult<IReadOnlyList<AssistantRecalledList>>([new AssistantRecalledList(AssistantToolKind.RecentlyAdded.ToCode(), [null, title])]);
+        }
+    }
+
     private static AssistantModelUpdate[] Text(string text) => [new AssistantTextDelta(text), new AssistantUsageUpdate(10, 5)];
 
     private static AssistantModelUpdate Call(string id, AssistantToolKind tool, object arguments) =>
@@ -128,16 +155,19 @@ public sealed class AssistantAgentLoopTrajectoryTests {
             ScriptedModel model,
             string toolText = "Sparky, you are burning up!",
             AssistantRunBudget? budget = null,
-            IReadOnlySet<AssistantEgressCategory>? egress = null) {
+            IReadOnlySet<AssistantEgressCategory>? egress = null,
+            IAssistantTitleRecall? recall = null) {
             var profile = new AssistantModelProfile(Guid.NewGuid(), "Scripted", AssistantProviderKind.OpenAiCompatible, "script",
                 egress ?? new HashSet<AssistantEgressCategory> { AssistantEgressCategory.Metadata, AssistantEgressCategory.TranscriptExcerpts });
             StagingTool = new CountingTool(AssistantToolKind.PreviewCatalogRepair, AssistantToolRisk.Stage);
             ProposingTool = new CountingTool(AssistantToolKind.SetFavorite, AssistantToolRisk.Personal);
             RequestTool = new CountingTool(AssistantToolKind.RequestTitles, AssistantToolRisk.RequestContent);
-            var registry = new AssistantToolRegistry([new EvidenceTool(toolText), StagingTool, ProposingTool, RequestTool]);
+            var tools = new List<IAssistantTool> { new EvidenceTool(toolText), StagingTool, ProposingTool, RequestTool };
+            if (recall is not null) tools.Add(new RecallTitlesTool(recall));
+            var registry = new AssistantToolRegistry(tools);
             _loop = new AssistantAgentLoop(Store, new NoSignal(), new FixedResolver(new ResolvedAssistantModel(profile, model)), registry,
                 new EmptyCatalog(), TimeProvider.System, NullLogger<AssistantAgentLoop>.Instance);
-            _run = new AssistantRunSnapshot(Guid.NewGuid(), null, Guid.NewGuid(), Guid.NewGuid(), AssistantRunOrigin.Chat, "Find it",
+            _run = new AssistantRunSnapshot(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), AssistantRunOrigin.Chat, "Find it",
                 null, null, HideNsfw: true, null, AssistantAutonomyLevel.Investigate, budget ?? AssistantRunBudget.ChatTurn);
         }
 
@@ -216,6 +246,7 @@ public sealed class AssistantAgentLoopTrajectoryTests {
     }
 
     private sealed class MemoryRunStore : IAssistantRunStore {
+        public IReadOnlyList<AssistantHistoryTurn> History { get; set; } = [];
         public List<AssistantRunEvent> Events { get; } = [];
         public AssistantRunStatus? FinalStatus { get; private set; }
         public string? FinalText { get; private set; }
@@ -241,7 +272,7 @@ public sealed class AssistantAgentLoopTrajectoryTests {
         public Task HeartbeatAsync(Guid runId, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task SetStatusAsync(Guid runId, AssistantRunStatus status, string? error, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task<bool> IsCancelRequestedAsync(Guid runId, CancellationToken cancellationToken) => Task.FromResult(false);
-        public Task<IReadOnlyList<AssistantHistoryTurn>> LoadHistoryAsync(Guid conversationId, Guid beforeRunId, int maxTurns, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<AssistantHistoryTurn>>([]);
+        public Task<IReadOnlyList<AssistantHistoryTurn>> LoadHistoryAsync(Guid conversationId, Guid beforeRunId, int maxTurns, CancellationToken cancellationToken) => Task.FromResult(History);
         public Task<AssistantRunState?> GetStateAsync(Guid runId, CancellationToken cancellationToken) => Task.FromResult<AssistantRunState?>(null);
         public Task<IReadOnlyList<AssistantRunEvent>> ReadEventsAsync(Guid runId, long afterSequence, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<AssistantRunEvent>>([]);
     }

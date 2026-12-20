@@ -57,7 +57,7 @@ public sealed class SearchMomentsTool(MomentSearchService moments) : AssistantTo
                 text.Append(": ").Append(body);
             }
         }
-        return new AssistantToolOutcome(text.ToString(), Output(result with { Candidates = candidates }));
+        return new AssistantToolOutcome(text.ToString(), Output(result with { Candidates = candidates }), TitleIds: candidates.Select(item => item.EntityId).ToArray());
     }
 
     internal static string Label(MomentCandidate candidate) {
@@ -95,7 +95,7 @@ public sealed class GetEntityTool(IAssistantCatalogReader catalog) : AssistantTo
                 null, null, null, null, null));
             text += $"\nOverview [{evidence.Ref}]: {overview}";
         }
-        return new AssistantToolOutcome(text, Output(facts));
+        return new AssistantToolOutcome(text, Output(facts), TitleIds: [facts.Id]);
     }
 
     internal static string Describe(AssistantEntityFacts facts) {
@@ -134,7 +134,7 @@ public sealed class ListChildrenTool(IAssistantCatalogReader catalog) : Assistan
         }
         var children = await catalog.ListChildrenAsync(arguments.EntityId, context.HideNsfw, 400, cancellationToken);
         var text = children.Count == 0 ? "No children." : string.Join('\n', children.Select(GetEntityTool.Describe));
-        return new AssistantToolOutcome(text, Output(children));
+        return new AssistantToolOutcome(text, Output(children), TitleIds: children.Select(item => item.Id).ToArray());
     }
 }
 
@@ -195,6 +195,6 @@ public sealed class FindTitlesTool(IAssistantCatalogReader catalog) : AssistantT
         if (query.Length is < 2 or > 200) return AssistantToolOutcome.Failed("Use a title of 2 to 200 characters.");
         var matches = await catalog.FindTitlesAsync(query, context.HideNsfw, 10, cancellationToken);
         var text = matches.Count == 0 ? "No matching titles." : string.Join('\n', matches.Select(GetEntityTool.Describe));
-        return new AssistantToolOutcome(text, Output(matches));
+        return new AssistantToolOutcome(text, Output(matches), TitleIds: matches.Select(item => item.Id).ToArray());
     }
 }

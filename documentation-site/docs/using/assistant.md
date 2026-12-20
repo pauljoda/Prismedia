@@ -44,6 +44,12 @@ The steps the assistant took fold into one line above the reply. Open it to see 
 - **Dialogue** it read, line by line with timestamps.
 - **Missing episodes** from the series' metadata provider, with **Request**.
 
+### Follow up on a list
+
+Ask *“Show me the latest movies”*, then *“Add the second and fourth to a collection called Weekend.”* The assistant can look back up to six replies in this conversation. It uses the original result order and checks whether each title is still visible. A title that became unavailable keeps its position. Older conversations created before list recall may need a fresh search.
+
+The assistant can see whether earlier cards are pending, applied, declined, failed or undone. You still approve changes on the card.
+
 ### Choose a model
 
 The menu under the message box chooses the model for this conversation, from the models an administrator offers in chat, grouped by the lab that made them, with each model's context size and price. Models that think before answering also offer a **reasoning effort**. The choice is saved with the conversation; a new conversation starts with the default.

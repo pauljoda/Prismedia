@@ -113,6 +113,7 @@
 
   const TOOL_LABELS: Record<string, string> = {
     [ASSISTANT_TOOL_KIND.searchMoments]: "Searched dialogue, overviews and titles",
+    [ASSISTANT_TOOL_KIND.recallTitles]: "Checked titles from an earlier reply",
     [ASSISTANT_TOOL_KIND.findTitles]: "Looked up titles",
     [ASSISTANT_TOOL_KIND.getEntity]: "Read details",
     [ASSISTANT_TOOL_KIND.listChildren]: "Listed episodes",

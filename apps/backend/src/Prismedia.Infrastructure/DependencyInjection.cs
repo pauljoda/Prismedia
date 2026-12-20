@@ -822,6 +822,7 @@ public static class DependencyInjection {
         services.AddScoped<Application.Assistant.IAssistantCommandExecutor, Assistant.UnavailableAssistantCommandExecutor>();
         services.AddScoped<Application.Assistant.IAssistantConversationStore, Assistant.EfAssistantConversationStore>();
         services.AddScoped<Assistant.EfAssistantCatalogReader>();
+        services.AddScoped<Application.Assistant.IAssistantTitleRecall>(sp => sp.GetRequiredService<Assistant.EfAssistantCatalogReader>());
         services.AddScoped<Application.Assistant.IAssistantCatalogReader>(sp => sp.GetRequiredService<Assistant.EfAssistantCatalogReader>());
         services.AddScoped<Application.Assistant.Moments.IMomentSearchReader, Assistant.EfMomentSearchReader>();
         services.AddScoped<Application.Assistant.Moments.ISubtitleCueIndexStore, Assistant.EfSubtitleCueIndexStore>();

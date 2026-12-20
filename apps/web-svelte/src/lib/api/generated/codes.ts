@@ -607,6 +607,7 @@ export type AssistantRunStatusCode = (typeof ASSISTANT_RUN_STATUS)[keyof typeof 
 export const ASSISTANT_TOOL_KIND = {
   searchMoments: "search_moments",
   findTitles: "find_titles",
+  recallTitles: "recall_titles",
   getEntity: "get_entity",
   listChildren: "list_children",
   readTranscript: "read_transcript",

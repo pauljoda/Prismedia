@@ -52,3 +52,12 @@ public interface IAssistantCatalogReader {
     /// <summary>Finds visible series, films or videos by title or alias, best match first.</summary>
     Task<IReadOnlyList<AssistantEntityFacts>> FindTitlesAsync(string query, bool hideNsfw, int limit, CancellationToken cancellationToken);
 }
+
+/// <summary>One ordered result list. Missing entries retain their position without revealing any old metadata.</summary>
+public sealed record AssistantRecalledList(string Tool, IReadOnlyList<AssistantEntityFacts?> Items);
+
+/// <summary>Resolves only title references recorded by trusted tools, with today's catalog permissions.</summary>
+public interface IAssistantTitleRecall {
+    /// <summary>Reads one earlier run of the caller. Does not return raw tool results, transcripts or commands.</summary>
+    Task<IReadOnlyList<AssistantRecalledList>> RecallAsync(Guid runId, Guid userId, bool hideNsfw, CancellationToken cancellationToken);
+}

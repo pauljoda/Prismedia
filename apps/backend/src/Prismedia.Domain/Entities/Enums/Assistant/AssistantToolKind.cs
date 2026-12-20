@@ -13,6 +13,10 @@ public enum AssistantToolKind {
     [Code("find_titles")]
     FindTitles,
 
+    /// <summary>Rechecks titles shown in an earlier reply of this conversation.</summary>
+    [Code("recall_titles")]
+    RecallTitles,
+
     /// <summary>Reads one Entity's title, numbering, overview, parent and file summary.</summary>
     [Code("get_entity")]
     GetEntity,

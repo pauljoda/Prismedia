@@ -107,23 +107,28 @@ public sealed class EfAssistantRunStore(PrismediaDbContext db, TimeProvider cloc
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<AssistantHistoryTurn>> LoadHistoryAsync(Guid conversationId, Guid beforeRunId, int maxTurns, CancellationToken cancellationToken) {
-        var messages = await db.AssistantMessages.AsNoTracking()
-            .Where(message => message.ConversationId == conversationId && message.RunId != beforeRunId)
-            .OrderByDescending(message => message.CreatedAt).ThenByDescending(message => message.Id)
-            .Take(maxTurns * 2 + 2)
-            .ToListAsync(cancellationToken);
-        messages.Reverse();
-        // Drop the trailing user message that belongs to the run being executed.
-        var current = await db.AssistantMessages.AsNoTracking()
-            .Where(message => message.RunId == beforeRunId).Select(message => message.CreatedAt).FirstOrDefaultAsync(cancellationToken);
-        messages = messages.Where(message => message.CreatedAt < current).ToList();
-        var turns = new List<AssistantHistoryTurn>();
-        for (var index = 0; index < messages.Count; index++) {
-            if (messages[index].Role != AssistantMessageRole.User) continue;
-            var reply = index + 1 < messages.Count && messages[index + 1].Role == AssistantMessageRole.Assistant ? messages[index + 1].Text : null;
-            turns.Add(new AssistantHistoryTurn(messages[index].Text, reply));
-        }
-        return turns.TakeLast(maxTurns).ToArray();
+        // User messages have no RunId. Pair each earlier run with its own reply instead of
+        // guessing pairs by adjacent timestamps, especially after a retry or concurrent send.
+        var current = await db.AssistantRuns.AsNoTracking()
+            .Where(run => run.Id == beforeRunId && run.ConversationId == conversationId)
+            .Select(run => new { run.UserId, run.CreatedAt }).SingleOrDefaultAsync(cancellationToken);
+        if (current is null) return [];
+        var previous = await (
+            from run in db.AssistantRuns.AsNoTracking()
+            join reply in db.AssistantMessages.AsNoTracking() on run.AssistantMessageId equals reply.Id
+            where run.UserId == current.UserId && run.ConversationId == conversationId && reply.ConversationId == conversationId
+                && (run.CreatedAt < current.CreatedAt || run.CreatedAt == current.CreatedAt && run.Id.CompareTo(beforeRunId) < 0)
+            orderby run.CreatedAt descending, run.Id descending
+            select new { run.Id, run.Prompt, reply.Text })
+            .Take(maxTurns).ToListAsync(cancellationToken);
+        var ids = previous.Select(run => run.Id).ToArray();
+        var cards = await db.AssistantProposals.AsNoTracking()
+            .Where(card => ids.Contains(card.RunId) && card.UserId == current.UserId)
+            .OrderBy(card => card.CreatedAt).ThenBy(card => card.Id)
+            .Select(card => new { card.RunId, card.Action, card.Status }).ToArrayAsync(cancellationToken);
+        var byRun = cards.ToLookup(card => card.RunId, card => new AssistantCardState(card.Action, card.Status));
+        previous.Reverse();
+        return previous.Select(run => new AssistantHistoryTurn(run.Prompt, run.Text, run.Id, byRun[run.Id].ToArray())).ToArray();
     }
 
     /// <inheritdoc />

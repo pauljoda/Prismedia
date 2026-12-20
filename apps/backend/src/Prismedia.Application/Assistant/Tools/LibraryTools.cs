@@ -46,7 +46,7 @@ public abstract class LibraryShelfTool(IEntityReadService entities, IAssistantCa
             if (await catalog.GetAsync(item.Id, context.HideNsfw, cancellationToken) is { } found) facts.Add(found);
         }
         var text = facts.Count == 0 ? Empty : string.Join('\n', facts.Select(GetEntityTool.Describe));
-        return new AssistantToolOutcome(text, Output(facts));
+        return new AssistantToolOutcome(text, Output(facts), TitleIds: facts.Select(item => item.Id).ToArray());
     }
 }
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Assistant;
 using Prismedia.Application.Assistant.Moments;
@@ -11,11 +12,28 @@ namespace Prismedia.Infrastructure.Assistant;
 /// Catalog reads for assistant tools. Every query is narrowed by the current user's library
 /// visibility and adult-content limit before anything is returned.
 /// </summary>
-public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibraryVisibilityFilter visibility) : IAssistantCatalogReader {
+public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibraryVisibilityFilter visibility) : IAssistantCatalogReader, IAssistantTitleRecall {
     private static readonly string SeriesCode = EntityKind.VideoSeries.ToCode();
     private static readonly string[] TitleKinds = [EntityKind.VideoSeries.ToCode(), EntityKind.Movie.ToCode(), EntityKind.Video.ToCode()];
     private static readonly string AirCode = EntityDateType.Air.ToCode();
     private static readonly string FirstAirCode = EntityDateType.FirstAir.ToCode();
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AssistantRecalledList>> RecallAsync(Guid runId, Guid userId, bool hideNsfw, CancellationToken cancellationToken) {
+        var results = await (
+            from item in db.AssistantRunEvents.AsNoTracking()
+            join run in db.AssistantRuns.AsNoTracking() on item.RunId equals run.Id
+            where run.Id == runId && run.UserId == userId && item.Kind == AssistantEventKind.ToolResult
+                && EF.Functions.JsonExists(item.PayloadJson, "titleIds")
+            orderby item.Sequence
+            select item.PayloadJson).ToArrayAsync(cancellationToken);
+        var lists = results.Select(json => JsonSerializer.Deserialize<AssistantToolResultEvent>(json, AssistantJson.Options))
+            .OfType<AssistantToolResultEvent>().Where(result => result.TitleIds is { Count: > 0 } && result.Error is null).ToArray();
+        var ids = lists.SelectMany(list => list.TitleIds!).Distinct().ToArray();
+        var visible = await VisibleAsync(ids, hideNsfw, cancellationToken);
+        var facts = (await FactsAsync(visible, cancellationToken)).ToDictionary(item => item.Id);
+        return lists.Select(list => new AssistantRecalledList(list.Tool, list.TitleIds!.Select(id => facts.GetValueOrDefault(id)).ToArray())).ToArray();
+    }
 
     /// <inheritdoc />
     public async Task<AssistantEntityFacts?> GetAsync(Guid entityId, bool hideNsfw, CancellationToken cancellationToken) =>
@@ -76,7 +94,7 @@ public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibr
     internal async Task<IReadOnlyList<Guid>> VisibleAsync(IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken) {
         if (ids.Count == 0) return [];
         await visibility.RequiresCurrentUserVisibilityAsync(cancellationToken);
-        var query = db.Entities.AsNoTracking().Where(entity => ids.Contains(entity.Id));
+        var query = db.Entities.AsNoTracking().Where(entity => ids.Contains(entity.Id) && !entity.IsLibraryArchived && entity.LifecycleClaimKind == null);
         query = visibility.ApplyCurrentUserVisibility(query);
         query = visibility.ApplyCatalogNsfwVisibility(query, hideNsfw);
         return await query.Select(entity => entity.Id).ToArrayAsync(cancellationToken);
