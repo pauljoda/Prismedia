@@ -129,7 +129,7 @@
 
   const SETTINGS_HREF = "/settings/assistant";
   const SETUP_STEPS = [
-    "Open assistant settings and add a provider: sign in with OpenRouter, or point at a local server such as Ollama or LM Studio.",
+    "Open Assistant settings. Connect ChatGPT, OpenRouter or a local server such as Ollama.",
     "Choose a chat model, and allow titles and descriptions to be sent.",
     "Come back here and ask.",
   ];
@@ -224,7 +224,7 @@
     const tokens = run.inputTokens != null && run.outputTokens != null ? `${formatTokens(run.inputTokens + run.outputTokens)} tokens` : null;
     const price = run.estimatedUsd != null && (!run.incomplete || run.estimatedUsd > 0)
       ? `≈${formatUsd(run.estimatedUsd)}${run.incomplete ? " partial" : ""}` : null;
-    return [model, tokens, price].filter(Boolean).join(" · ");
+    return [model, tokens, run.usesChatGptPlan ? "ChatGPT plan" : price].filter(Boolean).join(" · ");
   }
 </script>
 

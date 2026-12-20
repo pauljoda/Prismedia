@@ -45,6 +45,7 @@ public sealed class AssistantModelSettingsService(
             return new(null, $"Set the longest reply between 256 and {MaxOutputTokensLimit} tokens.");
         }
 
+        if (provider.Kind == AssistantProviderKind.ChatGpt.ToCode() && request.MaxOutputTokens.HasValue) return new(null, "ChatGPT manages its own reply limit.");
         if (await CheckAsync(role, provider, model, effort, cancellationToken) is { } incompatible) return new(null, incompatible);
 
         var assignment = new AssistantModelAssignment(role, providerId, model, effort, request.MaxOutputTokens);
@@ -61,6 +62,11 @@ public sealed class AssistantModelSettingsService(
         CancellationToken cancellationToken) {
         var offered = await catalog.GetAsync(provider.Id, refresh: false, cancellationToken);
         var info = offered?.Models.FirstOrDefault(item => string.Equals(item.Id, model, StringComparison.Ordinal));
+        if (provider.Kind == AssistantProviderKind.ChatGpt.ToCode()) {
+            if (!provider.Enabled || info is null) return "Choose an available model from the connected ChatGPT account.";
+            if (role != AssistantModelRole.Chat && provider.AllowAutomation != true)
+                return "Enable background use on this personal ChatGPT connection first.";
+        }
         if (info is null && offered is { Error: null, Models.Count: > 0 } && provider.Kind != AssistantProviderKind.OpenAiCompatible.ToCode()) {
             return $"{provider.Name} does not offer {model}.";
         }

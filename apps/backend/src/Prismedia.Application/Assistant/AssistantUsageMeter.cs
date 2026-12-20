@@ -36,12 +36,13 @@ internal sealed class AssistantUsageMeter(AssistantUsageEvent? previous, Stopwat
 
     public AssistantUsageEvent Snapshot(AssistantModelProfile? profile, IReadOnlySet<AssistantEgressCategory> egress) {
         var usage = Usage;
+        var plan = profile?.Kind == AssistantProviderKind.ChatGpt || previous?.UsesChatGptPlan == true;
         var cost = (inputRate * input + outputRate * output) / 1_000_000m;
         var known = cost is null && previous?.EstimatedUsd is null ? null : (decimal?)((previous?.EstimatedUsd ?? 0) + (cost ?? 0));
         return new AssistantUsageEvent(usage.ModelCalls, usage.ToolCalls, usage.InputTokens, usage.OutputTokens,
             profile?.ProviderName ?? previous?.Provider, profile?.Model ?? previous?.Model,
             egress.Select(category => category.ToCode()).Concat(previous?.EgressSent ?? []).Distinct().Order(StringComparer.Ordinal).ToArray(),
-            known, previous?.Incomplete == true || reportedCalls < newCalls || (newCalls > 0 && cost is null),
-            (long)usage.Elapsed.TotalMilliseconds, profile?.ProviderId ?? previous?.ProviderId);
+            known, previous?.Incomplete == true || reportedCalls < newCalls || (newCalls > 0 && cost is null && !plan),
+            (long)usage.Elapsed.TotalMilliseconds, profile?.ProviderId ?? previous?.ProviderId, plan);
     }
 }

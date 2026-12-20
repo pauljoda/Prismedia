@@ -15,4 +15,6 @@ export interface AssistantProviderView {
   enabled: boolean;
   egressCategories: string[];
   updatedAt: string;
+  /** @nullable */
+  allowAutomation?: boolean | null;
 }

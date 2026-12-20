@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Connect an eligible personal ChatGPT plan without an API key. Choose models from your account, track usage by conversation and opt into background work and Vision separately.
 - Compare flagged artwork side by side in Monitoring and preview the exact image before adding it. Undo a reviewed image separately from other metadata.
 
 - Review timestamped video evidence in Monitoring, play the scene and use a printed title to search Identify with confirmation.

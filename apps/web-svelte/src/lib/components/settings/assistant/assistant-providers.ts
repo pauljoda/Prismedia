@@ -1,5 +1,8 @@
 import { ASSISTANT_EGRESS_CATEGORY, ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
 
+/** Account controls for personal ChatGPT usage and credit limits. */
+export const CHATGPT_USAGE = "https://chatgpt.com/settings/usage";
+
 /** Provider families, none preferred. */
 export const KIND_OPTIONS = [
   { value: ASSISTANT_PROVIDER_KIND.openRouter, label: "OpenRouter" },

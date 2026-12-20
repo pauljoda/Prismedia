@@ -30,6 +30,9 @@ it("sums one snapshot per reply with prior attempts, distinguishing missing pric
   });
   const priced = [reply("a", { estimatedUsd: 0.125, previous: { inputTokens: 22, outputTokens: 7, knownUsd: 0.25, incomplete: false } }),
     reply("b", { estimatedUsd: 0 })];
+  const plan = reply("personal", { usesChatGptPlan: true });
+  expect(chatSpend([plan])).toEqual({ inputTokens: 10, outputTokens: 5, knownUsd: 0, incomplete: false, usesChatGptPlan: true });
+  expect(chatSpend([...priced, plan])).toMatchObject({ inputTokens: 52, knownUsd: 0.375, usesChatGptPlan: true, incomplete: false });
   expect(chatSpend(priced)).toEqual({ inputTokens: 42, outputTokens: 17, knownUsd: 0.375, incomplete: false });
   expect(chatSpend([...priced, reply("c", {})])).toEqual({ inputTokens: 52, outputTokens: 22, knownUsd: 0.375, incomplete: true });
 });

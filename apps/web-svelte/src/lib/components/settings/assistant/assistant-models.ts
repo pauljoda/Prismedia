@@ -79,7 +79,8 @@ export interface ModelLab {
  * ("Anthropic: Claude …"). A local model with neither, such as "llama3.1:8b", is grouped under
  * the provider that serves it.
  */
-export function modelLab(model: { model: string; name: string; providerName: string }): ModelLab {
+export function modelLab(model: { model: string; name: string; providerName: string; usesChatGptPlan?: boolean | null }): ModelLab {
+  if (model.usesChatGptPlan) return { key: "openai", label: "OpenAI", monogram: "OA" };
   const slash = model.model.indexOf("/");
   const colon = model.name.indexOf(": ");
   const named = colon > 0 ? model.name.slice(0, colon).trim() : null;

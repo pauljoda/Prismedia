@@ -61,6 +61,12 @@ import type {
   CancelJobsParams,
   CancelManagedRequestInput,
   ChangeOwnPasswordRequest,
+  ChatGptAccount,
+  ChatGptAuthorization,
+  ChatGptFinish,
+  ChatGptPermissions,
+  ChatGptResult,
+  ChatGptStart,
   ClearAcquisitionBlocklistParams,
   ClearJobFailuresParams,
   CollectionAddItemsRequest,
@@ -443,6 +449,7 @@ import type {
   UndoBulkEditRequest,
   UndoMetadataReviewParams,
   UnidentifiedKindCount,
+  UpdateChatGptConnectionParams,
   UpdateCheckResponse,
   UpdateConnectionRequest,
   UpdateMetadataFieldLockRequest,
@@ -6307,6 +6314,203 @@ export const undoMetadataReview = async (reviewId: string,
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listChatGptAccountsResponse200 = {
+  data: ChatGptAccount[]
+  status: 200
+}
+
+export type listChatGptAccountsResponseSuccess = (listChatGptAccountsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type listChatGptAccountsResponse = (listChatGptAccountsResponseSuccess)
+
+export const getListChatGptAccountsUrl = () => {
+
+
+
+
+  return `/api/assistant/chatgpt`
+}
+
+export const listChatGptAccounts = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<listChatGptAccountsResponse> => {
+
+  return orvalFetch<listChatGptAccountsResponse>(getListChatGptAccountsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startChatGptConnectionResponse200 = {
+  data: ChatGptAuthorization
+  status: 200
+}
+
+export type startChatGptConnectionResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type startChatGptConnectionResponseSuccess = (startChatGptConnectionResponse200) & {
+  headers: Headers;
+};
+export type startChatGptConnectionResponseError = (startChatGptConnectionResponse400) & {
+  headers: Headers;
+};
+
+export type startChatGptConnectionResponse = (startChatGptConnectionResponseSuccess | startChatGptConnectionResponseError)
+
+export const getStartChatGptConnectionUrl = () => {
+
+
+
+
+  return `/api/assistant/chatgpt/start`
+}
+
+export const startChatGptConnection = async (chatGptStart: ChatGptStart, options?: Parameters<typeof orvalFetch>[1]): Promise<startChatGptConnectionResponse> => {
+
+  return orvalFetch<startChatGptConnectionResponse>(getStartChatGptConnectionUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', chatGptStart, options?.headers)
+  }
+);}
+
+
+
+export type finishChatGptConnectionResponse200 = {
+  data: ChatGptResult
+  status: 200
+}
+
+export type finishChatGptConnectionResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type finishChatGptConnectionResponseSuccess = (finishChatGptConnectionResponse200) & {
+  headers: Headers;
+};
+export type finishChatGptConnectionResponseError = (finishChatGptConnectionResponse400) & {
+  headers: Headers;
+};
+
+export type finishChatGptConnectionResponse = (finishChatGptConnectionResponseSuccess | finishChatGptConnectionResponseError)
+
+export const getFinishChatGptConnectionUrl = () => {
+
+
+
+
+  return `/api/assistant/chatgpt/finish`
+}
+
+export const finishChatGptConnection = async (chatGptFinish: ChatGptFinish, options?: Parameters<typeof orvalFetch>[1]): Promise<finishChatGptConnectionResponse> => {
+
+  return orvalFetch<finishChatGptConnectionResponse>(getFinishChatGptConnectionUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', chatGptFinish, options?.headers)
+  }
+);}
+
+
+
+export type updateChatGptConnectionResponse200 = {
+  data: ChatGptResult
+  status: 200
+}
+
+export type updateChatGptConnectionResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type updateChatGptConnectionResponseSuccess = (updateChatGptConnectionResponse200) & {
+  headers: Headers;
+};
+export type updateChatGptConnectionResponseError = (updateChatGptConnectionResponse400) & {
+  headers: Headers;
+};
+
+export type updateChatGptConnectionResponse = (updateChatGptConnectionResponseSuccess | updateChatGptConnectionResponseError)
+
+export const getUpdateChatGptConnectionUrl = (id: string,
+    params: UpdateChatGptConnectionParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/chatgpt/${id}?${stringifiedParams}` : `/api/assistant/chatgpt/${id}`
+}
+
+export const updateChatGptConnection = async (id: string,
+    chatGptPermissions: ChatGptPermissions,
+    params: UpdateChatGptConnectionParams, options?: Parameters<typeof orvalFetch>[1]): Promise<updateChatGptConnectionResponse> => {
+
+  return orvalFetch<updateChatGptConnectionResponse>(getUpdateChatGptConnectionUrl(id,params),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', chatGptPermissions, options?.headers)
+  }
+);}
+
+
+
+export type disconnectChatGptResponse200 = {
+  data: ChatGptResult
+  status: 200
+}
+
+export type disconnectChatGptResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type disconnectChatGptResponseSuccess = (disconnectChatGptResponse200) & {
+  headers: Headers;
+};
+export type disconnectChatGptResponseError = (disconnectChatGptResponse400) & {
+  headers: Headers;
+};
+
+export type disconnectChatGptResponse = (disconnectChatGptResponseSuccess | disconnectChatGptResponseError)
+
+export const getDisconnectChatGptUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/chatgpt/${id}`
+}
+
+export const disconnectChatGpt = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<disconnectChatGptResponse> => {
+
+  return orvalFetch<disconnectChatGptResponse>(getDisconnectChatGptUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }

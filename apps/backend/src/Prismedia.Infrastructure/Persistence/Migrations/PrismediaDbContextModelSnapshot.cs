@@ -753,6 +753,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AllowAutomation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("allow_automation");
+
                     b.Property<string>("ApiKeyEncrypted")
                         .HasColumnType("text")
                         .HasColumnName("api_key_encrypted");
@@ -787,11 +791,17 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("name");
 
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId", "Kind");
 
                     b.ToTable("assistant_providers", (string)null);
                 });

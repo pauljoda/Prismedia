@@ -21,6 +21,7 @@
     reasoning?: boolean;
   } = $props();
   const filters = [
+    { label: "ChatGPT plan", test: (model: AssistantChatModelOption) => !!model.usesChatGptPlan },
     { label: "Under $1 input / 1M", test: (model: AssistantChatModelOption) => model.promptPricePerMillion != null && Number(model.promptPricePerMillion) < 1 },
     { label: "Free", test: (model: AssistantChatModelOption) => model.promptPricePerMillion != null && model.completionPricePerMillion != null
       && Number(model.promptPricePerMillion) === 0 && Number(model.completionPricePerMillion) === 0 },
@@ -75,6 +76,7 @@
   }
 
   function price(option: AssistantChatModelOption) {
+    if (option.usesChatGptPlan) return "ChatGPT plan";
     const { promptPricePerMillion: prompt, completionPricePerMillion: completion } = option;
     if (prompt == null && completion == null) return "Price unavailable";
     const rate = (value: number | string | null) => value == null ? "?" : formatUsd(Number(value));
@@ -212,7 +214,7 @@
       </div>
     </div>
     <footer class="flex shrink-0 items-center justify-between gap-2 border-t border-border-subtle px-3 py-2 text-xs text-text-secondary">
-      <span>{visible.length} models · USD per 1M tokens</span>
+      <span>{visible.length} models{visible.some(item => !item.usesChatGptPlan) ? " · USD per 1M tokens" : ""}</span>
       {#if query || lab || starred || enabled.length || cheapest}
         <Button size="xs" variant="ghost" class="ml-auto" onclick={clear}>Reset</Button>
       {/if}

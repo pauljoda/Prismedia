@@ -29,4 +29,6 @@ export interface AssistantChatModelOption {
   completionPricePerMillion: number | string | null;
   isDefault: boolean;
   capabilitiesKnown?: boolean;
+  /** @nullable */
+  usesChatGptPlan?: boolean | null;
 }

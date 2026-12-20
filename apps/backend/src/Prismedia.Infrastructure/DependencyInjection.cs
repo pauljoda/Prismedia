@@ -99,6 +99,12 @@ public static class DependencyInjection {
         RegisterPluginsAndIdentify(services, configuration, pathBase, cacheDir);
         services.AddSingleton(new ConnectionSecretProtector(dataDir));
         services.AddSingleton(new ProviderCredentialProtector(dataDir));
+        services.AddSingleton(sp => new Assistant.ChatGptVault(dataDir, sp.GetRequiredService<ProviderCredentialProtector>()));
+        services.AddSingleton<Assistant.ChatGptSignIns>();
+        services.AddHttpClient(Assistant.ChatGptProtocol.Client).ConfigurePrimaryHttpMessageHandler(
+            () => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddScoped<Assistant.ChatGptConnection>();
+        services.AddScoped<Application.Assistant.IChatGptConnection>(sp => sp.GetRequiredService<Assistant.ChatGptConnection>());
         services.AddScoped<ProviderCredentialStore>();
         services.AddSingleton<PluginProcessTransport>();
         services.AddSingleton<IPluginInvocationGate, PostgresPluginInvocationGate>();

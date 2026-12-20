@@ -8,6 +8,7 @@
   import { unwrapGenerated } from "$lib/api/generated-response";
   import { chatSpend, isRunActive, TOOL_LABELS } from "$lib/assistant/assistant-messages";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
+  import { CHATGPT_USAGE } from "$lib/components/settings/assistant/assistant-providers";
   import { formatTokens, formatUsd } from "$lib/components/settings/assistant/assistant-models";
 
   const assistant = useAssistantSession();
@@ -36,7 +37,7 @@
   const paused = $derived(tasks.filter(task => task.status === Status.paused));
   const waiting = $derived(tasks.reduce((sum, task) => sum + Number(task.pendingApprovals), 0));
   const spend = $derived(chatSpend(assistant.chat.messages));
-  const total = $derived(spend.incomplete && !spend.knownUsd ? "Cost unavailable"
+  const total = $derived(spend.usesChatGptPlan && !spend.knownUsd ? "ChatGPT plan" : spend.incomplete && !spend.knownUsd ? "Cost unavailable"
     : `≈${formatUsd(spend.knownUsd)}${spend.incomplete ? " partial" : ""}`);
 
   async function refresh() {
@@ -120,7 +121,13 @@
       <Popover.Content align="end" aria-label="Chat cost" class="gap-2 text-xs text-text-secondary">
         <h3 class="font-heading text-sm font-semibold text-text-primary">This chat · {total}</h3>
         <p class="tabular-nums">{spend.inputTokens.toLocaleString()} input · {spend.outputTokens.toLocaleString()} output tokens</p>
-        <p>Estimated in USD from reported usage and model rates, including retries. Discounts, caching and other charges may change the bill.</p>
+        {#if spend.usesChatGptPlan}
+          <p>ChatGPT requests count toward your plan or credits and are excluded from dollar estimates.
+            <a href={CHATGPT_USAGE} target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">Manage usage</a></p>
+        {/if}
+        {#if !spend.usesChatGptPlan || spend.knownUsd}
+          <p>Estimated in USD from reported usage and model rates, including retries. Discounts, caching and other charges may change the bill.</p>
+        {/if}
         {#if spend.incomplete}<p>Some prices or token counts are missing. Only known costs are included.</p>{/if}
       </Popover.Content>
     </Popover.Root>

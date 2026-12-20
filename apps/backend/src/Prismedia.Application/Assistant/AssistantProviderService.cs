@@ -55,6 +55,7 @@ public sealed class AssistantProviderService(
         var name = request.Name?.Trim() ?? string.Empty;
         if (name.Length is < 1 or > 60 || name.Any(char.IsControl)) return new(null, "Enter a name of 1 to 60 characters.");
         if (request.Kind is null || !request.Kind.TryDecodeAs<AssistantProviderKind>(out var kind)) return new(null, "Choose a provider type.");
+        if (kind == AssistantProviderKind.ChatGpt) return new(null, "Use Continue with ChatGPT to connect a personal plan.");
         Uri? endpoint = null;
         if (!string.IsNullOrWhiteSpace(request.Endpoint)) {
             if (!Uri.TryCreate(request.Endpoint.Trim(), UriKind.Absolute, out endpoint) || endpoint.Scheme is not ("http" or "https") ||

@@ -8,7 +8,7 @@
   import AssistantModelMenu from "$lib/components/assistant/AssistantModelMenu.svelte";
   import { Badge, Button, Label, Panel, Select } from "@prismedia/ui-svelte";
   import type { AssistantModelAssignmentView, AssistantModelCatalogView, AssistantProviderView } from "$lib/api/generated/model";
-  import { ASSISTANT_EGRESS_CATEGORY, ASSISTANT_MODEL_ROLE, ASSISTANT_REASONING_EFFORT } from "$lib/api/generated/codes";
+  import { ASSISTANT_EGRESS_CATEGORY, ASSISTANT_MODEL_ROLE, ASSISTANT_PROVIDER_KIND, ASSISTANT_REASONING_EFFORT } from "$lib/api/generated/codes";
   import { TextField } from "$lib/components/forms";
   import { CAPABILITY_LABELS, EFFORT_LABELS, ROLE_LABELS, isCompatible } from "./assistant-models";
 
@@ -36,6 +36,7 @@
   let error = $state<string | null>(null);
 
   const enabledProviders = $derived(providers.filter((provider) => provider.enabled));
+  const personal = $derived(enabledProviders.find(p => p.id === providerId)?.kind === ASSISTANT_PROVIDER_KIND.chatGpt);
   const needsMetadata = $derived(assignment.role === ASSISTANT_MODEL_ROLE.background && !!providerId &&
     !enabledProviders.find(item => item.id === providerId)?.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.metadata));
   const catalog = $derived(providerId ? catalogs[providerId] : undefined);
@@ -53,7 +54,7 @@
 
   const pickerOptions = $derived(compatible.map(item => ({
     ...item, providerId, providerName: enabledProviders.find(provider => provider.id === providerId)?.name ?? "",
-    model: item.id, isDefault: false,
+    model: item.id, isDefault: false, usesChatGptPlan: personal,
   })));
 
   $effect(() => {
@@ -62,6 +63,7 @@
 
   function chooseProvider(value: string) {
     providerId = value;
+    maxTokens = "";
     model = "";
     effort = DEFAULT;
   }
@@ -137,8 +139,12 @@
         onchange={(value) => (effort = value)}
       />
     </div>
-    <TextField label="Longest reply (tokens)" type="number" value={maxTokens} placeholder="Default"
-      onChange={(value) => (maxTokens = value)} />
+    {#if personal}
+      <p class="self-end text-xs leading-relaxed text-text-secondary">ChatGPT manages reply length. This model is only available to you.</p>
+    {:else}
+      <TextField label="Longest reply (tokens)" type="number" value={maxTokens} placeholder="Default"
+        onChange={(value) => (maxTokens = value)} />
+    {/if}
   </div>
 
   {#if error}<p class="text-mono-sm text-error-text" role="alert">{error}</p>{/if}

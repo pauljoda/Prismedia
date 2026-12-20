@@ -63,7 +63,7 @@ public sealed record AssistantChatModelOption(
     decimal? PromptPricePerMillion,
     decimal? CompletionPricePerMillion,
     bool IsDefault,
-    bool CapabilitiesKnown = true);
+    bool CapabilitiesKnown = true, bool? UsesChatGptPlan = null);
 
 /// <summary>Models people can choose in chat, default first.</summary>
 /// <param name="Options">Choices.</param>
@@ -123,7 +123,7 @@ public sealed record ProviderEpisodeSearchRequest(
     Guid SeriesId, string? Question, IReadOnlyList<string>? Terms, IReadOnlyList<int>? SeasonNumbers, bool ShowNsfw, int? Limit);
 
 /// <summary>Usage for replaced replies. Missing rates or unreported calls make the subtotal partial.</summary>
-public sealed record AssistantSpend(long InputTokens, long OutputTokens, decimal KnownUsd, bool Incomplete);
+public sealed record AssistantSpend(long InputTokens, long OutputTokens, decimal KnownUsd, bool Incomplete, bool UsesChatGptPlan = false);
 
 /// <summary>One tool step without the private arguments or results.</summary>
 public sealed record AssistantTaskStep(string Tool, DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, bool Failed);

@@ -245,11 +245,27 @@ Administrators connect a provider in **Settings › Assistant**, then choose a m
 
 | Type | Use it for |
 | --- | --- |
+| **ChatGPT** | Connect an eligible personal ChatGPT plan without an API key. Only the administrator who connects it can use its models. |
 | **OpenRouter** | Hundreds of hosted models with one account. Select **Connect OpenRouter** and approve the key on OpenRouter; no key is pasted. When Prismedia is opened over plain HTTP on a LAN address, OpenRouter shows a code instead of returning to Prismedia: paste it into **Code**. You can also paste an existing OpenRouter key with **Add connection**. |
 | **OpenAI-compatible** | Local servers such as Ollama, llama.cpp, LM Studio and vLLM, or hosted services such as OpenAI. Enter the base URL of the API, for example `http://localhost:11434/v1` for Ollama. |
 | **Anthropic** | The Anthropic API. The endpoint is optional. |
 
 **Test** reads the provider's model list, which sends no library data and costs nothing. An OpenRouter connection also shows what the key has spent and how much of its limit is left. **Sign in again** replaces a revoked or expired key.
+
+### Use your ChatGPT plan
+
+Use this connection on a local installation you control. Prismedia uses [OpenAI’s browser sign-in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) and keeps the credentials encrypted in the server’s private data directory. Keep this directory and the server’s protection keys private. You do not need to copy a token or install Codex.
+
+1. Open **Settings › Assistant** through `http://localhost:8008` on the computer running Prismedia. For Docker, use the port you published on the host. For a NAS, forward the Prismedia port to your computer over SSH and open the forwarded localhost address. The same port must reach Prismedia through IPv4 loopback for the browser return.
+2. Select **Continue with ChatGPT**. Confirm personal use and choose what to share. Prompts, recent conversation history and relevant library details go to OpenAI. Dialogue excerpts, artwork and video stills have separate controls.
+3. Approve the connection in the same browser tab. After you return, select the account and a model under **Chat**, then select **Save**. You can return to your usual Prismedia address.
+4. To keep the server’s existing Chat default for other people, leave that setting alone and choose your personal model in the assistant’s model menu. Personal models never appear in another user’s menu.
+
+**Sharing** lets you enable background use on a single-user installation. Quick tasks can use the chat model. Select **AI Upgrade** for approved monitors and **Vision** for image checks. Adding another enabled user blocks background requests through your personal plan. A task you start in chat can finish after you close the tab.
+
+ChatGPT manages reply length. Each conversation shows reported tokens, including retries. Dollar estimates cover separately priced providers. Plan requests may use your allowance or available credits. If a plan limit stops a request, check [ChatGPT usage](https://chatgpt.com/settings/usage), select **Resume** on the connection when ready and retry the message. Prismedia does not switch providers or retry the failed message automatically.
+
+**Sign out** disables the connection, requests revocation and clears local tokens. Saved conversations and the account registration remain so you can sign in again. If OpenAI could not confirm revocation, disconnect the app in ChatGPT settings.
 
 ### Models
 

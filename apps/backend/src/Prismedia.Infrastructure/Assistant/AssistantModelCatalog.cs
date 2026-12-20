@@ -36,7 +36,7 @@ public sealed class AssistantModelCatalog(
     EfAssistantProviderStore providers,
     IHttpClientFactory http,
     AssistantModelCatalogCache cache,
-    TimeProvider clock) : IAssistantModelCatalog {
+    TimeProvider clock, ChatGptConnection? chatGpt = null) : IAssistantModelCatalog {
     private static readonly Uri AnthropicBase = new("https://api.anthropic.com/");
 
     /// <inheritdoc />
@@ -50,13 +50,17 @@ public sealed class AssistantModelCatalog(
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
             var models = connection.Kind switch {
+                AssistantProviderKind.ChatGpt => await ChatGptModel.ModelsAsync(chatGpt ?? throw new InvalidOperationException(), connection, timeout.Token),
                 AssistantProviderKind.OpenRouter => await ReadOpenRouterAsync(connection, timeout.Token),
                 AssistantProviderKind.Anthropic => await ReadAnthropicAsync(connection, timeout.Token),
                 _ => await ReadOpenAiCompatibleAsync(connection, timeout.Token)
             };
-            view = new AssistantModelCatalogView(providerId, models.OrderBy(model => model.Name, StringComparer.OrdinalIgnoreCase).ToArray(), null);
+            view = new AssistantModelCatalogView(providerId, connection.Kind == AssistantProviderKind.ChatGpt
+                ? models : models.OrderBy(model => model.Name, StringComparer.OrdinalIgnoreCase).ToArray(), null);
             cache.Set(providerId, connection.UpdatedAt, now, view);
-        } catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidOperationException ||
+        } catch (AssistantRunException exception) {
+            return new AssistantModelCatalogView(providerId, [], exception.Message);
+        } catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException ||
                                             exception is OperationCanceledException && !cancellationToken.IsCancellationRequested) {
             view = new AssistantModelCatalogView(providerId, [], Describe(exception));
         }

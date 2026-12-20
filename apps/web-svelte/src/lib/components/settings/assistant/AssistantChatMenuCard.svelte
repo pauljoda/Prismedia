@@ -32,7 +32,7 @@
   let error = $state<string | null>(null);
 
   const enabledProviders = $derived(providers.filter((provider) => provider.enabled));
-  const options = $derived(view?.options ?? []);
+  const options = $derived(view?.options.filter(option => !option.usesChatGptPlan) ?? []);
   const catalog = $derived(providerId ? catalogs[providerId] : undefined);
   const available = $derived(
     catalog && catalog !== "loading"

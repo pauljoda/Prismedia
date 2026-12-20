@@ -62,7 +62,7 @@ internal sealed record AssistantRunPartData(
     long? InputTokens,
     long? OutputTokens,
     IReadOnlyList<string>? EgressSent,
-    decimal? EstimatedUsd = null, bool Incomplete = false, AssistantSpend? Previous = null);
+    decimal? EstimatedUsd = null, bool Incomplete = false, AssistantSpend? Previous = null, bool UsesChatGptPlan = false);
 
 /// <summary>
 /// Projects Prismedia's run event log into AI SDK stream chunks (live) or message parts
@@ -155,7 +155,7 @@ internal sealed class AiSdkUiMessageProjector(Guid runId) {
                 _run = _run with {
                     Provider = usage.Provider, Model = usage.Model, ModelCalls = usage.ModelCalls, ToolCalls = usage.ToolCalls,
                     InputTokens = usage.InputTokens, OutputTokens = usage.OutputTokens, EgressSent = usage.EgressSent,
-                    EstimatedUsd = usage.EstimatedUsd, Incomplete = usage.Incomplete
+                    EstimatedUsd = usage.EstimatedUsd, Incomplete = usage.Incomplete, UsesChatGptPlan = usage.UsesChatGptPlan
                 };
                 yield return RunChunk();
                 break;

@@ -32,6 +32,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
             db.AssistantConversations.Add(conversation);
         }
         if (turn.ChangeSelection) Select(conversation, turn.Selection);
+        await PinPersonalDefault(conversation, turn.UserId, cancellationToken);
         var runId = Guid.CreateVersion7();
         var userMessage = new AssistantMessageRow {
             Id = Guid.CreateVersion7(), ConversationId = conversation.Id, Role = AssistantMessageRole.User, Text = turn.Text, CreatedAt = now
@@ -89,6 +90,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
         var now = clock.GetUtcNow();
         if (turn.Text is { } text) lastUser.Text = text;
         if (turn.ChangeSelection) Select(conversation, turn.Selection);
+        await PinPersonalDefault(conversation, turn.UserId, cancellationToken);
         conversation.UpdatedAt = now;
         var runId = Guid.CreateVersion7();
         var assistantMessage = new AssistantMessageRow {
@@ -117,6 +119,18 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
     public async Task<bool> RenameAsync(Guid userId, Guid conversationId, string title, CancellationToken cancellationToken) =>
         await db.AssistantConversations.Where(item => item.Id == conversationId && item.UserId == userId)
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.Title, title), cancellationToken) > 0;
+
+    private async Task PinPersonalDefault(AssistantConversationRow conversation, Guid userId, CancellationToken cancellationToken) {
+        if (conversation.ModelProviderId is null) {
+            // Pin personal defaults so sign-out or a later change of billing cannot reroute a chat.
+            var plan = await (from choice in db.AssistantModelAssignments.AsNoTracking()
+                join provider in db.AssistantProviders on choice.ProviderId equals provider.Id
+                where choice.Role == AssistantModelRole.Chat && provider.Kind == AssistantProviderKind.ChatGpt
+                    && provider.OwnerUserId == userId
+                select choice).SingleOrDefaultAsync(cancellationToken);
+            if (plan != null) Select(conversation, new(plan.ProviderId, plan.Model, plan.ReasoningEffort));
+        }
+    }
 
     private static void Select(AssistantConversationRow conversation, AssistantModelSelection? selection) {
         conversation.ModelProviderId = selection?.ProviderId;

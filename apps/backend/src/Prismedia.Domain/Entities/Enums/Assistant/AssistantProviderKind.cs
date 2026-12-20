@@ -21,5 +21,9 @@ public enum AssistantProviderKind {
     /// model's capabilities and prices. Connected by signing in, so no key is pasted.
     /// </summary>
     [Code("openrouter")]
-    OpenRouter
+    OpenRouter,
+
+    /// <summary>Personal ChatGPT plan using the public Responses API.</summary>
+    [Code("chatgpt")]
+    ChatGpt
 }

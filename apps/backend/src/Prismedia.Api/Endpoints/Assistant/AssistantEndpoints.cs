@@ -302,6 +302,7 @@ internal static class AssistantEndpoints {
             .WithSummary("Every app command the assistant can look up, read through or propose, with its parameters and body schema.")
             .Produces<AssistantAppActionCatalog>();
 
+        group.MapChatGpt();
         var providers = group.MapGroup("/providers").RequireAdmin();
         providers.MapGet("/", async (AssistantProviderService service, CancellationToken token) => Results.Ok(await service.ListAsync(token)))
             .WithName("ListAssistantProviders")

@@ -23,6 +23,7 @@ export interface AssistantRunData {
   estimatedUsd?: number | null;
   incomplete?: boolean;
   previous?: ChatSpend | null;
+  usesChatGptPlan?: boolean;
 }
 
 /** Known spend for one conversation, including replies replaced by a retry. */
@@ -30,6 +31,7 @@ export interface ChatSpend {
   inputTokens: number;
   outputTokens: number;
   knownUsd: number;
+  usesChatGptPlan?: boolean;
   incomplete: boolean;
 }
 
@@ -42,7 +44,8 @@ export function chatSpend(messages: readonly AssistantMessage[]): ChatSpend {
     total.inputTokens += (run.inputTokens ?? 0) + (run.previous?.inputTokens ?? 0);
     total.outputTokens += (run.outputTokens ?? 0) + (run.previous?.outputTokens ?? 0);
     total.knownUsd += (run.estimatedUsd ?? 0) + (run.previous?.knownUsd ?? 0);
-    total.incomplete ||= Boolean(run.previous?.incomplete || run.incomplete || (run.modelCalls && run.estimatedUsd == null));
+    if (run.usesChatGptPlan || run.previous?.usesChatGptPlan) total.usesChatGptPlan = true;
+    total.incomplete ||= Boolean(run.previous?.incomplete || run.incomplete || (run.modelCalls && run.estimatedUsd == null && !run.usesChatGptPlan));
   }
   return total;
 }

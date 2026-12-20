@@ -19,7 +19,8 @@ public sealed record AssistantProviderView(
     bool HasApiKey,
     bool Enabled,
     IReadOnlyList<string> EgressCategories,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    bool? AllowAutomation = null);
 
 /// <summary>Creates or replaces a provider connection.</summary>
 /// <param name="Name">Display name.</param>

@@ -56,7 +56,7 @@ public sealed class AssistantChatModelService(
                 : info.ReasoningEfforts;
             return new AssistantChatModelOption(entry.Provider.Id, entry.Provider.Name, entry.Model, info?.Name ?? entry.Model,
                 info?.CapabilitiesKnown == true ? info.Capabilities : [], efforts, info?.ContextLength,
-                info?.PromptPricePerMillion, info?.CompletionPricePerMillion, entry.IsDefault, info?.CapabilitiesKnown == true);
+                info?.PromptPricePerMillion, info?.CompletionPricePerMillion, entry.IsDefault, info?.CapabilitiesKnown == true, entry.Provider.Kind == AssistantProviderKind.ChatGpt.ToCode() ? true : null);
         }).ToArray();
         return new AssistantChatModelsView(views, chat?.ReasoningEffort?.ToCode());
     }
@@ -69,6 +69,7 @@ public sealed class AssistantChatModelService(
         var known = (await providers.ListAsync(cancellationToken)).ToDictionary(provider => provider.Id);
         foreach (var (providerId, model) in requested) {
             if (!known.TryGetValue(providerId, out var provider)) return (null, "One of those providers no longer exists.");
+            if (provider.Kind == AssistantProviderKind.ChatGpt.ToCode()) return (null, "Personal ChatGPT models cannot be shared.");
             if (model.Length is < 1 or > 200) return (null, "Choose a model.");
             if (await settings.CheckAsync(AssistantModelRole.Chat, provider, model, null, cancellationToken) is { } error) return (null, error);
         }
@@ -89,7 +90,7 @@ public sealed class AssistantChatModelService(
         if (offered is null) return new(null, "That model is not offered in chat. Choose another.");
         if (effort is { } chosen && !offered.ReasoningEfforts.Contains(chosen.ToCode())) return new(null, $"{offered.Name} does not offer that reasoning effort.");
         // The default as configured follows later changes to Assistant settings.
-        if (offered.IsDefault && effort is null) return new(null);
+        if (offered.IsDefault && effort is null && offered.UsesChatGptPlan != true) return new(null);
         return new(new AssistantModelSelection(choice.ProviderId, choice.Model, effort));
     }
 }

@@ -60,7 +60,7 @@ public sealed class AssistantAgentLoop(
                 throw new AssistantRunException(
                     $"{resolved.Profile.ProviderName} is not allowed to receive library metadata. An administrator can allow it in Assistant settings.");
             } else {
-                if (prices is not null && profile is not null && profile.Kind != AssistantProviderKind.Anthropic) {
+                if (prices is not null && profile is not null && profile.Kind is not (AssistantProviderKind.Anthropic or AssistantProviderKind.ChatGpt)) {
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                     timeout.CancelAfter(TimeSpan.FromSeconds(3));
                     try {

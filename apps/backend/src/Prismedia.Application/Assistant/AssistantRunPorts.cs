@@ -152,10 +152,11 @@ public sealed record AssistantUsageEvent(
     string? Provider,
     string? Model,
     IReadOnlyList<string> EgressSent,
-    decimal? EstimatedUsd = null, bool Incomplete = false, long ElapsedMs = 0, Guid? ProviderId = null) {
+    decimal? EstimatedUsd = null, bool Incomplete = false, long ElapsedMs = 0, Guid? ProviderId = null, bool UsesChatGptPlan = false) {
     /// <summary>Counts a replaced reply once, including its earlier retries.</summary>
     public AssistantSpend AddTo(AssistantSpend prior) => new(prior.InputTokens + InputTokens, prior.OutputTokens + OutputTokens,
-        prior.KnownUsd + (EstimatedUsd ?? 0), prior.Incomplete || Incomplete || (ModelCalls > 0 && EstimatedUsd is null));
+        prior.KnownUsd + (EstimatedUsd ?? 0), prior.Incomplete || Incomplete || (ModelCalls > 0 && EstimatedUsd is null && !UsesChatGptPlan),
+        prior.UsesChatGptPlan || UsesChatGptPlan);
 }
 
 /// <summary>Only tool names and counts are passed back to the planner. Data must be read again under current permissions.</summary>

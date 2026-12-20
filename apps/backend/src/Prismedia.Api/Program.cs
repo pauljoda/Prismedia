@@ -114,6 +114,7 @@ builder.Services.AddHostedService<TranscodeReaperService>();
 
 var app = builder.Build();
 
+Prismedia.Api.Endpoints.Assistant.ChatGptEndpoints.UseLoopbackCallback(app);
 app.UseResponseCompression();
 app.UseMiddleware<Prismedia.Api.Diagnostics.RequestTimingMiddleware>();
 app.UseMiddleware<Prismedia.Api.Diagnostics.FulfillmentOwnershipMiddleware>();

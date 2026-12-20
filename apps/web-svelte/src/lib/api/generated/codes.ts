@@ -573,6 +573,7 @@ export const ASSISTANT_PROVIDER_KIND = {
   openAiCompatible: "openai-compatible",
   anthropic: "anthropic",
   openRouter: "openrouter",
+  chatGpt: "chatgpt",
 } as const;
 
 export type AssistantProviderKindCode = (typeof ASSISTANT_PROVIDER_KIND)[keyof typeof ASSISTANT_PROVIDER_KIND];

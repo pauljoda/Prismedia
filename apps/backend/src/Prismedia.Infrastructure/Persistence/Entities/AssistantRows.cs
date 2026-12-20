@@ -4,6 +4,10 @@ namespace Prismedia.Infrastructure.Persistence.Entities;
 
 /// <summary>A configured model provider. Its API key is encrypted with the shared provider credential protector.</summary>
 public sealed class AssistantProviderRow {
+    /// <summary>Only personal connections have an owner. A personal connection is never shared.</summary>
+    public Guid? OwnerUserId { get; set; }
+    /// <summary>Separate consent for personal plan use outside interactive chat.</summary>
+    public bool AllowAutomation { get; set; }
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public AssistantProviderKind Kind { get; set; }

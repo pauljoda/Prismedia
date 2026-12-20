@@ -99,6 +99,9 @@ internal static partial class PrismediaModelConfiguration {
 
         modelBuilder.Entity<AssistantProviderRow>(entity => {
             entity.ToTable("assistant_providers");
+            entity.Property(row => row.OwnerUserId).HasColumnName("owner_user_id");
+            entity.Property(row => row.AllowAutomation).HasColumnName("allow_automation");
+            entity.HasIndex(row => new { row.OwnerUserId, row.Kind });
             entity.HasKey(row => row.Id);
             entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
             entity.Property(row => row.Name).HasColumnName("name").HasMaxLength(60).IsRequired();

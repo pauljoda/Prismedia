@@ -29,6 +29,19 @@ it("keeps inexpensive catalog results reachable by lab, search, price and favori
   expect(onchoose).toHaveBeenCalledWith(expect.objectContaining({ model: model.model }), null);
 });
 
+it("groups personal subscriptions under OpenAI without advertising a free API rate", async () => {
+  const model = {
+    providerId: "plan", providerName: "ChatGPT · Example", model: "model", name: "Personal model", usesChatGptPlan: true,
+    isDefault: false, promptPricePerMillion: null, completionPricePerMillion: null, reasoningEfforts: [],
+    capabilitiesKnown: true, capabilities: [ASSISTANT_MODEL_CAPABILITY.tools], contextLength: null,
+  };
+  render(AssistantModelMenu, { props: { options: [model], selected: null, onchoose: vi.fn() } });
+  await fireEvent.click(screen.getByRole("button", { name: "Choose model" }));
+  await fireEvent.click(await screen.findByRole("button", { name: "OpenAI" }));
+  expect(screen.getByText("ChatGPT plan")).toBeVisible();
+  expect(screen.queryByText("Price unavailable")).toBeNull();
+});
+
 it("rotates suggestions and inserts the complete prompt only on selection", async () => {
   const onpick = vi.fn();
   render(AssistantSuggestions, { props: { entity: null, onpick } });

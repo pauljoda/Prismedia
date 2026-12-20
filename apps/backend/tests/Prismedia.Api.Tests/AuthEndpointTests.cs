@@ -322,6 +322,7 @@ public sealed class AuthEndpointTests {
             Assert.Equal(ApiProblemCodes.AdminRequired, (await edit.Content.ReadFromJsonAsync<ApiProblem>())!.Code);
         }
 
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/assistant/chatgpt")).StatusCode);
         using var plans = await client.GetAsync("/api/series-optimization/");
         Assert.Equal(HttpStatusCode.Forbidden, plans.StatusCode);
 
@@ -334,6 +335,38 @@ public sealed class AuthEndpointTests {
     }
 
     [Fact]
+    public async Task ChatGptCallbackReturnsOnlyAOneTimeReceiptToTheStartingOrigin() {
+        var folder = Directory.CreateTempSubdirectory();
+        try {
+            using var factory = CreateFactory().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.AddSingleton(new Infrastructure.Assistant.ChatGptVault(folder.FullName,
+                    new Infrastructure.Security.ProviderCredentialProtector(folder.FullName)))));
+            using var client = factory.CreateAuthenticatedClient();
+            using var browser = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+            const string start = "http://localhost:8008/api/assistant/chatgpt/start";
+            var request = new ChatGptStart(null, new(true, false, false, false, false));
+            Assert.Equal(HttpStatusCode.Unauthorized, (await browser.PostAsJsonAsync(start, request)).StatusCode);
+            var result = await client.PostAsJsonAsync(start, request);
+            result.EnsureSuccessStatusCode();
+            var redirect = (await result.Content.ReadFromJsonAsync<ChatGptAuthorization>())!.AuthorizationUrl;
+            var query = System.Web.HttpUtility.ParseQueryString(new Uri(redirect).Query);
+            var callback = query["redirect_uri"] + "?state=" + query["state"] + "&error=access_denied";
+            var response = await browser.GetAsync(callback);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            var target = response.Headers.Location!;
+            Assert.Equal("http://localhost:8008/settings/assistant", target.GetLeftPart(UriPartial.Path));
+            Assert.StartsWith("#chatgpt=", target.Fragment);
+            Assert.Equal(HttpStatusCode.BadRequest, (await browser.GetAsync(callback)).StatusCode);
+            var receipt = new ChatGptFinish(target.Fragment.Split('=')[1]);
+            const string finish = "/api/assistant/chatgpt/finish";
+            Assert.Equal(HttpStatusCode.Unauthorized, (await browser.PostAsJsonAsync(finish, receipt)).StatusCode);
+            var denied = await client.PostAsJsonAsync(finish, receipt);
+            Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
+            Assert.Contains("declined", await denied.Content.ReadAsStringAsync());
+        } finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task DisabledAssistantAllowsCapabilityReadButBlocksChatAndProviderAccess() {
         using var factory = CreateFactory().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services => services.AddSingleton<IAssistantAvailability>(new Availability(false))));
@@ -341,6 +374,7 @@ public sealed class AuthEndpointTests {
         Assert.False((await client.GetFromJsonAsync<AssistantAvailability>("/api/assistant/availability"))!.Enabled);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/series-optimization/{Guid.NewGuid()}/assessment")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/assistant/providers")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/assistant/chatgpt")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/assistant/conversations")).StatusCode);
     }
 

@@ -17,7 +17,7 @@
   const configured = $derived(!!upgrade?.model);
   const selected = $derived(configured ? upgrade : chat);
   const provider = $derived(providers.find(item => item.id === selected?.providerId));
-  const allowed = $derived(provider?.enabled && provider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.metadata));
+  const allowed = $derived(provider?.enabled && provider.allowAutomation !== false && provider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.metadata));
   const returnId = $derived(seriesId && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(seriesId) ? seriesId : null);
   let saving = $state(false);
   let error = $state<string | null>(null);
@@ -40,6 +40,8 @@
         <span role="status">AI Upgrade uses <strong class="break-all font-medium">{selected.model}</strong></span>
       {:else if !provider.enabled}
         Enable {provider.name} or choose another connection for AI Upgrade.
+      {:else if provider.allowAutomation === false}
+        Open Sharing on {provider.name} to allow background work, or choose another connection.
       {:else if !allowed}
         To use {provider.name} for AI Upgrade, edit its connection and allow “Titles and descriptions”.
       {:else}

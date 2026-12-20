@@ -40,6 +40,7 @@
   import { unwrapGenerated } from "$lib/api/generated-response";
   import { TextField } from "$lib/components/forms";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
+  import ChatGptConnections from "./assistant/ChatGptConnections.svelte";
   import AssistantChatMenuCard from "./assistant/AssistantChatMenuCard.svelte";
   import MetadataMonitor from "../assistant/MetadataMonitor.svelte";
   import UpgradeModelSetup from "./assistant/UpgradeModelSetup.svelte";
@@ -55,8 +56,9 @@
 
   let providers = $state<AssistantProviderView[]>([]);
   let assignments = $state<AssistantModelAssignmentView[]>([]);
+  const shared = $derived(providers.filter(p => p.kind !== ASSISTANT_PROVIDER_KIND.chatGpt));
   const vision = $derived(assignments.find(item => item.role === ASSISTANT_MODEL_ROLE.vision));
-  const visionProvider = $derived(providers.find(item => item.enabled && item.id === vision?.providerId));
+  const visionProvider = $derived(providers.find(item => item.enabled && item.allowAutomation !== false && item.id === vision?.providerId));
   const frameLabel = $derived(vision?.model && visionProvider
     && visionProvider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.frames)
     && visionProvider.egressCategories.includes(ASSISTANT_EGRESS_CATEGORY.metadata)
@@ -92,8 +94,9 @@
   /** Remembers which connection a redirecting sign-in renews. */
   const SIGN_IN_PROVIDER_KEY = "prismedia.assistant.openrouter-provider";
 
-  async function refresh() {
-    loading = true;
+  async function refresh(keepOpen = false) {
+    if (!keepOpen) loading = true;
+    catalogs = {};
     try {
       providers = unwrapGenerated<AssistantProviderView[]>(await listAssistantProviders(), "Couldn’t load connections.");
       assignments = unwrapGenerated<AssistantModelAssignmentView[]>(await listAssistantModelAssignments(), "Couldn’t load models.");
@@ -238,7 +241,8 @@
 
   {#if !loading}
     <div class="flex flex-col gap-2">
-      {#each providers as provider (provider.id)}
+      <ChatGptConnections {providers} refresh={() => refresh(true)} />
+      {#each shared as provider (provider.id)}
         {@const result = tests[provider.id]}
         {@const account = accounts[provider.id]}
         {@const openRouter = provider.kind === ASSISTANT_PROVIDER_KIND.openRouter}
@@ -316,10 +320,11 @@
     <div class="flex flex-col gap-2">
       {#each assignments as assignment (assignment.role)}
         {#key assignment}
-          <AssistantModelRoleCard {assignment} {providers} {catalogs} {loadCatalog} onSave={saveAssignment} />
+          <AssistantModelRoleCard {assignment} providers={assignment.role === ASSISTANT_MODEL_ROLE.chat
+            ? providers : providers.filter(p => p.allowAutomation !== false)} {catalogs} {loadCatalog} onSave={saveAssignment} />
         {/key}
-        {#if assignment.role === ASSISTANT_MODEL_ROLE.chat}
-          <AssistantChatMenuCard {providers} {catalogs} {loadCatalog} required={assignment.requiredCapabilities} revision={assignment} />
+        {#if assignment.role === ASSISTANT_MODEL_ROLE.chat && shared.length}
+          <AssistantChatMenuCard providers={shared} {catalogs} {loadCatalog} required={assignment.requiredCapabilities} revision={assignment} />
         {/if}
       {/each}
     </div>
