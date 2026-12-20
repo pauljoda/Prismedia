@@ -162,13 +162,26 @@ public sealed class CollectionCommandPersistence(
     }
 
     /// <inheritdoc />
-    public async Task<int> AddManualItemsAsync(
+    public async Task<bool> DeleteUnchangedAsync(
+        Guid collectionId, Guid ownerUserId, CollectionAddition addition, CancellationToken cancellationToken) {
+        var ids = addition.ItemIds.ToArray();
+        return await db.Entities.Where(row => row.Id == collectionId && row.KindCode == EntityKind.Collection.ToCode()
+                && row.UpdatedAt == addition.UpdatedAt && row.LifecycleClaimKind == null && !row.IsLibraryArchived
+                && db.CollectionDetails.Any(detail => detail.EntityId == row.Id && detail.OwnerUserId == ownerUserId
+                    && !detail.IsShared && detail.Mode == CollectionMode.Manual)
+                && db.CollectionItemDetails.Count(item => item.CollectionEntityId == row.Id) == ids.Length
+                && !db.CollectionItemDetails.Any(item => item.CollectionEntityId == row.Id && !ids.Contains(item.Id)))
+            .ExecuteDeleteAsync(cancellationToken) == 1;
+    }
+
+    /// <inheritdoc />
+    public async Task<CollectionAddition?> AddManualItemsAsync(
         Guid collectionId,
         Guid actingUserId,
         IReadOnlyList<Guid> entityIds,
         CancellationToken cancellationToken) {
         if (!await CanContributeAsync(collectionId, actingUserId, cancellationToken)) {
-            return 0;
+            return null;
         }
 
         var existingIds = await db.CollectionItemDetails
@@ -177,15 +190,16 @@ public sealed class CollectionCommandPersistence(
             .ToHashSetAsync(cancellationToken);
         var sortOrder = await NextSortOrderAsync(collectionId, cancellationToken);
         var now = DateTimeOffset.UtcNow;
-        var added = 0;
+        var added = new List<Guid>();
 
         foreach (var entityId in entityIds) {
             if (existingIds.Contains(entityId)) {
                 continue;
             }
 
+            var itemId = Guid.NewGuid();
             db.CollectionItemDetails.Add(new CollectionItemDetailRow {
-                Id = Guid.NewGuid(),
+                Id = itemId,
                 CollectionEntityId = collectionId,
                 ItemEntityId = entityId,
                 Source = CollectionItemSource.Manual,
@@ -193,12 +207,13 @@ public sealed class CollectionCommandPersistence(
                 AddedAt = now,
             });
             existingIds.Add(entityId);
-            added++;
+            added.Add(itemId);
         }
 
+        if (added.Count == 0) return new CollectionAddition([], now);
         await TouchCollectionAsync(collectionId, now, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-        return added;
+        return new CollectionAddition(added, now);
     }
 
     /// <inheritdoc />
@@ -216,6 +231,7 @@ public sealed class CollectionCommandPersistence(
             .Where(row => row.CollectionEntityId == collectionId &&
                 (itemIds.Contains(row.Id) || entityIds.Contains(row.ItemEntityId)))
             .ToArrayAsync(cancellationToken);
+        if (rows.Length == 0) return 0;
         db.CollectionItemDetails.RemoveRange(rows);
         await TouchCollectionAsync(collectionId, DateTimeOffset.UtcNow, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);

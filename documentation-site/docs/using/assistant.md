@@ -60,7 +60,9 @@ The assistant can prepare changes for you:
 
 Each change appears as a card listing what it will affect. For a longer list, select **Show all titles** to review the full batch. Nothing happens until you select **Approve**, which applies the change with the same permissions as doing it yourself elsewhere in Prismedia. **Decline** drops it. The card keeps its outcome, so reopening the conversation shows what was applied, declined, undone or failed.
 
-Select **Undo** on an applied watched, favorite, rating or collection change to put back exactly what it replaced. Only titles the change actually altered are restored, and a collection the change created is removed again.
+Select **Undo** to reverse changes to watched status, favorites and ratings. Prismedia checks for later edits and leaves your playback position alone. Titles that already matched are skipped.
+
+For collections you own, **Undo** removes only the entries added by that card. If the card created a collection, Undo can remove it while it remains private and unchanged. An older card without a record of the exact entries will ask you to review the collection instead.
 
 ### Server settings
 

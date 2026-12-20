@@ -73,15 +73,20 @@ public sealed class CollectionCommandService(
             : new CollectionCommandResult(CollectionCommandStatus.NotFound, "Collection was not found.");
 
     /// <inheritdoc />
+    public Task<bool> DeleteUnchangedAsync(Guid collectionId, CollectionAddition addition, CancellationToken cancellationToken) =>
+        persistence.DeleteUnchangedAsync(collectionId, currentUser.UserId, addition, cancellationToken);
+
+    /// <inheritdoc />
     public async Task<CollectionCountResult> AddItemsAsync(
         Guid collectionId,
         CollectionAddItemsRequest request,
         CancellationToken cancellationToken) {
-        var membership = await ManualMembershipAsync(
-            collectionId,
+        var state = await persistence.GetMembershipStateAsync(collectionId, cancellationToken);
+        var owned = state?.OwnerUserId == currentUser.UserId;
+        var membership = ManualMembership(
+            collectionId, state,
             allowSharedContribution: true,
-            "Dynamic collections are populated by rules.",
-            cancellationToken);
+            "Dynamic collections are populated by rules.");
         if (membership is not null) {
             return membership;
         }
@@ -119,7 +124,10 @@ public sealed class CollectionCommandService(
             currentUser.UserId,
             requested.Select(item => item.Reference.EntityId).ToArray(),
             cancellationToken);
-        return new CollectionCountResult(CollectionCommandStatus.Succeeded, added);
+        if (added is null) return new CollectionCountResult(CollectionCommandStatus.NotFound, Message: "Collection was not found.");
+        return new CollectionCountResult(CollectionCommandStatus.Succeeded, added.ItemIds.Count) {
+            Addition = owned && added.ItemIds.Count > 0 ? added : null
+        };
     }
 
     /// <inheritdoc />
@@ -127,11 +135,10 @@ public sealed class CollectionCommandService(
         Guid collectionId,
         CollectionRemoveItemsRequest request,
         CancellationToken cancellationToken) {
-        var membership = await ManualMembershipAsync(
-            collectionId,
+        var membership = ManualMembership(
+            collectionId, await persistence.GetMembershipStateAsync(collectionId, cancellationToken),
             allowSharedContribution: false,
-            "Dynamic collections are changed by refreshing their rules.",
-            cancellationToken);
+            "Dynamic collections are changed by refreshing their rules.");
         if (membership is not null) {
             return membership;
         }
@@ -150,11 +157,10 @@ public sealed class CollectionCommandService(
         Guid collectionId,
         CollectionReorderItemsRequest request,
         CancellationToken cancellationToken) {
-        var membership = await ManualMembershipAsync(
-            collectionId,
+        var membership = ManualMembership(
+            collectionId, await persistence.GetMembershipStateAsync(collectionId, cancellationToken),
             allowSharedContribution: false,
-            "Dynamic collections are changed by refreshing their rules.",
-            cancellationToken);
+            "Dynamic collections are changed by refreshing their rules.");
         if (membership is not null) {
             return membership;
         }
@@ -227,14 +233,11 @@ public sealed class CollectionCommandService(
             changed);
     }
 
-    private async Task<CollectionCountResult?> ManualMembershipAsync(
+    private CollectionCountResult? ManualMembership(
         Guid collectionId,
+        CollectionMembershipState? state,
         bool allowSharedContribution,
-        string invalidMessage,
-        CancellationToken cancellationToken) {
-        var state = await persistence.GetMembershipStateAsync(
-            collectionId,
-            cancellationToken);
+        string invalidMessage) {
         if (state is null) {
             return new CollectionCountResult(CollectionCommandStatus.NotFound, Message: "Collection was not found.");
         }

@@ -343,6 +343,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Undo in chat checks for newer ratings, favorites and playback changes. It preserves edited collections and only removes entries the assistant added.
+
 - Shared metadata edits now require administrator access through every title edit route, including changes proposed in chat.
 
 - Video progress and viewing time save more reliably when you leave the player quickly or several devices report playback at once.

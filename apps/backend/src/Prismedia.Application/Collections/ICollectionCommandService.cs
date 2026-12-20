@@ -31,7 +31,13 @@ public sealed record CollectionWriteResult(
 public sealed record CollectionCountResult(
     CollectionCommandStatus Status,
     int Count = 0,
-    string? Message = null);
+    string? Message = null) {
+    /// <summary>Exact memberships inserted for the owner, when the operation can be reversed.</summary>
+    public CollectionAddition? Addition { get; init; }
+}
+
+/// <summary>Membership identities and collection edit time from one successful insertion.</summary>
+public sealed record CollectionAddition(IReadOnlyList<Guid> ItemIds, DateTimeOffset UpdatedAt);
 
 /// <summary>Result wrapper for commands without a collection detail body.</summary>
 /// <param name="Status">Command outcome.</param>
@@ -60,6 +66,9 @@ public interface ICollectionCommandService {
     Task<CollectionCommandResult> DeleteAsync(
         Guid collectionId,
         CancellationToken cancellationToken);
+
+    /// <summary>Removes a newly created collection only if it still contains exactly the original addition and has not been edited.</summary>
+    Task<bool> DeleteUnchangedAsync(Guid collectionId, CollectionAddition addition, CancellationToken cancellationToken);
 
     /// <summary>Adds manual item references to a collection, skipping existing entries.</summary>
     Task<CollectionCountResult> AddItemsAsync(

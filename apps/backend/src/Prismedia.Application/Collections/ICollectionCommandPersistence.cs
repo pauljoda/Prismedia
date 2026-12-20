@@ -15,6 +15,9 @@ public interface ICollectionCommandPersistence {
     /// <summary>Soft-deletes a collection entity.</summary>
     Task<bool> DeleteAsync(Guid collectionId, Guid ownerUserId, CancellationToken cancellationToken);
 
+    /// <summary>Atomically deletes an unchanged, private collection with the original memberships.</summary>
+    Task<bool> DeleteUnchangedAsync(Guid collectionId, Guid ownerUserId, CollectionAddition addition, CancellationToken cancellationToken);
+
     /// <summary>Returns owner-editable collection settings for an active owned collection.</summary>
     Task<CollectionEditState?> GetEditStateAsync(
         Guid collectionId,
@@ -32,7 +35,7 @@ public interface ICollectionCommandPersistence {
         CancellationToken cancellationToken);
 
     /// <summary>Adds manual collection item rows, skipping already-present entity ids.</summary>
-    Task<int> AddManualItemsAsync(
+    Task<CollectionAddition?> AddManualItemsAsync(
         Guid collectionId,
         Guid actingUserId,
         IReadOnlyList<Guid> entityIds,

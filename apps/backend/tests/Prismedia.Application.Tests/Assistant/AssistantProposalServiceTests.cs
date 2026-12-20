@@ -100,7 +100,23 @@ public sealed class AssistantProposalServiceTests {
 
         await harness.Service.UndoAsync(proposal.Id, CancellationToken.None);
 
-        Assert.Equal(proposal.Targets.Select(target => target.EntityId), harness.Collections.Removed);
+        Assert.Equal(harness.Collections.Inserted, harness.Collections.Removed);
+        Assert.Single(harness.Collections.Removed);
+        Assert.DoesNotContain(already, harness.Collections.Removed);
+    }
+
+    [Fact]
+    public async Task OlderCardsCannotDeleteCollectionsWithoutMembershipRecords() {
+        var harness = new Harness();
+        var card = harness.Add(AssistantActionKind.AddToCollection, new AssistantProposalValues(CollectionTitle: "Later"));
+        harness.Proposals.Items[card.Id] = card with {
+            Status = AssistantProposalStatus.Applied,
+            Undo = new AssistantProposalUndo(CollectionId: Guid.NewGuid(), CreatedCollection: true)
+        };
+        var (_, view) = await harness.Service.UndoAsync(card.Id, default);
+        Assert.Equal(AssistantProposalStatus.Applied.ToCode(), view!.Status);
+        Assert.Contains("older card", view.Result);
+        Assert.Empty(harness.Collections.Deleted);
     }
 
     [Fact]
@@ -127,6 +143,47 @@ public sealed class AssistantProposalServiceTests {
 
         Assert.Equal(AssistantProposalStatus.Failed.ToCode(), view!.Status);
         Assert.Equal("Administrator access is required.", view.Result);
+    }
+
+    [Fact]
+    public async Task UndoPreservesALaterRatingAndDoesNotStartRestoringTheBatch() {
+        var harness = new Harness();
+        var card = harness.Add(AssistantActionKind.Rate, new AssistantProposalValues(Rating: 4));
+        var before = new AssistantTitleState(card.Targets.Single().EntityId, false, 2, false, 0);
+        var other = before with { EntityId = Guid.NewGuid() };
+        harness.Proposals.Items[card.Id] = card with {
+            Status = AssistantProposalStatus.Applied, Undo = new AssistantProposalUndo([other, before])
+        };
+        harness.States.Current[other.EntityId] = other with { Rating = 4 };
+        harness.States.Current[before.EntityId] = before with { Rating = 5 };
+        var (_, result) = await harness.Service.UndoAsync(card.Id, default);
+        Assert.Equal(AssistantProposalStatus.Applied.ToCode(), result!.Status);
+        Assert.Contains("newer changes", result.Result);
+    }
+
+    [Fact]
+    public async Task UndoRefusesToOverwriteLaterPlaybackEvenIfWatchedStillMatches() {
+        var harness = new Harness();
+        var card = harness.Add(AssistantActionKind.SetWatched, new AssistantProposalValues(Watched: false));
+        var before = new AssistantTitleState(card.Targets.Single().EntityId, false, null, true, 0);
+        harness.Proposals.Items[card.Id] = card with {
+            Status = AssistantProposalStatus.Applied, Undo = new AssistantProposalUndo([before])
+        };
+        harness.States.Current[before.EntityId] = before with { Completed = false, ResumeSeconds = 68 };
+        var (_, result) = await harness.Service.UndoAsync(card.Id, default);
+        Assert.Equal(AssistantProposalStatus.Applied.ToCode(), result!.Status);
+        Assert.Contains("newer changes", result.Result);
+    }
+
+    [Fact]
+    public async Task ApprovalSkipsAnAlreadyWatchedTitleWithoutCreatingUndo() {
+        var harness = new Harness();
+        var card = harness.Add(AssistantActionKind.SetWatched, new AssistantProposalValues(Watched: true));
+        var id = card.Targets.Single().EntityId;
+        harness.States.Current[id] = new AssistantTitleState(id, false, null, true, 45);
+        var (_, result) = await harness.Service.DecideAsync(card.Id, true, default);
+        Assert.Equal(AssistantProposalStatus.Applied.ToCode(), result!.Status);
+        Assert.False(result.CanUndo);
     }
 
     [Fact]
@@ -172,12 +229,13 @@ public sealed class AssistantProposalServiceTests {
         public Harness(Guid? userId = null, bool canRequest = true, bool isAdmin = false) {
             // Entity and request services are never reached by these paths.
             Service = new AssistantProposalService(Proposals, Runs, new NoSignal(), new Person(userId ?? Owner, canRequest, isAdmin),
-                null!, Collections, Collections, null!, new NoStates(), Commands, Settings, NullLogger<AssistantProposalService>.Instance);
+                null!, Collections, null!, States, Commands, Settings, NullLogger<AssistantProposalService>.Instance);
         }
 
         public MemoryProposals Proposals { get; } = new();
         public RecordingRuns Runs { get; } = new();
         public RecordingCollections Collections { get; } = new();
+        public TitleStates States { get; } = new();
         public ConditionalSettings Settings { get; } = new();
         public RecordingCommands Commands { get; } = new();
         public AssistantProposalService Service { get; }
@@ -237,24 +295,26 @@ public sealed class AssistantProposalServiceTests {
         }
     }
 
-    private sealed class NoStates : IAssistantUserStateReader {
+    private sealed class TitleStates : IAssistantUserStateReader {
+        public Dictionary<Guid, AssistantTitleState> Current { get; } = [];
         public Task<IReadOnlyList<AssistantTitleState>> ReadAsync(Guid userId, IReadOnlyCollection<Guid> entityIds, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<AssistantTitleState>>(entityIds.Select(id => new AssistantTitleState(id, false, null, false, 0)).ToArray());
+            Task.FromResult<IReadOnlyList<AssistantTitleState>>(entityIds.Select(id => Current.GetValueOrDefault(id) ?? new AssistantTitleState(id, false, null, false, 0)).ToArray());
     }
 
-    private sealed class RecordingCollections : ICollectionCommandService, ICollectionItemReadService {
+    private sealed class RecordingCollections : ICollectionCommandService {
         public List<string> Created { get; } = [];
         public List<Guid> Added { get; } = [];
         public List<Guid> Deleted { get; } = [];
         public List<Guid> Removed { get; } = [];
         public HashSet<Guid> Existing { get; } = [];
 
-        public Task<CollectionItemsResponse> ListItemsAsync(Guid collectionId, bool hideNsfw, CancellationToken cancellationToken) =>
-            Task.FromResult(new CollectionItemsResponse(Existing.Select(id => new CollectionItemDetail(Guid.NewGuid(), collectionId, EntityKind.Movie, id,
-                default, 0, DateTimeOffset.UnixEpoch, null!)).ToArray()));
+        public List<Guid> Inserted { get; } = [];
 
-        public Task<IReadOnlyDictionary<Guid, string>> ResolveCoverPathsAsync(IReadOnlyList<Guid> collectionIds, bool hideNsfw, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<IReadOnlyDictionary<Guid, CollectionListContext>> GetListContextsAsync(IReadOnlyList<Guid> collectionIds, bool hideNsfw, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<bool> DeleteUnchangedAsync(Guid collectionId, CollectionAddition addition, CancellationToken cancellationToken) {
+            Assert.Equal(Inserted, addition.ItemIds);
+            Deleted.Add(collectionId);
+            return Task.FromResult(true);
+        }
 
         public Task<CollectionWriteResult> CreateAsync(CollectionWriteRequest request, CancellationToken cancellationToken) {
             Created.Add(request.Title);
@@ -267,7 +327,10 @@ public sealed class AssistantProposalServiceTests {
 
         public Task<CollectionCountResult> AddItemsAsync(Guid collectionId, CollectionAddItemsRequest request, CancellationToken cancellationToken) {
             Added.AddRange(request.Items.Select(item => item.EntityId));
-            return Task.FromResult(new CollectionCountResult(CollectionCommandStatus.Succeeded, request.Items.Count));
+            Inserted.AddRange(request.Items.Where(item => !Existing.Contains(item.EntityId)).Select(_ => Guid.NewGuid()));
+            return Task.FromResult(new CollectionCountResult(CollectionCommandStatus.Succeeded, Inserted.Count) {
+                Addition = new CollectionAddition(Inserted, DateTimeOffset.UnixEpoch)
+            });
         }
 
         public Task<CollectionWriteResult> UpdateAsync(Guid collectionId, CollectionWriteRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -277,8 +340,9 @@ public sealed class AssistantProposalServiceTests {
         }
 
         public Task<CollectionCountResult> RemoveItemsAsync(Guid collectionId, CollectionRemoveItemsRequest request, CancellationToken cancellationToken) {
-            Removed.AddRange(request.EntityIds ?? []);
-            return Task.FromResult(new CollectionCountResult(CollectionCommandStatus.Succeeded, request.EntityIds?.Count ?? 0));
+            Assert.Null(request.EntityIds);
+            Removed.AddRange(request.ItemIds ?? []);
+            return Task.FromResult(new CollectionCountResult(CollectionCommandStatus.Succeeded, request.ItemIds?.Count ?? 0));
         }
         public Task<CollectionCountResult> ReorderItemsAsync(Guid collectionId, CollectionReorderItemsRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<CollectionRulePreviewResponse?> PreviewRulesAsync(CollectionRulePreviewRequest request, bool hideNsfw, CancellationToken cancellationToken) => throw new NotSupportedException();
