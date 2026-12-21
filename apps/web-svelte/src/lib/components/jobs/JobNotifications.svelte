@@ -3,6 +3,9 @@
   import { Bell, CheckCheck, ChevronRight, CircleAlert, CircleCheck, ArrowUpRight } from "@lucide/svelte";
   import { Button, Popover, buttonVariants, cn } from "@prismedia/ui-svelte";
   import { JOB_RUN_STATUS } from "$lib/api/generated/codes";
+  import { getAssistantActivity } from "$lib/api/generated/prismedia";
+  import type { AssistantActivity } from "$lib/api/generated/model";
+  import { useSession } from "$lib/stores/session.svelte";
   import { fetchJobs } from "$lib/api/jobs";
   import { displayJobHeading, displayJobKind } from "$lib/jobs/helpers";
   import { jobRunMoment } from "$lib/jobs/job-activity";
@@ -18,7 +21,56 @@
   let retry = $state(0);
   let limit = $state(8);
   const onJobs = $derived(page.url.pathname === "/jobs");
-  const unread = $derived(notices.unreadCount);
+  const session = useSession();
+  let activity = $state.raw<AssistantActivity | null>(null);
+  let read = $state("");
+  const readKey = $derived(`prismedia-assistant-read-${session.user?.id}-${visibility.mode}`);
+  const assistantUnread = $derived(activity?.latest && (!read || Date.parse(activity.latest) > Date.parse(read)));
+  const unread = $derived(notices.unreadCount + (assistantUnread ? 1 : 0));
+  const links = $derived(activity ? [
+    { href: "/assistant?tasks=1", label: [
+      Number(activity.approvals) && `${activity.approvals} awaiting approval`,
+      Number(activity.failedTasks) && `${activity.failedTasks} failed`,
+      Number(activity.finishedTasks) && `${activity.finishedTasks} completed`,
+    ].filter(Boolean).join(" · "), title: "Assistant tasks" },
+    { href: "/assistant/monitoring", label: [
+      Number(activity.episodesUpgraded) && `${activity.episodesUpgraded} upgraded`,
+      Number(activity.caughtUp) && `${activity.caughtUp} series caught up`,
+    ].filter(Boolean).join(" · "), title: "AI Upgrade" },
+    { href: "/assistant/monitoring?view=metadata", label: [
+      Number(activity.reviews) && `${activity.reviews} to review`,
+      Number(activity.metadataFilled) && `${activity.metadataFilled} updated`,
+    ].filter(Boolean).join(" · "), title: "Metadata" },
+  ].filter(item => item.label) : []);
+
+  function markAssistantRead() {
+    if (!activity?.latest) return;
+    read = activity.latest;
+    try { localStorage.setItem(readKey, read); } catch { /* Session only. */ }
+  }
+
+  $effect(() => {
+    void session.assistantActivityRevision;
+    const key = readKey;
+    const showNsfw = visibility.mode !== "off";
+    const frequent = open;
+    if (!session.ai?.enabled || !session.user) { activity = null; return; }
+    if (!visible) return;
+    try { read = localStorage.getItem(key) ?? ""; } catch { read = ""; }
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: ReturnType<typeof setTimeout>;
+    async function update() {
+      try {
+        const result = await getAssistantActivity({ showNsfw }, { signal });
+        if (!signal.aborted) activity = result.status === 200 ? result.data : null;
+      } catch { if (!signal.aborted) activity = null; }
+      if (!signal.aborted) timer = setTimeout(update, frequent ? 60_000 : 300_000);
+    }
+    void update();
+    return () => { controller.abort(); clearTimeout(timer); };
+  });
+  $effect(() => { void readKey; void session.assistantActivityRevision; activity = null; });
   const latest = $derived(notices.recent.slice(0, limit));
 
   // The Jobs page already observes the queue. Elsewhere start only on demand,
@@ -51,11 +103,11 @@
 
 <svelte:document bind:visibilityState={null, state => visible = state === "visible"} />
 
-<span class="sr-only" role="status">{unread ? `${unread} unread job notifications` : ""}</span>
+<span class="sr-only" role="status">{unread ? `${unread} unread notifications` : ""}</span>
 <Popover.Root bind:open onOpenChange={next => { if (!next) limit = 8; }}>
   <Popover.Trigger
-    aria-label={unread ? `Job notifications, ${unread} unread` : "Job notifications"}
-    title="Job notifications"
+    aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+    title="Notifications"
     class={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "relative text-text-muted")}
   >
     <Bell class="size-4" />
@@ -63,15 +115,26 @@
       <span class="absolute top-1 right-1 size-2 rounded-full bg-text-primary ring-2 ring-surface-1"></span>
     {/if}
   </Popover.Trigger>
-  <Popover.Content updatePositionStrategy="always" align="end" aria-label="Job notifications" class="w-96 gap-0 p-0">
+  <Popover.Content updatePositionStrategy="always" align="end" aria-label="Notifications" class="w-96 gap-0 p-0">
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
       <h2 class="font-heading font-semibold">Notifications</h2>
       {#if unread}
-        <Button variant="ghost" size="sm" onclick={() => notices.markRead()}>
+        <Button variant="ghost" size="sm" onclick={() => { notices.markRead(); markAssistantRead(); }}>
           <CheckCheck /> Mark all read
         </Button>
       {/if}
     </div>
+    {#if links.length}
+      <section class="border-b border-border-subtle py-1">
+        <p class="px-4 py-1 text-xs text-text-muted">Last 24 hours and pending reviews</p>
+        {#each links as item}
+          <a href={item.href} class="block px-4 py-2 hover:bg-surface-2" onclick={() => { open = false; }}>
+            <span class="font-medium">{item.title}</span>
+            <p class="text-xs text-text-secondary">{item.label}</p>
+          </a>
+        {/each}
+      </section>
+    {/if}
     {#if notices.unavailable}
       <div class="flex items-center justify-between gap-2 px-4 py-3 text-text-secondary" role="alert">
         Couldn’t refresh jobs.
@@ -81,7 +144,7 @@
       </div>
     {:else if !notices.loaded}
       <p class="p-4 text-text-muted">{onJobs ? "Waiting for job activity…" : "Checking jobs…"}</p>
-    {:else if !latest.length}
+    {:else if !latest.length && !links.length}
       <p class="p-4 text-text-secondary">No recent failures or major completions.</p>
     {/if}
     {#each latest as run (run.id)}

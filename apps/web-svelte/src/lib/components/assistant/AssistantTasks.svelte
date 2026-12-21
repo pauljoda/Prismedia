@@ -11,6 +11,7 @@
   import { CHATGPT_USAGE } from "$lib/components/settings/assistant/assistant-providers";
   import { formatTokens, formatUsd } from "$lib/components/settings/assistant/assistant-models";
 
+  let { onmemory }: { onmemory?: () => void } = $props();
   const assistant = useAssistantSession();
   const labels: Record<string, string> = {
     [Status.queued]: "Queued", [Status.running]: "Running", [Status.pausing]: "Pausing", [Status.paused]: "Paused",
@@ -68,6 +69,7 @@
       open = saved !== null;
       expanded = saved || null;
     } catch { /* Keep the view collapsed. */ }
+    if (new URLSearchParams(window.location.search).has("tasks")) open = true;
     mounted = true;
     const interval = window.setInterval(() => {
       if (!document.hidden && (open || active.length || assistant.busy)) void refresh();
@@ -109,6 +111,9 @@
     </span>
     <ChevronDown class={cn("size-3 shrink-0", open && "rotate-180")} />
   </Button>
+  {#if onmemory}
+    <Button size="xs" variant="ghost" class="ml-auto shrink-0 text-text-secondary" onclick={onmemory}>Memory</Button>
+  {/if}
   {#if assistant.chat.messages.length}
     <Popover.Root>
       <Popover.Trigger>

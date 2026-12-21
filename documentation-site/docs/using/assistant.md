@@ -286,6 +286,20 @@ Each kind of work has its own model, provider, reasoning effort and longest repl
 
 The model list shows only models that can do that work, with what each can do, its context size and its price per million input and output tokens. A connection that omits capability data can still offer models marked **Tools unverified**. Choose one that supports tool calling for chat. **Reasoning effort** lists only the efforts the chosen model accepts. Prismedia never falls back to a different provider on its own.
 
+## Memory and notifications
+
+Open **Memory** beside Tasks. Write preferences such as “avoid spoilers” or “recommend movies under two hours”. **Remember…** on one of your messages lets you edit the proposed note before saving. No conversation is automatically added to memory. Select **Clear notes**, then **Save** to forget them. This leaves your conversation history alone.
+
+Your server encrypts notes per account. Each chat model you use receives your chat notes when you send a message. Administrators have a second field for AI Upgrade. Only that field goes to the background model when it ranks replacement candidates for plans you approved. Instructions on a particular series take priority. Clearing notes affects future requests and cannot retract content already shared with a provider.
+
+The notification bell links to the last day of assistant work and outstanding decisions. Turn off **Assistant activity in Notifications** in Memory to hide this summary. Reading it uses no model calls.
+
+## Usage and limits
+
+Administrators can open **Settings → Assistant → Usage and limits** for household totals and a monthly breakdown by connection, model and role. Counting starts when the server receives this feature. Each model invocation counts, including retries and subsequent tool rounds. Day and month boundaries use UTC. Background and Vision calls share the automation allowance.
+
+Leave a limit blank for unlimited use, or enter zero to stop new calls in that category. API dollar limits use estimated costs from reported tokens and known prices. They stop new API calls once the threshold is reached and block API models with unknown prices, including local servers. Requests already running, missing token reports, discounts and additional charges can make the bill differ. Use the provider's own controls for a hard spending limit. ChatGPT plan calls count toward call limits separately from API costs. Reaching a limit never switches connections.
+
 ## Privacy
 
 For an administrator’s series check, the chat model can receive episode titles, source counts and activity summaries, including monitor status and the last acquisition event.

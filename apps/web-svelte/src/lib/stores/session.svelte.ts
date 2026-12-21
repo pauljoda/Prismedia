@@ -18,6 +18,7 @@ export type SessionStatus = "authed" | "anonymous" | "needs-setup";
 export class SessionStore {
   user = $state<AuthUser | null>(null);
   ai = $state.raw<AssistantAvailability | null>(null);
+  assistantActivityRevision = $state(0);
   aiError = $state(false);
   private aiRevision = 0;
 

@@ -46,6 +46,7 @@
   import AssistantChatMenuCard from "./assistant/AssistantChatMenuCard.svelte";
   import MetadataMonitor from "../assistant/MetadataMonitor.svelte";
   import UpgradeModelSetup from "./assistant/UpgradeModelSetup.svelte";
+  import AssistantUsage from "./assistant/AssistantUsage.svelte";
   import AssistantRoutingTable from "./assistant/AssistantRoutingTable.svelte";
   import AssistantConnectionMark from "./assistant/AssistantConnectionMark.svelte";
   import AssistantLabMark from "$lib/components/assistant/AssistantLabMark.svelte";
@@ -449,6 +450,7 @@
           </div>
         </Panel>
       </section>
+      <AssistantUsage />
     {/if}
   {/if}
 </div>

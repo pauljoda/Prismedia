@@ -19,6 +19,7 @@
   import { copyText } from "$lib/utils/clipboard";
   import AssistantArtwork from "./AssistantArtwork.svelte";
   import AssistantMark from "./AssistantMark.svelte";
+  import AssistantMemory from "./AssistantMemory.svelte";
   import AssistantTasks from "./AssistantTasks.svelte";
   import AssistantSuggestions from "./AssistantSuggestions.svelte";
   import AssistantModelMenu from "./AssistantModelMenu.svelte";
@@ -47,6 +48,7 @@
 
   const assistant = useAssistantSession();
   const session = useSession();
+  let memory = $state<string | null>(null);
   let extended = $state(false);
   let draft = $state("");
   let input: HTMLTextAreaElement | null = $state(null);
@@ -292,7 +294,10 @@
   {/if}
 
   {#if !demo}
-    <AssistantTasks />
+    <AssistantTasks onmemory={() => memory = ""} />
+    {#if memory !== null}
+      <AssistantMemory addition={memory} close={() => memory = null} />
+    {/if}
   {/if}
 
   {#if messages.length === 0}
@@ -369,6 +374,9 @@
                 <p class="whitespace-pre-wrap text-sm">{plainText(message)}</p>
               </Ai.ChatMessage>
               <div class="flex gap-0.5">
+                {#if !demo}
+                  <Button variant="ghost" size="xs" class="text-text-muted" onclick={() => memory = plainText(message)}>Remember…</Button>
+                {/if}
                 {@render copyButton(message)}
                 {#if message.id === lastUserId && !streaming && canRevise}
                   <Button variant="ghost" size="icon-xs" class="text-text-muted" aria-label="Edit message" title="Edit" onclick={() => startEdit(message)}>
