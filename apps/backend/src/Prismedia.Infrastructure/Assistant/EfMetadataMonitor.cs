@@ -123,27 +123,31 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
         db.MetadataMonitors.Where(row => row.Lease == lease.Id).ExecuteUpdateAsync(set => set.SetProperty(row => row.Lease, (Guid?)null)
             .SetProperty(row => row.Status, status).SetProperty(row => row.Due, due), token);
 
+    private static readonly string SeriesKind = EntityKind.VideoSeries.ToCode();
+
     private IQueryable<EntityRow> Gaps(MetadataLease lease) {
         var fields = db.EntityMetadataFields;
         var scope = lease.Coverage;
         return Visible(lease.IncludeNsfw).Where(row => Kinds.Contains(row.KindCode) && !row.IsWanted
             && !db.IdentifyQueueItems.Any(item => item.EntityId == row.Id && item.State != IdentifyQueueState.Done && item.State != IdentifyQueueState.Error)
-            && ((!db.EntityDescriptions.Any(d => d.EntityId == row.Id) && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Description))
-             || (!db.EntityClassifications.Any(d => d.EntityId == row.Id) && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Classification))
+            && ((row.KindCode == SeriesKind && !row.IsOrganized && db.EntityExternalIds.Any(x => x.EntityId == row.Id))
+             || (!db.EntityDescriptions.Any(d => d.EntityId == row.Id) && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Description))
+             || (row.KindCode != EpisodeKind && !db.EntityClassifications.Any(d => d.EntityId == row.Id) && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Classification))
              || scope.Dates && !db.EntityDates.Any(d => d.EntityId == row.Id && ReleaseDates.Contains(d.Code))
                 && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Dates)
-             || scope.Credits && CreditOwners.Contains(row.KindCode)
+             || scope.Credits && row.KindCode != EpisodeKind && CreditOwners.Contains(row.KindCode)
                 && !db.EntityRelationshipLinks.Any(l => l.EntityId == row.Id && CreditCodes.Contains(l.RelationshipCode))
                 && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Credits)
-             || scope.Genres && CreditOwners.Contains(row.KindCode)
+             || scope.Genres && row.KindCode != EpisodeKind && CreditOwners.Contains(row.KindCode)
                 && !db.EntityRelationshipLinks.Any(l => l.EntityId == row.Id && l.RelationshipCode == TagsCode)
                 && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Tags)
-             || scope.Studios && CreditOwners.Contains(row.KindCode)
+             || scope.Studios && row.KindCode != EpisodeKind && CreditOwners.Contains(row.KindCode)
                 && !db.EntityRelationshipLinks.Any(l => l.EntityId == row.Id && l.RelationshipCode == StudioCode)
                 && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Studio)
              || scope.Collections && Collectable.Contains(row.KindCode)
                 && db.CollectionDetails.Any(d => d.OwnerUserId == lease.UserId && d.Mode == CollectionMode.Manual && !d.IsShared)
-             || scope.Artwork && !db.EntityFiles.Any(file => file.EntityId == row.Id && Covers.Contains(file.Role))
+             || scope.Artwork && !db.EntityFiles.Any(file => file.EntityId == row.Id &&
+                    (Covers.Contains(file.Role) || row.KindCode == EpisodeKind && file.Role == EntityFileRole.Thumbnail))
                 && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.Images)
              || scope.EpisodeIds && row.KindCode == EpisodeKind && !db.EntityExternalIds.Any(ext => ext.EntityId == row.Id)
                 && !fields.Any(f => f.EntityId == row.Id && f.Field == MetadataPatchField.ExternalIds)));
@@ -172,7 +176,12 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
             .Where(entity => !db.MetadataReviews.Any(r => r.EntityId == entity.Id && r.CollectionOwnerId == null && (r.UndoneAt != null ||
                 (r.Coverage & scope) == scope && r.Version >= entity.UpdatedAt && (r.RetryAt == null || r.RetryAt > now)
                 && !db.SubtitleCueIndexes.Any(index => index.EntityId == entity.Id && index.IndexedAt > r.At && index.CueCount > 0))))
-            .OrderByDescending(entity => entity.AutoIdentifyAttempts).ThenBy(entity => entity.UpdatedAt).ThenBy(entity => entity.Id)
+            .OrderByDescending(entity => entity.KindCode == SeriesKind && !entity.IsOrganized &&
+                db.EntityExternalIds.Any(x => x.EntityId == entity.Id))
+            .ThenByDescending(entity => !db.EntityDescriptions.Any(d => d.EntityId == entity.Id) &&
+                db.EntityExternalIds.Any(x => x.EntityId == entity.Id))
+            .ThenByDescending(entity => entity.KindCode == EpisodeKind && !db.EntityExternalIds.Any(x => x.EntityId == entity.Id))
+            .ThenByDescending(entity => entity.AutoIdentifyAttempts).ThenBy(entity => entity.UpdatedAt).ThenBy(entity => entity.Id)
             .Take(40).ToArrayAsync(token);
         if (candidates.Length == 0) {
             await Finish(lease, "Caught up. Waiting for catalog changes.", now.AddMinutes(5), token);
@@ -206,6 +215,7 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
             review.Description = review.Classification = null;
         }
         if (review.Reason.Length == 0) return;
+        if (plan.RequiresEpisodeId && plan.Episode == null) plan = new();
         db.ChangeTracker.Clear();
         try {
             await lifecycle.ExecuteAsync(entity.Id, async ct => {
@@ -321,7 +331,9 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
             if (additions.Credits.Length > 0 && !fields.ContainsKey(MetadataPatchField.Credits)) return;
             var linkedFields = (additions.Links ?? []).Select(link => link.Field).Distinct().ToArray();
             if (linkedFields.Any(field => !fields.ContainsKey(field))) return;
+            if (additions.Organized && (!entity.IsOrganized || entity.UpdatedAt != row.Version)) return;
             if (!await RevertPlanAsync(row, additions, ct)) return;
+            if (additions.Organized) entity.IsOrganized = false;
             foreach (var field in linkedFields) db.EntityMetadataFields.Remove(fields[field]);
             removed = additions.Image;
             if (additions.Credits.Length > 0) db.EntityMetadataFields.Remove(fields[MetadataPatchField.Credits]);

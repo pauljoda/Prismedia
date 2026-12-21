@@ -400,6 +400,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Metadata cleanup prioritizes verified series and missing descriptions, recognizes matching episode synopses and numbering, and records when a verified series is marked organized.
+
 - Series and seasons with imported episodes leave Wanted while missing episodes stay monitored. Series cards use the selected poster instead of a collage when the poster is hosted remotely.
 
 - Metadata cleanup resumes after cancelled scans and Identify jobs and runs with the approving administrator’s permissions.

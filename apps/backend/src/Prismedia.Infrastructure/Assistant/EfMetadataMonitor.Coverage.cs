@@ -37,6 +37,8 @@ internal sealed partial class EfMetadataMonitor {
 
     private sealed class FillPlan {
         internal bool Matched;
+        internal bool VerifiedSeries;
+        internal bool RequiresEpisodeId;
         internal Dictionary<string, ParsedEntityDate> Dates { get; } = [];
         internal CreditPatch[] Credits = [];
         internal ExternalIdentity? Episode;
@@ -53,14 +55,15 @@ internal sealed partial class EfMetadataMonitor {
     private sealed record SavedCredit(Guid Person, string Name, int Order, string Metadata, string Detail);
     private sealed record SavedIdentity(Guid Id, string Provider, string Value);
     private sealed record Additions(Dictionary<string, string> Dates, SavedCredit[] Credits, SavedIdentity? Episode, SavedImage? Image,
-        SavedLink[]? Links = null, SavedMembership? Membership = null) {
-        internal bool Any => Dates.Count > 0 || Credits.Length > 0 || Episode != null || Image != null || Links is { Length: > 0 } || Membership != null;
+        SavedLink[]? Links = null, SavedMembership? Membership = null, bool Organized = false) {
+        internal bool Any => Organized || Dates.Count > 0 || Credits.Length > 0 || Episode != null || Image != null || Links is { Length: > 0 } || Membership != null;
         internal string Serialize() => JsonSerializer.Serialize(this);
         internal static Additions Read(MetadataReviewRow review) => review.AdditionsJson == null ? new([], [], null, null)
             : JsonSerializer.Deserialize<Additions>(review.AdditionsJson) ?? throw new InvalidDataException("Missing review receipt.");
 
         internal MetadataAddition[] Display() {
             var values = Dates.Select(date => new MetadataAddition(DateLabel(date.Key.DecodeAs<EntityDateType>()), date.Value)).ToList();
+            if (Organized) values.Add(new("Series", "Marked as organized"));
             if (Episode != null) values.Add(new("Episode ID", $"{Episode.Provider} · {Episode.Value}"));
             if (Image != null) values.Add(new(Image.Role == EntityFileRole.Poster.ToCode() ? "Poster" : "Cover", $"{Image.Width} × {Image.Height}"));
             if (Credits.Length > 0) values.Add(new("Credits", string.Join(", ", Credits.Select(c => $"{c.Name} ({c.Detail})"))));
@@ -166,7 +169,9 @@ internal sealed partial class EfMetadataMonitor {
             && !await db.EntityFiles.AnyAsync(f => f.EntityId == id && Covers.Contains(f.Role), token)) {
             image = new(Guid.Empty, plan.Image.Role.ToCode(), plan.Image.Width, plan.Image.Height, plan.Image.Hash);
         }
-        return new(dates, credits, episode, image, links);
+        var organized = plan.VerifiedSeries && !entity.IsOrganized;
+        if (organized) entity.IsOrganized = true;
+        return new(dates, credits, episode, image, links, Organized: organized);
     }
 
     private async Task<SavedCredit[]> LinkCreditsAsync(EntityRow entity, CreditPatch[] incoming, DateTimeOffset now, CancellationToken token) {

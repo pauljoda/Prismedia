@@ -47,6 +47,25 @@ internal sealed partial class EfMetadataMonitor {
             media == null ? null : $"{media.Width}×{media.Height} {media.VideoCodec} · {media.DurationSeconds:F0}s · {media.FrameRate:F2} fps", ids, lines);
     }
 
+    // A full provider record can corroborate an unnumbered identity without a transcript.
+    // A title-only search hit, generic label, or an episode in another ordering cannot.
+    private async Task<bool> ConfirmCatalogEpisodeAsync(EntityRow entity, MetadataFacts facts,
+        EntityMetadataProposal proposal, string provider, bool show, CancellationToken token) {
+        if (!facts.IsEpisode || facts.Ids.Count != 0 || facts.Season is not > 0 || facts.Episode is not > 0
+            || proposal.Patch is not { } patch || patch.ExternalIds.Count == 0 || proposal.Confidence == null
+            || patch.Description is not { Length: >= 60 and <= 16000 } synopsis
+            || !string.Equals(patch.Title?.Trim(), facts.Title.Trim(), StringComparison.OrdinalIgnoreCase)
+            || Application.Acquisition.TvEpisodeIdentifiers.IsGenericTitle(facts.Title)) return false;
+        var numbers = EntityMetadataPositionRules.Normalize(patch);
+        if (facts.Season != numbers.GetValueOrDefault(EntityPositionCodes.Season)
+            || facts.Episode != numbers.GetValueOrDefault(EntityPositionCodes.Episode)) return false;
+        var parent = await Visible(show).AsNoTracking().SingleOrDefaultAsync(e => e.Id == entity.ParentEntityId, token);
+        var seriesId = parent?.KindCode == SeriesKind ? parent.Id : parent?.ParentEntityId;
+        return seriesId != null && await Visible(show).AnyAsync(e => e.Id == seriesId && e.KindCode == SeriesKind
+            && db.EntityExternalIds.Any(x => x.EntityId == e.Id && x.Provider == provider), token)
+            && await db.EntityDescriptions.AnyAsync(d => d.EntityId == entity.Id && d.Value == synopsis, token);
+    }
+
     private async Task MatchAsync(MetadataLease lease, EntityRow entity, MetadataReviewRow review, FillPlan plan, CancellationToken token) {
         var config = await settings.GetAutoIdentifySettingsAsync(token);
         var providers = await plugins.ListProvidersAsync(entity.KindCode, token);
@@ -86,6 +105,8 @@ internal sealed partial class EfMetadataMonitor {
             return;
         }
         if (!Allowed(proposal)) { review.Reason = "Plugin result does not match this target or visibility."; return; }
+        var catalogEpisode = lease.Coverage.EpisodeIds && await ConfirmCatalogEpisodeAsync(entity, facts, proposal,
+            review.Provider!, lease.IncludeNsfw, token);
         var results = proposal.Patch != null ? new[] { Candidate(proposal) } :
             proposal.Candidates.Where(c => c.ExternalIds.Count > 0 && !string.IsNullOrWhiteSpace(c.Title)).Take(30).ToArray();
         var ranked = results.Select(c => (Choice: c, Signal: MetadataMatch.Evaluate(facts, c))).ToArray();
@@ -95,7 +116,7 @@ internal sealed partial class EfMetadataMonitor {
             .ThenByDescending(item => item.Signal.Terms).ToArray();
         var local = ranked.Select(r => r.Signal).ToArray();
         var complete = proposal.Patch != null || proposal.Candidates.Count == results.Length;
-        var frames = !local.Any(s => s.Identity) && !Enumerable.Range(0, local.Length).Any(i => MetadataMatch.Unique(facts, local, i))
+        var frames = !catalogEpisode && !local.Any(s => s.Identity) && !Enumerable.Range(0, local.Length).Any(i => MetadataMatch.Unique(facts, local, i))
             ? await InspectVideoAsync(lease, entity, review, token) : [];
         FrameAgreement? Compare(EntitySearchCandidate choice) => frames.Length == 0 ? null :
             FrameIdentification.Compare(facts, frames, choice, proposal.Patch?.Credits);
@@ -108,12 +129,12 @@ internal sealed partial class EfMetadataMonitor {
         var choices = ranked.Take(6).Select(item => item.Choice).ToArray();
         var signals = ranked.Select(item => item.Signal).ToArray();
         review.OptionsJson = HoldOptions(choices, signals, facts, visual);
-        bool Unique(int index) => frames.Length == 0 ? MetadataMatch.Unique(facts, signals, index)
+        bool Unique(int index) => catalogEpisode ? index == 0 && !signals[index].Conflict : frames.Length == 0 ? MetadataMatch.Unique(facts, signals, index)
             : visual[index]!.Corroborated(signals[index], facts.IsEpisode)
                 && !frames.Any(f => f.Uncertain && f.Title != null)
                 && !Enumerable.Range(0, signals.Length).Any(i => i != index && !signals[i].Conflict &&
                     (visual[i]!.Title || signals[i].Strong(facts.IsEpisode)));
-        var pick = Array.FindIndex(signals, s => s.Identity);
+        var pick = catalogEpisode ? 0 : Array.FindIndex(signals, s => s.Identity);
         if (pick < 0) {
             if (!complete || !Enumerable.Range(0, choices.Length).Any(Unique)) {
                 review.Reason = frames.Length == 0 ? "Insufficient corroboration or conflicting catalog evidence."
@@ -161,7 +182,7 @@ internal sealed partial class EfMetadataMonitor {
         var confidence = proposal.Confidence ?? chosen.Confidence;
         if (confidence >= 2) confidence /= 100;
         var verified = Compare(Candidate(proposal));
-        var confirmed = verified == null ? final.Strong(facts.IsEpisode) :
+        var confirmed = verified == null ? catalogEpisode || final.Strong(facts.IsEpisode) :
             verified.Corroborated(final, facts.IsEpisode) && chosen.ExternalIds.Count > 0;
         var needsConfidence = !final.Identity || verified != null;
         var needsNumbers = verified == null ? !final.Identity && !final.Title : facts.IsEpisode;
@@ -174,14 +195,22 @@ internal sealed partial class EfMetadataMonitor {
             review.Reason = "The full plugin record did not confirm the match.";
             return;
         }
+        plan.VerifiedSeries = entity.KindCode == SeriesKind && final.Identity && final.Title &&
+            !await db.MetadataReviews.AnyAsync(r => r.EntityId == entity.Id && r.AdditionsJson != null, token);
         review.OptionsJson = null;
         review.Description = Value(patch.Description, 16000);
         review.Classification = Value(patch.Classification, 64);
         review.Reason = verified != null ? $"{verified.Evidence}. Confirmed by " +
             (final.Year && !facts.IsEpisode ? "the local release year." : final.Terms >= 4 ? $"{final.Terms} subtitle terms." : "the catalog title.")
+            : catalogEpisode ? "Series provider, title, numbering and full synopsis agree."
             : final.Identity ? "Exact provider ID." : final.Year && !facts.IsEpisode ? "Title and release year agree."
             : $"{(final.Title ? "Title" : "Season and episode number")} and {final.Terms} distinct synopsis terms agree with subtitles at {TimeSpan.FromSeconds(final.Lines[0].Seconds):g}.";
         await PreparePlanAsync(lease, entity, review, plan, proposal, facts, numbers, token);
+        if (catalogEpisode && plan.Episode == null) {
+            review.Description = review.Classification = null;
+            review.Reason = "The provider did not confirm one usable episode ID.";
+            plan.RequiresEpisodeId = true;
+        }
 
         bool Allowed(EntityMetadataProposal item) =>
             EntityKindRegistry.Require(entity.KindCode) == item.TargetKind && (item.TargetEntityId == null || item.TargetEntityId == entity.Id)

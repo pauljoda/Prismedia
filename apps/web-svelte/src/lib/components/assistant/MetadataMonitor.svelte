@@ -140,7 +140,7 @@
   <p class={["text-sm text-text-secondary", settings && "py-4"]} role="status">Reading metadata activity…</p>
 {:else if settings}
   <SettingsRow id="metadata-monitor" label="Fill missing library metadata" for="fill-metadata" descriptionId="fill-metadata-help"
-    description="After Identify, the Background model checks plugin matches and adds missing descriptions and content ratings. Works with Auto Identify off.">
+    description="After Identify, the Background model checks plugin matches and adds missing descriptions and content ratings. Series with a verified provider ID and matching title can be marked organized. Works with Auto Identify off.">
     {#snippet badge()}
       {#if view?.enabled && view.includeNsfw}<Badge>Includes adult content</Badge>{/if}
     {/snippet}

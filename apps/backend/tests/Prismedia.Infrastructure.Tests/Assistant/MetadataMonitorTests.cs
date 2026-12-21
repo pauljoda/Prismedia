@@ -22,6 +22,74 @@ public sealed class MetadataMonitorTests {
     private static readonly DialogueLine[] Lines = [new(60, "private phrase ancient treasure"), new(120, "lighthouse sailors rescue")];
 
     [Fact]
+    public async Task VerifiedSeriesWithEpisodesComesBeforeEpisodeGapsAndCanBeUndone() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var admin = TestUserContext.Admin();
+        var provider = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        db.Users.Add(new() { Id = admin.UserId, Username = "admin", NormalizedUsername = "ADMIN", Enabled = true, Role = UserRole.Admin });
+        db.AssistantProviders.Add(new() { Id = provider, Name = "Local", Enabled = true, Kind = AssistantProviderKind.OpenAiCompatible,
+            EgressJson = System.Text.Json.JsonSerializer.Serialize(new[] { AssistantEgressCategory.Metadata.ToCode() }) });
+        db.AssistantModelAssignments.Add(new() { Role = AssistantModelRole.Background, ProviderId = provider, Model = "local" });
+        var series = Guid.NewGuid();
+        var child = Guid.NewGuid();
+        db.Entities.Add(new() { Id = series, Title = Name, KindCode = EntityKind.VideoSeries.ToCode(), CreatedAt = now, UpdatedAt = now });
+        db.Entities.Add(new() { Id = child, Title = "Pilot", ParentEntityId = series, KindCode = EntityKind.VideoEpisode.ToCode(),
+            CreatedAt = now, UpdatedAt = now, AutoIdentifyAttempts = 4 });
+        db.EntityFiles.Add(new() { Id = Guid.NewGuid(), EntityId = child, Role = EntityFileRole.Source, Path = "/pilot.mkv" });
+        db.EntityExternalIds.Add(new() { Id = Guid.NewGuid(), EntityId = series, Provider = "catalog", Value = "23" });
+        await db.SaveChangesAsync();
+        var model = new FakeModel();
+        var monitor = new EfMetadataMonitor(db, TimeProvider.System, admin, new(db, admin),
+            new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)), new EfAssistantAvailability(db, admin),
+            model, new EfIdentifyTargetEligibilityService(db), new Plugin { Series = series }, new(new EfSettingsPersistence(db)));
+        Assert.True(await monitor.ConfigureAsync(new(true), default));
+        await monitor.ReviewAsync((await monitor.ClaimAsync(default))!, default);
+        var review = Assert.Single((await monitor.ReadAsync(false, 0, true, default)).Reviews);
+        Assert.Equal(series, review.EntityId);
+        Assert.True(await db.Entities.AsNoTracking().AnyAsync(e => e.Id == series && e.IsOrganized));
+        Assert.Equal(Synopsis, review.Description);
+        Assert.Equal(0, model.Count);
+        Assert.True(await monitor.UndoAsync(review.Id, false, default));
+        Assert.False(await db.Entities.AsNoTracking().AnyAsync(e => e.Id == series && e.IsOrganized));
+    }
+
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public async Task EpisodeWithVerifiedSeriesAndSynopsisStillRequiresExactNumbering(int episodeNumber, bool expected) {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var admin = TestUserContext.Admin();
+        var provider = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        db.Users.Add(new() { Id = admin.UserId, Username = "admin", NormalizedUsername = "ADMIN", Enabled = true, Role = UserRole.Admin });
+        db.AssistantProviders.Add(new() { Id = provider, Name = "Local", Enabled = true, Kind = AssistantProviderKind.OpenAiCompatible,
+            EgressJson = System.Text.Json.JsonSerializer.Serialize(new[] { AssistantEgressCategory.Metadata.ToCode() }) });
+        db.AssistantModelAssignments.Add(new() { Role = AssistantModelRole.Background, ProviderId = provider, Model = "local" });
+        var series = Guid.NewGuid();
+        var child = Guid.NewGuid();
+        db.Entities.Add(new() { Id = series, Title = "Island Stories", KindCode = EntityKind.VideoSeries.ToCode(), CreatedAt = now, UpdatedAt = now });
+        db.Entities.Add(new() { Id = child, Title = Name, ParentEntityId = series, KindCode = EntityKind.VideoEpisode.ToCode(),
+            CreatedAt = now, UpdatedAt = now });
+        db.EntityFiles.Add(new() { Id = Guid.NewGuid(), EntityId = child, Role = EntityFileRole.Source, Path = "/pilot.mkv" });
+        db.EntityExternalIds.Add(new() { Id = Guid.NewGuid(), EntityId = series, Provider = "fixture", Value = "31" });
+        db.EntityDescriptions.Add(new() { EntityId = child, Value = Synopsis, UpdatedAt = now });
+        db.EntityPositions.Add(new() { EntityId = child, Code = EntityPositionCodes.Season, Value = 1 });
+        db.EntityPositions.Add(new() { EntityId = child, Code = EntityPositionCodes.Episode, Value = episodeNumber });
+        await db.SaveChangesAsync();
+        var model = new FakeModel();
+        var monitor = new EfMetadataMonitor(db, TimeProvider.System, admin, new(db, admin),
+            new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)), new EfAssistantAvailability(db, admin),
+            model, new EfIdentifyTargetEligibilityService(db), new Plugin { Direct = true }, new(new EfSettingsPersistence(db)), router: new Router());
+        Assert.True(await monitor.ConfigureAsync(new(true, Coverage: new(EpisodeIds: true)), default));
+        await monitor.ReviewAsync((await monitor.ClaimAsync(default))!, default);
+        Assert.Equal(expected, await db.EntityExternalIds.AnyAsync(x => x.EntityId == child));
+        Assert.Equal(0, model.Count);
+    }
+
+    [Fact]
     public void ConflictsAndTiesOverrideTheModelAndDialogueRequiresExplicitEgress() {
         var facts = new MetadataFacts(Name, [], null, null, 2001, 1, 2, true, null, Ids, Lines);
         var signal = MetadataMatch.Evaluate(facts, Match);
@@ -562,17 +630,21 @@ public sealed class MetadataMonitorTests {
     }
 
     private sealed class Plugin : IIdentifyProviderService {
+        internal Guid? Series;
         internal int Lookups;
-        internal bool Ambiguous, MoreArt;
+        internal bool Ambiguous, MoreArt, Direct;
         internal string Studio = "Harbor Films";
         public Task<IReadOnlyList<PluginProvider>> ListProvidersAsync(string? kind, CancellationToken token) =>
             Task.FromResult<IReadOnlyList<PluginProvider>>([new("fixture", "Fixture", "1", true, true, false,
-                [new(EntityKind.VideoEpisode.ToCode(), [])], [], [])]);
+                Series == null ? [new(EntityKind.VideoEpisode.ToCode(), [])] : [new(EntityKind.VideoEpisode.ToCode(), []), new(EntityKind.VideoSeries.ToCode(), [])], [], [])]);
         public Task<IdentifyPluginResponse> IdentifyAsync(Guid id, string provider, IdentifyQuery? query,
             IReadOnlyDictionary<string, string>? parentExternalIds, bool hideNsfw, CancellationToken token,
             bool cascadeChildren = true, IIdentifyCascadeSink? sink = null, bool hydrateRelationships = true) {
             Lookups++;
-            if (query == null) return Task.FromResult(IdentifyPluginResponse.Candidates(EntityKind.VideoEpisode,
+            if (id == Series) return Task.FromResult(IdentifyPluginResponse.Match(new("fixture", provider, EntityKind.VideoSeries,
+                1m, null, new(Name, Synopsis, Ids, [], [], null, [], new Dictionary<string, string>(), new Dictionary<string, int>(),
+                    new Dictionary<string, int>(), "PG"), [], [], [], id)));
+            if (!Direct && query == null) return Task.FromResult(IdentifyPluginResponse.Candidates(EntityKind.VideoEpisode,
                 [new(new Dictionary<string, string> { ["catalog"] = "42" }, Ambiguous ? Name : "An unrelated episode", null, Ambiguous ? Synopsis : "A garden.", null, null), Match]));
             var patch = new EntityMetadataPatch(Name, Synopsis, Ids, [], ["Adventure", "Duplicate", "Unknown"], Studio,
                 [new("First Actor", CreditRole.Actor.ToCode(), "Captain", 0), new("Same Name", CreditRole.Actor.ToCode(), null, 1)],
