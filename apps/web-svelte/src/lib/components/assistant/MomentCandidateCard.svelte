@@ -11,6 +11,8 @@
   import { episodeCode } from "$lib/entities/episode-playback";
   import { playEpisode } from "$lib/entities/play-episode";
   import { clock, episodeTitle } from "$lib/assistant/assistant-messages";
+  import { useSession } from "$lib/stores/session.svelte";
+  import AssistantScene from "./AssistantScene.svelte";
   import AssistantArtwork from "./AssistantArtwork.svelte";
 
   interface Props {
@@ -28,6 +30,8 @@
     [ASSISTANT_EVIDENCE_CONFIDENCE.possible]: "Possible",
   };
 
+  const session = useSession();
+  const moment = $derived(numberOrNull(candidate.evidence.find(item => item.startSeconds !== null)?.startSeconds ?? candidate.bestMomentSeconds));
   const href = $derived(resolveEntityHref(candidate.kind, candidate.entityId));
   const playable = $derived(candidate.owned && href?.startsWith("/videos/") === true);
   const code = $derived(episodeCode(numberOrNull(candidate.seasonNumber), numberOrNull(candidate.episodeNumber)));
@@ -54,7 +58,7 @@
 <article class="assistant-result rounded-md border border-border-subtle bg-surface-2 p-3" aria-label={`Result ${rank}: ${title}`}>
   <div class="flex items-start gap-3">
     <span class="font-mono text-mono-sm text-text-disabled">{rank}</span>
-    <AssistantArtwork entityId={candidate.entityId} src={frame} seconds={candidate.owned ? candidate.bestMomentSeconds : null} class="w-24 sm:w-28" />
+    <AssistantArtwork entityId={candidate.entityId} src={frame} seconds={candidate.owned ? moment : null} class="w-24 sm:w-28" />
     <div class="min-w-0 flex-1">
       {#if candidate.seriesTitle}
         <p class="truncate text-mono-sm text-text-muted">
@@ -98,5 +102,10 @@
         <Play class="size-3.5" aria-hidden="true" />Play from {clock(candidate.bestMomentSeconds)}
       </Button>
     </div>
+  {/if}
+  {#if playable && session.isAdmin}
+    {#key candidate.entityId + "/" + moment}
+      <AssistantScene id={candidate.entityId} seconds={moment} {play} />
+    {/key}
   {/if}
 </article>

@@ -22,6 +22,7 @@
 </script>
 
 <figure class="assistant-dialogue relative rounded-md bg-surface-2 py-2 pr-2 pl-4">
+  {#if lines[0]?.source}<figcaption class="text-mono-sm text-text-muted">{lines[0].source}</figcaption>{/if}
   <ol class="flex flex-col">
     {#each shown as line (line.ref)}
       <li class="flex items-start gap-2">

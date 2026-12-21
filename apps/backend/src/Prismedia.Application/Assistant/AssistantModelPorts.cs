@@ -79,7 +79,10 @@ public sealed record AssistantModelProfile(
     string ProviderName,
     AssistantProviderKind Kind,
     string Model,
-    IReadOnlySet<AssistantEgressCategory> Egress);
+    IReadOnlySet<AssistantEgressCategory> Egress) {
+    /// <summary>Configuration revision for binding interactive sharing consent to a connection.</summary>
+    public DateTimeOffset ConfigurationRevision { get; init; }
+}
 
 /// <summary>A provider's profile together with a ready client.</summary>
 public sealed record ResolvedAssistantModel(AssistantModelProfile Profile, IAssistantChatModel Chat);

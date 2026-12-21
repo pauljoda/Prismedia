@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Prismedia.Application.Assistant.Moments;
 using Prismedia.Contracts.Assistant;
+using Prismedia.Contracts.Media;
 using Prismedia.Domain.Entities;
 
 namespace Prismedia.Application.Assistant.Tools;
@@ -145,13 +146,13 @@ public sealed record ReadTranscriptArgs(
     [property: Description("How many seconds either side to read, 10 to 180. Defaults to 60.")] double? SpanSeconds = null);
 
 /// <summary>Reads timed dialogue around a moment.</summary>
-public sealed class ReadTranscriptTool(IAssistantCatalogReader catalog) : AssistantTool<ReadTranscriptArgs> {
+public sealed class ReadTranscriptTool(IAssistantCatalogReader catalog, IAssistantScene? scenes = null) : AssistantTool<ReadTranscriptArgs> {
     /// <inheritdoc />
     protected override AssistantToolKind Kind => AssistantToolKind.ReadTranscript;
 
     /// <inheritdoc />
     protected override string Description =>
-        "Read the timed subtitle dialogue of one video around a time, to confirm what happens in a scene. Each line becomes citable evidence.";
+        "Read timed dialogue around a specific moment. When allowed, gaps may use approximate local speech recognition. Each line is citable. Avoid blind scanning.";
 
     /// <inheritdoc />
     protected override AssistantToolRisk Risk => AssistantToolRisk.Read;
@@ -161,9 +162,16 @@ public sealed class ReadTranscriptTool(IAssistantCatalogReader catalog) : Assist
         var span = Math.Clamp(arguments.SpanSeconds ?? 60, 10, 180);
         var from = Math.Max(0, arguments.AroundSeconds - span);
         var cues = await catalog.ReadCuesAsync(arguments.EntityId, from, arguments.AroundSeconds + span, context.HideNsfw, cancellationToken);
+        var recognized = false;
+        if (cues.Count == 0 && scenes != null && context.Egress.Contains(AssistantEgressCategory.TranscriptExcerpts)) {
+            var speech = await scenes.ListenAsync(arguments.EntityId, arguments.AroundSeconds, span, context.HideNsfw, cancellationToken);
+            recognized = speech.Count > 0;
+            cues = speech.Select(cue => (cue, SubtitleLanguages.Undetermined, (string?)"Approximate local speech recognition")).ToArray();
+        }
         if (cues.Count == 0) return AssistantToolOutcome.Failed("No indexed dialogue for that item and time. It may have no subtitles yet.");
         var text = new StringBuilder();
         var evidence = new List<AssistantEvidenceView>();
+        if (recognized) text.AppendLine("Approximate local speech recognition, not verified subtitles. Flag possible transcription errors.");
         foreach (var (cue, language, track) in cues) {
             var recorded = context.Record(new AssistantEvidenceView(string.Empty, AssistantEvidenceKind.SubtitleCue.ToCode(), arguments.EntityId,
                 cue.Text, cue.StartSeconds, cue.EndSeconds, language, track, null));

@@ -235,6 +235,12 @@ Select a timestamp to play from that line, or **Play from** to start a few secon
 
 Dialogue comes from subtitle tracks that Prismedia already has: embedded tracks, sidecar files and downloaded subtitles. New and changed tracks are indexed in the background, usually within ten minutes. **Settings › Assistant** shows how many tracks are searchable. Videos without subtitles can still be found by title and overview.
 
+### Check a scene
+
+On a playable result, administrators can select **Inspect scene** or **Inspect sample frames**. Review the Vision connection and model before choosing **Send frames**. Prismedia sends up to three stills around a timed result, or samples the video at 20%, 50% and 80% when there is no timestamp. The Vision model needs metadata and video frame access. A changed file or connection requires a fresh check. Select a time in the observations to check it yourself. Sampling can miss a scene and does not change the library or the ranking.
+
+For optional local speech recognition, set `PRISMEDIA_ASSISTANT_TRANSCRIBE=true`, `PRISMEDIA_WHISPER_MODEL` and, if needed, `PRISMEDIA_WHISPER_PATH` on the process running assistant tasks. Restart after configuring. When the assistant checks a specific time with no indexed dialogue, it can transcribe up to one minute of the first audio track locally. This requires transcript sharing permission. Audio stays local. Approximate text can be sent to the chat model and retained in conversation history. This does not index the entire soundtrack.
+
 ### Episodes you do not have
 
 When nothing in your library matches a series well, and your account may request content, the assistant can check the series' metadata provider for episodes you are missing. These appear separately as **Not in your library**, with the provider's summary. **Request** searches for a missing episode that Prismedia already tracks as wanted; **Request season** opens the season in Request so you can choose what to add. The series must be identified with a metadata plugin that lists episodes. Some providers list episodes without summaries, which leaves only titles to match.

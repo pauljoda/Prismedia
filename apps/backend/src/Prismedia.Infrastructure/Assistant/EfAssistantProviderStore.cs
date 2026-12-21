@@ -120,7 +120,7 @@ public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCred
             model = ChatClientAssistantModel.Create(connection.Kind, connection.Endpoint, name, connection.ApiKey, settings);
         }
         if (meter != null) model = meter.Wrap(model, connection, role, name);
-        return new ResolvedAssistantModel(new AssistantModelProfile(row.Id, row.Name, row.Kind, name, connection.Egress), model);
+        return new ResolvedAssistantModel(new AssistantModelProfile(row.Id, row.Name, row.Kind, name, connection.Egress) { ConfigurationRevision = row.UpdatedAt }, model);
     }
 
     private AssistantProviderConnection ToConnection(AssistantProviderRow row) => new(

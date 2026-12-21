@@ -67,6 +67,23 @@ internal static class AssistantEndpoints {
             return await next(context);
         });
 
+        group.MapGet("/scenes/{id:guid}", async (Guid id, IAssistantScene scenes, HttpContext context, CancellationToken token,
+            bool showNsfw = false) => {
+            context.Response.Headers.CacheControl = "private, no-store";
+            return await scenes.PreviewAsync(id, showNsfw, token) is { } consent ? Results.Ok(consent) : Results.NotFound();
+        }).RequireAdmin().WithName("PreviewAssistantScene").WithSummary("Check local source and Vision permissions without sharing frames.")
+            .Produces<AssistantSceneConsent>().Produces(404);
+        group.MapPost("/scenes/{id:guid}", async (Guid id, AssistantSceneRequest request, IAssistantScene scenes,
+            HttpContext context, CancellationToken token) => {
+            context.Response.Headers.CacheControl = "private, no-store";
+            try {
+                return await scenes.InspectAsync(id, request, token) is { } frames ? Results.Ok(frames) : Results.Conflict();
+            } catch (AssistantRunException ex) {
+                return Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, ex.Message));
+            } catch (Exception) when (!token.IsCancellationRequested) { return Results.Conflict(); }
+        }).RequireAdmin().WithName("InspectAssistantScene").WithSummary("Send up to three selected stills to the approved Vision connection.")
+            .Produces<MetadataFrame[]>().Produces<ApiProblem>(400).Produces(409);
+
         group.MapGet("/preferences", async (IAssistantPreferences preferences, HttpContext context, CancellationToken token) => {
             context.Response.Headers.CacheControl = "private, no-store";
             return Results.Ok(await preferences.ReadAsync(token));

@@ -11,7 +11,7 @@ using Prismedia.Infrastructure.Processes;
 namespace Prismedia.Infrastructure.Assistant;
 
 /// <summary>Optional, server-controlled path to a local multilingual whisper.cpp model and CLI.</summary>
-public sealed record EpisodeSpeechOptions(string? Model, string Executable);
+public sealed record EpisodeSpeechOptions(string? Model, string Executable, bool TranscribeScenes = false);
 
 /// <summary>Checks the selected soundtrack, including relative timing against the original. Never sends audio to a provider.</summary>
 internal sealed partial class EpisodeAudio(ProcessExecutor processes, MediaToolOptions tools, EpisodeSpeechOptions? speech) {

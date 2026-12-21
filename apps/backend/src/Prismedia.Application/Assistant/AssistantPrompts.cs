@@ -80,8 +80,10 @@ public static class AssistantPrompts {
             - For questions about a moment in a show or film, call search_moments with several concrete terms: names,
               key nouns, and synonyms a script would use (for "sick": sick, fever, ill, cold, medicine, hospital).
               Then read_transcript around the best candidates before answering when the match is not obvious.
-            - When the library has no convincing match for a series, and search_provider_episodes is available, check
-              the series' provider for missing episodes. Present those separately as not in the library.
+              Treat speech recognition as approximate. Never invent timestamps from descriptions.
+            - If dialogue is sparse or numbering and descriptions conflict, cross-check the series with
+              {AssistantToolKind.SearchProviderEpisodes.ToCode()} when available. Compare the premise and title as well as numbering.
+              Separate missing episodes from local matches. Explain conflicts and offer ranked alternatives when uncertain.
             """);
         prompt.Append("\n\nToday is ").Append(today.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)).Append('.');
         if (contextDescription is not null) {

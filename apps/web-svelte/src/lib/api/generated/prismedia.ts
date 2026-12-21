@@ -44,6 +44,8 @@ import type {
   AssistantProviderAccountView,
   AssistantProviderTestResult,
   AssistantProviderView,
+  AssistantSceneConsent,
+  AssistantSceneRequest,
   AssistantStatus,
   AssistantTaskView,
   AssistantUsageReport,
@@ -307,6 +309,7 @@ import type {
   MappedLibrarySnapshot,
   MatchPhotoBackupFileParams,
   MetadataFieldResponse,
+  MetadataFrame,
   MetadataMonitorRequest,
   MetadataMonitorView,
   MetadataPreview,
@@ -375,6 +378,7 @@ import type {
   PreparedWantedBookResponse,
   PreparedWantedMovieResponse,
   PreparedWantedSeriesResponse,
+  PreviewAssistantSceneParams,
   PreviewBulkEditParams,
   PreviewBulkEditRequest,
   PreviewCollectionRulesParams,
@@ -5171,6 +5175,105 @@ export const restoreEpisodeUpgrade = async (seriesId: string,
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type previewAssistantSceneResponse200 = {
+  data: AssistantSceneConsent
+  status: 200
+}
+
+export type previewAssistantSceneResponse404 = {
+  data: void
+  status: 404
+}
+
+export type previewAssistantSceneResponseSuccess = (previewAssistantSceneResponse200) & {
+  headers: Headers;
+};
+export type previewAssistantSceneResponseError = (previewAssistantSceneResponse404) & {
+  headers: Headers;
+};
+
+export type previewAssistantSceneResponse = (previewAssistantSceneResponseSuccess | previewAssistantSceneResponseError)
+
+export const getPreviewAssistantSceneUrl = (id: string,
+    params?: PreviewAssistantSceneParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/scenes/${id}?${stringifiedParams}` : `/api/assistant/scenes/${id}`
+}
+
+/**
+ * @summary Check local source and Vision permissions without sharing frames.
+ */
+export const previewAssistantScene = async (id: string,
+    params?: PreviewAssistantSceneParams, options?: Parameters<typeof orvalFetch>[1]): Promise<previewAssistantSceneResponse> => {
+
+  return orvalFetch<previewAssistantSceneResponse>(getPreviewAssistantSceneUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type inspectAssistantSceneResponse200 = {
+  data: MetadataFrame[]
+  status: 200
+}
+
+export type inspectAssistantSceneResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type inspectAssistantSceneResponse409 = {
+  data: void
+  status: 409
+}
+
+export type inspectAssistantSceneResponseSuccess = (inspectAssistantSceneResponse200) & {
+  headers: Headers;
+};
+export type inspectAssistantSceneResponseError = (inspectAssistantSceneResponse400 | inspectAssistantSceneResponse409) & {
+  headers: Headers;
+};
+
+export type inspectAssistantSceneResponse = (inspectAssistantSceneResponseSuccess | inspectAssistantSceneResponseError)
+
+export const getInspectAssistantSceneUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/scenes/${id}`
+}
+
+/**
+ * @summary Send up to three selected stills to the approved Vision connection.
+ */
+export const inspectAssistantScene = async (id: string,
+    assistantSceneRequest: AssistantSceneRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<inspectAssistantSceneResponse> => {
+
+  return orvalFetch<inspectAssistantSceneResponse>(getInspectAssistantSceneUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', assistantSceneRequest, options?.headers)
   }
 );}
 

@@ -32,7 +32,7 @@ public static class FrameIdentification {
         profile.Egress.Contains(AssistantEgressCategory.Metadata) && profile.Egress.Contains(AssistantEgressCategory.Frames);
 
     /// <summary>Asks for text printed on title cards and credits, never identities inferred from faces.</summary>
-    public static async Task<MetadataFrame[]?> ReadAsync(ResolvedAssistantModel model, IdentificationSample[] samples, CancellationToken token) {
+    public static async Task<MetadataFrame[]?> ReadAsync(ResolvedAssistantModel model, IdentificationSample[] samples, CancellationToken token, bool scene = false) {
         if (!Allowed(model.Profile) || samples.Length is < 1 or > 5 ||
             samples.Any(s => s.Jpeg.Length is 0 or > 512 * 1024)) return null;
         var request = new AssistantModelRequest("""
@@ -45,7 +45,7 @@ public static class FrameIdentification {
             Credits are up to four full names printed in cast or production credits. Never identify people by appearance.
             Details are up to five short distinctive visible objects or settings. Do not transcribe subtitles.
             Mark Uncertain true for doubtful readings. Use null for absent numbers and [] for absent lists.
-            """, [new AssistantFrameMessage($"Inspect {samples.Length} stills.", samples.Select(s => s.Jpeg).ToArray())], [], 1100);
+            """ + (scene ? "\nFocus Details on visible actions, expressions, objects and setting. Never infer a diagnosis or name characters. Keep unobserved fields empty." : ""), [new AssistantFrameMessage($"Inspect {samples.Length} stills.", samples.Select(s => s.Jpeg).ToArray())], [], 1100);
         var answer = new StringBuilder();
         await foreach (var update in model.Chat.StreamAsync(request, token)) {
             if (update is AssistantToolCallUpdate) return null;

@@ -423,7 +423,20 @@ public sealed class MetadataMonitorTests {
             Assert.Empty(db.EntityDescriptions);
             Assert.Equal(2, review.Options.Count);
             Assert.Contains("Title card", review.Options[0].Evidence);
+            var scene = new AssistantScene(new EfAssistantCatalogReader(db, new(db, admin)), sampler, model, admin,
+                new(null, string.Empty), process, new());
+            var consent = Assert.IsType<AssistantSceneConsent>(await scene.PreviewAsync(id, false, default));
+            var calls = model.Count;
+            Assert.Null(await scene.InspectAsync(id, new(consent with { Model = "another" }, 6, false), default));
+            model.AllowImages = true;
+            Assert.Null(await scene.InspectAsync(id, new(consent, 6, false), default));
+            model.AllowImages = false;
+            Assert.Equal(calls, model.Count);
+            var observations = await scene.InspectAsync(id, new(consent, 6, false), default);
+            Assert.Equal(new[] { 1, 6, 11 }, observations!.Select(x => x.Seconds));
             File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-10));
+            Assert.Null(await scene.InspectAsync(id, new(consent, 6, false), default));
+            Assert.Equal(calls + 1, model.Count);
             Assert.Null(await monitor.SelectAsync(review.Id, new(review.Options[1].Id, null), false, default));
         } else {
             Assert.Equal(Synopsis, review.Description);
@@ -434,6 +447,24 @@ public sealed class MetadataMonitorTests {
             await monitor.ReviewAsync((await monitor.ClaimAsync(default))!, default);
             Assert.Equal(2, model.Count);
         }
+    }
+
+    [Fact]
+    public void SceneTimesStayInsideTheClipAndRestoreThePlaybackOffset() {
+        Assert.Equal(new[] { 0, 5 }, AssistantScene.ScenePoints(6, 0));
+        Assert.Equal(new[] { 4, 10, 16 }, AssistantScene.ScenePoints(20, null));
+        var cue = Assert.Single(AssistantScene.Offset("""
+            WEBVTT
+
+            00:00:03.200 --> 00:00:09.800
+            <i>Look!</i>
+
+            00:00:10.000 --> 00:00:11.000
+            Outside sample
+            """, 91, 8));
+        Assert.Equal("Look!", cue.Text);
+        Assert.Equal(94.2, cue.StartSeconds, 3);
+        Assert.Equal(99, cue.EndSeconds);
     }
 
     [Fact]

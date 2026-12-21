@@ -17,7 +17,7 @@ internal sealed class VideoFrameSampler(PrismediaDbContext db, ProcessExecutor p
     internal sealed record Source(string Path, double Duration, string Stamp);
     private sealed record Shot(IdentificationSample Sample, int[] Grid, int Contrast);
     // prism-vocab: external ffmpeg input demuxers. Never accept playlists or network protocols.
-    private const string Containers = "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,mpegts,mpeg,flv,ogg";
+    internal const string Containers = "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,mpegts,mpeg,flv,ogg";
 
     internal async Task<Source?> SourceAsync(Guid id, bool adult, CancellationToken token) {
         var video = StreamKind.Video.ToCode();
@@ -52,7 +52,7 @@ internal sealed class VideoFrameSampler(PrismediaDbContext db, ProcessExecutor p
         } catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { return null; }
     }
 
-    internal async Task<IdentificationSample[]> SampleAsync(Source source, CancellationToken token) {
+    internal async Task<IdentificationSample[]> SampleAsync(Source source, CancellationToken token, int[]? scenePoints = null) {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(TimeSpan.FromSeconds(22));
         var folder = Directory.CreateTempSubdirectory();
@@ -62,7 +62,7 @@ internal sealed class VideoFrameSampler(PrismediaDbContext db, ProcessExecutor p
             var opening = Math.Min(duration * .35, 130);
             var shots = new List<Shot>();
             // Scan several opening and closing positions locally. Preserve room for a scene and credits.
-            foreach (var point in new[] { .04 * opening, .16 * opening, .34 * opening, .57 * opening,
+            foreach (var point in scenePoints ?? new[] { .04 * opening, .16 * opening, .34 * opening, .57 * opening,
                 .8 * opening, opening, duration * .53, duration - Math.Min(50, duration * .14), duration - Math.Min(14, duration * .06) }
                 .Select(t => Math.Max(1, (int)t)).Distinct()) {
                 File.Delete(output);
@@ -77,6 +77,7 @@ internal sealed class VideoFrameSampler(PrismediaDbContext db, ProcessExecutor p
                 if (shot != null && !shots.Any(other => other.Grid.Zip(shot.Grid, (x, y) => Math.Abs(x - y)).Average() < 5))
                     shots.Add(shot);
             }
+            if (scenePoints != null) return shots.Select(s => s.Sample).ToArray();
             return shots.GroupBy(s => s.Sample.Seconds <= opening ? 0 : s.Sample.Seconds < duration * .8 ? 1 : 2)
                 .SelectMany(g => g.OrderByDescending(s => s.Contrast).Take(g.Key == 0 ? 3 : 1))
                 .Select(s => s.Sample).OrderBy(s => s.Seconds).ToArray();
