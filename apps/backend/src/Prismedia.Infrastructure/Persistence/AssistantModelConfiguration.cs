@@ -40,6 +40,29 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.EstimatedUsd).HasColumnName("estimated_usd");
             entity.HasIndex(row => row.At);
         });
+        modelBuilder.Entity<ContentFinderRow>(entity => {
+            entity.ToTable("assistant_content_finder");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.UserId).HasColumnName("user_id");
+            entity.Property(row => row.Enabled).HasColumnName("enabled");
+            entity.Property(row => row.Revision).HasColumnName("revision").IsConcurrencyToken();
+            entity.Property(row => row.Day).HasColumnName("day");
+            entity.Property(row => row.Calls).HasColumnName("calls");
+            entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ContentRetryRow>(entity => {
+            entity.ToTable("assistant_content_retries");
+            entity.HasKey(row => row.EntityId);
+            entity.Property(row => row.EntityId).HasColumnName("entity_id").ValueGeneratedNever();
+            entity.Property(row => row.AcquisitionId).HasColumnName("acquisition_id");
+            entity.Property(row => row.AttemptId).HasColumnName("attempt_id").IsConcurrencyToken();
+            entity.Property(row => row.At).HasColumnName("at");
+            entity.Property(row => row.Result).HasColumnName("result");
+            entity.Property(row => row.Query).HasColumnName("query");
+            entity.HasIndex(row => row.At);
+            entity.HasOne<EntityRow>().WithMany().HasForeignKey(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<MetadataMonitorRow>(entity => {
             entity.ToTable("assistant_metadata_monitor");
             entity.HasKey(row => row.Id);

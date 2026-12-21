@@ -35,19 +35,19 @@
 </script>
 
 {#if selected?.model && provider && upgrade}
-  <SettingsRow label="Series upgrades">
+  <SettingsRow label="Background model">
     {#snippet description()}
       {#if configured && allowed}
         <span role="status">Uses <strong class="break-all font-medium text-text-primary">{selected.model}</strong></span>
       {:else if !provider.enabled}
-        Enable {provider.name} or choose another connection for AI Upgrade.
+        Enable {provider.name} or choose another connection for background work.
       {:else if provider.allowAutomation === false}
         Open Sharing on {provider.name} to allow background work, or choose another connection.
       {:else if !allowed}
-        To use {provider.name} for AI Upgrade, edit its connection and allow “Titles and descriptions”.
+        To use {provider.name} for background work, edit its connection and allow “Titles and descriptions”.
       {:else}
-        <span class="block">Use <strong class="break-all font-medium text-text-primary">{selected.model}</strong> for AI Upgrade?</span>
-        <span class="mt-1 block text-xs leading-relaxed">Approved plans can send your instructions and release details to {provider.name} in the background. Provider charges may apply. Approved series and library metadata monitoring can resume. You approve each new series separately.</span>
+        <span class="block">Use <strong class="break-all font-medium text-text-primary">{selected.model}</strong> for background work?</span>
+        <span class="mt-1 block text-xs leading-relaxed">Approved plans can send your instructions and release details to {provider.name} in the background. Provider charges may apply. Enabled cleanup tasks can resume. Quality upgrades require a separate plan on each series.</span>
       {/if}
       {#if error}<span class="mt-1 block text-error-text" role="alert">{error}</span>{/if}
     {/snippet}
@@ -56,7 +56,7 @@
     {:else if allowed && returnId}
       <a class={buttonVariants({ variant: "secondary", size: "sm" })} href={resolveEntityHref(ENTITY_KIND.videoSeries, returnId) + "?tab=" + upgradeTabId}>Review series</a>
     {:else if allowed}
-      <a class={buttonVariants({ variant: "secondary", size: "sm" })} href="/series">Choose a series</a>
+      <a class={buttonVariants({ variant: "secondary", size: "sm" })} href="/series">Series upgrades</a>
     {/if}
   </SettingsRow>
 {/if}

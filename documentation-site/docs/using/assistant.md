@@ -135,9 +135,19 @@ The assistant can also reach the rest of Prismedia, including libraries, jobs, d
 
 It reads what it needs first, then prepares the change as a card that shows the exact request it will send, with the request body available to expand. It can only do what your account can do in the app, and it cannot sign in, set up accounts or change the assistant itself. A change that deletes something is marked **Can't be undone**; app changes like these cannot be undone from the card.
 
+## Find missing content
+
+Administrators can enable **Settings › Assistant › AI cleanup › Find missing content** for all active acquisition monitors. Choose a **Background** model with **Titles and descriptions** permission first. On a shared server, normal download and import rules can affect other users’ libraries.
+
+On the next scheduled retry, Prismedia tries its normal searches first. If nothing qualifies, the model can select one unused search based on catalog names, aliases and numbering, or skip the item. It receives the target details, proposed queries and counts of rejection reasons. The same profiles, blocklist, rate limits and download approval settings apply. For missing episodes, individual searches get the first chance before existing season pack recovery runs.
+
+Paused monitors, adult content, owned files and upgrades are excluded. Interrupted searches and failed transfers go through ordinary acquisition recovery before the next retry. To replace a file you already have, use a separate AI Upgrade plan.
+
+Open **Recent activity** to see the last attempt for up to ten items. Each item gets at most one model check in 24 hours, with a server limit of 25 per UTC day. Turning this off leaves ordinary monitoring running.
+
 ## Fill missing library metadata
 
-In **Settings › Assistant**, choose an **AI Upgrade** model with **Titles and descriptions** access. Turn on **Fill missing library metadata** and confirm once. Adult content needs separate permission and is excluded by default.
+In **Settings › Assistant**, choose a **Background** model with **Titles and descriptions** access. Turn on **Fill missing library metadata** and confirm once. Adult content needs separate permission and is excluded by default.
 
 The worker waits for scans, imports and Identify jobs to finish. It checks eligible media across the approving administrator’s library, even when Auto Identify is off. It uses your configured Identify plugins and skips items awaiting manual review. You can turn off this monitor independently of series upgrades.
 
@@ -201,9 +211,9 @@ If an added value was edited, locked or used for a provider binding, or the artw
 
 ## AI Upgrade
 
-If you already use Chat, open **Acquisition › Set up AI Upgrade** on a series or go to **Settings › Assistant**. Choose **Use Chat model** to copy your current Chat model and connection into AI Upgrade. The two choices are independent after setup. This can resume previously approved plans. New series still need approval.
+If you already use Chat, open **Acquisition › Set up AI Upgrade** on a series or go to **Settings › Assistant**. Choose **Use Chat model** to copy your current Chat model and connection into Background. The two choices are independent after setup. This can resume previously approved plans. New series still need approval.
 
-You can choose a different background model under **Settings › Assistant › Models › AI Upgrade**. The connection must be enabled and allow **Titles and descriptions**. Select **Review series** to return to the series, or open the **AI Upgrade** tab on any series as an administrator.
+You can choose a different background model under **Settings › Assistant › Models › Background**. The connection must be enabled and allow **Titles and descriptions**. Select **Review series** to return to the series, or open the **AI Upgrade** tab on any series as an administrator.
 
 Open that tab or ask the assistant to set up AI Upgrade. Describe your preferences in your own words, for example *“Keep the original framing for each season. Prefer English dialogue and skip heavily smoothed transfers.”* The worker includes your standing request whenever it asks the model to choose among releases. Existing acquisition rules still apply. A prompt guides selection and cannot guarantee a language or edit.
 
@@ -301,7 +311,7 @@ Each kind of work has its own model, provider, reasoning effort and longest repl
 | --- | --- |
 | **Chat** | Tool calling. This is the model that answers questions. |
 | **Quick tasks** | Nothing extra. Uses the chat model when none is chosen. |
-| **AI Upgrade** | Metadata permission. This role has no fallback. |
+| **Background** | Metadata permission. This role has no fallback. |
 | **Vision** | Optional video identification and artwork checks. Grant access separately for each. |
 
 **Chat menu**, under the Chat model, lists the models people can choose in a conversation. The Chat model is always offered and is the default. Add up to twelve more. Each must support tool calling.

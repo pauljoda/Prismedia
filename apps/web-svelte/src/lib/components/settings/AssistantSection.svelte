@@ -44,6 +44,7 @@
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import ChatGptConnections from "./assistant/ChatGptConnections.svelte";
   import AssistantChatMenuCard from "./assistant/AssistantChatMenuCard.svelte";
+  import ContentFinder from "../assistant/ContentFinder.svelte";
   import MetadataMonitor from "../assistant/MetadataMonitor.svelte";
   import UpgradeModelSetup from "./assistant/UpgradeModelSetup.svelte";
   import AssistantUsage from "./assistant/AssistantUsage.svelte";
@@ -442,10 +443,11 @@
 
     {#if !error}
       <section class="space-y-2.5">
-        <h2 class="text-kicker text-text-secondary">Automation</h2>
+        <h2 class="text-kicker text-text-secondary">AI cleanup</h2>
         <Panel class="px-4">
           <div class="divide-y divide-border-subtle">
             <UpgradeModelSetup {assignments} {providers} seriesId={page.url.searchParams.get("series")} onSave={saveAssignment} />
+            <ContentFinder />
             <MetadataMonitor settings {visionLabel} {frameLabel} />
           </div>
         </Panel>

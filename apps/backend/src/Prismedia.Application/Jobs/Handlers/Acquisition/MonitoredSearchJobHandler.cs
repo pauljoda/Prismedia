@@ -235,7 +235,8 @@ public sealed partial class MonitoredSearchJobHandler(
         var priorGraphId = await graphCoordinator.PrepareAsync(searchTarget, cancellationToken);
         var request = new EnqueueJobRequest(
                 JobType.AcquisitionSearch,
-                PayloadJson: AcquisitionJobPayload.Serialize(searchTarget),
+                PayloadJson: AcquisitionJobPayload.Serialize(searchTarget,
+                    contentMonitorId: monitor.IsUpgrade ? null : monitor.MonitorId),
                 TargetEntityId: searchTarget.ToString(),
                 TargetLabel: monitor.Title,
                 Origin: JobGraphOrigin.Background,

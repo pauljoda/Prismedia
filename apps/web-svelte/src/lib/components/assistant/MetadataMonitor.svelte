@@ -140,7 +140,7 @@
   <p class={["text-sm text-text-secondary", settings && "py-4"]} role="status">Reading metadata activity…</p>
 {:else if settings}
   <SettingsRow id="metadata-monitor" label="Fill missing library metadata" for="fill-metadata" descriptionId="fill-metadata-help"
-    description="After Identify, the AI Upgrade model checks plugin matches and adds missing descriptions and content ratings. Works with Auto Identify off.">
+    description="After Identify, the Background model checks plugin matches and adds missing descriptions and content ratings. Works with Auto Identify off.">
     {#snippet badge()}
       {#if view?.enabled && view.includeNsfw}<Badge>Includes adult content</Badge>{/if}
     {/snippet}
@@ -150,7 +150,7 @@
     {#snippet detail()}
       <div class="flex flex-col gap-3 text-sm">
         {#if !session.ai?.upgradeReady}
-          <p class="text-xs text-text-secondary">Choose an AI Upgrade model with “Titles and descriptions” access first.</p>
+          <p class="text-xs text-text-secondary">Choose a Background model with “Titles and descriptions” access first.</p>
         {:else}
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Button variant="ghost" size="sm" class="-ml-2" aria-expanded={customize} aria-controls="metadata-coverage"

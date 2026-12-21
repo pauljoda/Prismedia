@@ -482,7 +482,7 @@
       <h2 class="text-kicker text-text-secondary">Server</h2>
       <Panel class="px-4">
         <SettingsRow label="Enable AI" for="assistant-enabled" descriptionId="assistant-enabled-description"
-          description="Turns Assistant off for everyone and pauses series upgrades and metadata monitoring. Conversations, models and plans stay saved.">
+          description="Turns Assistant off for everyone and pauses AI cleanup and series upgrades. Conversations, models and plans stay saved.">
           {#if session.ai}
             <Toggle id="assistant-enabled" ariaLabel="Enable AI" ariaDescribedby="assistant-enabled-description"
               checked={session.ai.enabled} disabled={savingAi} onchange={toggleAi} />

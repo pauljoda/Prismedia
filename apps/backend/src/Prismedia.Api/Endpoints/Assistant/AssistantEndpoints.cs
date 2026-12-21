@@ -130,6 +130,14 @@ internal static class AssistantEndpoints {
         }).RequireAdmin().WithName("CompareEpisodeUpgrade").WithSummary("Decode matched frames and audio from the verified pair for local review.")
             .Produces<EpisodeEvidence>().Produces(404);
 
+        var finder = group.MapGroup("/content-finder").RequireAdmin();
+        finder.MapGet("/", async (IContentFinderSettings settings, CancellationToken token) =>
+            Results.Ok(await settings.ReadAsync(token)))
+            .WithName("GetContentFinder").WithSummary("Check assisted monitor retries and recent results.").Produces<ContentFinderView>();
+        finder.MapPut("/", async (ContentFinderRequest request, IContentFinderSettings settings, CancellationToken token) =>
+            await settings.ConfigureAsync(request, token) ? Results.NoContent() : Results.Conflict())
+            .WithName("ConfigureContentFinder").WithSummary("Enable or disable assisted searches for missing monitored items.").Produces(204).Produces(409);
+
         var metadata = group.MapGroup("/metadata-monitor").RequireAdmin();
         metadata.MapGet("/", async (IMetadataMonitor monitor, CancellationToken token, bool showNsfw = false,
             int offset = 0, bool changesOnly = false, bool pendingOnly = false, string? search = null) =>

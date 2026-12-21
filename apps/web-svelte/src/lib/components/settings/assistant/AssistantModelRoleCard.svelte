@@ -105,7 +105,7 @@
 
 <div class="flex flex-col gap-4 rounded-sm border border-border-subtle bg-surface-1 p-3 sm:p-4">
   {#if assignment.role === ASSISTANT_MODEL_ROLE.background}
-    <p class="text-sm text-text-secondary">{needsMetadata ? "Edit this connection and allow “Titles and descriptions”, or choose another provider." : "Compares releases for approved series and checks plugin matches when library metadata monitoring is on. Provider charges may apply."}</p>
+    <p class="text-sm text-text-secondary">{needsMetadata ? "Edit this connection and allow “Titles and descriptions”, or choose another provider." : "Helps find missing content, fill metadata and review series upgrades when enabled. Provider charges may apply."}</p>
   {:else if assignment.role === ASSISTANT_MODEL_ROLE.vision}
     <p class="text-sm text-text-secondary">Checks artwork or helps identify videos in <a class="underline underline-offset-4" href="#metadata-monitor">metadata monitoring</a>. Allow “Titles and descriptions” plus “Artwork thumbnails” or “Video frames” for the checks you want.</p>
   {/if}

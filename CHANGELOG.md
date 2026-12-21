@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- AI cleanup can help find missing content across active monitors. When a normal search finds no eligible release, the Background model can suggest another search using catalog titles and numbering. Recent checks appear in Assistant settings. Quality upgrades remain separate.
+
 - Search the library from the assistant’s **+** menu and include several items in one question, even while viewing another page.
 
 - Paste screenshots, drop files or pick large uploads in assistant chat. Choose which previews to share and review a proposed move into your library before it happens.

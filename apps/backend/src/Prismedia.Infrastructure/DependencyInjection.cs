@@ -604,6 +604,9 @@ public static class DependencyInjection {
         services.AddScoped<Assistant.VideoFrameSampler>();
         services.AddScoped<Application.Assistant.IAssistantScene, Assistant.AssistantScene>();
         services.AddScoped<Assistant.MonitorArtwork>();
+        services.AddScoped<Assistant.EfContentFinder>();
+        services.AddScoped<Application.Assistant.IContentFinderSettings>(sp => sp.GetRequiredService<Assistant.EfContentFinder>());
+        services.AddScoped<Application.Assistant.IContentFinder, Assistant.ContentFinder>();
         services.AddScoped<Application.Assistant.IMetadataMonitor, Assistant.EfMetadataMonitor>();
         services.AddScoped<Application.Assistant.ISeriesOptimizationStore, Assistant.EfSeriesOptimizationStore>();
         services.AddScoped<Application.Assistant.IAssistantAvailability, Assistant.EfAssistantAvailability>();

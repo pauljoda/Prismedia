@@ -1,3 +1,4 @@
+using Prismedia.Application.Assistant;
 using Prismedia.Application.Settings;
 using Prismedia.Domain.Entities;
 
@@ -18,7 +19,7 @@ public sealed class AcquisitionSearchRunner(
     IndexerQueryWindow queryWindow,
     IAcquisitionPolicyRegistry policies,
     SettingsService settings,
-    TvPayloadAdmission? payloadAdmission = null) {
+    TvPayloadAdmission? payloadAdmission = null, IContentFinder? finder = null) {
     private static readonly TimeSpan HealthProbeTimeout = TimeSpan.FromSeconds(15);
     /// <param name="upgradeOwnedQuality">
     /// When set, runs this as an upgrade search: the engine accepts only releases that strictly beat this
@@ -29,7 +30,7 @@ public sealed class AcquisitionSearchRunner(
         AcquisitionSearchInput input,
         CancellationToken cancellationToken,
         UpgradeOwnedQuality? upgradeOwnedQuality = null,
-        string? customQuery = null) {
+        string? customQuery = null, Guid? contentMonitorId = null) {
         if (string.IsNullOrWhiteSpace(input.Title)) {
             return new AcquisitionSearchOutcome([], []);
         }
@@ -107,9 +108,10 @@ public sealed class AcquisitionSearchRunner(
         // exact-unit result set first; only when every candidate is rejected do we spend the extra query
         // budget on title-only releases. Reviewed custom searches remain exactly the term the user chose.
         if (string.IsNullOrWhiteSpace(customQuery)) {
-            bool HasAccepted() => engine.Evaluate(
+            IEnumerable<ScoredRelease> Evaluate() => engine.Evaluate(
                 releases.Where(candidate => protocols.Contains(candidate.Release.Protocol)).ToArray(), rules, blocklisted)
-                .Select(ApplyCoverage).Any(candidate => candidate.Accepted);
+                .Select(ApplyCoverage);
+            bool HasAccepted() => Evaluate().Any(candidate => candidate.Accepted);
             var alternativeInputs = AcquisitionWorkTitles.AccentFallbackQueryInputs(input)
                 .Concat(AcquisitionWorkTitles.BookFormalFallbackQueryInputs(input)).ToArray();
             var alternativeQueries = alternativeInputs.SelectMany(policy.BuildQueries)
@@ -125,6 +127,23 @@ public sealed class AcquisitionSearchRunner(
                 .ToArray();
             if (!hasAccepted && fallbackQueries.Length > 0) {
                 await SearchQueriesAsync(fallbackQueries);
+            }
+
+            // Only a scheduled retry carries monitor authority. Do not pay to reinterpret a
+            // provider outage or take a second pass over owned, held or manually reviewed media.
+            if (finder != null && contentMonitorId is Guid monitorId && input.EntityId != null
+                && input.RecoveryOfAcquisitionId == null && upgradeOwnedQuality == null
+                && failedIndexers.Count < configs.Length && !hasAccepted) {
+                var rejected = Evaluate().ToArray();
+                var tried = queries.Concat(alternativeQueries).Concat(fallbackQueries).ToArray();
+                if (!rejected.Any(candidate => candidate.Accepted)
+                    && await finder.PlanAsync(monitorId, input, tried, rejected, cancellationToken) is { } retry) {
+                    var before = releases.Count;
+                    await SearchQueriesAsync([retry.Query]);
+                    if (!await finder.CompleteAsync(retry, HasAccepted(), failedIndexers.Count == configs.Length, cancellationToken)) {
+                        releases.RemoveRange(before, releases.Count - before);
+                    }
+                }
             }
         }
 

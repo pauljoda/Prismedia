@@ -20,21 +20,21 @@ public sealed record AcquisitionJobPayload(
     bool ManualRetry = false,
     bool ManualReview = false,
     string? CustomQuery = null,
-    IReadOnlyList<ManualImportFileMapping>? ManualFileMappings = null) {
+    IReadOnlyList<ManualImportFileMapping>? ManualFileMappings = null, Guid? ContentMonitorId = null) {
     public static string Serialize(
         Guid acquisitionId,
         bool allowFormatChange = false,
         bool manualRetry = false,
         bool manualReview = false,
         string? customQuery = null,
-        IReadOnlyList<ManualImportFileMapping>? manualFileMappings = null) =>
+        IReadOnlyList<ManualImportFileMapping>? manualFileMappings = null, Guid? contentMonitorId = null) =>
         JsonSerializer.Serialize(new AcquisitionJobPayload(
             acquisitionId,
             allowFormatChange,
             manualRetry,
             manualReview,
             string.IsNullOrWhiteSpace(customQuery) ? null : customQuery.Trim(),
-            manualFileMappings));
+            manualFileMappings, contentMonitorId));
 
     public static AcquisitionJobPayload Parse(string payloadJson) =>
         JsonSerializer.Deserialize<AcquisitionJobPayload>(payloadJson)

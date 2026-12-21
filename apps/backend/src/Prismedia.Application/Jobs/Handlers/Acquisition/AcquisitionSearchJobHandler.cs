@@ -94,7 +94,8 @@ public sealed class AcquisitionSearchJobHandler(
                 input,
                 cancellationToken,
                 upgradeOwned,
-                payload.CustomQuery);
+                payload.CustomQuery,
+                payload.ManualReview ? null : payload.ContentMonitorId);
             if (input.RecoveryOfAcquisitionId is not null) {
                 outcome = outcome with { Candidates = heldCandidates is not null
                     ? await heldCandidates.FilterAsync(input, outcome.Candidates, cancellationToken)

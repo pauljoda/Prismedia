@@ -102,6 +102,8 @@ import type {
   ConsumptionHistoryResponse,
   ConsumptionStatisticsResponse,
   ConsumptionUpdateRequest,
+  ContentFinderRequest,
+  ContentFinderView,
   ContinueDismissalRequest,
   CountUnidentifiedEntitiesParams,
   CreateConnectionRequest,
@@ -6538,6 +6540,83 @@ export const listAssistantAppActions = async ( options?: Parameters<typeof orval
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type getContentFinderResponse200 = {
+  data: ContentFinderView
+  status: 200
+}
+
+export type getContentFinderResponseSuccess = (getContentFinderResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getContentFinderResponse = (getContentFinderResponseSuccess)
+
+export const getGetContentFinderUrl = () => {
+
+
+
+
+  return `/api/assistant/content-finder`
+}
+
+/**
+ * @summary Check assisted monitor retries and recent results.
+ */
+export const getContentFinder = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<getContentFinderResponse> => {
+
+  return orvalFetch<getContentFinderResponse>(getGetContentFinderUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type configureContentFinderResponse204 = {
+  data: void
+  status: 204
+}
+
+export type configureContentFinderResponse409 = {
+  data: void
+  status: 409
+}
+
+export type configureContentFinderResponseSuccess = (configureContentFinderResponse204) & {
+  headers: Headers;
+};
+export type configureContentFinderResponseError = (configureContentFinderResponse409) & {
+  headers: Headers;
+};
+
+export type configureContentFinderResponse = (configureContentFinderResponseSuccess | configureContentFinderResponseError)
+
+export const getConfigureContentFinderUrl = () => {
+
+
+
+
+  return `/api/assistant/content-finder`
+}
+
+/**
+ * @summary Enable or disable assisted searches for missing monitored items.
+ */
+export const configureContentFinder = async (contentFinderRequest: ContentFinderRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<configureContentFinderResponse> => {
+
+  return orvalFetch<configureContentFinderResponse>(getConfigureContentFinderUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', contentFinderRequest, options?.headers)
   }
 );}
 

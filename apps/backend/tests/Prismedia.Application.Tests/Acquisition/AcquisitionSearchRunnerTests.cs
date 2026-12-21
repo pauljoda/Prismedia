@@ -1,3 +1,4 @@
+using Prismedia.Application.Assistant;
 using Prismedia.Application.Acquisition;
 using Prismedia.Application.Settings;
 using Prismedia.Contracts.Settings;
@@ -12,6 +13,57 @@ namespace Prismedia.Application.Tests.Acquisition;
 /// dropping the blocklist argument back to its default.
 /// </summary>
 public sealed class AcquisitionSearchRunnerTests {
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task AssistedRetryHonorsMonitorAuthorityAndReleaseRules(bool current, bool acceptedNormally) {
+        var input = new AcquisitionSearchInput(Guid.NewGuid(), "Final Message", null, EntityKind.VideoEpisode,
+            Guid.NewGuid(), Series: "Primary Series", SeasonNumber: 2, EpisodeNumber: 1, AbsoluteEpisodeNumber: 83);
+        var release = new IndexerRelease("Primary Series - 83 1080p WEB-DL", 500_000_000, 20, 2,
+            DownloadProtocol.Torrent, "https://download.test/release", null, "good", null, null, null);
+        var policy = new TvAcquisitionPolicyModule();
+        var results = new Dictionary<string, IReadOnlyList<IndexerRelease>> {
+            [RetryFinder.Query] = [release, release with { InfoHash = "blocked", Title = "Primary Series - 83 720p WEB-DL" }]
+        };
+        if (acceptedNormally) results[policy.BuildQueries(input).First()] = [release];
+        var client = new QueryAwareIndexerSearchClient(results);
+        var finder = new RetryFinder(current);
+        var runner = new AcquisitionSearchRunner(new FakeIndexerConfigStore(), new FakeClientFactory(client),
+            new FakeProfileStore(), new FakeBlocklistStore(ReleaseIdentity.For("blocked", null, null)),
+            new FakeDownloadClientConfigStore(DownloadProtocol.Torrent), new FakeIndexerStatusStore(),
+            new IndexerQueryWindow(), Policies(policy), Settings(), finder: finder);
+        var monitor = Guid.NewGuid();
+        await runner.RunAsync(input, default);
+        await runner.RunAsync(input, default, customQuery: "my choice", contentMonitorId: monitor);
+        Assert.DoesNotContain(RetryFinder.Query, client.Queries);
+        var outcome = await runner.RunAsync(input, default, contentMonitorId: monitor);
+        Assert.Equal(acceptedNormally ? 0 : 1, client.Queries.Count(q => q == RetryFinder.Query));
+        if (!current) Assert.Empty(outcome.Candidates);
+        else Assert.Equal("good", Assert.Single(outcome.Candidates, c => c.Accepted).Release.InfoHash);
+    }
+
+    [Fact]
+    public void AlternateEpisodeQueriesKeepTheSeriesAndAvoidTriedNumbering() {
+        var input = new AcquisitionSearchInput(Guid.NewGuid(), "Final Message", null, EntityKind.VideoEpisode,
+            Guid.NewGuid(), Series: "Primary Series", SeasonNumber: 2, EpisodeNumber: 1, AbsoluteEpisodeNumber: 83);
+        var options = ContentSearchStrategy.Options(input, ["Primary.Series.S02E01"]);
+        Assert.Contains("Primary Series 2x01", options);
+        Assert.Contains("Primary Series 083", options);
+        Assert.DoesNotContain("Primary Series S02E01", options);
+        Assert.DoesNotContain("Primary Series", options);
+        Assert.DoesNotContain(input.Title, options);
+    }
+
+    private sealed class RetryFinder(bool current) : IContentFinder {
+        public const string Query = "alternate title";
+        public Task<ContentRetry?> PlanAsync(Guid monitorId, AcquisitionSearchInput input, IReadOnlyCollection<string> tried,
+            IReadOnlyList<ScoredRelease> rejected, CancellationToken token) =>
+            Task.FromResult<ContentRetry?>(new(monitorId, input.Id, input.EntityId!.Value, Guid.NewGuid(), Guid.NewGuid(), Query));
+        public Task<bool> CompleteAsync(ContentRetry retry, bool found, bool unavailable, CancellationToken token) =>
+            Task.FromResult(current);
+    }
+
     [Fact]
     public async Task QueryLimitedIndexerIsReportedAsSkippedWithoutAHealthFailure() {
         var id = Guid.NewGuid();
