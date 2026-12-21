@@ -109,7 +109,17 @@ public sealed class MetadataMonitorTests {
             router: new Router(), artwork: new MonitorArtwork(new AssetPathService(folder.Path), transport));
         Assert.True(await monitor.ConfigureAsync(new(true), default));
         Assert.Null(await monitor.ClaimAsync(default));
-        job.Status = JobRunStatus.Completed;
+        var graph = new JobGraphRow { Id = Guid.NewGuid(), RootRunId = job.Id, Origin = JobGraphOrigin.Background,
+            DisplayName = "Identify", CreatedAt = now, UpdatedAt = now };
+        db.JobGraphs.Add(graph);
+        job.GraphId = graph.Id;
+        job.Status = JobRunStatus.Queued;
+        await db.SaveChangesAsync();
+        Assert.Null(await monitor.ClaimAsync(default));
+        // A stale child can survive cancellation, but the queue can never dispatch it.
+        graph.Status = JobGraphStatus.Cancelled;
+        graph.CancellationRequested = true;
+        graph.FinishedAt = now;
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         var lease = Assert.IsType<MetadataLease>(await monitor.ClaimAsync(default));

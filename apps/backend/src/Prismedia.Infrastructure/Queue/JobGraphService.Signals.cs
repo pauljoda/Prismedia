@@ -17,9 +17,9 @@ public sealed partial class JobGraphService {
         await using var mutation = await JobGraphMutationScope.AcquireAsync(db, graphId, cancellationToken)
             ?? throw new InvalidOperationException($"Job graph '{graphId}' was not found.");
         var graph = mutation.Graph;
-        if (graph.Status is JobGraphStatus.Completed or JobGraphStatus.CompletedWithWarnings
+        if (graph.CancellationRequested || graph.Status is JobGraphStatus.Completed or JobGraphStatus.CompletedWithWarnings
             or JobGraphStatus.Failed or JobGraphStatus.Cancelled) {
-            throw new InvalidOperationException($"Job graph '{graphId}' is already terminal.");
+            throw new InvalidOperationException($"Job graph '{graphId}' is cancelling or already terminal.");
         }
 
         var existing = await db.JobGraphSignals.AsNoTracking()

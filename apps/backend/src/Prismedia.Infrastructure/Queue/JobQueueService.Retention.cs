@@ -6,7 +6,16 @@ namespace Prismedia.Infrastructure.Queue;
 
 public sealed partial class JobQueueService {
     public async Task<int> PruneHistoryAsync(TimeSpan retention, CancellationToken cancellationToken) {
-        var cutoff = DateTimeOffset.UtcNow - retention;
+        var now = DateTimeOffset.UtcNow;
+        var cutoff = now - retention;
+        // Older workers could append between the cancellation sweep and graph finalization.
+        if (_db.Database.IsRelational()) {
+            await _db.JobRuns.Where(run => run.Status == JobRunStatus.Queued &&
+                _db.JobGraphs.Any(graph => graph.Id == run.GraphId && graph.Status == JobGraphStatus.Cancelled))
+                .ExecuteUpdateAsync(set => set.SetProperty(run => run.Status, JobRunStatus.Cancelled)
+                    .SetProperty(run => run.Message, "Cancelled with graph.")
+                    .SetProperty(run => run.FinishedAt, now), cancellationToken);
+        }
         var query = _db.JobRuns
             .Where(job =>
                 (job.Status == JobRunStatus.Completed || job.Status == JobRunStatus.Cancelled) &&

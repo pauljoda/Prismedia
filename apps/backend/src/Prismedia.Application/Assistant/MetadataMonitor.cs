@@ -32,16 +32,21 @@ public sealed class MetadataMonitorWorker(IServiceScopeFactory scopes, ILogger<M
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(20));
         while (await timer.WaitForNextTickAsync(stoppingToken)) {
             try {
+                // Claiming resolves the worker's system context. Review in a fresh scope
+                // so no system-bound dependency can escape the approving admin's permissions.
+                MetadataLease? lease;
+                await using (var claim = scopes.CreateAsyncScope()) {
+                    lease = await claim.ServiceProvider.GetRequiredService<IMetadataMonitor>().ClaimAsync(stoppingToken);
+                }
+                if (lease == null) continue;
                 await using var scope = scopes.CreateAsyncScope();
                 var services = scope.ServiceProvider;
-                var monitor = services.GetRequiredService<IMetadataMonitor>();
-                if (await monitor.ClaimAsync(stoppingToken) is not { } lease) continue;
                 var user = await services.GetRequiredService<ISecurityPersistence>().GetUserAsync(lease.UserId, stoppingToken);
                 if (user is not { Enabled: true, Role: UserRole.Admin } || lease.IncludeNsfw && !user.AllowNsfw) continue;
                 services.GetRequiredService<CurrentUserContextHolder>().Set(user, Guid.Empty);
                 using var budget = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                 budget.CancelAfter(TimeSpan.FromMinutes(2));
-                await monitor.ReviewAsync(lease, budget.Token);
+                await services.GetRequiredService<IMetadataMonitor>().ReviewAsync(lease, budget.Token);
             } catch (Exception ex) when (!stoppingToken.IsCancellationRequested) {
                 log.LogWarning("Metadata review interrupted ({ErrorType}). The claim will expire automatically.", ex.GetType().Name);
             }

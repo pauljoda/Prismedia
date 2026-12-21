@@ -36,7 +36,10 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
 
     private IQueryable<MetadataMonitorRow> Active() => db.MetadataMonitors.Where(row => row.Enabled && !db.DisabledAi().Any()
         && db.Users.Any(admin => admin.Id == row.UserId && admin.Enabled && admin.Role == UserRole.Admin && (!row.IncludeNsfw || admin.AllowNsfw))
-        && !db.JobRuns.Any(job => Priority.Contains(job.Type) && (job.Status == JobRunStatus.Queued || job.Status == JobRunStatus.Running)));
+        && !db.JobRuns.Any(job => Priority.Contains(job.Type) &&
+            (job.Status == JobRunStatus.Running || job.Status == JobRunStatus.Queued && job.AvailableAt <= Now) &&
+            (job.GraphId == null || db.JobGraphs.Any(graph => graph.Id == job.GraphId && !graph.CancellationRequested &&
+                (graph.Status == JobGraphStatus.Queued || graph.Status == JobGraphStatus.Running)))));
 
     private IQueryable<MetadataMonitorRow> Current(MetadataLease lease) =>
         Active().Where(row => row.Lease == lease.Id && row.UserId == user.UserId && row.Due > Now);
