@@ -10,7 +10,10 @@ function escapeHtml(value: string): string {
  * dropped to plain text, and evidence citations become numbered buttons that the transcript
  * wires to its sources. Unknown references render as a non-interactive "unverified" marker.
  */
-export function renderAssistantMarkdown(text: string, citationNumber: (ref: string) => number | null): string {
+export type AssistantLink = { title: string; href: string | undefined };
+
+export function renderAssistantMarkdown(text: string, citationNumber: (ref: string) => number | null,
+  entities?: ReadonlyMap<string, AssistantLink>): string {
   const tokens: string[] = [];
   const source = splitCitations(text)
     .map((piece) => {
@@ -30,7 +33,13 @@ export function renderAssistantMarkdown(text: string, citationNumber: (ref: stri
 
   const renderer = new marked.Renderer();
   renderer.html = ({ text: raw }) => escapeHtml(raw);
-  renderer.link = ({ tokens: inner }) => renderer.parser.parseInline(inner);
+  renderer.link = ({ href, tokens: inner }) => {
+    // Only the app's own route and catalog title may become clickable. Never emit the model's URL.
+    const id = /^entity:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(href)?.[1]?.toLowerCase();
+    const item = id && entities?.get(id);
+    if (!item || !item.href || !/^\/(?![\/\\])/.test(item.href)) return renderer.parser.parseInline(inner);
+    return `<a data-entity href="${escapeHtml(item.href)}">${escapeHtml(item.title)}</a>`;
+  };
   renderer.image = ({ text: alt }) => escapeHtml(alt);
   const html = marked.parse(source, { renderer, async: false, gfm: true, breaks: true }) as string;
   return html.replace(/⁣(\d+)⁣/g, (_, index: string) => tokens[Number(index)] ?? "");

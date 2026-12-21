@@ -21,6 +21,17 @@ describe("assistant answers", () => {
     expect(html).toContain("click");
   });
 
+  it("links only catalog results from this reply using the actual title and route", () => {
+    const id = "ad000000-1111-2222-3333-444444444444";
+    const other = "ad000000-1111-2222-3333-555555555555";
+    const links = new Map([[id, { title: "Me & <you>", href: "/videos/" + id }]]);
+    const html = renderAssistantMarkdown(`[wrong](entity:${id.toUpperCase()}) [e1] [missing](entity:${other}) [bad](entity:${id}?x)`, lookup, links);
+    expect(html).toContain(`href="/videos/${id}">Me &amp; &lt;you&gt;</a>`);
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).toContain('data-citation="e1"');
+    expect(html).toContain("missing");
+  });
+
   it("splits citation groups and formats clocks", () => {
     expect(splitCitations("a [e1,e2] b")).toEqual([{ text: "a " }, { refs: ["e1", "e2"] }, { text: " b" }]);
     expect(clock(64)).toBe("1:04");

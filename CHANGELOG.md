@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Open a library item directly from its title in Assistant replies. Links use the catalog results returned for that reply.
+
 - AI cleanup can help find missing content across active monitors. When a normal search finds no eligible release, the Background model can suggest another search using catalog titles and numbering. Recent checks appear in Assistant settings. Quality upgrades remain separate.
 
 - Search the library from the assistant’s **+** menu and include several items in one question, even while viewing another page.

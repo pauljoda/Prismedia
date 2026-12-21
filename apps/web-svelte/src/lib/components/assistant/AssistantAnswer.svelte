@@ -2,21 +2,24 @@
   A reply's prose with numbered citations. Pressing a citation moves focus to its source below.
 -->
 <script lang="ts">
-  import { renderAssistantMarkdown } from "$lib/assistant/assistant-markdown";
+  import { renderAssistantMarkdown, type AssistantLink } from "$lib/assistant/assistant-markdown";
 
   interface Props {
     text: string;
     citationNumber: (ref: string) => number | null;
     oncite: (ref: string) => void;
     /** Shows a caret after the text while it is still arriving. */
+    entities?: ReadonlyMap<string, AssistantLink>;
+    onnavigate?: () => void;
     streaming?: boolean;
   }
 
-  let { text, citationNumber, oncite, streaming = false }: Props = $props();
+  let { text, citationNumber, oncite, entities, onnavigate, streaming = false }: Props = $props();
 
-  const html = $derived(renderAssistantMarkdown(text, citationNumber));
+  const html = $derived(renderAssistantMarkdown(text, citationNumber, entities));
 
   function handleClick(event: MouseEvent) {
+    if ((event.target as HTMLElement | null)?.closest("a[data-entity]") && !event.metaKey && !event.ctrlKey) onnavigate?.();
     const target = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-citation]");
     if (target?.dataset.citation) oncite(target.dataset.citation);
   }
@@ -28,6 +31,14 @@
 </div>
 
 <style>
+  .assistant-answer { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .assistant-answer :global(a[data-entity]) {
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-color: var(--color-text-muted);
+  }
+  .assistant-answer :global(a[data-entity]:hover) { text-decoration-color: currentColor; }
   .assistant-answer :global(p) { margin: 0 0 0.6em; }
   .assistant-answer :global(p:last-child) { margin-bottom: 0; }
   .assistant-answer :global(ul), .assistant-answer :global(ol) { margin: 0 0 0.6em; padding-left: 1.25em; }
@@ -57,7 +68,8 @@
   .assistant-answer :global(pre) {
     margin: 0 0 0.8em;
     padding: 0.7em 0.85em;
-    overflow-x: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-sm);
     background: var(--color-surface-2);

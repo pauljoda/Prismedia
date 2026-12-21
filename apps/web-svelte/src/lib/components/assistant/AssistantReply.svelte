@@ -73,8 +73,11 @@
     for (const part of message.parts) {
       const view = toolView(part);
       if (!view) continue;
+      for (const item of entityFacts(view)) {
+        found.set(item.id.toLowerCase(), { title: item.title, href: resolveEntityHref(item.kind, item.id) });
+      }
       for (const candidate of momentCandidates(view)) {
-        found.set(candidate.entityId, { title: candidate.title, href: resolveEntityHref(candidate.kind, candidate.entityId) });
+        found.set(candidate.entityId.toLowerCase(), { title: candidate.title, href: resolveEntityHref(candidate.kind, candidate.entityId) });
       }
     }
     return found;
@@ -177,7 +180,7 @@
   /** Dialogue sources play from their line when the Entity opens in the video player. */
   function sourceTime(item: AssistantEvidenceView) {
     if (item.kind !== ASSISTANT_EVIDENCE_KIND.subtitleCue || item.startSeconds === null || !item.entityId) return null;
-    const href = entities.get(item.entityId)?.href;
+    const href = entities.get(item.entityId.toLowerCase())?.href;
     return href === undefined || href.startsWith("/videos/") ? Number(item.startSeconds) : null;
   }
 </script>
@@ -219,7 +222,7 @@
         {/if}
       {/each}
     {:else if segment.part.type === "text" && segment.part.text.trim()}
-      <AssistantAnswer text={segment.part.text} {citationNumber} oncite={focusSource}
+      <AssistantAnswer text={segment.part.text} {citationNumber} {entities} {onnavigate} oncite={focusSource}
         streaming={streaming && message.parts.indexOf(segment.part) === lastTextIndex} />
     {:else if segment.part.type === "data-proposal"}
       <AssistantProposalCard proposal={segment.part.data} {decide} {undo} {onnavigate} />
@@ -250,8 +253,8 @@
           {#if item.entityId}<AssistantArtwork entityId={item.entityId} src={item.imageUrl} class="mt-0.5 w-12" />{/if}
           <div class="min-w-0 flex-1">
             <q class="text-text-secondary">{item.text}</q>
-            {#if item.entityId && entities.get(item.entityId)}
-              <span class="block truncate text-mono-sm text-text-muted">{entities.get(item.entityId)?.title}</span>
+            {#if item.entityId && entities.get(item.entityId.toLowerCase())}
+              <span class="block truncate text-mono-sm text-text-muted">{entities.get(item.entityId.toLowerCase())?.title}</span>
             {/if}
           </div>
           {#if at !== null && item.entityId}
