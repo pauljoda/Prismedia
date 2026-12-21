@@ -2,21 +2,17 @@
   A reply's prose with numbered citations. Pressing a citation moves focus to its source below.
 -->
 <script lang="ts">
-  import { renderAssistantMarkdown, type AssistantLink } from "$lib/assistant/assistant-markdown";
+  import type { renderAssistantMarkdown } from "$lib/assistant/assistant-markdown";
 
   interface Props {
-    text: string;
-    citationNumber: (ref: string) => number | null;
+    answer: ReturnType<typeof renderAssistantMarkdown>;
     oncite: (ref: string) => void;
-    /** Shows a caret after the text while it is still arriving. */
-    entities?: ReadonlyMap<string, AssistantLink>;
     onnavigate?: () => void;
+    /** Shows a caret after the text while it is still arriving. */
     streaming?: boolean;
   }
 
-  let { text, citationNumber, oncite, entities, onnavigate, streaming = false }: Props = $props();
-
-  const html = $derived(renderAssistantMarkdown(text, citationNumber, entities));
+  let { answer, oncite, onnavigate, streaming = false }: Props = $props();
 
   function handleClick(event: MouseEvent) {
     if ((event.target as HTMLElement | null)?.closest("a[data-entity]") && !event.metaKey && !event.ctrlKey) onnavigate?.();
@@ -27,7 +23,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -- citations are real buttons; this only delegates their clicks -->
 <div class="assistant-answer text-sm leading-relaxed text-text-primary" data-streaming={streaming || undefined} onclick={handleClick}>
-  {@html html}
+  {@html answer.html}
 </div>
 
 <style>

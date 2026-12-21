@@ -7,7 +7,7 @@
   import { Play } from "@lucide/svelte";
   import { Ai, Button } from "@prismedia/ui-svelte";
   import type { AssistantEvidenceView, AssistantProposalView } from "$lib/api/generated/model";
-  import { ASSISTANT_EVIDENCE_KIND, ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND } from "$lib/api/generated/codes";
+  import { ASSISTANT_EVIDENCE_KIND, ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, ENTITY_KIND } from "$lib/api/generated/codes";
   import {
     clock,
     dialogueLines,
@@ -25,6 +25,7 @@
     type AssistantPart,
     type AssistantToolView,
   } from "$lib/assistant/assistant-messages";
+  import { renderAssistantMarkdown } from "$lib/assistant/assistant-markdown";
   import { playEpisode } from "$lib/entities/play-episode";
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import AssistantAnswer from "./AssistantAnswer.svelte";
@@ -73,6 +74,10 @@
     for (const part of message.parts) {
       const view = toolView(part);
       if (!view) continue;
+      const report = seriesReport(view);
+      if (report) found.set(report.scope.seriesId.toLowerCase(), {
+        title: report.title, href: resolveEntityHref(ENTITY_KIND.videoSeries, report.scope.seriesId),
+      });
       for (const item of entityFacts(view)) {
         found.set(item.id.toLowerCase(), { title: item.title, href: resolveEntityHref(item.kind, item.id) });
       }
@@ -81,6 +86,47 @@
       }
     }
     return found;
+  });
+
+  // Tool results supply trusted routes, not a list of everything to display. Apply
+  // the same selection to streaming replies and conversations loaded from history.
+  const answers = $derived.by(() => {
+    const parts = new Map<AssistantPart, ReturnType<typeof renderAssistantMarkdown>>();
+    for (const part of message.parts) {
+      if (part.type === "text") parts.set(part, renderAssistantMarkdown(part.text, citationNumber, entities));
+    }
+    return parts;
+  });
+  const relevant = $derived.by(() => {
+    const ids = new Set<string>();
+    for (const answer of answers.values()) for (const id of answer.linked) ids.add(id);
+    for (const ref of cited) {
+      const id = evidence.get(ref)?.entityId;
+      if (id) ids.add(id.toLowerCase());
+    }
+    return ids;
+  });
+  const directSearch = $derived(run?.status === ASSISTANT_RUN_STATUS.completed && run.modelCalls === 0);
+  const cards = $derived.by(() => {
+    const views = message.parts.map(toolView).filter((view) => view !== null);
+    const shown = new Set<string>();
+    const byStep = new Map<string, ReturnType<typeof entityFacts>>();
+    // Prefer a playable match or a coverage report over a duplicate poster.
+    for (const view of views) {
+      for (const item of momentCandidates(view)) shown.add(item.entityId.toLowerCase());
+      const report = seriesReport(view);
+      if (report) shown.add(report.scope.seriesId.toLowerCase());
+    }
+    for (const view of views) {
+      const items = entityFacts(view).filter(item => {
+        const id = item.id.toLowerCase();
+        if (!relevant.has(id) || shown.has(id)) return false;
+        shown.add(id);
+        return true;
+      });
+      if (items.length) byStep.set(view.id, items);
+    }
+    return byStep;
   });
 
   type Segment =
@@ -138,8 +184,8 @@
 
   function toolLabel(view: AssistantToolView) {
     const base = TOOL_LABELS[view.tool] ?? view.tool.replaceAll("_", " ");
-    const input = view.input as { query?: string } | null | undefined;
-    return input?.query ? `${base}: ${input.query}` : base;
+    const input = view.input as { query?: unknown } | null | undefined;
+    return typeof input?.query === "string" && input.query.trim() ? `${base}: ${input.query}` : base;
   }
 
   function toolTerms(view: AssistantToolView) {
@@ -190,7 +236,7 @@
     {#if segment.type === "steps"}
       <AssistantSteps steps={segment.steps} />
       {#each segment.steps as { view } (view.id)}
-        {@const candidates = momentCandidates(view)}
+        {@const candidates = momentCandidates(view).filter(item => directSearch || relevant.has(item.entityId.toLowerCase()))}
         {#if candidates.length}
           <div class="flex flex-col gap-2">
             {#each candidates as candidate, rank (candidate.entityId)}
@@ -198,7 +244,7 @@
             {/each}
           </div>
         {/if}
-        {@const missing = providerCandidates(view)}
+        {@const missing = providerCandidates(view).filter(item => item.evidence.some(line => cited.includes(line.ref)))}
         {#if missing.length}
           <div class="flex flex-col gap-2">
             {#each missing as candidate, rank (`${candidate.seasonNumber}-${candidate.episodeNumber}`)}
@@ -207,22 +253,22 @@
           </div>
         {/if}
         {@const report = seriesReport(view)}
-        {#if report}
+        {#if report && relevant.has(report.scope.seriesId.toLowerCase())}
           <AssistantSeriesCheck {report} {onnavigate} {onfollowup} />
         {/if}
-        {@const facts = entityFacts(view)}
+        {@const facts = cards.get(view.id) ?? []}
         {#if facts.length && view.tool === ASSISTANT_TOOL_KIND.listChildren}
           <AssistantEpisodeList items={facts} {onnavigate} />
         {:else if facts.length}
           <AssistantTitleResults items={facts} {onnavigate} />
         {/if}
-        {@const lines = dialogueLines(view)}
+        {@const lines = dialogueLines(view).filter(line => cited.includes(line.ref))}
         {#if lines.length}
           <AssistantDialogue {lines} {onnavigate} />
         {/if}
       {/each}
     {:else if segment.part.type === "text" && segment.part.text.trim()}
-      <AssistantAnswer text={segment.part.text} {citationNumber} {entities} {onnavigate} oncite={focusSource}
+      <AssistantAnswer answer={answers.get(segment.part)!} {onnavigate} oncite={focusSource}
         streaming={streaming && message.parts.indexOf(segment.part) === lastTextIndex} />
     {:else if segment.part.type === "data-proposal"}
       <AssistantProposalCard proposal={segment.part.data} {decide} {undo} {onnavigate} />

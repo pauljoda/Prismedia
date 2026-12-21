@@ -13,7 +13,10 @@ function escapeHtml(value: string): string {
 export type AssistantLink = { title: string; href: string | undefined };
 
 export function renderAssistantMarkdown(text: string, citationNumber: (ref: string) => number | null,
-  entities?: ReadonlyMap<string, AssistantLink>): string {
+  entities?: ReadonlyMap<string, AssistantLink>) {
+  // Only collect destinations that actually become safe, clickable links. Examples in
+  // code blocks, image syntax, malformed links and unknown ids must never summon cards.
+  const linked = new Set<string>();
   const tokens: string[] = [];
   const source = splitCitations(text)
     .map((piece) => {
@@ -38,9 +41,10 @@ export function renderAssistantMarkdown(text: string, citationNumber: (ref: stri
     const id = /^entity:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(href)?.[1]?.toLowerCase();
     const item = id && entities?.get(id);
     if (!item || !item.href || !/^\/(?![\/\\])/.test(item.href)) return renderer.parser.parseInline(inner);
+    linked.add(id);
     return `<a data-entity href="${escapeHtml(item.href)}">${escapeHtml(item.title)}</a>`;
   };
   renderer.image = ({ text: alt }) => escapeHtml(alt);
   const html = marked.parse(source, { renderer, async: false, gfm: true, breaks: true }) as string;
-  return html.replace(/⁣(\d+)⁣/g, (_, index: string) => tokens[Number(index)] ?? "");
+  return { linked, html: html.replace(/⁣(\d+)⁣/g, (_, index: string) => tokens[Number(index)] ?? "") };
 }
