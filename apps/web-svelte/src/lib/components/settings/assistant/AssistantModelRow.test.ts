@@ -16,13 +16,15 @@ const props = (onSave = vi.fn(async () => null)) =>
 
 beforeEach(() => localStorage.clear());
 
-it("marks where the work runs and opens the editor on another connection when nothing is remembered", async () => {
+it("opens a model picker for only the picked connection when nothing is remembered there", async () => {
   const values = props();
   render(AssistantModelRow, { props: values });
   expect(screen.getByRole("button", { name: "Chat on Hosted, API key" })).toHaveAttribute("aria-pressed", "true");
   await fireEvent.click(screen.getByRole("button", { name: "Chat on ChatGPT, ChatGPT plan" }));
   expect(values.onSave).not.toHaveBeenCalled();
-  expect(screen.getByRole("radio", { name: "ChatGPT, ChatGPT plan" })).toHaveAttribute("aria-checked", "true");
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(screen.getByText(/Chat moves here when you save/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Use ChatGPT" })).toBeDisabled();
 });
 
 it("moves work back to a remembered model in one step without touching the other connection", async () => {
