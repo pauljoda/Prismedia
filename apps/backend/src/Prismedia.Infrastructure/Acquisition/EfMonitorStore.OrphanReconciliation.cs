@@ -19,7 +19,33 @@ public sealed partial class EfMonitorStore {
     /// <summary>Reconciles passive work whose target disappeared or was fulfilled outside that work.</summary>
     private async Task ReconcilePassiveTargetsAsync(CancellationToken cancellationToken) {
         await RetireMissingEntityTargetsAsync(cancellationToken);
+        await PromoteOwnedTvContainersAsync(cancellationToken);
         await RetireFulfilledEntityTargetsAsync(cancellationToken);
+    }
+
+    // Imports bind the playable episode. A folder is no longer a placeholder once it
+    // has an owned episode, even while other children are still being monitored.
+    private async Task PromoteOwnedTvContainersAsync(CancellationToken token) {
+        var series = EntityKind.VideoSeries.ToCode();
+        var season = EntityKind.VideoSeason.ToCode();
+        var episode = EntityKind.VideoEpisode.ToCode();
+        var active = db.Entities.Where(e => !e.IsLibraryArchived && e.LifecycleClaimKind == null);
+        var episodes = active.Where(e => e.KindCode == episode && !e.IsWanted &&
+            db.EntityFiles.Any(file => file.EntityId == e.Id && file.Role == EntityFileRole.Source));
+        var ownedSeasons = active.Where(s => s.KindCode == season && episodes.Any(e => e.ParentEntityId == s.Id));
+        var containers = active.Where(e => e.IsWanted && (e.KindCode == season && episodes.Any(child => child.ParentEntityId == e.Id)
+            || e.KindCode == series && (ownedSeasons.Any(child => child.ParentEntityId == e.Id)
+                || episodes.Any(child => child.ParentEntityId == e.Id))));
+        var ids = await containers.Select(e => e.Id).Take(64).ToArrayAsync(token);
+        if (ids.Length == 0) return;
+        await lifecycle.ExecuteManyAsync(ids, async ct => {
+            var now = DateTimeOffset.UtcNow;
+            foreach (var container in await containers.Where(e => ids.Contains(e.Id)).ToArrayAsync(ct)) {
+                container.IsWanted = false;
+                container.UpdatedAt = now;
+            }
+            await db.SaveChangesAsync(ct);
+        }, token);
     }
 
     /// <summary>

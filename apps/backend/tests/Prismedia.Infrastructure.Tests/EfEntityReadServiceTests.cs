@@ -828,6 +828,23 @@ public sealed class EfEntityReadServiceTests {
     }
 
     [Fact]
+    public async Task SeriesPosterWinsOverAChildCollageWhenOnlyThePosterIsRemote() {
+        await using var db = CreateContext();
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        const string poster = "https://example.com/show.jpg";
+        db.Entities.Add(new EntityRow { Id = id, KindCode = EntityKind.VideoSeries.ToCode(), Title = "Show",
+            CreatedAt = now, UpdatedAt = now });
+        db.EntityFiles.AddRange(File(id, EntityFileRole.Poster, poster, now),
+            File(id, EntityFileRole.GridThumbnail, AssetPathService.GridThumbnailUrl(id), now),
+            File(id, EntityFileRole.GridThumbnail2x, AssetPathService.GridThumbnail2xUrl(id), now));
+        await db.SaveChangesAsync();
+        var item = Assert.Single((await CreateService(db).GetThumbnailsAsync([id], false, default)).Items);
+        Assert.Equal(poster, item.CoverThumbUrl);
+        Assert.Equal(poster, item.CoverThumb2xUrl);
+    }
+
+    [Fact]
     public async Task GetThumbnailsAsyncFallsBackToCoverWhenGridVariantsAreMissing() {
         await using var db = CreateContext();
         var movieId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000041");

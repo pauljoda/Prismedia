@@ -301,12 +301,15 @@ public sealed partial class EfEntityReadService {
             }
 
             var preservesOriginalArtwork = PreservesOriginalArtwork(row.KindCode);
-            var coverThumbUrl = preservesOriginalArtwork
+            // The grid generator only reads local covers. A remote poster can coexist
+            // with a collage of child frames, which is not a resized copy of that poster.
+            var remoteCover = Uri.TryCreate(coverUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+            var coverThumbUrl = preservesOriginalArtwork || remoteCover
                 ? coverUrl
                 : gridThumbByEntity.GetValueOrDefault(coverSourceId) ?? coverUrl;
             var coverThumb2xUrl = preservesOriginalArtwork
                 ? null
-                : gridThumb2xByEntity.GetValueOrDefault(coverSourceId) ?? coverThumbUrl;
+                : remoteCover ? coverUrl : gridThumb2xByEntity.GetValueOrDefault(coverSourceId) ?? coverThumbUrl;
 
             return new EntityThumbnail(
                 row.Id,

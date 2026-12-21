@@ -8,6 +8,36 @@ using Prismedia.Infrastructure.Persistence.Entities;
 namespace Prismedia.Infrastructure.Tests;
 
 public sealed class EfMonitorStoreTests {
+    [Fact]
+    public async Task OwnedEpisodesPromoteTheirTvContainersButLeaveMissingChildrenAndMonitoringAlone() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        EntityRow Add(EntityKind kind, EntityRow? parent = null, bool wanted = true) {
+            var row = new EntityRow { Id = Guid.NewGuid(), KindCode = kind.ToCode(), Title = kind.ToString(),
+                ParentEntityId = parent?.Id, IsWanted = wanted, CreatedAt = now, UpdatedAt = now };
+            db.Entities.Add(row);
+            return row;
+        }
+        var series = Add(EntityKind.VideoSeries);
+        var season = Add(EntityKind.VideoSeason, series);
+        var empty = Add(EntityKind.VideoSeason, series);
+        var owned = Add(EntityKind.VideoEpisode, season, false);
+        var missing = Add(EntityKind.VideoEpisode, season);
+        db.EntityFiles.Add(new() { Id = Guid.NewGuid(), EntityId = owned.Id, Role = EntityFileRole.Source, Path = "/show/1.mkv" });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var store = new EfMonitorStore(db);
+        var monitor = await store.StartForEntityAsync(series.Id, EntityKind.VideoSeries, series.Title, null, null, default);
+        await store.ListDueMonitorsAsync(1, default);
+        var rows = await db.Entities.AsNoTracking().ToDictionaryAsync(e => e.Id);
+        Assert.False(rows[series.Id].IsWanted);
+        Assert.False(rows[season.Id].IsWanted);
+        Assert.True(rows[empty.Id].IsWanted);
+        Assert.True(rows[missing.Id].IsWanted);
+        Assert.Equal(MonitorStatus.Active, (await db.Monitors.AsNoTracking().SingleAsync(m => m.Id == monitor.Id)).Status);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]

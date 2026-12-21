@@ -400,6 +400,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Series and seasons with imported episodes leave Wanted while missing episodes stay monitored. Series cards use the selected poster instead of a collage when the poster is hosted remotely.
+
 - Metadata cleanup resumes after cancelled scans and Identify jobs and runs with the approving administrator’s permissions.
 
 - Administrators can use their own ChatGPT plan for background work on shared servers. Settings warn when changes may affect shared libraries.
