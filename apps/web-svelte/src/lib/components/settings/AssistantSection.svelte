@@ -373,7 +373,7 @@
               <SettingsRow label="ChatGPT plan" description="Chat with your ChatGPT subscription. Requests use your plan limits.">
                 {#snippet media()}<AssistantConnectionMark provider={{ kind: ASSISTANT_PROVIDER_KIND.chatGpt, name: "ChatGPT" }} />{/snippet}
                 <Button size="sm" onclick={() => chatGpt?.begin()}>
-                  <img class="size-4 invert" src="/icons/model-labs/openai.svg" alt="" />Continue with ChatGPT
+                  <img class="size-4 brightness-0" src="/icons/model-labs/openai.svg" alt="" />Continue with ChatGPT
                 </Button>
               </SettingsRow>
               <SettingsRow label="OpenRouter" description="Hosted models from many labs, billed through your OpenRouter key.">
