@@ -121,7 +121,7 @@ public sealed class SeriesAssessmentService(IAssistantSeriesReader reader, Assis
     private static (int?, int?, string?, double) PeerGroup(EpisodeMediaFacts media) =>
         (media.Width, media.Height, media.Codec, Math.Round(media.FrameRate!.Value, 1));
 
-    private static double Median(IEnumerable<double?> values) {
+    internal static double Median(IEnumerable<double?> values) {
         var sorted = values.OfType<double>().Where(value => value > 0 && double.IsFinite(value)).Order().ToArray();
         return sorted.Length < 4 ? 0 : (sorted[(sorted.Length - 1) / 2] + sorted[sorted.Length / 2]) / 2;
     }

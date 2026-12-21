@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Manage AI content finding from Acquisition for artists, albums, songs and other monitored items. More specific choices override their parents. Local checks flag missing songs, duplicate or unusually short episodes and obsolete audiobook entries, with undo for hidden entries.
+
 - Review Assistant calls and tokens by day, week, activity and model. See which chats and automations use the most, compare ChatGPT usage with API prices, and set separate limits for background work.
 
 - Open a library item directly from its title in Assistant replies. Links use the catalog results returned for that reply.

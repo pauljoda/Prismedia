@@ -14,7 +14,12 @@ namespace Prismedia.Infrastructure.Assistant;
 
 /// <summary>The worker's system scope cannot authorize model use. Bind a fresh scope to the
 /// approving administrator for each attempt, including the final check after indexer I/O.</summary>
-internal sealed class ContentFinder(IServiceScopeFactory scopes, ILogger<ContentFinder> log) : IContentFinder {
+internal sealed class ContentFinder(IServiceScopeFactory scopes, ILogger<ContentFinder> log) : IContentFinder, IContentInspector {
+    public Task InspectAsync(CancellationToken token) => RunAsync(null, async (finder, ct) => {
+        await finder.InspectAsync(ct);
+        return true;
+    }, token);
+
     public Task<ContentRetry?> PlanAsync(Guid monitorId, AcquisitionSearchInput input, IReadOnlyCollection<string> tried,
         IReadOnlyList<ScoredRelease> rejected, CancellationToken token) =>
         RunAsync<ContentRetry?>(null, (finder, ct) => finder.PlanAsync(monitorId, input, tried, rejected, ct), token);
@@ -37,7 +42,7 @@ internal sealed class ContentFinder(IServiceScopeFactory scopes, ILogger<Content
             services.GetRequiredService<CurrentUserContextHolder>().Set(admin, Guid.Empty);
             return await run(services.GetRequiredService<EfContentFinder>(), budget.Token);
         } catch (Exception error) when (!token.IsCancellationRequested) {
-            log.LogWarning("Skipping assisted content search ({ErrorType}). Normal monitoring continues.", error.GetType().Name);
+            log.LogWarning("Skipping assisted content work ({ErrorType}). Normal monitoring continues.", error.GetType().Name);
             return default!;
         }
     }
@@ -45,8 +50,8 @@ internal sealed class ContentFinder(IServiceScopeFactory scopes, ILogger<Content
 
 /// <summary>Keep a rolling month of receipts with at most one paid attempt per entity per 24 hours.
 /// Only ordinary, unfulfilled monitored searches are eligible, even on a shared server.</summary>
-internal sealed class EfContentFinder(PrismediaDbContext db, TimeProvider clock, ICurrentUserContext user,
-    EfEntityLibraryVisibilityFilter visibility, IAssistantAvailability availability, IAssistantModelResolver models)
+internal sealed partial class EfContentFinder(PrismediaDbContext db, TimeProvider clock, ICurrentUserContext user,
+    EfEntityLibraryVisibilityFilter visibility, IAssistantAvailability availability, IAssistantModelResolver models, Application.Entities.IEntityLifecycleMutationLease? lifecycle = null)
     : IContentFinderSettings {
     private const int DailyLimit = 25;
     private const int PerSeriesLimit = 3;
@@ -70,7 +75,7 @@ internal sealed class EfContentFinder(PrismediaDbContext db, TimeProvider clock,
                 acquisition.Id == a.AcquisitionId && acquisition.EntityId == e.Id && acquisition.Status == AcquisitionStatus.Imported)
                 ? a.Result + " · Acquisition imported" : a.Result, a.Query)).Take(DailyLimit).ToListAsync(token);
         return new(config?.Enabled == true, (await availability.ReadAsync(token)).UpgradeReady,
-            config?.Day == Today ? config.Calls : 0, DailyLimit, recent);
+            config?.Day == Today ? config.Calls : 0, DailyLimit, recent, await InspectionsAsync(token));
     }
 
     public async Task<bool> ConfigureAsync(ContentFinderRequest request, CancellationToken token) {
@@ -86,7 +91,7 @@ internal sealed class EfContentFinder(PrismediaDbContext db, TimeProvider clock,
 
     private async Task<bool> EligibleAsync(Guid monitorId, Guid acquisitionId, Guid entityId, CancellationToken token) {
         await visibility.RequiresCurrentUserVisibilityAsync(token);
-        return user.IsAdmin && await Settings.AnyAsync(c => c.Enabled && c.UserId == user.UserId && !db.DisabledAi().Any()
+        return user.IsAdmin && await InScopeAsync(entityId, token) && await Settings.AnyAsync(c => c.Enabled && c.UserId == user.UserId && !db.DisabledAi().Any()
             && db.AssistantAdmins().Any(admin => admin.Id == c.UserId), token)
             && await Visible.AnyAsync(e => e.Id == entityId
                 && !db.EntityFiles.Any(f => f.EntityId == e.Id && f.Role == EntityFileRole.Source)
@@ -95,6 +100,8 @@ internal sealed class EfContentFinder(PrismediaDbContext db, TimeProvider clock,
                 && db.Acquisitions.Any(a => a.Id == acquisitionId && a.EntityId == e.Id && a.Status == AcquisitionStatus.Searching
                     && a.UpgradeOfAcquisitionId == null && a.RecoveryOfAcquisitionId == null && a.TeardownIntent == null
                     && a.FinalSourcePath == null && !a.ImportManualReview)
+                && !db.ReleaseCandidates.Any(r => r.AcquisitionId == acquisitionId && r.Accepted)
+                && !db.DownloadTransfers.Any(t => t.AcquisitionId == acquisitionId)
                 && !db.AcquisitionImportHints.Any(h => h.AcquisitionId == acquisitionId && !h.Consumed), token);
     }
 

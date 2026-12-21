@@ -22,3 +22,20 @@ public sealed class ContentRetryRow {
     public bool? Found { get; set; }
     public DateTimeOffset? RetryAfter { get; set; }
 }
+
+/// <summary>Current local inspection of a monitored container. Restoring an archived stub
+/// permanently opts that book out of further automatic archiving.</summary>
+public sealed class ContentInspectionRow {
+    public Guid EntityId { get; set; }
+    public DateTimeOffset CheckedAt { get; set; }
+    public string? Finding { get; set; }
+    public Guid? TrackId { get; set; }
+    public DateTimeOffset? ArchivedAt { get; set; }
+    public DateTimeOffset? RestoredAt { get; set; }
+}
+
+/// <summary>Opt a branch into or out of assisted search. An absent row inherits the parent setting.</summary>
+public sealed class ContentScopeRow {
+    public Guid EntityId { get; set; }
+    public bool Enabled { get; set; }
+}

@@ -141,6 +141,16 @@ internal static class AssistantEndpoints {
             await settings.ConfigureAsync(request, token) ? Results.NoContent() : Results.Conflict())
             .WithName("ConfigureContentFinder").WithSummary("Enable or disable assisted searches for missing monitored items.").Produces(204).Produces(409);
 
+        finder.MapGet("/scope/{id:guid}", async (Guid id, IContentFinderSettings settings, CancellationToken token) =>
+            await settings.ScopeAsync(id, token) is { } scope ? Results.Ok(scope) : Results.NotFound())
+            .WithName("GetContentScope").WithSummary("Read assisted search preferences for this item and its descendants.").Produces<ContentScopeView>().Produces(404);
+        finder.MapPut("/scope/{id:guid}", async (Guid id, ContentScopeRequest request, IContentFinderSettings settings, CancellationToken token) =>
+            await settings.SetScopeAsync(id, request, token) ? Results.NoContent() : Results.Conflict())
+            .WithName("SetContentScope").WithSummary("Change assisted search on this branch and retry eligible missing items.").Produces(204).Produces(409);
+        finder.MapPost("/{bookId:guid}/restore", async (Guid bookId, IContentFinderSettings settings, CancellationToken token) =>
+            await settings.RestoreTrackAsync(bookId, token) ? Results.NoContent() : Results.Conflict())
+            .WithName("RestoreContentTrack").WithSummary("Restore an archived audiobook entry and protect it from future cleanup.").Produces(204).Produces(409);
+
         var metadata = group.MapGroup("/metadata-monitor").RequireAdmin();
         metadata.MapGet("/", async (IMetadataMonitor monitor, CancellationToken token, bool showNsfw = false,
             int offset = 0, bool changesOnly = false, bool pendingOnly = false, string? search = null) =>

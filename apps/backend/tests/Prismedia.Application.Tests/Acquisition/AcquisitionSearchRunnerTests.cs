@@ -44,6 +44,25 @@ public sealed class AcquisitionSearchRunnerTests {
     }
 
     [Fact]
+    public void SongRetriesKeepRecordingWordsAndSeasonChecksOnlyFlagEvidence() {
+        var input = new AcquisitionSearchInput(Guid.NewGuid(), "The Northern Lights", "The Quiet Orchestra", EntityKind.AudioTrack, Series: "Winter");
+        var tried = new MusicAcquisitionPolicyModule().BuildQueries(input);
+        var queries = ContentSearchStrategy.Options(input, tried);
+        Assert.NotEmpty(queries);
+        Assert.All(queries, q => {
+            Assert.Contains("Northern", q);
+            Assert.DoesNotContain(q, tried);
+        });
+        InspectedEpisode[] season = [new(1, 1360, false), new(2, 1360, false), new(2, 1365, false), new(3, 1360, false),
+            new(4, 1360, false), new(6, 991, false)];
+        var result = ContentInspection.Season(season);
+        Assert.Contains("E02 has 2 entries", result);
+        Assert.Contains("E06 runs 16:31", result);
+        Assert.Contains("No attached E05", result);
+        Assert.DoesNotContain("E05", ContentInspection.Season([.. season, new(7, 2700, true)]));
+    }
+
+    [Fact]
     public void AlternateEpisodeQueriesKeepTheSeriesAndAvoidTriedNumbering() {
         var input = new AcquisitionSearchInput(Guid.NewGuid(), "Final Message", null, EntityKind.VideoEpisode,
             Guid.NewGuid(), Series: "Primary Series", SeasonNumber: 2, EpisodeNumber: 1, AbsoluteEpisodeNumber: 83);

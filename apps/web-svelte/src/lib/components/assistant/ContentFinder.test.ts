@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("$lib/api/generated/prismedia", () => api);
 vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({}) }));
-const defaults = { enabled: false, ready: true, callsToday: 0, dailyLimit: 25, recent: [] };
+const defaults = { enabled: false, ready: true, callsToday: 0, dailyLimit: 25, recent: [], inspections: [] };
 
 it("requires a background model to start but lets admins stop even after a provider is lost", async () => {
   api.getContentFinder.mockResolvedValueOnce({ status: 200, data: { ...defaults, ready: false } });

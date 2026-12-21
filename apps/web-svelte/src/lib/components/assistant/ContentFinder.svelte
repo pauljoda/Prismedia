@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Button, Toggle } from "@prismedia/ui-svelte";
-  import { configureContentFinder, getContentFinder } from "$lib/api/generated/prismedia";
+  import { configureContentFinder, getContentFinder, restoreContentTrack } from "$lib/api/generated/prismedia";
   import type { ContentFinderView } from "$lib/api/generated/model";
   import { unwrapGenerated } from "$lib/api/generated-response";
   import { useSession } from "$lib/stores/session.svelte";
+  import { ENTITY_KIND, resolveEntityHref } from "$lib/entities/entity-codes";
   import SettingsRow from "../settings/SettingsRow.svelte";
 
   const session = useSession();
@@ -14,17 +15,20 @@
   let expanded = $state(false);
   const ready = $derived(session.ai?.upgradeReady ?? view?.ready ?? false);
 
-  async function update(enabled?: boolean) {
+  async function update(enabled?: boolean, restoreId?: string) {
     if (busy) return;
     busy = true;
     error = "";
     try {
+      if (restoreId) {
+        unwrapGenerated(await restoreContentTrack(restoreId), "Couldn’t restore entry.", [204]);
+      }
       if (enabled !== undefined) {
         unwrapGenerated(await configureContentFinder({ enabled }), "Couldn’t change content finding.", [204]);
       }
       view = unwrapGenerated<ContentFinderView>(await getContentFinder(), "Couldn’t read content finding.");
     } catch {
-      error = "Couldn’t refresh content finding. Check your Background model and try again.";
+      error = restoreId ? "Couldn’t confirm the restore. Refresh activity to check the entry." : "Couldn’t refresh content finding. Check your Background model and try again.";
     } finally {
       busy = false;
     }
@@ -36,7 +40,8 @@
   {#snippet description()}
     When a monitored item still has no match, try another search using its title, aliases or numbering.
     After three checks for one series today, other waiting titles get priority. Repeated misses wait up to a week.
-    Existing files stay as they are.
+    Manage individual items and their children in the Acquisition tab.
+    <span class="mt-1 block">Daily local checks flag season gaps, unusual runtimes and missing songs. If a missing audiobook entry has verified replacement chapters, it can be hidden. Undo it in Recent activity. Files stay in place.</span>
     <span class="mt-1 block text-xs">The Background model receives title details and rejection reasons. Matches can download automatically under your profiles, including in shared libraries. Adult content is excluded.</span>
     {#if view && !ready}
       <span class="mt-1 block">{view.enabled ? "Paused." : ""} Choose a Background model with “Titles and descriptions” access.</span>
@@ -49,7 +54,7 @@
     {#if error}
       <p role="alert" class="text-sm text-error-text">{error} <Button variant="secondary" size="sm" onclick={() => update()}>Retry</Button></p>
     {/if}
-    {#if view && (view.enabled || view.recent.length)}
+    {#if view && (view.enabled || view.recent.length || view.inspections.length)}
       <div class="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
         <span>{view.callsToday} of {view.dailyLimit} checks today · At most once per item every 24 hours</span>
         <Button variant="secondary" size="sm" aria-expanded={expanded} onclick={() => { expanded = !expanded; if (expanded) void update(); }}>
@@ -57,6 +62,26 @@
         </Button>
       </div>
       {#if expanded}
+        {#if view.inspections.length}
+          <h3 class="mt-3 text-sm font-medium">Local checks</h3>
+          <ul class="max-h-80 overflow-y-auto divide-y divide-border-subtle text-sm">
+            {#each view.inspections as item (item.entityId)}
+              {@const href = resolveEntityHref(item.kind, item.entityId, item.parentId && item.kind === ENTITY_KIND.videoSeason
+                ? { id: item.parentId, kind: ENTITY_KIND.videoSeries } : undefined)}
+              <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div class="min-w-0 flex-1 basis-48 break-words">
+                  {#if href}<a {href} class="font-medium hover:underline">{item.title}</a>{:else}{item.title}{/if}
+                  <p class="text-text-secondary">{item.result}</p>
+                  <time class="text-xs text-text-secondary" datetime={item.at}>{new Date(item.at).toLocaleString()}</time>
+                </div>
+                {#if item.canRestore}
+                  <Button variant="secondary" size="sm" disabled={busy} onclick={() => update(undefined, item.entityId)}>Restore entry</Button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <h3 class="mt-3 text-sm font-medium">Assisted searches</h3>
         <ul class="mt-2 divide-y divide-border-subtle text-sm">
           {#each view.recent as item}
             <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">

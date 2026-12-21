@@ -56,6 +56,25 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.Calls).HasColumnName("calls");
             entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
         });
+        modelBuilder.Entity<ContentScopeRow>(entity => {
+            entity.ToTable("assistant_content_scopes");
+            entity.HasKey(row => row.EntityId);
+            entity.Property(row => row.EntityId).HasColumnName("entity_id").ValueGeneratedNever();
+            entity.Property(row => row.Enabled).HasColumnName("enabled").IsConcurrencyToken();
+            entity.HasOne<EntityRow>().WithMany().HasForeignKey(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ContentInspectionRow>(entity => {
+            entity.ToTable("assistant_content_inspections");
+            entity.HasKey(row => row.EntityId);
+            entity.Property(row => row.EntityId).HasColumnName("entity_id").ValueGeneratedNever();
+            entity.Property(row => row.CheckedAt).HasColumnName("checked_at").IsConcurrencyToken();
+            entity.Property(row => row.Finding).HasColumnName("finding");
+            entity.Property(row => row.TrackId).HasColumnName("track_id");
+            entity.Property(row => row.ArchivedAt).HasColumnName("archived_at");
+            entity.Property(row => row.RestoredAt).HasColumnName("restored_at").IsConcurrencyToken();
+            entity.HasOne<EntityRow>().WithMany().HasForeignKey(row => row.EntityId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<EntityRow>().WithMany().HasForeignKey(row => row.TrackId).OnDelete(DeleteBehavior.SetNull);
+        });
         modelBuilder.Entity<ContentRetryRow>(entity => {
             entity.ToTable("assistant_content_retries");
             entity.HasKey(row => row.AttemptId);

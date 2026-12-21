@@ -4,6 +4,7 @@
  * Prismedia.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { ContentInspectionView } from './contentInspectionView.ts';
 import type { ContentRetryView } from './contentRetryView.ts';
 
 export interface ContentFinderView {
@@ -14,4 +15,5 @@ export interface ContentFinderView {
   /** @pattern ^-?(?:0|[1-9]\d*)$ */
   dailyLimit: number | string;
   recent: ContentRetryView[];
+  inspections: ContentInspectionView[];
 }

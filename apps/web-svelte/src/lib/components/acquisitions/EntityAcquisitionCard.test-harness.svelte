@@ -5,6 +5,9 @@
   import EntityAcquisitionCard from "$lib/components/acquisitions/EntityAcquisitionCard.svelte";
   import { provideNsfw } from "$lib/nsfw/store.svelte";
 
+  import { provideSession } from "$lib/stores/session.svelte";
+
+  provideSession({ user: null, needsSetup: false });
   provideNsfw(() => ({ initialMode: "show", allowed: true }));
 
   let {

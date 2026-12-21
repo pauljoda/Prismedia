@@ -104,6 +104,8 @@ import type {
   ConsumptionUpdateRequest,
   ContentFinderRequest,
   ContentFinderView,
+  ContentScopeRequest,
+  ContentScopeView,
   ContinueDismissalRequest,
   CountUnidentifiedEntitiesParams,
   CreateConnectionRequest,
@@ -6632,6 +6634,134 @@ export const configureContentFinder = async (contentFinderRequest: ContentFinder
   {
     ...options,
     ...jsonRequestOptions('PUT', contentFinderRequest, options?.headers)
+  }
+);}
+
+
+
+export type getContentScopeResponse200 = {
+  data: ContentScopeView
+  status: 200
+}
+
+export type getContentScopeResponse404 = {
+  data: void
+  status: 404
+}
+
+export type getContentScopeResponseSuccess = (getContentScopeResponse200) & {
+  headers: Headers;
+};
+export type getContentScopeResponseError = (getContentScopeResponse404) & {
+  headers: Headers;
+};
+
+export type getContentScopeResponse = (getContentScopeResponseSuccess | getContentScopeResponseError)
+
+export const getGetContentScopeUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/content-finder/scope/${id}`
+}
+
+/**
+ * @summary Read assisted search preferences for this item and its descendants.
+ */
+export const getContentScope = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<getContentScopeResponse> => {
+
+  return orvalFetch<getContentScopeResponse>(getGetContentScopeUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type setContentScopeResponse204 = {
+  data: void
+  status: 204
+}
+
+export type setContentScopeResponse409 = {
+  data: void
+  status: 409
+}
+
+export type setContentScopeResponseSuccess = (setContentScopeResponse204) & {
+  headers: Headers;
+};
+export type setContentScopeResponseError = (setContentScopeResponse409) & {
+  headers: Headers;
+};
+
+export type setContentScopeResponse = (setContentScopeResponseSuccess | setContentScopeResponseError)
+
+export const getSetContentScopeUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/content-finder/scope/${id}`
+}
+
+/**
+ * @summary Change assisted search on this branch and retry eligible missing items.
+ */
+export const setContentScope = async (id: string,
+    contentScopeRequest: ContentScopeRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<setContentScopeResponse> => {
+
+  return orvalFetch<setContentScopeResponse>(getSetContentScopeUrl(id),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', contentScopeRequest, options?.headers)
+  }
+);}
+
+
+
+export type restoreContentTrackResponse204 = {
+  data: void
+  status: 204
+}
+
+export type restoreContentTrackResponse409 = {
+  data: void
+  status: 409
+}
+
+export type restoreContentTrackResponseSuccess = (restoreContentTrackResponse204) & {
+  headers: Headers;
+};
+export type restoreContentTrackResponseError = (restoreContentTrackResponse409) & {
+  headers: Headers;
+};
+
+export type restoreContentTrackResponse = (restoreContentTrackResponseSuccess | restoreContentTrackResponseError)
+
+export const getRestoreContentTrackUrl = (bookId: string,) => {
+
+
+
+
+  return `/api/assistant/content-finder/${bookId}/restore`
+}
+
+/**
+ * @summary Restore an archived audiobook entry and protect it from future cleanup.
+ */
+export const restoreContentTrack = async (bookId: string, options?: Parameters<typeof orvalFetch>[1]): Promise<restoreContentTrackResponse> => {
+
+  return orvalFetch<restoreContentTrackResponse>(getRestoreContentTrackUrl(bookId),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 
