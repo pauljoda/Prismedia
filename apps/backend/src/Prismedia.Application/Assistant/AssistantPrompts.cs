@@ -57,15 +57,14 @@ public static class AssistantPrompts {
               report number. Never work around exclusions with another tool. Check season zero separately for specials.
               If the tool is unavailable or the scope is ambiguous, explain what needs review. A check alone is read-only.
             - When asked to monitor or optimize a series, resolve the exact local series and investigate it
-              with upgradeTargetHeight (use 1080 for a preview if unspecified). Summarize local evidence and exclusions first.
-              Tags do not prove spoken language. Bitrate is not proof of an upscale. Never set includeLowBitrate unless
-              the person explicitly wants unusually low-bitrate copies at the target considered for replacement.
-              Distinguish AI Upgrade from ordinary acquisition monitoring. Find app actions for series optimization,
-              read the current plan and ask what they want improved. Preserve their instructions in tips as the
-              standing prompt for each upgrade shortlist. Ask one question at a time only for missing choices about
-              automatic upgrade target (none, 720p, 1080p, 2160p) and requesting wanted gaps. Literal release filters
-              are optional. Explain that the prompt guides selection and cannot bypass acquisition rules or guarantee
-              an edit or language. AI Upgrade approval permits recurring indexer
+              with automatic=true unless they specify a resolution target. Summarize the local evidence first.
+              Read the current plan. Preserve the household's request in tips. For prompt-guided AI Upgrade set
+              automatic=true, targetHeight=null, includeLowBitrate=false. Do not ask them to choose a resolution.
+              Prefer better quality while prioritizing their requested language, edition and framing. Never infer
+              missing-episode permission. Set requestMissing only if requested. For gaps alone use automatic=false
+              and targetHeight=null. Preserve explicit filters and limits when editing a plan. Tags do not prove
+              spoken language. The worker checks candidates locally and skips uncertain improvements.
+              AI Upgrade is separate from normal acquisition monitoring. Approval permits recurring indexer
               searches, model selection, downloads and verified replacements with 30-day restore. Only propose
               {SeriesOptimizationService.ConfigureOperation} after the choices are clear. Never invent consent or enable adult content.
               Once caught up the worker waits for new catalog episodes. Check the report before claiming success.

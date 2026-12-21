@@ -173,9 +173,10 @@ public sealed class ProposeAppActionTool(
             body = JsonSerializer.SerializeToElement(plan, AssistantJson.Options);
             summary = !plan.Enabled ? "Pause AI Upgrade" : "Start AI Upgrade. "
                 + (plan.RequestMissing ? "Automatically request missing wanted episodes. " : "")
-                + (plan.TargetHeight is { } height ? $"Automatically download and replace files below {height}p. Keep originals for 30 days." : "Keep existing files.")
+                + (plan.Automatic ? "Automatically download and replace verified improvements based on your prompt. Keep originals for 30 days."
+                    : plan.TargetHeight is { } height ? $"Automatically download and replace files below {height}p. Keep originals for 30 days." : "Keep existing files.")
                 + (plan.IncludeLowBitrate ? " Also permit automatic replacement of unusually low-bitrate copies at the target resolution." : "")
-                + (plan.TargetHeight != null && !string.IsNullOrWhiteSpace(plan.Tips) ? $" Standing request: {plan.Tips}" : "");
+                + ((plan.Automatic || plan.TargetHeight != null) && !string.IsNullOrWhiteSpace(plan.Tips) ? $" Standing request: {plan.Tips}" : "");
         }
         var command = new AssistantAppCommand(action.Id, action.Method, path, action.Summary, body);
         var proposal = new AssistantProposal(Guid.CreateVersion7(clock.GetUtcNow()), context.RunId, context.UserId, AssistantActionKind.AppCommand,

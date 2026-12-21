@@ -22,7 +22,8 @@ public sealed partial class EpisodeRecovery(PrismediaDbContext db, TimeProvider 
     ICurrentUserContext user, IAssistantSeriesReader reader, EpisodeSceneCheck scenes, SeriesAssessmentService assessment) : IEpisodeRecovery, IEpisodeEvidence {
     internal const int RetentionDays = 30;
     internal sealed record Receipt(Guid Attempt, Guid SourceId, string Path, string Original, string Installed,
-        string? Quality, int Revision, int Score, double Duration, EpisodeMediaReview? Review = null, string? Incoming = null) {
+        string? Quality, int Revision, int Score, double Duration, EpisodeMediaReview? Review = null, string? Incoming = null,
+        bool CheckAddedSubtitles = false) {
         internal string Backup => OwnedFileReplacementArtifacts.CheckpointBackupPath(Path, Attempt);
         internal string Retired => OwnedFileReplacementArtifacts.CheckpointEvidencePath(Path, Attempt);
     }
@@ -50,9 +51,11 @@ public sealed partial class EpisodeRecovery(PrismediaDbContext db, TimeProvider 
             || checkpoint.Files.OwnedPath != checkpoint.Files.InstallPath)
             return "The series approval, release or container changed. Both copies were preserved.";
         var preferences = JsonSerializer.Deserialize<SeriesOptimizationRequest>(plan.PreferencesJson)!;
-        if (preferences.TargetHeight is not { } goal || inspection is not { OwnedDurationSeconds: > 0, CandidateDurationSeconds: > 0 }
-            || inspection.CandidateResolutionTier < goal || inspection.OwnedResolutionTier > goal
-            || inspection.OwnedResolutionTier == goal && !await assessment.StillLowBitrateAsync(row.SeriesId, row.EpisodeId, plan.HideNsfw, preferences, token)
+        if (inspection is not { OwnedDurationSeconds: > 0, CandidateDurationSeconds: > 0, OwnedResolutionTier: > 0 }
+            || inspection.CandidateResolutionTier < inspection.OwnedResolutionTier
+            || !preferences.Automatic && (preferences.TargetHeight is not { } goal
+                || inspection.CandidateResolutionTier < goal || inspection.OwnedResolutionTier > goal
+                || inspection.OwnedResolutionTier == goal && !await assessment.StillLowBitrateAsync(row.SeriesId, row.EpisodeId, plan.HideNsfw, preferences, token))
             || inspection.OwnedHasSubtitles && !inspection.CandidateHasSubtitles
             || inspection.CandidateAudioLanguages is not { Count: > 0 }
             || Math.Abs(inspection.CandidateDurationSeconds.Value / inspection.OwnedDurationSeconds.Value - 1) > 0.02)
@@ -60,7 +63,8 @@ public sealed partial class EpisodeRecovery(PrismediaDbContext db, TimeProvider 
         if (row.ReceiptJson is not null && Read(row).Attempt == checkpoint.AttemptId) return null;
         var receipt = new Receipt(checkpoint.AttemptId, checkpoint.SourceFileId, checkpoint.Files.OwnedPath,
             await HashAsync(checkpoint.Files.OwnedPath, token), await HashAsync(checkpoint.Files.IncomingPath, token),
-            target.ParentOwnedMediaQuality, target.ParentOwnedMediaRevision, target.ParentOwnedFormatScore, inspection.OwnedDurationSeconds.Value, Incoming: checkpoint.Files.IncomingPath);
+            target.ParentOwnedMediaQuality, target.ParentOwnedMediaRevision, target.ParentOwnedFormatScore, inspection.OwnedDurationSeconds.Value, Incoming: checkpoint.Files.IncomingPath,
+            CheckAddedSubtitles: preferences.Automatic && !inspection.OwnedHasSubtitles && inspection.CandidateHasSubtitles);
         row.ReceiptJson = JsonSerializer.Serialize(receipt);
         await db.SaveChangesAsync(token);
         return null;
@@ -74,7 +78,7 @@ public sealed partial class EpisodeRecovery(PrismediaDbContext db, TimeProvider 
         if (row.ReceiptJson is null || Read(row).Attempt != checkpoint.AttemptId) return stale;
         var receipt = Read(row);
         if (!await Active(row).AnyAsync(token)) return "AI Upgrade is inactive.";
-        var review = await scenes.ReviewAsync(checkpoint.Files.OwnedPath, checkpoint.Files.IncomingPath, receipt.Duration, token);
+        var review = await scenes.ReviewAsync(checkpoint.Files.OwnedPath, checkpoint.Files.IncomingPath, receipt.Duration, token, receipt.CheckAddedSubtitles);
         // Sampling happens outside the lease. Do not overwrite a later attempt's evidence.
         var updated = JsonSerializer.Serialize(receipt with { Review = review });
         var changed = await db.EpisodeUpgrades.Where(item => item.ChildId == childId && item.InstalledAt == null

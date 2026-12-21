@@ -11,4 +11,5 @@ export type AssessSeriesUpgradeParams = {
   requestMissing?: boolean;
   includeLowBitrate?: boolean;
   showNsfw?: boolean;
+  automatic?: boolean;
 };

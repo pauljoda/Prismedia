@@ -2,7 +2,7 @@ namespace Prismedia.Contracts.Assistant;
 
 /// <summary>Explicit opt-in for a daily review. Searching configured indexers is a separate choice.</summary>
 public sealed record SeriesOptimizationRequest(bool Enabled, bool RequestMissing, int? TargetHeight,
-    string? RequireReleaseText, string? ExcludeReleaseText, string? Tips, bool ShowNsfw = false, bool IncludeLowBitrate = false);
+    string? RequireReleaseText, string? ExcludeReleaseText, string? Tips, bool ShowNsfw = false, bool IncludeLowBitrate = false, bool Automatic = false);
 
 /// <summary>Local evidence for the proposed plan. No searches, provider calls or changes are made.</summary>
 public sealed record SeriesAssessment(int Total, int Attached, int EligibleGaps, bool WaitingForTransfers,

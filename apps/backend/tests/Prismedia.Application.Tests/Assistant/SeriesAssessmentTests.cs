@@ -24,6 +24,23 @@ public sealed class SeriesAssessmentTests {
     }
 
     [Fact]
+    public void AutomaticComparesMeasuredSourcesWithoutExpandingLegacyGapOnlyApproval() {
+        var low = Add(1, height: 480);
+        var high = Add(2, height: 2160);
+        var restored = Add(3);
+        facts[restored] = facts[restored] with { Restored = true };
+        var upgraded = Add(4);
+        facts[upgraded] = facts[upgraded] with { PreviouslyUpgraded = true };
+        Add(5, missing: true);
+        Add(6, season: 0);
+        var gaps = Plan with { TargetHeight = null, RequestMissing = true, Tips = "Prefer the original cut" };
+        Assert.DoesNotContain(Assess(gaps).Episodes, row => row.Episode.CanSearch);
+        var auto = Assess(gaps with { Automatic = true, RequestMissing = false });
+        Assert.Equal([low, high], auto.Episodes.Where(row => row.Outstanding).Select(row => row.Episode.EpisodeId));
+        Assert.DoesNotContain(auto.Episodes, row => row.Episode.CanRequest);
+    }
+
+    [Fact]
     public void WeakCopySearchRequiresComparablePeersAndExplicitPermissionAtTheTarget() {
         var weak = Add(1, 800000);
         Add(2);

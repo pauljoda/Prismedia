@@ -1,4 +1,5 @@
 using System.Globalization;
+using Prismedia.Application.Assistant.Moments;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Media.Processing;
@@ -12,7 +13,8 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
     private static readonly double[] Fractions = [.17, .33, .51, .68, .83];
 
     /// <summary>Compares five aligned bursts and primary soundtracks under one time limit, retaining only measurements.</summary>
-    public async Task<EpisodeMediaReview> ReviewAsync(string original, string candidate, double duration, CancellationToken token) {
+    public async Task<EpisodeMediaReview> ReviewAsync(string original, string candidate, double duration, CancellationToken token,
+        bool checkAddedSubtitles = false) {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromMinutes(5));
         var checks = new List<EpisodeMediaCheck>();
@@ -30,6 +32,8 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
             checks.Add(new("Cadence", $"{a.FrameRate:0.##} → {b.FrameRate:0.##} fps · {b.FieldOrder ?? "unknown field order"}",
                 !Interlaced(b) && a.FrameRate > 0 && b.FrameRate >= .95 * a.FrameRate));
             if (checks.Any(check => check.Passed == false)) return Result();
+            var unchanged = checkAddedSubtitles && a.Width == b.Width && a.Height == b.Height
+                && a.SubtitleStreams is { Count: 0 } && b.SubtitleStreams is { Count: > 0 };
             var details = 0;
             var framing = 0;
             var motion = 0;
@@ -40,6 +44,8 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
                 var second = await BurstAsync(candidate, seconds, folder.FullName, b.Width.Value, b.Height.Value, timeout.Token);
                 if (first is null || second is null) return Hold("Could not decode a complete comparison sample.");
                 var sample = EpisodePicture.Compare(first.Motion, second.Motion, first.Picture, second.Picture, b.Width.Value, b.Height.Value);
+                unchanged = unchanged && first.Picture.AsSpan().SequenceEqual(second.Picture)
+                    && first.Motion.AsSpan().SequenceEqual(second.Motion);
                 if (sample.DetailGain >= .12) details++;
                 if (sample.FramingChanged) framing++;
                 if (sample.MotionChanged) motion++;
@@ -51,8 +57,15 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
             checks.Add(new("Framing", $"{framing} of 5 scenes changed borders", framing < 2));
             checks.Add(new("Motion", $"{motion} of 5 scenes show repeated or irregular frames", motion < 2));
             checks.Add(new("Artifacts", $"{artifacts} of 5 scenes show stronger block or comb patterns", artifacts < 2));
-            checks.Add(new("Detail", $"{details} of 5 scenes gained at least 12% edge detail over a resized original"
-                + (details < 3 ? ". Possible upscale or softer master." : "."), details >= 3));
+            if (unchanged && !checks.Any(check => check.Passed == false)) {
+                // Same decoded picture, measured usability gain. A track label or empty stream is insufficient.
+                var count = await CountCuesAsync(candidate, b.SubtitleStreams!, folder.FullName, duration, timeout.Token);
+                checks.Add(new("Detail", "All five picture and motion samples match the original.", true));
+                checks.Add(new("Subtitles", $"{count} distinct timed lines in a new text track", count >= 3));
+            } else {
+                checks.Add(new("Detail", $"{details} of 5 scenes gained at least 12% edge detail over a resized original"
+                    + (details < 3 ? ". Possible upscale or softer master." : "."), details >= 3));
+            }
             if (!checks.Any(check => check.Passed == false))
                 await new EpisodeAudio(processes, tools, speech).CheckAsync(original, candidate, a, b, folder.FullName, duration, checks, timeout.Token);
             return Result();
@@ -67,6 +80,22 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
         EpisodeMediaReview Hold(string reason) => new(false, reason, checks);
         EpisodeMediaReview Result() => checks.FirstOrDefault(check => check.Passed == false) is { } issue
             ? Hold($"Held for review. {issue.Label} · {issue.Detail}") : new(true, "Local quality checks passed.", checks);
+    }
+
+    private async Task<int> CountCuesAsync(string path, IReadOnlyList<SubtitleStreamInfo> tracks, string folder,
+        double duration, CancellationToken token) {
+        var files = await new ThumbnailService(processes, toolOptions: tools)
+            .ExtractSubtitlesAsync(path, folder, tracks.Take(3).ToArray(), token);
+        var best = 0;
+        foreach (var file in files) {
+            if (new FileInfo(file).Length > 2_000_000) continue;
+            var cues = WebVttCueParser.Parse(await File.ReadAllTextAsync(file, token));
+            var usable = cues.Where(cue => cue.EndSeconds > cue.StartSeconds && cue.EndSeconds <= duration
+                && cue.Text.Any(char.IsLetterOrDigit)).ToArray();
+            if (usable.Length < 3 || usable.Max(cue => cue.EndSeconds) - usable.Min(cue => cue.StartSeconds) < duration * .5) continue;
+            best = Math.Max(best, usable.Select(cue => cue.Text).Distinct().Count());
+        }
+        return best;
     }
 
     private static bool Usable(VideoProbeResult? video) => video is { Width: >= 96 and <= 4096, Height: >= 54 and <= 2160 }

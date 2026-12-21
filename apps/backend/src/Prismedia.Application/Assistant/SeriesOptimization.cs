@@ -17,7 +17,7 @@ public sealed record EpisodeMediaFacts(int? Width, int? Height, string? Codec, d
 
 /// <summary>Result of one bounded pass. A resting pass without a report consumes no history space.</summary>
 public sealed record SeriesReviewResult(string Description, SeriesOptimizationReport? Report = null,
-    Guid[]? Completed = null, Guid? Cursor = null, bool ContinueSoon = false);
+    Guid[]? Completed = null, Guid? Cursor = null, bool ContinueSoon = false, Guid? Reviewed = null);
 
 /// <summary>Storage boundary for the scheduler and per-series dashboard.</summary>
 public interface ISeriesOptimizationStore {
@@ -54,7 +54,8 @@ public sealed class SeriesOptimizationService(ISeriesOptimizationStore store, IA
     public async Task<bool> ConfigureAsync(Guid id, SeriesOptimizationRequest plan, CancellationToken token) {
         if (plan.Enabled && !(await access.ReadAsync(token)).UpgradeReady) return false;
         if (plan.IncludeLowBitrate && plan.TargetHeight is null
-            || plan.Enabled && !plan.RequestMissing && plan.TargetHeight is null
+            || plan.Automatic && plan.TargetHeight != null
+            || plan.Enabled && !plan.RequestMissing && plan.TargetHeight is null && !plan.Automatic
             || plan.TargetHeight is not (null or 720 or 1080 or 2160)
             || plan.Tips?.Length > 2000 || plan.RequireReleaseText?.Length > 80 || plan.ExcludeReleaseText?.Length > 80
             || await reader.ReadAsync(id, !plan.ShowNsfw, true, token) is null) return false;

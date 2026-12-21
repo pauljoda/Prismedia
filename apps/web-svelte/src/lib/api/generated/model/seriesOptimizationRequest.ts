@@ -21,4 +21,5 @@ export interface SeriesOptimizationRequest {
   tips: string | null;
   showNsfw?: boolean;
   includeLowBitrate?: boolean;
+  automatic?: boolean;
 }

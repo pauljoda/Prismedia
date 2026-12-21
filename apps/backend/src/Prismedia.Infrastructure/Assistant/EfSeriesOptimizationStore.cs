@@ -75,6 +75,8 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
         row.Enabled = preferences.Enabled;
         row.NextCheck = clock.GetUtcNow();
         row.Resting = false;
+        row.KnownEpisodes = [];
+        row.Cursor = null;
         row.LeaseId = null;
         row.LeaseUntil = null;
         AddEvent(row, row.Enabled ? "Monitoring approved. First check queued." : "Monitoring paused.", null);
@@ -119,7 +121,9 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
         row.LeaseUntil = null;
         row.Cursor = result.Cursor ?? row.Cursor;
         row.Resting = result.Completed != null;
-        row.KnownEpisodes = result.Completed ?? [];
+        row.KnownEpisodes = result.Completed ?? (claim.Preferences.Automatic
+            ? result.Reviewed is Guid id ? [.. claim.KnownEpisodes, id] : claim.KnownEpisodes
+            : []);
         row.NextCheck = clock.GetUtcNow().AddMinutes(result.ContinueSoon ? 15 : row.Resting ? 60 : 1440);
         if (result.Description.Length > 0) AddEvent(row, result.Description, result.Report);
         await db.SaveChangesAsync(token);

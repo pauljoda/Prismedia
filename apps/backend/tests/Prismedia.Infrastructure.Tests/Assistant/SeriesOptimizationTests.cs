@@ -23,6 +23,11 @@ public sealed class SeriesOptimizationTests {
         var candidate = new ScoredRelease(new IndexerRelease("Example S01E02 1080p BluRay Dual", 1024, 1, 1,
             DownloadProtocol.Torrent, null, null, null, null, null, null), null, "Test", true, 1, []);
         Assert.True(OptimizeEpisodesSkill.Matches(plan, candidate));
+        var automatic = plan with { Automatic = true, TargetHeight = null };
+        Assert.True(OptimizeEpisodesSkill.Matches(automatic, candidate, 1080));
+        Assert.False(OptimizeEpisodesSkill.Matches(automatic, candidate, 2160));
+        Assert.False(OptimizeEpisodesSkill.Matches(automatic, candidate));
+        Assert.False(OptimizeEpisodesSkill.Matches(automatic with { Automatic = false }, candidate, 720));
         Assert.False(OptimizeEpisodesSkill.Matches(plan, candidate with { Accepted = false }));
         Assert.False(OptimizeEpisodesSkill.Matches(plan with { TargetHeight = 2160 }, candidate));
         Assert.False(OptimizeEpisodesSkill.Matches(plan with { RequireReleaseText = "Original" }, candidate));
@@ -52,6 +57,28 @@ public sealed class SeriesOptimizationTests {
             var delayed = await Sample("delay.mkv", "null", "adelay=300");
             var cropped = await Sample("cropped.mkv", "setdar=4/3");
             var scenes = new EpisodeSceneCheck(process, new());
+            var captions = Path.Combine(folder.FullName, "captions.srt");
+            var captioned = Path.Combine(folder.FullName, "captioned.mkv");
+            await File.WriteAllTextAsync(captions, """
+                1
+                00:00:01,000 --> 00:00:02,000
+                First line
+
+                2
+                00:00:03,000 --> 00:00:04,000
+                Second line
+
+                3
+                00:00:06,000 --> 00:00:07,000
+                Third line
+                """);
+            var mux = await process.RunAsync("ffmpeg", ["-nostdin", "-v", "error", "-i", original, "-i", captions,
+                "-map", "0", "-map", "1", "-c", "copy", captioned], null, default);
+            Assert.True(mux.ExitCode == 0, mux.StandardError);
+            Assert.False((await scenes.ReviewAsync(original, captioned, 9, default)).Passed);
+            var accessible = await scenes.ReviewAsync(original, captioned, 9, default, checkAddedSubtitles: true);
+            Assert.True(accessible.Passed, accessible.Summary);
+            Assert.Contains(accessible.Checks, check => check.Label == "Subtitles" && check.Passed == true);
             var result = await scenes.ReviewAsync(original, native, 9, default);
             Assert.True(result.Passed, result.Summary);
             var samples = Assert.IsType<Contracts.Assistant.EpisodeEvidence>(await scenes.SamplesAsync(original, native, result, default));
@@ -134,6 +161,34 @@ public sealed class SeriesOptimizationTests {
         var view = Assert.Single(await store.ListAsync(id, true, default));
         Assert.False(view.Preferences!.Enabled);
         Assert.DoesNotContain(view.History, item => item.Description == "Stale");
+    }
+
+    [Fact]
+    public async Task AutomaticPassRemembersReviewedEpisodesUntilThePromptChanges() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var admin = TestUserContext.Admin();
+        var id = Guid.NewGuid();
+        db.Users.Add(new UserRow { Id = admin.UserId, Username = "admin", NormalizedUsername = "ADMIN", Enabled = true, Role = UserRole.Admin });
+        db.Entities.Add(new EntityRow { Id = id, KindCode = EntityKind.VideoSeries.ToCode(), Title = "Test series" });
+        await db.SaveChangesAsync();
+        var store = new EfSeriesOptimizationStore(db, TimeProvider.System, admin, new(db, admin));
+        var plan = Plan with { Automatic = true, TargetHeight = null };
+        Assert.True(await store.ConfigureAsync(id, plan, default));
+        var episode = Guid.NewGuid();
+        db.ChangeTracker.Clear();
+        var first = Assert.IsType<SeriesReviewClaim>(await store.ClaimAsync(default));
+        await store.FinishAsync(first, new("Keep", Cursor: episode, Reviewed: episode), default);
+        await db.SeriesOptimizations.ExecuteUpdateAsync(set => set.SetProperty(row => row.NextCheck, DateTimeOffset.UtcNow.AddMinutes(-1)));
+        db.ChangeTracker.Clear();
+        var next = Assert.IsType<SeriesReviewClaim>(await store.ClaimAsync(default));
+        Assert.Contains(episode, next.KnownEpisodes);
+        Assert.False(next.Resting);
+        Assert.True(await store.ConfigureAsync(id, plan with { Tips = "Prefer subtitles" }, default));
+        db.ChangeTracker.Clear();
+        var edited = Assert.IsType<SeriesReviewClaim>(await store.ClaimAsync(default));
+        Assert.Empty(edited.KnownEpisodes);
+        Assert.Null(edited.Cursor);
     }
 
     [Fact]

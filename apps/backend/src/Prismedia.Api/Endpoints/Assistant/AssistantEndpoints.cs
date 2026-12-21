@@ -38,11 +38,11 @@ internal static class AssistantEndpoints {
             .Produces<SeriesOptimizationView>().Produces(404);
         optimization.MapGet("/{seriesId:guid}/assessment", async (Guid seriesId, SeriesAssessmentService assessment,
             IAssistantAvailability access, ICurrentUserContext user, CancellationToken token, int? targetHeight = null,
-            bool requestMissing = false, bool includeLowBitrate = false, bool showNsfw = false) => {
+            bool requestMissing = false, bool includeLowBitrate = false, bool showNsfw = false, bool automatic = false) => {
             if (!await access.EnabledAsync(token)) return Results.NotFound();
-            if (targetHeight is not (null or 720 or 1080 or 2160) || includeLowBitrate && targetHeight is null)
+            if (targetHeight is not (null or 720 or 1080 or 2160) || includeLowBitrate && targetHeight is null || automatic && targetHeight != null)
                 return Results.BadRequest();
-            var plan = new SeriesOptimizationRequest(false, requestMissing, targetHeight, null, null, null, false, includeLowBitrate);
+            var plan = new SeriesOptimizationRequest(false, requestMissing, targetHeight, null, null, null, false, includeLowBitrate, automatic);
             var preview = await assessment.ReadAsync(seriesId, !showNsfw || !user.AllowNsfw, plan, token);
             return preview is null ? Results.NotFound() : Results.Ok(preview);
         }).WithName("AssessSeriesUpgrade").WithSummary("Preview local episode quality, possible searches, gaps and exclusions without calling a provider.")

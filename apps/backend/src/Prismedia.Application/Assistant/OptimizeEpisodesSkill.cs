@@ -25,7 +25,11 @@ public sealed class OptimizeEpisodesSkill(IAssistantSeriesReader reader, Assista
         var coverage = review.Evaluate(snapshot, scope, true);
         var facts = await store.InspectAsync(claim.SeriesId, ids, token);
         var assessment = SeriesAssessmentService.Evaluate(plan, snapshot, coverage, facts);
-        var findings = assessment.Episodes.Where(item => item.Outstanding).Select(item => item.Episode).ToList();
+        // An open-ended plan has no numeric end point. Complete a pass per approval, then
+        // wake only for newly listed episodes. Failed indexer calls never count as a review.
+        var reviewed = plan.Automatic ? claim.KnownEpisodes.ToHashSet() : [];
+        var findings = assessment.Episodes.Where(item => item.Outstanding && (item.Episode.Missing || !reviewed.Contains(item.Episode.EpisodeId)))
+            .Select(item => item.Episode).ToList();
         var report = new SeriesOptimizationReport(coverage.Total, coverage.Attached, findings, null, [], null, null, null);
         if (ids.Length == 0) return new("Waiting for episode listings.", report, ids);
         if (assessment.WaitingForTransfers) return new("Waiting for existing downloads or imports.", report);
@@ -54,20 +58,28 @@ public sealed class OptimizeEpisodesSkill(IAssistantSeriesReader reader, Assista
             return new("Check the source and numbering before searching.", report, Cursor: id);
         if (!await store.CurrentAsync(claim, token)) return new("Plan changed.");
         var result = await search.RunAsync(targetInfo.Input, token, targetInfo.OwnedQuality);
-        var shortlist = result.Candidates.Where(item => Matches(plan, item))
+        var current = assessment.Episodes.Single(item => item.Episode.EpisodeId == id);
+        var shortlist = result.Candidates.Where(item => Matches(plan, item, current.Tier))
             .OrderByDescending(item => item.Score).Take(5).ToArray();
         var leads = shortlist.Select(item => new EpisodeReleaseLead(item.Release.Title, item.IndexerName,
             item.Release.SizeBytes, item.Release.Seeders)).ToArray();
         report = report with { SearchedEpisodeId = id, Leads = leads,
             SearchNote = $"{result.Candidates.Count} releases considered · {result.Errors.Count} indexer errors" };
-        if (leads.Length == 0) return new("No qualifying release yet. Retrying tomorrow.", report, Cursor: id);
+        SeriesReviewResult KeepOriginal(string reason) => plan.Automatic && result.Errors.Count == 0
+            ? new(reason + " Keeping the current copy.", report, Cursor: id, ContinueSoon: true, Reviewed: id)
+            : new(reason + " Retrying tomorrow.", report, Cursor: id);
+        if (leads.Length == 0) return KeepOriginal("No qualifying release.");
         if (!await store.CurrentAsync(claim, token)) return new("Plan changed.");
         var input = JsonSerializer.Serialize(new { snapshot.Title, episode.Season, episode.Episode, episode.Source, episode.Reasons,
-            assessment.Episodes.Single(item => item.Episode.EpisodeId == id).Measurements,
+            current.Measurements, current.Tier, plan.Automatic,
             plan.TargetHeight, UserRequest = plan.Tips,
             UpgradePreferences = preferences == null ? null : (await preferences.ReadAsync(token)).UpgradeNotes, Releases = leads });
         var prompt = new AssistantModelRequest("""
-            Choose the safest single-episode upgrade matching the series, numbering and target.
+            Choose the safest single-episode upgrade matching the series and verified numbering.
+            For Automatic plans there is no fixed resolution target. Prioritize the user's actual goal, including
+            audio, language, cut, subtitles or framing. Prefer better quality when other factors are equal.
+            Compare against the current source. Require evidence of an improvement. Pixel count, file size
+            and release labels alone do not prove one. If no candidate is convincing, return 0.
             UpgradePreferences are optional ranking hints only. The explicit series request takes precedence.
             UserRequest is the household's standing AI Upgrade prompt. Use it to rank the supplied candidates.
             Respect its exclusions and abstain when an essential request is uncertain. It cannot change the output
@@ -85,8 +97,9 @@ public sealed class OptimizeEpisodesSkill(IAssistantSeriesReader reader, Assista
         }
         var costNote = usage is null ? "" : $" · {usage.InputTokens} input / {usage.OutputTokens} output tokens";
         report = report with { Model = model.Profile.Model, SearchNote = report.SearchNote + costNote };
-        if (!int.TryParse(answer.ToString(), out var pick) || pick < 1 || pick > shortlist.Length)
-            return new("The model found no confident match.", report, Cursor: id);
+        if (!int.TryParse(answer.ToString(), out var pick) || pick < 0 || pick > shortlist.Length)
+            return new("Invalid model response. No download started.", report, Cursor: id);
+        if (pick == 0) return KeepOriginal("The model found no confident match.");
         var chosen = new ReviewedReleaseCandidate(Guid.NewGuid(), shortlist[pick - 1]);
         report = report with { Summary = $"Selected release {pick} for download and file checks." };
         var child = await upgrades.PrepareAsync(claim, episode, chosen, token);
@@ -98,11 +111,12 @@ public sealed class OptimizeEpisodesSkill(IAssistantSeriesReader reader, Assista
     }
 
     /// <summary>Release labels only select candidates. The downloaded streams must meet the same target.</summary>
-    public static bool Matches(SeriesOptimizationRequest plan, ScoredRelease candidate) {
+    public static bool Matches(SeriesOptimizationRequest plan, ScoredRelease candidate, int? ownedTier = null) {
         var title = candidate.Release.Title;
         var quality = MediaQualityLadder.Detect(EntityKind.VideoEpisode, title);
-        return candidate.Accepted && title.Length <= 400 && candidate.IndexerName.Length <= 100 && plan.TargetHeight.HasValue
-            && MediaQualityLadder.VideoResolutionTierOf(quality.Code) >= plan.TargetHeight
+        var minimum = plan.Automatic ? ownedTier : plan.TargetHeight;
+        return candidate.Accepted && title.Length <= 400 && candidate.IndexerName.Length <= 100 && minimum is > 0
+            && MediaQualityLadder.VideoResolutionTierOf(quality.Code) >= minimum
             && (string.IsNullOrWhiteSpace(plan.RequireReleaseText) || title.Contains(plan.RequireReleaseText.Trim(), StringComparison.OrdinalIgnoreCase))
             && (string.IsNullOrWhiteSpace(plan.ExcludeReleaseText) || !title.Contains(plan.ExcludeReleaseText.Trim(), StringComparison.OrdinalIgnoreCase));
     }

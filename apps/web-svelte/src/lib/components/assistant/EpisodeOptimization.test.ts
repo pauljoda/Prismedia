@@ -23,7 +23,7 @@ vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 
 const view = { seriesId: "example", title: "Test series", preferences: null, changes: [], history: [], running: false, caughtUp: false };
 
-it("reviews the standing request and limits before submitting the recurring permission", async () => {
+it("enables a standing request directly without imposing a resolution or requesting gaps", async () => {
   api.getSeriesOptimization.mockResolvedValue({ status: 200, data: view });
   render(EpisodeOptimization, { props: { seriesId: view.seriesId } });
   await fireEvent.input(await screen.findByRole("textbox", { name: "What would you like improved?" }), { target: { value: "Keep the broadcast cut." } });
@@ -32,14 +32,24 @@ it("reviews the standing request and limits before submitting the recurring perm
   expect(screen.getByText("Unusually low bitrate")).toBeVisible();
   expect(screen.getByText("1 Mbps video")).toBeVisible();
   expect(api.assessSeriesUpgrade).toHaveBeenCalledTimes(1);
-  await fireEvent.click(screen.getByRole("checkbox", { name: /low.bitrate/i }));
-  await screen.findByText("1 search");
-  await fireEvent.click(screen.getByRole("button", { name: "Review plan" }));
-  const approval = await screen.findByRole("button", { name: "Approve and start" });
+  expect(screen.queryByRole("combobox")).toBeNull();
   expect(api.configureSeriesOptimization).not.toHaveBeenCalled();
-  await fireEvent.click(approval);
+  await fireEvent.click(screen.getByRole("button", { name: "Enable AI Upgrade" }));
   await waitFor(() => expect(api.configureSeriesOptimization).toHaveBeenCalledWith(view.seriesId,
-    expect.objectContaining({ enabled: true, requestMissing: false, targetHeight: 1080, includeLowBitrate: true, tips: "Keep the broadcast cut.", showNsfw: false })));
+    expect.objectContaining({ enabled: true, automatic: true, requestMissing: false, targetHeight: null, includeLowBitrate: false, tips: "Keep the broadcast cut.", showNsfw: false })));
+});
+
+it("keeps a gap-only plan from authorizing replacements when resumed", async () => {
+  api.getSeriesOptimization.mockResolvedValue({ status: 200, data: { ...view, preferences: {
+    enabled: false, targetHeight: null, requestMissing: true,
+  } } });
+  render(EpisodeOptimization, { props: { seriesId: view.seriesId } });
+  await fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+  const enable = await screen.findByRole("button", { name: "Enable AI Upgrade" });
+  await waitFor(() => expect(enable).toBeEnabled());
+  await fireEvent.click(enable);
+  await waitFor(() => expect(api.configureSeriesOptimization).toHaveBeenCalledWith(view.seriesId,
+    expect.objectContaining({ automatic: false, targetHeight: null, requestMissing: true, enabled: true })));
 });
 
 it("shows a restore action only for recoverable originals and binds it to one change", async () => {

@@ -9,7 +9,8 @@ namespace Prismedia.Application.Assistant.Tools;
 public sealed record InvestigateSeriesArgs(
     [property: Description("Series id from title search. Defaults to the current title's series.")] Guid? SeriesId = null,
     [property: Description("Optional season number. Use 0 for specials.")] int? SeasonNumber = null,
-    [property: Description("Optional administrator quality preview at 720, 1080 or 2160. Uses local probe data only.")] int? UpgradeTargetHeight = null);
+    [property: Description("Optional administrator quality preview at 720, 1080 or 2160. Uses local probe data only.")] int? UpgradeTargetHeight = null,
+    [property: Description("Preview prompt-guided upgrades without a fixed quality target.")] bool Automatic = false);
 
 /// <summary>Reports coverage and conflicts from local records, independent of a model's interpretation.</summary>
 public sealed class InvestigateSeriesTool(IAssistantCatalogReader catalog, AssistantSeriesReview review,
@@ -33,7 +34,7 @@ public sealed class InvestigateSeriesTool(IAssistantCatalogReader catalog, Assis
         if (item.Kind == EntityKind.VideoSeason.ToCode() && season is null)
             return AssistantToolOutcome.Failed("The season is unnumbered. Check the parent series.");
         if (arguments.UpgradeTargetHeight is not (null or 720 or 1080 or 2160))
-            return AssistantToolOutcome.Failed("Choose 720p, 1080p or 2160p for a quality assessment.");
+            return AssistantToolOutcome.Failed("Use Automatic or choose 720p, 1080p or 2160p for a fixed target.");
         var snapshot = await reader.ReadAsync(seriesId, context.HideNsfw, context.Authority.IsAdmin, cancellationToken);
         if (snapshot is null) return AssistantToolOutcome.Failed("The series is unavailable.");
         var report = review.Evaluate(snapshot, new(seriesId, season), context.Authority.IsAdmin);
@@ -43,10 +44,12 @@ public sealed class InvestigateSeriesTool(IAssistantCatalogReader catalog, Assis
             .Append($". Local episodes: {report.Total}. Source attached: {report.Attached}. Without source: {report.Total - report.Attached}. ")
             .Append(report.CheckedActivity ? $"Eligible to request: {report.Targets().Count}." : "Acquisitions and monitors were not checked.")
             .Append(" No disk, playback or external provider verification.");
-        if (arguments.UpgradeTargetHeight is { } target && context.Authority.IsAdmin) {
-            var plan = new SeriesOptimizationRequest(false, false, target, null, null, null);
+        if ((arguments.UpgradeTargetHeight != null || arguments.Automatic) && context.Authority.IsAdmin) {
+            var plan = new SeriesOptimizationRequest(false, false, arguments.UpgradeTargetHeight, null, null, null,
+                Automatic: arguments.Automatic && arguments.UpgradeTargetHeight == null);
             var preview = await assessments.AssessAsync(snapshot, report, plan, cancellationToken);
-            text.AppendLine().Append($"Local {target}p preview. {preview.Recommendation} Track tags are unverified. Low bitrate alone cannot establish quality.");
+            var goal = plan.TargetHeight is { } height ? $"{height}p" : "automatic";
+            text.AppendLine().Append($"Local {goal} preview. {preview.Recommendation} Track tags are unverified. Low bitrate alone cannot establish quality.");
             foreach (var row in preview.Episodes.Where(row => !row.Episode.Missing && (row.NeedsReview || row.Episode.CanSearch))
                 .OrderByDescending(row => row.CanIncludeLowBitrate).ThenByDescending(row => row.Episode.CanSearch).Take(16)) {
                 var episode = row.Episode;

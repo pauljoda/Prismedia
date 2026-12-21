@@ -84,11 +84,14 @@ public sealed class SeriesAssessmentService(IAssistantSeriesReader reader, Assis
                 var atRisk = low && safe && state is { PreviouslyUpgraded: false, Tier: not null } && state.Tier == plan.TargetHeight
                     && media is { AudioTracks: > 0, Duration: > 0 } && observations.Count == 1;
                 var below = !missing && plan.TargetHeight.HasValue && (state?.Tier is null || state.Tier < plan.TargetHeight);
-                var search = safe && (below || atRisk && plan.IncludeLowBitrate);
+                var automatic = plan.Automatic && !missing && safe && state is { Tier: > 0, PreviouslyUpgraded: false }
+                    && media is { VideoTracks: 1, Duration: > 0 };
+                var search = automatic || safe && (below || atRisk && plan.IncludeLowBitrate);
                 var outstanding = episode.Season != 0 && (missing ? plan.RequestMissing && state?.Restored != true : below && state?.Restored != true || search);
                 var needsReview = episode.Season != 0 && state?.Restored != true && (observations.Count > 0 || notes.Count > 0);
                 if (eligibleGap) notes.Add(request ? "Aired and wanted" : "Eligible gap. Missing requests are off.");
                 if (below && state?.Tier != null) notes.Add($"Below the {plan.TargetHeight}p target");
+                if (automatic) notes.Add("Compare with the current copy using your request");
                 notes.AddRange(observations);
                 if (notes.Count == 0) notes.Add(plan.TargetHeight is null ? "Keep existing copy" : "Meets the resolution target");
                 var finding = new EpisodeOptimizationFinding(episode.Id, episode.Title, episode.Season, episode.Episode,
@@ -100,6 +103,8 @@ public sealed class SeriesAssessmentService(IAssistantSeriesReader reader, Assis
         var recommendations = new List<string>();
         var belowCount = results.Count(item => item.Episode.CanSearch && item.Tier < plan.TargetHeight);
         var lowCount = results.Count(item => item.CanIncludeLowBitrate);
+        if (plan.Automatic && results.Any(item => item.Episode.CanSearch))
+            recommendations.Add("Prefer better sources that fit your request. Keep the original when the improvement is uncertain.");
         if (waiting) recommendations.Add("Wait for active transfers and imports before searching.");
         if (belowCount > 0) recommendations.Add($"Prioritize {belowCount} below {plan.TargetHeight}p.");
         if (lowCount > 0) recommendations.Add($"Compare {lowCount} unusually low-bitrate {(lowCount == 1 ? "copy" : "copies")} at {plan.TargetHeight}p.");
