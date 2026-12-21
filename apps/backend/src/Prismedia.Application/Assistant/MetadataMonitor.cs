@@ -22,6 +22,8 @@ public interface IMetadataMonitor {
     Task<bool> DismissAsync(Guid reviewId, bool dismissed, bool showNsfw, CancellationToken token);
     Task<bool> ConfigureAsync(MetadataMonitorRequest request, CancellationToken token);
     Task<bool> UndoAsync(Guid reviewId, bool showNsfw, CancellationToken token);
+    /// <summary>Bring the next pass forward without clearing budgets, reviews or an active worker lease.</summary>
+    Task<bool> CheckNowAsync(bool showNsfw, CancellationToken token);
     Task<MetadataLease?> ClaimAsync(CancellationToken token);
     Task ReviewAsync(MetadataLease lease, CancellationToken token);
 }

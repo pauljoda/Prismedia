@@ -3,7 +3,8 @@
   import { ChevronDown } from "@lucide/svelte";
   import { Badge, Button, Checkbox, SearchInput, Toggle } from "@prismedia/ui-svelte";
   import SettingsRow from "$lib/components/settings/SettingsRow.svelte";
-  import { configureMetadataMonitor, getMetadataMonitor, undoMetadataReview } from "$lib/api/generated/prismedia";
+  import CheckNow from "./CheckNow.svelte";
+  import { checkMetadataMonitor, configureMetadataMonitor, getMetadataMonitor, undoMetadataReview } from "$lib/api/generated/prismedia";
   import type { MetadataCoverage, MetadataMonitorView, MetadataReview } from "$lib/api/generated/model";
   import { assetUrl } from "$lib/api/orval-fetch";
   import { unwrapGenerated } from "$lib/api/generated-response";
@@ -115,6 +116,12 @@
     return () => clearInterval(timer);
   });
 
+  async function checkNow() {
+    unwrapGenerated(await checkMetadataMonitor({ showNsfw: nsfw.mode !== "off" }), "Couldn’t queue the check.", [204]);
+    await refresh();
+    return "Check queued after scans and Identify jobs.";
+  }
+
   async function configure(enabled: boolean) {
     busy = true;
     try {
@@ -133,6 +140,13 @@
     await refresh();
   }
 </script>
+
+{#snippet checkAction()}
+  {#if view?.enabled && session.ai?.upgradeReady}
+    <CheckNow schedule={checkNow} disabled={busy || loading || (settings && !!changed) || Number(view.calls) >= Number(view.dailyLimit)}
+      failure="Couldn’t queue a check. Check the monitoring account, current activity and daily limit." />
+  {/if}
+{/snippet}
 
 {#if error}
   <p class={["text-sm text-error-text", settings && "py-4"]} role="alert">Couldn’t update metadata monitoring. <Button size="sm" variant="secondary" onclick={refresh}>Retry</Button></p>
@@ -223,6 +237,7 @@
         {/if}
         <div class="flex flex-wrap justify-between gap-2 text-xs text-text-secondary">
           <span class="font-mono text-mono-sm">{view?.enabled ? view.status : "Off"}</span>
+          {@render checkAction()}
           <a href="/assistant/monitoring?view=metadata" class="underline underline-offset-4">Review activity and undo</a>
         </div>
       </div>
@@ -237,6 +252,7 @@
   <div class="grid min-w-0 gap-4 text-sm">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <span>{view.enabled ? view.status : "Metadata monitoring is off."}</span>
+      {@render checkAction()}
       <a href="/settings/assistant#metadata-monitor" class="underline underline-offset-4">Manage in settings</a>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-3">

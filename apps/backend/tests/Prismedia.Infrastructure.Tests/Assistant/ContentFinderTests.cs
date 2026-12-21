@@ -175,6 +175,11 @@ public sealed class ContentFinderTests {
         var view = await finder.ReadAsync(default);
         Assert.Contains("4 wanted tracks", Assert.Single(view.Inspections).Result);
         Assert.Equal(0, view.CallsToday);
+        Assert.Equal(0, await finder.CheckNowAsync(album.Id, default));
+        Assert.Null(await finder.CheckNowAsync(artist.Id, default));
+        await db.Monitors.ExecuteUpdateAsync(s => s.SetProperty(m => m.LastSearchedAt, DateTimeOffset.UtcNow));
+        Assert.Equal(1, await finder.CheckNowAsync(null, default));
+        Assert.True((await finder.ScopeAsync(album.Id, default))!.LocalEnabled);
         Assert.True(await finder.SetScopeAsync(album.Id, new(null), default));
         Assert.False((await finder.ScopeAsync(tracks[0], default))!.Enabled);
     }

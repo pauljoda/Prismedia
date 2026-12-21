@@ -107,6 +107,16 @@ internal sealed partial class EfMetadataMonitor(PrismediaDbContext db, TimeProvi
         catch (DbUpdateConcurrencyException) { return false; }
     }
 
+    public async Task<bool> CheckNowAsync(bool showNsfw, CancellationToken token) {
+        if (!user.IsAdmin || !(await access.ReadAsync(token)).UpgradeReady) return false;
+        var now = Now;
+        return await db.MetadataMonitors.Where(r => r.Enabled && r.UserId == user.UserId && !db.DisabledAi().Any()
+                && (!r.IncludeNsfw || showNsfw && user.AllowNsfw) && (r.Lease == null || r.Due <= now)
+                && (r.Day != Today || r.Calls < DailyLimit))
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Due, now)
+                .SetProperty(r => r.Status, "Check queued. Scans and Identify jobs run first."), token) == 1;
+    }
+
     public async Task<MetadataLease?> ClaimAsync(CancellationToken token) {
         var now = Now;
         var due = Active().AsNoTracking().Where(row => row.Due <= now);

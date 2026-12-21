@@ -75,6 +75,9 @@ import type {
   ChatGptPermissions,
   ChatGptResult,
   ChatGptStart,
+  CheckContentFinderParams,
+  CheckMetadataMonitorParams,
+  CheckSeriesOptimizationParams,
   ClearAcquisitionBlocklistParams,
   ClearJobFailuresParams,
   CollectionAddItemsRequest,
@@ -5070,7 +5073,7 @@ export const getConfigureSeriesOptimizationUrl = (seriesId: string,) => {
 }
 
 /**
- * @summary Enable or pause AI Upgrade for a series with a configured background model. Save the user request in tips. Ask before enabling automatic downloads for gaps and recurring replacements below 720, 1080, 2160 or null for no upgrades. Only include unusually low-bitrate copies at the target when explicitly requested. Originals kept 30 days.
+ * @summary Enable or pause AI Upgrade for a series with a configured background model. Save the user request in tips. Ask before enabling automatic downloads for gaps and recurring replacements. Default to automatic=true and targetHeight=null unless a specific 720, 1080 or 2160 target is requested. Use automatic=false and targetHeight=null to keep existing files. Only include unusually low-bitrate copies at the target when explicitly requested. Originals kept 30 days.
  */
 export const configureSeriesOptimization = async (seriesId: string,
     seriesOptimizationRequest: SeriesOptimizationRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<configureSeriesOptimizationResponse> => {
@@ -5079,6 +5082,58 @@ export const configureSeriesOptimization = async (seriesId: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', seriesOptimizationRequest, options?.headers)
+  }
+);}
+
+
+
+export type checkSeriesOptimizationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type checkSeriesOptimizationResponse409 = {
+  data: void
+  status: 409
+}
+
+export type checkSeriesOptimizationResponseSuccess = (checkSeriesOptimizationResponse204) & {
+  headers: Headers;
+};
+export type checkSeriesOptimizationResponseError = (checkSeriesOptimizationResponse409) & {
+  headers: Headers;
+};
+
+export type checkSeriesOptimizationResponse = (checkSeriesOptimizationResponseSuccess | checkSeriesOptimizationResponseError)
+
+export const getCheckSeriesOptimizationUrl = (seriesId: string,
+    params?: CheckSeriesOptimizationParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/series-optimization/${seriesId}/check?${stringifiedParams}` : `/api/series-optimization/${seriesId}/check`
+}
+
+/**
+ * @summary Queue the next check of an approved series plan.
+ */
+export const checkSeriesOptimization = async (seriesId: string,
+    params?: CheckSeriesOptimizationParams, options?: Parameters<typeof orvalFetch>[1]): Promise<checkSeriesOptimizationResponse> => {
+
+  return orvalFetch<checkSeriesOptimizationResponse>(getCheckSeriesOptimizationUrl(seriesId,params),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 
@@ -6639,6 +6694,56 @@ export const configureContentFinder = async (contentFinderRequest: ContentFinder
 
 
 
+export type checkContentFinderResponse200 = {
+  data: number | string
+  status: 200
+}
+
+export type checkContentFinderResponse409 = {
+  data: void
+  status: 409
+}
+
+export type checkContentFinderResponseSuccess = (checkContentFinderResponse200) & {
+  headers: Headers;
+};
+export type checkContentFinderResponseError = (checkContentFinderResponse409) & {
+  headers: Headers;
+};
+
+export type checkContentFinderResponse = (checkContentFinderResponseSuccess | checkContentFinderResponseError)
+
+export const getCheckContentFinderUrl = (params?: CheckContentFinderParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/content-finder/check?${stringifiedParams}` : `/api/assistant/content-finder/check`
+}
+
+/**
+ * @summary Prioritize missing monitors and local checks within existing limits.
+ */
+export const checkContentFinder = async (params?: CheckContentFinderParams, options?: Parameters<typeof orvalFetch>[1]): Promise<checkContentFinderResponse> => {
+
+  return orvalFetch<checkContentFinderResponse>(getCheckContentFinderUrl(params),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type getContentScopeResponse200 = {
   data: ContentScopeView
   status: 200
@@ -6757,6 +6862,56 @@ export const getRestoreContentTrackUrl = (bookId: string,) => {
 export const restoreContentTrack = async (bookId: string, options?: Parameters<typeof orvalFetch>[1]): Promise<restoreContentTrackResponse> => {
 
   return orvalFetch<restoreContentTrackResponse>(getRestoreContentTrackUrl(bookId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type checkMetadataMonitorResponse204 = {
+  data: void
+  status: 204
+}
+
+export type checkMetadataMonitorResponse409 = {
+  data: void
+  status: 409
+}
+
+export type checkMetadataMonitorResponseSuccess = (checkMetadataMonitorResponse204) & {
+  headers: Headers;
+};
+export type checkMetadataMonitorResponseError = (checkMetadataMonitorResponse409) & {
+  headers: Headers;
+};
+
+export type checkMetadataMonitorResponse = (checkMetadataMonitorResponseSuccess | checkMetadataMonitorResponseError)
+
+export const getCheckMetadataMonitorUrl = (params?: CheckMetadataMonitorParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/metadata-monitor/check?${stringifiedParams}` : `/api/assistant/metadata-monitor/check`
+}
+
+/**
+ * @summary Queue a metadata check after scanning and Identify.
+ */
+export const checkMetadataMonitor = async (params?: CheckMetadataMonitorParams, options?: Parameters<typeof orvalFetch>[1]): Promise<checkMetadataMonitorResponse> => {
+
+  return orvalFetch<checkMetadataMonitorResponse>(getCheckMetadataMonitorUrl(params),
   {
     ...options,
     method: 'POST'

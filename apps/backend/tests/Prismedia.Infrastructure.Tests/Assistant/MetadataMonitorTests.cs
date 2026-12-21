@@ -194,7 +194,9 @@ public sealed class MetadataMonitorTests {
         db.ChangeTracker.Clear();
         var lease = Assert.IsType<MetadataLease>(await monitor.ClaimAsync(default));
         Assert.Null(await monitor.ClaimAsync(default));
+        Assert.False(await monitor.CheckNowAsync(false, default));
         await monitor.ReviewAsync(lease, default);
+        Assert.True(await monitor.CheckNowAsync(false, default));
         db.ChangeTracker.Clear();
         var view = await monitor.ReadAsync(false, 0, false, default);
         var review = Assert.Single(view.Reviews);

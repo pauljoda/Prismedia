@@ -25,6 +25,8 @@ public interface ISeriesOptimizationStore {
     Task<IReadOnlyList<SeriesOptimizationView>> ListAsync(Guid? id, bool hideNsfw, CancellationToken token);
     /// <summary>Replaces a plan and invalidates its earlier claims.</summary>
     Task<bool> ConfigureAsync(Guid id, SeriesOptimizationRequest preferences, CancellationToken token);
+    /// <summary>Wake an enabled plan without releasing an active claim or changing its approval.</summary>
+    Task<bool> CheckNowAsync(Guid id, bool hideNsfw, CancellationToken token);
     /// <summary>Claims a due plan or returns null if another worker won.</summary>
     Task<SeriesReviewClaim?> ClaimAsync(CancellationToken token);
     /// <summary>Checks lease, approval revision and account privileges before external work.</summary>

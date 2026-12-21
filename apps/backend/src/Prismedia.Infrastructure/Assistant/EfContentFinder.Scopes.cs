@@ -50,10 +50,14 @@ internal sealed partial class EfContentFinder {
             frontier = next.Where(eligible.Add).ToArray();
         }
         var targets = eligible.ToArray();
-        var ids = await (from m in db.Monitors
+        return await Retryable(targets).Select(m => m.Id).ToListAsync(token);
+    }
+
+    private IQueryable<MonitorRow> Retryable(Guid[]? targets) =>
+        from m in db.Monitors
             join e in Visible on m.EntityId equals e.Id
             join a in db.Acquisitions on m.AcquisitionId equals a.Id
-            where targets.Contains(e.Id)
+            where (targets == null || targets.Contains(e.Id))
                 && m.Status == MonitorStatus.Active && m.UpgradeChildAcquisitionId == null && e.IsWanted && a.EntityId == e.Id
                 && (a.Status == AcquisitionStatus.AwaitingSelection || a.Status == AcquisitionStatus.Failed)
                 && !a.ImportManualReview && a.FinalSourcePath == null && a.RecoveryOfAcquisitionId == null
@@ -62,11 +66,41 @@ internal sealed partial class EfContentFinder {
                 && !db.EntityFiles.Any(f => f.EntityId == e.Id && f.Role == EntityFileRole.Source)
                 && !db.ReleaseCandidates.Any(r => r.AcquisitionId == a.Id && r.Accepted)
                 && !db.DownloadTransfers.Any(t => t.AcquisitionId == a.Id)
-                && !db.Monitors.Any(other => other.EntityId != null && (other.EntityId == e.ParentEntityId || other.EntityId == id)
+                && !db.Monitors.Any(other => other.EntityId != null && (other.EntityId == e.ParentEntityId || other.EntityId == e.Id)
                     && other.Status != MonitorStatus.Active)
-            orderby a.Kind == EntityKind.AudioTrack descending, m.LastSearchedAt, m.Id
-            select m.Id).ToListAsync(token);
-        return ids;
+            orderby m.LastSearchedAt == null, m.LastSearchedAt, a.Kind == EntityKind.AudioTrack descending, m.Id
+            select m;
+
+    private Task<int> PrioritizeAsync(Guid[] ids, CancellationToken token) =>
+        db.Monitors.Where(m => ids.Contains(m.Id) && m.Status == MonitorStatus.Active && m.UpgradeChildAcquisitionId == null
+                && m.LastSearchedAt != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastSearchedAt, (DateTimeOffset?)null)
+                .SetProperty(m => m.UpdatedAt, Now), token);
+
+    public async Task<int?> CheckNowAsync(Guid? id, CancellationToken token) {
+        if (!user.IsAdmin || !(await availability.ReadAsync(token)).UpgradeReady || !await AuthorizedAsync(token)) return null;
+        await visibility.RequiresCurrentUserVisibilityAsync(token);
+        var ids = new List<Guid>();
+        if (id is Guid target) {
+            if (!await InScopeAsync(target, token) || !await Visible.AnyAsync(e => e.Id == target && Supported.Contains(e.KindCode), token)) return null;
+            ids.AddRange((await MissingAsync(target, token)).Take(50));
+        } else {
+            // Read older attempts first, skipping branch pauses without starving another family.
+            var candidates = await Retryable(null).Where(m => m.LastSearchedAt != null)
+                .Select(m => new { m.Id, m.EntityId }).Take(250).ToArrayAsync(token);
+            foreach (var m in candidates) {
+                if (m.EntityId is Guid entity && await InScopeAsync(entity, token)) ids.Add(m.Id);
+                if (ids.Count == 50) break;
+            }
+        }
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        if (!await AuthorizedAsync(token)) return null;
+        var count = await PrioritizeAsync(ids.ToArray(), token);
+        var monitored = MonitoredContainers();
+        await Checks.Where(c => monitored.Any(e => e.Id == c.EntityId && (!id.HasValue || e.Id == id || e.ParentEntityId == id)))
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.CheckedAt, DateTimeOffset.UnixEpoch), token);
+        await transaction.CommitAsync(token);
+        return count;
     }
 
     public async Task<bool> SetScopeAsync(Guid id, ContentScopeRequest request, CancellationToken token) {
@@ -84,8 +118,7 @@ internal sealed partial class EfContentFinder {
         await db.SaveChangesAsync(token);
         if (request.Enabled == true) {
             var ids = (await MissingAsync(id, token)).Take(50).ToArray();
-            await db.Monitors.Where(m => ids.Contains(m.Id) && m.Status == MonitorStatus.Active && m.UpgradeChildAcquisitionId == null)
-                .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastSearchedAt, (DateTimeOffset?)null).SetProperty(m => m.UpdatedAt, Now), token);
+            await PrioritizeAsync(ids, token);
         }
         await Checks.Where(c => c.EntityId == id || db.Entities.Any(e => e.Id == c.EntityId && e.ParentEntityId == id)
                 && !Scopes.Any(s => s.EntityId == c.EntityId))

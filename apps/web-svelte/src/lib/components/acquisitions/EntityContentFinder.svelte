@@ -1,4 +1,6 @@
 <script lang="ts">
+  import CheckNow from "../assistant/CheckNow.svelte";
+  import { checkContentFinder } from "$lib/api/generated/prismedia";
   import { onMount } from "svelte";
   import { Button, Card } from "@prismedia/ui-svelte";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
@@ -39,6 +41,12 @@
       busy = false;
     }
   }
+  async function checkNow() {
+    const count = Number(unwrapGenerated<number | string>(await checkContentFinder({ entityId: id }), "Couldn’t queue the check."));
+    return count > 0 ? `Prioritized ${count} ${count === 1 ? "monitor" : "monitors"} for the next sweep.`
+      : "No additional searches due. Local checks will run on the next sweep.";
+  }
+
   onMount(() => { void refresh(); });
 </script>
 
@@ -62,9 +70,11 @@
         {/if}
         <p class="text-xs">Applies to active monitors here and below. More specific choices take priority. Downloads follow your profile.</p>
         <div class="flex flex-wrap gap-2">
-          {#if !scope.enabled || count}
+          {#if scope.enabled}
+            <CheckNow schedule={checkNow} disabled={busy} failure="Couldn’t queue a check. Refresh the monitoring settings and try again." />
+          {:else}
             <Button size="sm" variant="secondary" disabled={busy} onclick={() => refresh(true)}>
-              {scope.enabled ? "Retry missing" : count ? "Enable and retry" : "Enable here"}
+              {count ? "Enable and retry" : "Enable here"}
             </Button>
           {/if}
           {#if scope.enabled}

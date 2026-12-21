@@ -4,7 +4,8 @@
   import { Button, Checkbox, Meter, Panel, Select, Tabs, buttonVariants } from "@prismedia/ui-svelte";
   import SeriesAssessmentList from "./SeriesAssessmentList.svelte";
   import type { SeriesAssessment, SeriesOptimizationRequest, SeriesOptimizationView } from "$lib/api/generated/model";
-  import { assessSeriesUpgrade, configureSeriesOptimization, getSeriesOptimization } from "$lib/api/generated/prismedia";
+  import CheckNow from "./CheckNow.svelte";
+  import { checkSeriesOptimization, assessSeriesUpgrade, configureSeriesOptimization, getSeriesOptimization } from "$lib/api/generated/prismedia";
   import { unwrapGenerated } from "$lib/api/generated-response";
   import { ENTITY_KIND, resolveEntityHref } from "$lib/entities/entity-codes";
   import { numberValue } from "$lib/utils/format";
@@ -118,6 +119,13 @@
       saving = false;
     }
   }
+  async function checkNow() {
+    const id = seriesId;
+    unwrapGenerated(await checkSeriesOptimization(id, { showNsfw }), "Couldn’t queue the check.", [204]);
+    if (id === seriesId) await refresh();
+    return "Check queued for the next worker pass.";
+  }
+
   async function save(plan: SeriesOptimizationRequest) {
     unwrapGenerated(await configureSeriesOptimization(seriesId, plan), "The plan could not be saved. Refresh and try again.", [204]);
     checking = expanded = false;
@@ -148,6 +156,12 @@
           {view.running ? "Checking episodes" : !current?.enabled ? "Paused" : view.caughtUp ? "Caught up · Waiting for new episodes" : "Watching for upgrades"}
           {#if view.nextCheck && !view.running} · Next check {time(view.nextCheck)}{/if}
         </span>
+        {#if current?.enabled && canManage}
+          {#key seriesId}
+            <CheckNow schedule={checkNow} disabled={saving || view.running}
+              failure="Couldn’t queue a check. Check the plan owner, model and running work." />
+          {/key}
+        {/if}
         {#if dashboard}
           <a class={buttonVariants({ variant: "ghost", size: "sm" })} href={resolveEntityHref(ENTITY_KIND.videoSeries, seriesId) + (canManage ? "?tab=" + upgradeTabId : "")}>{canManage ? "Manage on series" : "View series"}</a>
         {:else if current}
@@ -165,7 +179,7 @@
         <div class="grid gap-2">
           <TextAreaField label="What would you like improved?" rows={4} value={tips} onChange={v => tips = v}
             placeholder="Prefer the original broadcast cut with English dialogue. Keep the early seasons in 4:3 and avoid watermarks or upscales."
-            helper="Optional. AI prefers better quality and puts your request first." />
+            helper={automatic ? "Automatic follows your request without a fixed resolution target." : "Optional. AI prefers better quality and puts your request first."} />
         </div>
         <details class="text-text-secondary">
           <summary class="cursor-pointer">Options{target ? " · " + target + "p or better" : !automatic ? " · Keep existing files" : required || excluded || missing ? " · Custom" : ""}</summary>
@@ -177,6 +191,9 @@
               <Select ariaLabel="Upgrade target" value={resolution} onchange={value => { resolution = value; includeLowBitrate = false; }}
                 options={[{ value: automaticChoice, label: "Automatic" }, ...[720, 1080, 2160].map(value => ({ value: String(value), label: value + "p or better" })), { value: "", label: "Keep existing files" }]} />
             </div>
+            {#if automatic}
+              <p class="text-xs leading-relaxed">No fixed minimum. Standard definition is eligible. Replacements must meet your profile and keep or improve each episode’s resolution tier.</p>
+            {/if}
             {#if target}
               <label class="flex items-start gap-2"><Checkbox checked={includeLowBitrate} onchange={value => includeLowBitrate = value} />
                 <span>Also check unusually low-bitrate copies at {target}p
@@ -220,7 +237,7 @@
       </div>
     {:else if current}
       <div class="grid gap-2 text-sm text-text-secondary">
-        <p>{current.requestMissing ? "Fill wanted gaps" : "Existing copies only"} · {current.automatic ? "Automatic" : current.targetHeight ? "Upgrade to " + current.targetHeight + "p or better" : "Keep existing files"}</p>
+        <p>{current.requestMissing ? "Fill wanted gaps" : "Existing copies only"} · {current.automatic ? "Automatic · No fixed resolution" : current.targetHeight ? "Upgrade to " + current.targetHeight + "p or better" : "Keep existing files"}</p>
         {#if current.includeLowBitrate}<p>Includes unusually low-bitrate copies at {current.targetHeight}p</p>{/if}
         {#if current.tips}<blockquote class="whitespace-pre-wrap break-words border-l-2 border-border-subtle pl-3 text-text-primary">{current.tips}</blockquote>{/if}
         {#if current.requireReleaseText || current.excludeReleaseText}

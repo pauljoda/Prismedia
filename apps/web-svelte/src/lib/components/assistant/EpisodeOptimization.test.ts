@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import EpisodeOptimization from "./EpisodeOptimization.svelte";
 
 const api = vi.hoisted(() => ({
+  checkSeriesOptimization: vi.fn(async () => ({ status: 204 })),
   getSeriesOptimization: vi.fn(),
   assessSeriesUpgrade: vi.fn(async (_id: string, options: { includeLowBitrate?: boolean }) => ({ status: 200, data: {
     total: 1, attached: 1, eligibleGaps: 0, waitingForTransfers: false, recommendation: "Compare this copy.",
@@ -86,4 +87,16 @@ it("keeps dashboard review read only and shows timed evidence", async () => {
   await fireEvent.click(await screen.findByRole("button", { name: "Assess series" }));
   expect(await screen.findByText("Unusually low bitrate")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Review plan" })).toBeNull();
+});
+
+it("requests a pass without changing a fixed plan", async () => {
+  api.configureSeriesOptimization.mockClear();
+  api.getSeriesOptimization.mockResolvedValue({ status: 200, data: { ...view, preferences: {
+    enabled: true, automatic: false, requestMissing: true, targetHeight: 720,
+  } } });
+  render(EpisodeOptimization, { props: { seriesId: view.seriesId } });
+  await fireEvent.click(await screen.findByRole("button", { name: "Check Now" }));
+  expect(await screen.findByRole("button", { name: "Check Now" })).toBeDisabled();
+  expect(api.checkSeriesOptimization).toHaveBeenCalledWith(view.seriesId, { showNsfw: false });
+  expect(api.configureSeriesOptimization).not.toHaveBeenCalled();
 });

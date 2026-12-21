@@ -85,6 +85,22 @@ public sealed class EfSeriesOptimizationStore(PrismediaDbContext db, TimeProvide
     }
 
     /// <inheritdoc />
+    public async Task<bool> CheckNowAsync(Guid id, bool hideNsfw, CancellationToken token) {
+        if (!user.IsAdmin) return false;
+        await visibility.RequiresCurrentUserVisibilityAsync(token);
+        var visible = visibility.ApplyCatalogNsfwVisibility(visibility.ApplyCurrentUserVisibility(db.Entities
+            .Where(e => e.Id == id && !e.IsLibraryArchived && e.LifecycleClaimKind == null)), hideNsfw || !user.AllowNsfw);
+        var now = clock.GetUtcNow();
+        // Resume an unfinished pass at its cursor. An explicit check of a resting plan starts a new pass.
+        return await db.SeriesOptimizations.Where(r => r.SeriesId == id && r.Enabled && r.UserId == user.UserId
+                && (r.HideNsfw || !hideNsfw && user.AllowNsfw) && !db.DisabledAi().Any() && visible.Any()
+                && (r.LeaseUntil == null || r.LeaseUntil <= now))
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.NextCheck, now)
+                .SetProperty(r => r.KnownEpisodes, r => r.Resting ? Array.Empty<Guid>() : r.KnownEpisodes)
+                .SetProperty(r => r.Resting, false), token) == 1;
+    }
+
+    /// <inheritdoc />
     public async Task<SeriesReviewClaim?> ClaimAsync(CancellationToken token) {
         var now = clock.GetUtcNow();
         // Dormant plans do not run a review just to poll. Use the parent index to detect new catalog IDs.

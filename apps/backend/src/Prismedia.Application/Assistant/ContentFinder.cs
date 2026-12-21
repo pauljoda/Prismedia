@@ -8,6 +8,8 @@ namespace Prismedia.Application.Assistant;
 
 /// <summary>Admin approval and activity for content recovery, independent of metadata and owned-file upgrades.</summary>
 public interface IContentFinderSettings {
+    /// <summary>Queue a bounded sweep under existing approval and return the number of prioritized monitors.</summary>
+    Task<int?> CheckNowAsync(Guid? id, CancellationToken token);
     Task<ContentScopeView?> ScopeAsync(Guid id, CancellationToken token);
     Task<bool> SetScopeAsync(Guid id, ContentScopeRequest request, CancellationToken token);
     Task<bool> RestoreTrackAsync(Guid bookId, CancellationToken token);

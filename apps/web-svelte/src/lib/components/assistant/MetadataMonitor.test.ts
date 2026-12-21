@@ -4,6 +4,7 @@ import { ENTITY_KIND, IDENTIFY_QUEUE_STATE } from "$lib/api/generated/codes";
 import MetadataMonitor from "./MetadataMonitor.svelte";
 
 const api = vi.hoisted(() => ({
+  checkMetadataMonitor: vi.fn(async () => ({ status: 204 })),
   getMetadataMonitor: vi.fn(),
   selectMetadataOption: vi.fn(),
   dismissMetadataReview: vi.fn(async () => ({ status: 204 })),
@@ -202,4 +203,11 @@ it("opens a film’s own player at the frame instead of its saved position", asy
   await fireEvent.click(await screen.findByText("Video evidence · 1 frame"));
   await fireEvent.click(screen.getByRole("button", { name: "Play Island at 1:31" }));
   expect(navigate).toHaveBeenCalledWith("/movies/film?t=91", expect.objectContaining({ state: { episodePlay: { id: "film", startOver: false } } }));
+});
+
+it("checks enabled metadata monitoring using the current visibility", async () => {
+  api.getMetadataMonitor.mockResolvedValue({ status: 200, data: { ...data, enabled: true } });
+  render(MetadataMonitor, { props: { settings: true } });
+  await fireEvent.click(await screen.findByRole("button", { name: "Check Now" }));
+  expect(api.checkMetadataMonitor).toHaveBeenCalledWith({ showNsfw: false });
 });

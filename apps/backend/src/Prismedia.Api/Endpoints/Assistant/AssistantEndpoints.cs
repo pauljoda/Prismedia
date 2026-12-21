@@ -36,6 +36,11 @@ internal static class AssistantEndpoints {
                 ? Results.Ok(view) : Results.NotFound())
             .WithName("GetSeriesOptimization").WithSummary("Review a series monitoring plan, episode searches, replacements and trash.")
             .Produces<SeriesOptimizationView>().Produces(404);
+        optimization.MapPost("/{seriesId:guid}/check", async (Guid seriesId, ISeriesOptimizationStore store,
+            IAssistantAvailability access, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) =>
+            (await access.ReadAsync(token)).UpgradeReady && await store.CheckNowAsync(seriesId, !showNsfw || !user.AllowNsfw, token)
+                ? Results.NoContent() : Results.Conflict())
+            .WithName("CheckSeriesOptimization").WithSummary("Queue the next check of an approved series plan.").Produces(204).Produces(409);
         optimization.MapGet("/{seriesId:guid}/assessment", async (Guid seriesId, SeriesAssessmentService assessment,
             IAssistantAvailability access, ICurrentUserContext user, CancellationToken token, int? targetHeight = null,
             bool requestMissing = false, bool includeLowBitrate = false, bool showNsfw = false, bool automatic = false) => {
@@ -52,7 +57,7 @@ internal static class AssistantEndpoints {
             await service.ConfigureAsync(seriesId, request with { ShowNsfw = request.ShowNsfw && user.AllowNsfw }, token)
                 ? Results.NoContent() : Results.Conflict())
             .WithName(SeriesOptimizationService.ConfigureOperation)
-            .WithSummary("Enable or pause AI Upgrade for a series with a configured background model. Save the user request in tips. Ask before enabling automatic downloads for gaps and recurring replacements below 720, 1080, 2160 or null for no upgrades. Only include unusually low-bitrate copies at the target when explicitly requested. Originals kept 30 days.")
+            .WithSummary("Enable or pause AI Upgrade for a series with a configured background model. Save the user request in tips. Ask before enabling automatic downloads for gaps and recurring replacements. Default to automatic=true and targetHeight=null unless a specific 720, 1080 or 2160 target is requested. Use automatic=false and targetHeight=null to keep existing files. Only include unusually low-bitrate copies at the target when explicitly requested. Originals kept 30 days.")
             .Produces(204).Produces(409);
         optimization.MapPost("/{seriesId:guid}/changes/{changeId:guid}/restore", async (Guid seriesId, Guid changeId,
             IEpisodeRecovery recovery, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) =>
@@ -141,6 +146,9 @@ internal static class AssistantEndpoints {
             await settings.ConfigureAsync(request, token) ? Results.NoContent() : Results.Conflict())
             .WithName("ConfigureContentFinder").WithSummary("Enable or disable assisted searches for missing monitored items.").Produces(204).Produces(409);
 
+        finder.MapPost("/check", async (Guid? entityId, IContentFinderSettings settings, CancellationToken token) =>
+            await settings.CheckNowAsync(entityId, token) is int count ? Results.Ok(count) : Results.Conflict())
+            .WithName("CheckContentFinder").WithSummary("Prioritize missing monitors and local checks within existing limits.").Produces<int>().Produces(409);
         finder.MapGet("/scope/{id:guid}", async (Guid id, IContentFinderSettings settings, CancellationToken token) =>
             await settings.ScopeAsync(id, token) is { } scope ? Results.Ok(scope) : Results.NotFound())
             .WithName("GetContentScope").WithSummary("Read assisted search preferences for this item and its descendants.").Produces<ContentScopeView>().Produces(404);
@@ -152,6 +160,9 @@ internal static class AssistantEndpoints {
             .WithName("RestoreContentTrack").WithSummary("Restore an archived audiobook entry and protect it from future cleanup.").Produces(204).Produces(409);
 
         var metadata = group.MapGroup("/metadata-monitor").RequireAdmin();
+        metadata.MapPost("/check", async (IMetadataMonitor monitor, CancellationToken token, bool showNsfw = false) =>
+            await monitor.CheckNowAsync(showNsfw, token) ? Results.NoContent() : Results.Conflict())
+            .WithName("CheckMetadataMonitor").WithSummary("Queue a metadata check after scanning and Identify.").Produces(204).Produces(409);
         metadata.MapGet("/", async (IMetadataMonitor monitor, CancellationToken token, bool showNsfw = false,
             int offset = 0, bool changesOnly = false, bool pendingOnly = false, string? search = null) =>
             Results.Ok(await monitor.ReadAsync(showNsfw, offset, changesOnly, token, pendingOnly, search)))

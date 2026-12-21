@@ -1,4 +1,6 @@
 <script lang="ts">
+  import CheckNow from "../assistant/CheckNow.svelte";
+  import { checkContentFinder } from "$lib/api/generated/prismedia";
   import { onMount } from "svelte";
   import { Button, Toggle } from "@prismedia/ui-svelte";
   import { configureContentFinder, getContentFinder, restoreContentTrack } from "$lib/api/generated/prismedia";
@@ -33,6 +35,12 @@
       busy = false;
     }
   }
+  async function checkNow() {
+    const count = Number(unwrapGenerated<number | string>(await checkContentFinder(), "Couldn’t queue the check."));
+    return count > 0 ? `Prioritized ${count} ${count === 1 ? "monitor" : "monitors"} for the next sweep.`
+      : "No additional searches due. Local checks will run on the next sweep.";
+  }
+
   onMount(() => { void update(); });
 </script>
 
@@ -57,6 +65,9 @@
     {#if view && (view.enabled || view.recent.length || view.inspections.length)}
       <div class="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
         <span>{view.callsToday} of {view.dailyLimit} checks today · At most once per item every 24 hours</span>
+        {#if view.enabled && ready}
+          <CheckNow schedule={checkNow} disabled={busy} failure="Couldn’t queue a check. Check your background model and monitoring permissions." />
+        {/if}
         <Button variant="secondary" size="sm" aria-expanded={expanded} onclick={() => { expanded = !expanded; if (expanded) void update(); }}>
           {expanded ? "Hide activity" : "Recent activity"}
         </Button>

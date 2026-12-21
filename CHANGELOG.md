@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Check Now brings forward an enabled series upgrade, metadata check or missing-content search, including searches for a single monitored item or branch. Automatic upgrades now explain how standard-definition copies qualify.
 - Manage AI content finding from Acquisition for artists, albums, songs and other monitored items. More specific choices override their parents. Local checks flag missing songs, duplicate or unusually short episodes and obsolete audiobook entries, with undo for hidden entries.
 
 - Review Assistant calls and tokens by day, week, activity and model. See which chats and automations use the most, compare ChatGPT usage with API prices, and set separate limits for background work.
