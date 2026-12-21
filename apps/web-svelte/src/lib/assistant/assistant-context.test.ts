@@ -24,3 +24,32 @@ describe("assistant navigation context", () => {
     expect(context.current).toBeNull();
   });
 });
+
+it("sends only ordered, distinct IDs and keeps a removed video's timestamp off manual context", () => {
+  const context = new AssistantContextStore();
+  const video = { id: "episode", kind: ENTITY_KIND.videoEpisode, title: "First light" };
+  const film = { id: "film", kind: ENTITY_KIND.movie, title: "Dawn" };
+  context.publish(video);
+  context.trackPosition(() => 213.4);
+  context.add(film);
+  context.add(video);
+  context.add(film);
+  expect(context.take()).toEqual({ entityId: video.id, route: null, positionSeconds: 213, additionalEntityIds: [film.id] });
+  expect(context.pending).toEqual([video]);
+  context.remove(video.id);
+  context.add(film);
+  expect(context.take()).toEqual({ entityId: film.id, route: null, positionSeconds: null, additionalEntityIds: [] });
+  expect(context.take()).toBeNull();
+});
+
+it("keeps manual choices when navigating, including a full set, until the conversation resets", () => {
+  const context = new AssistantContextStore();
+  const movie = { id: "movie", title: "Dawn", kind: ENTITY_KIND.movie };
+  for (let index = 0; index < 9; index++) context.add({ ...movie, id: String(index) });
+  const leave = context.publish(movie);
+  expect(context.pending.map(item => item.id)).toEqual(["0", "1", "2", "3", "4", "5", "6", "7"]);
+  leave();
+  expect(context.pending.length).toBe(8);
+  context.clearSelection();
+  expect(context.pending).toEqual([]);
+});

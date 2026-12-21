@@ -91,13 +91,24 @@ public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibr
     }
 
     /// <summary>Keeps only the identifiers the current user may see, applying the adult-content limit.</summary>
-    internal async Task<IReadOnlyList<Guid>> VisibleAsync(IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken) {
+    public async Task<IReadOnlyList<Guid>> VisibleAsync(IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken) {
         if (ids.Count == 0) return [];
         await visibility.RequiresCurrentUserVisibilityAsync(cancellationToken);
         var query = db.Entities.AsNoTracking().Where(entity => ids.Contains(entity.Id) && !entity.IsLibraryArchived && entity.LifecycleClaimKind == null);
+        query = visibility.ApplyCollectionVisibility(query);
         query = visibility.ApplyCurrentUserVisibility(query);
         query = visibility.ApplyCatalogNsfwVisibility(query, hideNsfw);
         return await query.Select(entity => entity.Id).ToArrayAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<AssistantEntityFacts>> ReadContextAsync(IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken) {
+        var facts = await FactsAsync(await VisibleAsync(ids, hideNsfw, cancellationToken), cancellationToken);
+        var seriesIds = facts.Select(item => item.SeriesId).OfType<Guid>().Distinct().ToArray();
+        if (seriesIds.Length == 0) return facts;
+        var visible = await VisibleAsync(seriesIds, hideNsfw, cancellationToken);
+        return facts.Select(item => item.SeriesId is { } id && !visible.Contains(id)
+            ? item with { SeriesId = null, SeriesTitle = null } : item).ToArray();
     }
 
     /// <summary>Builds facts for already-visible Entities in a fixed number of queries.</summary>

@@ -5,12 +5,12 @@
   centres the conversation in a reading column.
 -->
 <script lang="ts">
-  import { Check, Copy, Paperclip, Telescope, History, Maximize2, PenLine, Plus, Radar, RotateCcw, Settings2, X } from "@lucide/svelte";
+  import { Check, Copy, Search, Paperclip, Telescope, History, Maximize2, PenLine, Plus, Radar, RotateCcw, Settings2, X } from "@lucide/svelte";
   import { onMount, type Snippet } from "svelte";
   import { page as route } from "$app/state";
   import { goto } from "$app/navigation";
   import { Ai, Button, DropdownMenu, Textarea, buttonVariants, cn } from "@prismedia/ui-svelte";
-  import { clock, runData, seriesReport, toolView, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
+  import { runData, seriesReport, toolView, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
   import { demoProposal } from "$lib/assistant/assistant-demo";
   import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS, ASSISTANT_RUN_STATUS } from "$lib/api/generated/codes";
   import type { AssistantProposalView } from "$lib/api/generated/model";
@@ -18,8 +18,9 @@
   import { useSession } from "$lib/stores/session.svelte";
   import { formatTokens, formatUsd } from "$lib/components/settings/assistant/assistant-models";
   import { copyText } from "$lib/utils/clipboard";
+  import AssistantContextPicker from "./AssistantContextPicker.svelte";
+  import AssistantContextChips from "./AssistantContextChips.svelte";
   import AssistantAttachmentTray from "./AssistantAttachmentTray.svelte";
-  import AssistantArtwork from "./AssistantArtwork.svelte";
   import AssistantMark from "./AssistantMark.svelte";
   import AssistantMemory from "./AssistantMemory.svelte";
   import AssistantTasks from "./AssistantTasks.svelte";
@@ -53,6 +54,7 @@
   let memory = $state<string | null>(null);
   let extended = $state(false);
   let picker: HTMLInputElement;
+  let pickingContext = $state(false);
   let draft = $state("");
   let input: HTMLTextAreaElement | null = $state(null);
   let editing = $state<string | null>(null);
@@ -68,8 +70,8 @@
   const paused = $derived(lastMessage && runData(lastMessage)?.status === ASSISTANT_RUN_STATUS.paused);
   const canRevise = $derived(!paused && !lastMessage?.parts.some(part => part.type === "data-proposal")
     && (Boolean(demo) || Boolean(assistant.conversationId)));
-  const contextEntity = $derived(assistant.pendingContext);
-  const playhead = $derived(contextEntity ? assistant.context.positionSeconds() : null);
+  const contextEntity = $derived(assistant.context.pending[0] ?? null);
+  const playhead = $derived(assistant.context.playhead);
   const sourcePath = $derived(assistant.context.sourcePath ?? route.url.pathname);
   const status = $derived(assistant.status);
   const page = $derived(layout === "page");
@@ -112,12 +114,6 @@
     if (layout === "page") await goto(`/assistant/${id}`);
     else await assistant.openConversation(id);
   }
-
-  // A newly opened page offers its own context again.
-  $effect(() => {
-    void assistant.context.current?.id;
-    assistant.includeContext = true;
-  });
 
   onMount(() => {
     void assistant.restore();
@@ -458,31 +454,23 @@
             <p class="px-1.5 py-1 text-xs text-text-secondary">This message can use up to 20 minutes, 32 model calls and 64 tools.
               Work stops after 500K reported tokens. Longer investigations may cost more.</p>
           {/if}
-          {#if contextEntity}
-            <div class="flex items-center gap-1 px-1">
-              <span class="inline-flex min-w-0 items-center gap-1.5 rounded-xs border border-border-subtle bg-surface-3 py-0.5 pr-0.5 pl-1.5 text-mono-sm text-text-secondary">
-                <AssistantArtwork entityId={contextEntity.id} shape="square" class="size-4 rounded-[3px]" />
-                <span class="min-w-0 truncate">{contextEntity.title}</span>
-                {#if playhead !== null}<span class="shrink-0 tabular-nums">{clock(playhead)}</span>{/if}
-                <Button variant="ghost" size="icon-xs" class="size-5" aria-label={`Don’t include ${contextEntity.title}`}
-                  onclick={() => (assistant.includeContext = false)}>
-                  <X class="size-3" />
-                </Button>
-              </span>
-            </div>
-          {/if}
+          <AssistantContextChips context={assistant.context} />
         {/snippet}
         {#snippet toolbar()}
           {#if assistant.models?.options.length}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>
                 {#snippet child({ props })}
-                  <Button {...props} variant="ghost" size="icon-sm" aria-label="Add files or change task mode" title="Add files or change task mode" disabled={streaming || paused}>
+                  <Button {...props} variant="ghost" size="icon-sm" aria-label="Add context, files or change task mode" title="Add context, files or change task mode" disabled={streaming || paused}>
                     <Plus class="size-4" />
                   </Button>
                 {/snippet}
               </DropdownMenu.Trigger>
-              <DropdownMenu.Content align="start" side="top" class="w-56">
+              <DropdownMenu.Content align="start" side="top" class="w-56"
+                onCloseAutoFocus={(event) => { if (pickingContext) event.preventDefault(); }}>
+                <DropdownMenu.Item disabled={!!demo} onSelect={() => pickingContext = true}>
+                  <Search class="size-4" /> Add context
+                </DropdownMenu.Item>
                 <DropdownMenu.Item disabled={!!demo} onSelect={() => picker.click()}>
                   <Paperclip class="size-4" /> Attach files
                 </DropdownMenu.Item>
@@ -510,3 +498,10 @@
     </div>
   </div>
 </section>
+
+{#if pickingContext}
+  <AssistantContextPicker context={assistant.context} onclose={() => {
+    pickingContext = false;
+    requestAnimationFrame(() => input?.focus());
+  }} />
+{/if}

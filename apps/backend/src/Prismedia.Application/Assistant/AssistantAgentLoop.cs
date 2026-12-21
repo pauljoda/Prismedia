@@ -51,7 +51,9 @@ public sealed class AssistantAgentLoop(
             profile = resolved?.Profile;
             if (run.Checkpoint is { } saved && (saved.Usage.ProviderId != profile?.ProviderId || saved.Usage.Model != profile?.Model))
                 throw new AssistantRunException("The original model is unavailable or changed. Start a new task to use another model.");
-            var context = new AssistantToolContext(run.RunId, run.UserId, authority, run.HideNsfw, run.ContextEntityId,
+            // With several items, tools must choose a specific target instead of assuming the first.
+            var implicitTarget = run.AdditionalContextEntityIds is { Length: > 0 } ? null : run.ContextEntityId;
+            var context = new AssistantToolContext(run.RunId, run.UserId, authority, run.HideNsfw, implicitTarget,
                 resolved?.Profile.Egress ?? new HashSet<AssistantEgressCategory>()) { Attachments = run.Attachments?.Items ?? [] };
             if (run.Attachments != null && resolved == null) throw new AssistantRunException("Choose a chat model for attachments.");
 
@@ -329,18 +331,25 @@ public sealed class AssistantAgentLoop(
         return outcome;
     }
 
-    /// <summary>Describes the on-screen Entity from Prismedia's own records, for the system prompt.</summary>
+    /// <summary>Resolve the selected Entities in order using current access and catalog data.</summary>
     private async Task<string?> DescribeContextAsync(AssistantRunSnapshot run, CancellationToken cancellationToken) {
-        if (run.ContextEntityId is not { } entityId || await catalog.GetAsync(entityId, run.HideNsfw, cancellationToken) is not { } facts) {
-            return null;
-        }
-        var description = new StringBuilder($"- {facts.Kind} \"{facts.Title}\" (id {facts.Id})");
-        if (facts.SeriesTitle is not null) description.Append($" in series \"{facts.SeriesTitle}\" (id {facts.SeriesId})");
-        if (facts.SeasonNumber is not null || facts.EpisodeNumber is not null) {
-            description.Append(CultureInfo.InvariantCulture, $", season {facts.SeasonNumber?.ToString() ?? "?"} episode {facts.EpisodeNumber?.ToString() ?? "?"}");
-        }
-        if (run.ContextPositionSeconds is { } position) {
-            description.Append(CultureInfo.InvariantCulture, $"; playback is at {TimeSpan.FromSeconds(position):h\\:mm\\:ss}");
+        if (run.ContextEntityId is not { } first) return null;
+        Guid[] ids = [first, .. run.AdditionalContextEntityIds ?? []];
+        var visible = (await catalog.ReadContextAsync(ids, run.HideNsfw, cancellationToken)).ToDictionary(item => item.Id);
+        var description = new StringBuilder();
+        for (var index = 0; index < ids.Length; index++) {
+            if (index > 0) description.AppendLine();
+            description.Append(index + 1).Append(". ");
+            if (!visible.TryGetValue(ids[index], out var facts)) {
+                description.Append("Unavailable");
+                continue;
+            }
+            description.Append($"{facts.Kind} {JsonSerializer.Serialize(facts.Title)} (id {facts.Id})");
+            if (facts.SeriesTitle is not null) description.Append($" in series {JsonSerializer.Serialize(facts.SeriesTitle)} (id {facts.SeriesId})");
+            if (facts.SeasonNumber is not null || facts.EpisodeNumber is not null)
+                description.Append(CultureInfo.InvariantCulture, $", season {facts.SeasonNumber?.ToString() ?? "?"} episode {facts.EpisodeNumber?.ToString() ?? "?"}");
+            if (index == 0 && run.ContextPositionSeconds is { } position)
+                description.Append(CultureInfo.InvariantCulture, $@", playback is at {TimeSpan.FromSeconds(position):h\:mm\:ss}");
         }
         return description.ToString();
     }

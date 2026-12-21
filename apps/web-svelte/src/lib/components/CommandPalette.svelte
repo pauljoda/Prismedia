@@ -171,7 +171,7 @@
           {#each displayGroups as { group, shownItems } (group.kind)}
             <Command.Group heading={group.label}>
               {#each shownItems as item (`${item.kind}:${item.id}`)}
-                <CommandSearchResult {item} onSelect={navigateTo} />
+                <CommandSearchResult {item} onSelect={() => navigateTo(item.href)} />
               {/each}
               {#if group.total > shownItems.length}
                 <Command.Item value={`kind:${group.kind}`} showIndicator={false} onSelect={() => submitSearch(group.kind)}>

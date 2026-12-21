@@ -12,7 +12,7 @@ namespace Prismedia.Application.Assistant;
 /// <param name="UserId">Person the run acts for.</param>
 /// <param name="Origin">What started the run.</param>
 /// <param name="Prompt">The person's message or the cycle's instruction.</param>
-/// <param name="ContextEntityId">Entity on screen when the message was sent.</param>
+/// <param name="ContextEntityId">First Entity in the composer when the message was sent.</param>
 /// <param name="ContextPositionSeconds">Playback position when the message was sent.</param>
 /// <param name="HideNsfw">Whether adult content is excluded.</param>
 /// <param name="ProviderId">Provider requested for the run, or null for the default.</param>
@@ -32,7 +32,8 @@ public sealed record AssistantRunSnapshot(
     AssistantAutonomyLevel Autonomy,
     AssistantRunBudget Budget,
     string? Model = null,
-    AssistantReasoningEffort? ReasoningEffort = null, AssistantCheckpoint? Checkpoint = null, AssistantAttachmentBatch? Attachments = null) {
+    AssistantReasoningEffort? ReasoningEffort = null, AssistantCheckpoint? Checkpoint = null, AssistantAttachmentBatch? Attachments = null,
+    Guid[]? AdditionalContextEntityIds = null) {
     /// <summary>The model chosen for this run, or null for the chat default.</summary>
     public AssistantModelSelection? Selection => ProviderId is { } providerId && Model is { } model
         ? new AssistantModelSelection(providerId, model, ReasoningEffort)

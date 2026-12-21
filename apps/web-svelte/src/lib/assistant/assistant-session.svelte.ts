@@ -35,7 +35,7 @@ import type {
 import { apiPath } from "$lib/api/orval-fetch";
 import { unwrapGenerated } from "$lib/api/generated-response";
 import { createContext } from "$lib/utils/context";
-import type { AssistantContextEntity, AssistantContextStore } from "./assistant-context.svelte";
+import type { AssistantContextStore } from "./assistant-context.svelte";
 import { isRunActive, type AssistantMessage } from "./assistant-messages";
 import { ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
 
@@ -80,7 +80,7 @@ export class AssistantSession {
   /** The conversation's title, when one is open. */
   title = $state<string | null>(null);
   /** Whether the next message carries the on-screen Entity as context. */
-  includeContext = $state(true);
+  get includeContext() { return this.context.includePage; }
   /** Artwork for Entities that replies mention. */
   readonly artwork: AssistantArtworkCache;
   /** Invalidates task summaries after a local decision or conversation deletion. */
@@ -136,11 +136,6 @@ export class AssistantSession {
 
   get busy(): boolean {
     return this.chat.status === "submitted" || this.chat.status === "streaming";
-  }
-
-  /** The Entity that will be attached to the next message, if any. */
-  get pendingContext(): AssistantContextEntity | null {
-    return this.includeContext ? this.context.current : null;
   }
 
   setOpen(open: boolean) {
@@ -209,14 +204,13 @@ export class AssistantSession {
 
   async send(text: string, extended = false) {
     if (this.uploads.blocked) return;
-    const entity = this.pendingContext;
     const selected = this.selectedModel;
     if (this.uploads.items.length && !selected) return;
     const attachments = this.uploads.take(selected);
     const body: SendBody = {
       attachments,
       extended,
-      context: entity ? { entityId: entity.id, route: null, positionSeconds: this.context.positionSeconds() } : null,
+      context: this.context.take(),
       showNsfw: this.showNsfw(),
       // Pin the model that was visible when the user agreed to share the attachment.
       model: attachments.length && selected && !this.choice
@@ -293,6 +287,7 @@ export class AssistantSession {
 
   /** Starts an empty conversation without deleting the current one. */
   startNew() {
+    this.context.clearSelection();
     this.uploads.clear();
     if (this.busy) void this.chat.stop();
     this.storedConversationId = null;
@@ -317,7 +312,10 @@ export class AssistantSession {
       })) satisfies AssistantMessage[];
       const last = detail.messages.at(-1);
       const following = last?.role === "assistant" && last.runId && isRunActive(last.runStatus) ? last.runId : null;
-      if (this.storedConversationId !== detail.id) this.uploads.clear();
+      if (this.storedConversationId !== detail.id) {
+        this.uploads.clear();
+        this.context.clearSelection();
+      }
       this.storedConversationId = detail.id;
       this.title = detail.title;
       this.choice = detail.model ?? null;

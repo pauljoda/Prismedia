@@ -1,4 +1,8 @@
+import { untrack } from "svelte";
+import type { AssistantContextRef } from "$lib/api/generated/model";
 import { createOptionalContext } from "$lib/utils/context";
+
+export const MAX_CONTEXT_ITEMS = 8;
 
 /** The Entity a page is showing, offered to the assistant as context for the next message. */
 export interface AssistantContextEntity {
@@ -13,6 +17,8 @@ export interface AssistantContextEntity {
  */
 export class AssistantContextStore {
   entity = $state.raw<AssistantContextEntity | null>(null);
+  private selected = $state.raw<AssistantContextEntity[]>([]);
+  private excludedPageId = $state<string | null>(null);
   private position = $state.raw<(() => number | null) | null>(null);
   private carried = $state.raw<{ entity: AssistantContextEntity | null; seconds: number | null; path: string } | null>(null);
 
@@ -25,8 +31,47 @@ export class AssistantContextStore {
   get current() { return this.entity ?? this.carried?.entity ?? null; }
   get sourcePath() { return this.carried?.path ?? null; }
 
+  get includePage() {
+    const page = this.current;
+    return !!page && this.excludedPageId !== page.id &&
+      (this.selected.length < MAX_CONTEXT_ITEMS || this.selected.some(item => item.id === page.id));
+  }
+
+  /** Keep manual selections across navigation, with the playing title first and never duplicated. */
+  get pending(): AssistantContextEntity[] {
+    const page = this.current;
+    return page && this.includePage ? [page, ...this.selected.filter(item => item.id !== page.id)] : this.selected;
+  }
+
+  get playhead() { return this.includePage ? this.positionSeconds() : null; }
+
+  add(item: AssistantContextEntity) {
+    if (this.pending.length >= MAX_CONTEXT_ITEMS || this.pending.some(entry => entry.id === item.id)) return;
+    if (this.current?.id === item.id) this.excludedPageId = null;
+    this.selected = [...this.selected, { id: item.id, kind: item.kind, title: item.title }];
+  }
+
+  remove(id: string) {
+    if (this.current?.id === id) this.excludedPageId = id;
+    this.selected = this.selected.filter(entry => entry.id !== id);
+  }
+
+  clearSelection() {
+    this.selected = [];
+    this.excludedPageId = null;
+  }
+
+  /** Send identifiers only. The server resolves trusted details and checks visibility again. */
+  take(): AssistantContextRef | null {
+    const [first, ...rest] = this.pending;
+    const positionSeconds = this.playhead;
+    this.selected = [];
+    return first ? { entityId: first.id, route: null, positionSeconds, additionalEntityIds: rest.map(item => item.id) } : null;
+  }
+
   /** Publishes the on-screen Entity. Returns a cleanup that clears it only if it is still current. */
   publish(entity: AssistantContextEntity) {
+    if (untrack(() => this.excludedPageId) !== entity.id) this.excludedPageId = null;
     this.entity = entity;
     return () => {
       if (this.entity === entity) this.entity = null;

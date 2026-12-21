@@ -948,6 +948,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.PrimitiveCollection<Guid[]>("AdditionalContextEntityIds")
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("additional_context_entity_ids");
+
                     b.Property<Guid>("AssistantMessageId")
                         .HasColumnType("uuid")
                         .HasColumnName("assistant_message_id");

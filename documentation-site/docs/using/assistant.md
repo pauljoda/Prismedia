@@ -20,6 +20,10 @@ Administrators can turn off **Enable AI for this server** in **Settings › Assi
 
 When you open the assistant from a series, episode, film or video page, that title is attached to your message as context. Select **×** on the context chip to send a message without it. On a video page, the current playback position is included too.
 
+To include other items in web chat, choose **+ › Add context** and search your library. Select a result to add it, then keep searching or choose **Done**. You can include up to eight items per message, counting the current page. Use **×** to remove any of them. Removing a playing video also removes its playback position.
+
+For example, select two films and ask *“Which of these is shorter, and have I watched either?”* Items you add stay in the draft as you browse. They clear when you send the message or switch chats. Retrying the message uses the original selection, subject to your current access.
+
 Drag the panel's inner edge to make it wider or narrower; double-click the edge to restore its width. With the edge focused, the arrow keys resize it too.
 
 Select **Full page** (the expand button) to move the conversation into the page. Your conversations are listed beside the chat, newest first, with a search box and **New chat**. Each conversation has its own address, so you can reload or bookmark it. Select **Side panel** to return to the page you came from with the panel open. On a phone, the conversation list opens from the button at the top left.

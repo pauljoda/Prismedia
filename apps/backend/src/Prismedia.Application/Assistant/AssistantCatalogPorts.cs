@@ -42,6 +42,12 @@ public interface IAssistantCatalogReader {
     /// <summary>Reads one visible Entity, or null when it is missing or hidden.</summary>
     Task<AssistantEntityFacts?> GetAsync(Guid entityId, bool hideNsfw, CancellationToken cancellationToken);
 
+    /// <summary>Filter a batch of selected IDs to the user's current library and content visibility.</summary>
+    Task<IReadOnlyList<Guid>> VisibleAsync(IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken);
+
+    /// <summary>Resolve context in bulk at execution time, omitting missing and no longer visible items.</summary>
+    Task<IReadOnlyList<AssistantEntityFacts>> ReadContextAsync(IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken);
+
     /// <summary>Lists an Entity's visible children in numbering order.</summary>
     Task<IReadOnlyList<AssistantEntityFacts>> ListChildrenAsync(Guid entityId, bool hideNsfw, int limit, CancellationToken cancellationToken);
 

@@ -20,7 +20,8 @@ public sealed class AssistantFollowUpTests {
         var chats = new EfAssistantConversationStore(db, TimeProvider.System);
         var runs = new EfAssistantRunStore(db, TimeProvider.System);
         var tasks = new EfAssistantTaskStore(db, runs);
-        var turn = new NewAssistantChatTurn(owner, null, "Check this series", null, null, null, false, AssistantAutonomyLevel.Investigate, AssistantRunBudget.Investigation);
+        var turn = new NewAssistantChatTurn(owner, null, "Check this series", Guid.NewGuid(), null, 14, false,
+            AssistantAutonomyLevel.Investigate, AssistantRunBudget.Investigation, AdditionalContextEntityIds: [Guid.NewGuid(), Guid.NewGuid()]);
         var chat = (await chats.StartTurnAsync(turn, default))!;
         var id = chat.RunId;
         Assert.False(await tasks.PauseAsync(Guid.NewGuid(), id, default));
@@ -48,11 +49,14 @@ public sealed class AssistantFollowUpTests {
         Assert.DoesNotContain("payload withheld", JsonSerializer.Serialize(view));
         Assert.True(await tasks.ResumeAsync(owner, id, default));
         var continued = (await runs.ClaimNextAsync("other", default))!;
+        Assert.Equal(turn.ContextEntityId, continued.ContextEntityId);
+        Assert.Equal(turn.AdditionalContextEntityIds, continued.AdditionalContextEntityIds);
         Assert.Equal(usage.EstimatedUsd, continued.Checkpoint!.Usage.EstimatedUsd);
         Assert.Equal(tool, Assert.Single(continued.Checkpoint.CompletedTools));
         await runs.SetStatusAsync(id, AssistantRunStatus.Completed, null, default);
         var retry = await chats.RetryTurnAsync(new RetryAssistantTurn(owner, chat.ConversationId, null, false, turn.Autonomy, turn.Budget, null, false), default);
         var replacement = retry!.Value.Started!.RunId;
+        Assert.Equal(turn.AdditionalContextEntityIds, (await db.AssistantRuns.FindAsync(replacement))!.AdditionalContextEntityIds);
         Assert.True(await chats.RequestCancelAsync(owner, replacement, default));
         var events = await runs.ReadEventsAsync(replacement, 0, default);
         Assert.Equal(AssistantEventKind.PriorUsage, events.First().Kind);
@@ -69,7 +73,10 @@ public sealed class AssistantFollowUpTests {
         db.Users.Add(new UserRow { Id = owner, Username = "owner", NormalizedUsername = "OWNER", DisplayName = "Owner", CreatedAt = now, UpdatedAt = now });
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
+        var collection = Guid.NewGuid();
+        db.CollectionDetails.Add(new CollectionDetailRow { EntityId = collection, OwnerUserId = owner });
         db.Entities.AddRange(
+            new EntityRow { Id = collection, KindCode = EntityKind.Collection.ToCode(), Title = "Owner only", CreatedAt = now, UpdatedAt = now },
             new EntityRow { Id = first, KindCode = EntityKind.Movie.ToCode(), Title = "Private", IsNsfw = true, CreatedAt = now, UpdatedAt = now },
             new EntityRow { Id = second, KindCode = EntityKind.Movie.ToCode(), Title = "Current", CreatedAt = now, UpdatedAt = now });
         await db.SaveChangesAsync();
@@ -94,6 +101,9 @@ public sealed class AssistantFollowUpTests {
         Assert.Equal(AssistantProposalStatus.Declined, Assert.Single(history.Cards).Status);
         Assert.Empty(await runs.LoadHistoryAsync(Guid.NewGuid(), current.RunId, 6, default));
         var reader = new EfAssistantCatalogReader(db, new EfEntityLibraryVisibilityFilter(db, TestUserContext.Admin()));
+        Assert.Equal(second, Assert.Single(await reader.ReadContextAsync([first, collection, second], true, default)).Id);
+        var asOwner = new EfAssistantCatalogReader(db, new EfEntityLibraryVisibilityFilter(db, TestUserContext.Admin(owner)));
+        Assert.Equal(collection, Assert.Single(await asOwner.VisibleAsync([collection], true, default)));
         Assert.Empty(await reader.RecallAsync(prior.RunId, Guid.NewGuid(), true, default));
         var list = Assert.Single(await reader.RecallAsync(history.RunId, owner, true, default));
         Assert.Null(list.Items[0]);

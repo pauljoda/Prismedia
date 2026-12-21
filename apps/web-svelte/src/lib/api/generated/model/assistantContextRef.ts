@@ -15,4 +15,6 @@ export interface AssistantContextRef {
      * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$
      */
   positionSeconds: number | string | null;
+  /** @nullable */
+  additionalEntityIds?: string[] | null;
 }

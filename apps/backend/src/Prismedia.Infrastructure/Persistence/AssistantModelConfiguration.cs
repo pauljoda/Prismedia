@@ -221,6 +221,7 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.Prompt).HasColumnName("prompt").IsRequired();
             entity.Property(row => row.ContextEntityId).HasColumnName("context_entity_id");
             entity.Property(row => row.AttachmentsJson).HasColumnName("attachments_json").HasColumnType("jsonb");
+            entity.Property(row => row.AdditionalContextEntityIds).HasColumnName("additional_context_entity_ids");
             entity.Property(row => row.ContextRoute).HasColumnName("context_route").HasMaxLength(300);
             entity.Property(row => row.ContextPositionSeconds).HasColumnName("context_position_seconds");
             entity.Property(row => row.HideNsfw).HasColumnName("hide_nsfw");

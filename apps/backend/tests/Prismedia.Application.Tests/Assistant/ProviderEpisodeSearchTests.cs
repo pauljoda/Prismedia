@@ -72,6 +72,11 @@ public sealed class ProviderEpisodeSearchTests {
     }
 
     private sealed class Catalog : IAssistantCatalogReader {
+        public Task<IReadOnlyList<Guid>> VisibleAsync(IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyList<AssistantEntityFacts>> ReadContextAsync(IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         private static AssistantEntityFacts Facts(Guid id, EntityKind kind, string title, int? season = null, int? episode = null,
             bool owned = false, bool wanted = false, Guid? seriesId = null) =>
             new(id, kind.ToCode(), title, null, null, seriesId, null, season, episode, null, null, null, owned, wanted, 0, []);

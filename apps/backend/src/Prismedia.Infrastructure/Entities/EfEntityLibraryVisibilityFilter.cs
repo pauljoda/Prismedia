@@ -35,6 +35,21 @@ public sealed class EfEntityLibraryVisibilityFilter(
     internal async Task<Guid[]> GetCurrentHiddenRootIdsAsync(CancellationToken cancellationToken) =>
         (await GetCurrentScopeAsync(cancellationToken)).HiddenRootIds;
 
+    /// <summary>Hide other accounts' private collections in search and direct context reads.</summary>
+    internal IQueryable<EntityRow> ApplyCollectionVisibility(IQueryable<EntityRow> query) {
+        if (currentUser.IsSystem) {
+            return query;
+        }
+
+        var collectionKindCode = EntityKind.Collection.ToCode();
+        var userId = currentUser.UserId;
+        return query.Where(entity =>
+            entity.KindCode != collectionKindCode ||
+            db.CollectionDetails.Any(detail =>
+                detail.EntityId == entity.Id &&
+                (detail.OwnerUserId == userId || detail.IsShared)));
+    }
+
     /// <summary>Applies the active request user's already-resolved visibility scope.</summary>
     internal IQueryable<EntityRow> ApplyCurrentUserVisibility(
         IQueryable<EntityRow> query,

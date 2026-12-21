@@ -4,19 +4,19 @@ using System.Text.Json.Serialization;
 namespace Prismedia.Contracts.Assistant;
 
 /// <summary>
-/// What the person was looking at when they sent a message. It is shown to them as a removable
-/// chip and frozen into the run when the message is sent.
+/// Library context chosen for a message, in the order shown in the composer.
 /// </summary>
-/// <param name="EntityId">The Entity on screen, if any.</param>
+/// <param name="EntityId">The first Entity, typically the open page or the first search result selected.</param>
 /// <param name="Route">The app path, for example <c>/videos/…</c>.</param>
-/// <param name="PositionSeconds">Playback position when a video was playing.</param>
+/// <param name="PositionSeconds">Playback position for the first Entity only.</param>
+/// <param name="AdditionalEntityIds">Other library items selected for this message, in order.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record AssistantContextRef(Guid? EntityId, string? Route, double? PositionSeconds);
+public sealed record AssistantContextRef(Guid? EntityId, string? Route, double? PositionSeconds, Guid[]? AdditionalEntityIds = null);
 
 /// <summary>Sends one chat message and starts a run that answers it.</summary>
 /// <param name="ConversationId">Existing conversation to continue; null starts a new one.</param>
 /// <param name="Text">The message.</param>
-/// <param name="Context">What was on screen, if the person kept the context chip.</param>
+/// <param name="Context">The library items the person chose to include.</param>
 /// <param name="ShowNsfw">The browser's current adult-content mode. The account ceiling still applies.</param>
 /// <param name="Model">The model to answer with; null uses the conversation's last choice, or the default.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

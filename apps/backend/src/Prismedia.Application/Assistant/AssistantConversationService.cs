@@ -1,4 +1,3 @@
-using Prismedia.Application.Entities;
 using Prismedia.Application.Security;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Assistant;
@@ -21,7 +20,7 @@ public sealed record NewAssistantChatTurn(
     AssistantAutonomyLevel Autonomy,
     AssistantRunBudget Budget,
     AssistantModelSelection? Selection = null,
-    bool ChangeSelection = false, AssistantAttachmentBatch? Attachments = null);
+    bool ChangeSelection = false, AssistantAttachmentBatch? Attachments = null, Guid[]? AdditionalContextEntityIds = null);
 
 /// <summary>Input for answering a conversation's last message again.</summary>
 /// <param name="Text">Replacement text for that message, or null to keep it.</param>
@@ -85,7 +84,7 @@ public sealed class AssistantConversationService(
     IAssistantRunStore runs,
     IAssistantRunSignal signal,
     ICurrentUserContext currentUser,
-    IEntityVisibilityChecker visibility, IAssistantAttachments? uploads = null) {
+    IAssistantCatalogReader catalog, IAssistantAttachments? uploads = null) {
     /// <summary>Longest message accepted.</summary>
     public const int MaxMessageLength = 4000;
 
@@ -99,9 +98,18 @@ public sealed class AssistantConversationService(
             return new(null, $"Enter a message of 1 to {MaxMessageLength} characters.");
         }
         var context = request.Context;
-        var contextEntity = context?.EntityId is { } entityId && await visibility.IsVisibleAsync(entityId, cancellationToken) ? entityId : (Guid?)null;
+        var hideNsfw = !request.ShowNsfw || !currentUser.AllowNsfw;
+        var additional = context?.AdditionalEntityIds ?? [];
+        if (additional.Length > 7 || additional.Length > 0 && context?.EntityId is null)
+            return new(null, "Choose up to eight library items for context.");
+        if (context?.EntityId is { } first) {
+            Guid[] ids = [first, .. additional];
+            if (ids.Distinct().Count() != ids.Length) return new(null, "Include each library item only once.");
+            var visible = await catalog.VisibleAsync(ids, hideNsfw, cancellationToken);
+            if (visible.Count != ids.Length) return new(null, "A selected library item is no longer available. Check the context and try again.");
+        }
         var route = context?.Route is { Length: > 0 and <= 300 } path && path.StartsWith('/') ? path : null;
-        var position = context?.PositionSeconds is >= 0 and < 1e6 ? context.PositionSeconds : null;
+        var position = context?.EntityId != null && context.PositionSeconds is >= 0 and < 1e6 ? context.PositionSeconds : null;
         var choice = await chatModels.ChooseAsync(request.Model, cancellationToken);
         if (choice.Error is { } choiceError) return new(null, choiceError);
         AssistantChatStart? started;
@@ -113,12 +121,13 @@ public sealed class AssistantConversationService(
                 attachments.Model != request.Model.Model))
                 return new(null, "Choose the model that should receive these attachments.");
             started = await conversations.StartTurnAsync(new NewAssistantChatTurn(
-            UserId, request.ConversationId, text, contextEntity, route, position,
-            HideNsfw: !request.ShowNsfw || !currentUser.AllowNsfw,
-            AssistantAutonomyLevel.Investigate,
-            request.Extended ? AssistantRunBudget.Investigation : AssistantRunBudget.ChatTurn,
-            choice.Selection,
-            ChangeSelection: request.Model is not null, Attachments: attachments), cancellationToken);
+                UserId, request.ConversationId, text, context?.EntityId, route, position,
+                HideNsfw: hideNsfw,
+                AssistantAutonomyLevel.Investigate,
+                request.Extended ? AssistantRunBudget.Investigation : AssistantRunBudget.ChatTurn,
+                choice.Selection,
+                ChangeSelection: request.Model is not null, Attachments: attachments,
+                AdditionalContextEntityIds: additional.Length == 0 ? null : additional), cancellationToken);
         } catch (AssistantRunException exception) {
             return new(null, exception.Message);
         }
