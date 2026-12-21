@@ -30,16 +30,19 @@ public sealed class AssistantRunExecutor(
             await runs.SetStatusAsync(run.RunId, AssistantRunStatus.Failed, "The account that started this run is no longer active.", stoppingToken);
             return;
         }
+        // A queued or paused private run can include earlier replies and checkpointed tool results.
+        if (!run.HideNsfw && !user.AllowNsfw) {
+            await runs.SetStatusAsync(run.RunId, AssistantRunStatus.Failed, "This conversation is no longer available to this account.", stoppingToken);
+            return;
+        }
         identity.Set(user, Guid.Empty);
         var authority = new AssistantRunAuthority(run.Autonomy, user.Role == UserRole.Admin,
             user.Role == UserRole.Admin || user.CanRequestContent);
-        var hideNsfw = run.HideNsfw || !user.AllowNsfw;
-        var effective = run with { HideNsfw = hideNsfw };
 
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         var watcher = WatchForCancelAsync(run.RunId, cancellation, cancellation.Token);
         try {
-            await services.GetRequiredService<AssistantAgentLoop>().ExecuteAsync(effective, authority, cancellation.Token);
+            await services.GetRequiredService<AssistantAgentLoop>().ExecuteAsync(run, authority, cancellation.Token);
         } finally {
             await cancellation.CancelAsync();
             await watcher;

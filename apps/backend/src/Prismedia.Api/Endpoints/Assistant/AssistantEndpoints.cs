@@ -70,6 +70,7 @@ internal static class AssistantEndpoints {
             var http = context.HttpContext;
             var access = http.RequestServices.GetRequiredService<IAssistantAvailability>();
             if (!await access.EnabledAsync(http.RequestAborted)) return Results.NotFound();
+            http.Response.Headers.CacheControl = "private, no-store";
             return await next(context);
         });
 
@@ -188,8 +189,8 @@ internal static class AssistantEndpoints {
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
-        group.MapGet("/tasks", async (IAssistantTaskStore tasks, ICurrentUserContext user, CancellationToken token) =>
-            Results.Ok(await tasks.ListAsync(user.UserId, token)))
+        group.MapGet("/tasks", async (IAssistantTaskStore tasks, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) =>
+            Results.Ok(await tasks.ListAsync(user.UserId, token, showNsfw && user.AllowNsfw)))
             .WithName("ListAssistantTasks")
             .WithSummary("List my open and recent tasks with their tool steps and pending approvals.")
             .Produces<IReadOnlyList<AssistantTaskView>>();
@@ -202,20 +203,21 @@ internal static class AssistantEndpoints {
         }).WithName("PauseAssistantRun").Produces(StatusCodes.Status204NoContent).Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
         group.MapPost("/runs/{id:guid}/resume", async (Guid id, IAssistantTaskStore tasks, ICurrentUserContext user,
-            IAssistantRunSignal signal, CancellationToken token) => {
+            IAssistantRunSignal signal, IAssistantConversationStore history, CancellationToken token, bool showNsfw = false) => {
+            if (!await history.CanReadRunAsync(user.UserId, id, showNsfw && user.AllowNsfw, token)) return Missing("No paused task found.");
             if (!await tasks.ResumeAsync(user.UserId, id, token)) return Missing("No paused task found.");
             await signal.NotifyQueuedAsync(token);
             return Results.NoContent();
         }).WithName("ResumeAssistantRun").Produces(StatusCodes.Status204NoContent).Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
-        group.MapGet("/conversations", async (AssistantConversationService chats, CancellationToken token) =>
-            Results.Ok(await chats.ListAsync(token)))
+        group.MapGet("/conversations", async (AssistantConversationService chats, CancellationToken token, bool showNsfw = false) =>
+            Results.Ok(await chats.ListAsync(token, showNsfw)))
             .WithName("ListAssistantConversations")
             .WithSummary("List my assistant conversations, most recent first.")
             .Produces<IReadOnlyList<AssistantConversationSummary>>();
 
-        group.MapGet("/conversations/{id:guid}", async (Guid id, AssistantConversationService chats, CancellationToken token) => {
-            if (await chats.GetAsync(id, token) is not { } conversation) return Missing("Conversation not found.");
+        group.MapGet("/conversations/{id:guid}", async (Guid id, AssistantConversationService chats, CancellationToken token, bool showNsfw = false) => {
+            if (await chats.GetAsync(id, token, showNsfw) is not { } conversation) return Missing("Conversation not found.");
             var messages = conversation.Messages.Select(item => new AssistantUiMessage(
                 item.Message.Id.ToString(),
                 item.Message.Role,
@@ -297,7 +299,9 @@ internal static class AssistantEndpoints {
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
-        group.MapGet("/runs/{id:guid}/stream", async (HttpContext context, Guid id, AssistantConversationService chats, IAssistantRunSignal signal) => {
+        group.MapGet("/runs/{id:guid}/stream", async (HttpContext context, Guid id, AssistantConversationService chats, IAssistantRunSignal signal,
+            IAssistantConversationStore history, ICurrentUserContext user, bool showNsfw = false) => {
+            if (!await history.CanReadRunAsync(user.UserId, id, showNsfw && user.AllowNsfw, context.RequestAborted)) return Missing("Run not found.");
             if (await chats.GetOwnedRunAsync(id, context.RequestAborted) is not { } run) return Missing("Run not found.");
             await StreamAsync(context, chats, signal, run.RunId, run.AssistantMessageId, run.ConversationId, 0);
             return Results.Empty;
@@ -315,7 +319,8 @@ internal static class AssistantEndpoints {
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
         group.MapPost("/proposals/{id:guid}/decision", async (Guid id, DecideAssistantProposalRequest request,
-            AssistantProposalService proposals, CancellationToken token) => {
+            AssistantProposalService proposals, IAssistantConversationStore history, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) => {
+            if (!await history.CanReadProposalAsync(user.UserId, id, showNsfw && user.AllowNsfw, token)) return Missing("Proposal not found.");
             var (outcome, proposal) = await proposals.DecideAsync(id, request.Approve, token);
             return outcome switch {
                 AssistantDecisionOutcome.Decided => Results.Ok(proposal),
@@ -334,7 +339,8 @@ internal static class AssistantEndpoints {
             .Produces<ApiProblem>(StatusCodes.Status404NotFound)
             .Produces<ApiProblem>(StatusCodes.Status409Conflict);
 
-        group.MapPost("/proposals/{id:guid}/undo", async (Guid id, AssistantProposalService proposals, CancellationToken token) => {
+        group.MapPost("/proposals/{id:guid}/undo", async (Guid id, AssistantProposalService proposals, IAssistantConversationStore history, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) => {
+            if (!await history.CanReadProposalAsync(user.UserId, id, showNsfw && user.AllowNsfw, token)) return Missing("Proposal not found.");
             var (outcome, proposal) = await proposals.UndoAsync(id, token);
             return outcome switch {
                 AssistantDecisionOutcome.Decided => Results.Ok(proposal),

@@ -60,8 +60,10 @@ internal sealed class EfAssistantPreferences(PrismediaDbContext db, ICurrentUser
         var id = Account;
         if (await db.Set<AssistantPreferenceRow>().AnyAsync(x => x.UserId == id && !x.ShowActivity, token)) return null;
         var since = clock.GetUtcNow().AddDays(-1);
-        var runs = db.AssistantRuns.Where(x => x.UserId == id && x.ConversationId != null && x.CompletedAt >= since);
-        var approvals = db.AssistantProposals.Where(x => x.UserId == id && x.Status == AssistantProposalStatus.Pending);
+        var visibleRuns = db.VisibleRuns(id, showNsfw && user.AllowNsfw);
+        var runs = visibleRuns.Where(x => x.CompletedAt >= since);
+        var approvals = db.AssistantProposals.Where(x => x.UserId == id && x.Status == AssistantProposalStatus.Pending
+            && visibleRuns.Any(run => run.Id == x.RunId));
         var finished = await runs.CountAsync(x => x.Status == AssistantRunStatus.Completed, token);
         var failed = await runs.CountAsync(x => x.Status == AssistantRunStatus.Failed, token);
         var pending = await approvals.CountAsync(token);

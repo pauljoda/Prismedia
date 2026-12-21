@@ -85,6 +85,9 @@ export class AssistantSession {
   readonly artwork: AssistantArtworkCache;
   /** Invalidates task summaries after a local decision or conversation deletion. */
   taskRevision = $state(0);
+  privacyRevision = $state(0);
+  private opening = 0;
+  get visibility() { return { showNsfw: this.showNsfw() }; }
   status = $state.raw<AssistantStatus | null>(null);
   conversations = $state.raw<AssistantConversationSummary[]>([]);
   chat = $state.raw<Chat<AssistantMessage>>(undefined!);
@@ -193,12 +196,14 @@ export class AssistantSession {
   }
 
   async refreshConversations() {
+    const revision = this.privacyRevision;
     try {
-      this.conversations = unwrapGenerated<AssistantConversationSummary[]>(
-        await listAssistantConversations(), "Couldn’t load conversations.",
+      const conversations = unwrapGenerated<AssistantConversationSummary[]>(
+        await listAssistantConversations(this.visibility), "Couldn’t load conversations.",
       );
+      if (revision === this.privacyRevision) this.conversations = conversations;
     } catch {
-      this.conversations = [];
+      if (revision === this.privacyRevision) this.conversations = [];
     }
   }
 
@@ -248,7 +253,7 @@ export class AssistantSession {
    */
   async decide(id: string, approve: boolean): Promise<AssistantProposalView> {
     const decided = unwrapGenerated<AssistantProposalView>(
-      await decideAssistantProposal(id, { approve }),
+      await decideAssistantProposal(id, { approve }, this.visibility),
       approve ? "Couldn’t apply this." : "Couldn’t decline this.",
     );
     if (decided.status === ASSISTANT_PROPOSAL_STATUS.applied) void invalidateAll();
@@ -258,7 +263,7 @@ export class AssistantSession {
 
   /** Reverses an applied change, restoring what it replaced; the page behind the chat reloads. */
   async undo(id: string): Promise<AssistantProposalView> {
-    const undone = unwrapGenerated<AssistantProposalView>(await undoAssistantProposal(id), "Couldn’t undo this.");
+    const undone = unwrapGenerated<AssistantProposalView>(await undoAssistantProposal(id, this.visibility), "Couldn’t undo this.");
     if (undone.status === ASSISTANT_PROPOSAL_STATUS.undone) void invalidateAll();
     return undone;
   }
@@ -287,6 +292,7 @@ export class AssistantSession {
 
   /** Starts an empty conversation without deleting the current one. */
   startNew() {
+    this.opening++;
     this.context.clearSelection();
     this.uploads.clear();
     if (this.busy) void this.chat.stop();
@@ -301,9 +307,12 @@ export class AssistantSession {
 
   /** Loads a saved conversation, following its last reply if it is still running. */
   async openConversation(id: string) {
+    const ticket = ++this.opening;
     if (this.busy) await this.chat.stop();
+    if (ticket !== this.opening) return;
     try {
-      const detail = unwrapGenerated<AssistantConversationDetail>(await getAssistantConversation(id), "Couldn’t open the conversation.");
+      const detail = unwrapGenerated<AssistantConversationDetail>(await getAssistantConversation(id, this.visibility), "Couldn’t open the conversation.");
+      if (ticket !== this.opening) return;
       const messages = detail.messages.map((message) => ({
         id: message.id,
         role: message.role as AssistantMessage["role"],
@@ -326,6 +335,7 @@ export class AssistantSession {
       this.loadError = null;
       if (following) void this.chat.resumeStream();
     } catch (error) {
+      if (ticket !== this.opening) return;
       this.remember(null);
       this.loadError = error instanceof Error ? error.message : "Couldn’t open the conversation.";
     }
@@ -340,6 +350,8 @@ export class AssistantSession {
 
   /** Forgets everything private, for account or adult-content visibility changes. */
   reset() {
+    this.privacyRevision++;
+    this.context.entity = null;
     this.context.clearCarried();
     this.restoreId = null;
     this.startNew();
@@ -356,6 +368,7 @@ export class AssistantSession {
   }
 
   private createChat(messages: AssistantMessage[], id?: string) {
+    const revision = this.privacyRevision;
     return new Chat<AssistantMessage>({
       id,
       messages,
@@ -392,13 +405,15 @@ export class AssistantSession {
         prepareReconnectToStreamRequest: () => {
           const runId = this.resumeRunId;
           this.resumeRunId = null;
-          return { api: runId ? apiPath(getStreamAssistantRunUrl(runId)) : apiPath("/api/assistant/runs/none/stream") };
+          return { api: runId ? apiPath(getStreamAssistantRunUrl(runId, this.visibility)) : apiPath("/api/assistant/runs/none/stream") };
         },
       }),
       onData: () => {
+        if (revision !== this.privacyRevision) return;
         if (!this.storedConversationId && this.conversationId) this.remember(this.conversationId);
       },
       onError: (error) => {
+        if (revision !== this.privacyRevision) return;
         this.loadError = error.message || "The assistant stopped.";
       },
     });

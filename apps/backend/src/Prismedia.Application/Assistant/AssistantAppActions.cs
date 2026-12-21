@@ -41,6 +41,7 @@ public static partial class AssistantAppActions {
 
     /// <summary>The query parameter that hides adult content.</summary>
     private const string HideNsfwParameter = "hideNsfw";
+    private const string ShowNsfwParameter = "showNsfw";
 
     /// <summary>True when a person with <paramref name="authority"/> may use <paramref name="action"/>.</summary>
     public static bool IsAvailable(AssistantAppAction action, AssistantRunAuthority authority) =>
@@ -88,6 +89,7 @@ public static partial class AssistantAppActions {
         foreach (var parameter in action.Parameters.Where(item => item.Location == AssistantAppParameterLocation.Query.ToCode())) {
             var value = Find(query, parameter.Name);
             if (string.Equals(parameter.Name, HideNsfwParameter, StringComparison.OrdinalIgnoreCase) && hideNsfw) value = "true";
+            if (string.Equals(parameter.Name, ShowNsfwParameter, StringComparison.OrdinalIgnoreCase) && hideNsfw) value = "false";
             if (value is null) {
                 if (parameter.Required) return (null, $"Give a value for {parameter.Name}.");
                 continue;

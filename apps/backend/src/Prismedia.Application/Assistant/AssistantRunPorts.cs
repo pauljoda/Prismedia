@@ -167,7 +167,7 @@ public sealed record AssistantCheckpoint(AssistantUsageEvent Usage, string Text,
 /// <summary>Owner-scoped task monitoring and conditional lifecycle transitions.</summary>
 public interface IAssistantTaskStore {
     /// <summary>Lists open tasks and recent history, including tool timings and pending approvals.</summary>
-    Task<IReadOnlyList<AssistantTaskView>> ListAsync(Guid userId, CancellationToken token);
+    Task<IReadOnlyList<AssistantTaskView>> ListAsync(Guid userId, CancellationToken token, bool showNsfw = false);
     /// <summary>Pauses a queued run immediately or requests a checkpoint from the worker.</summary>
     Task<bool> PauseAsync(Guid userId, Guid runId, CancellationToken token);
     /// <summary>Queues a paused task again exactly once.</summary>

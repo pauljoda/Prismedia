@@ -11,9 +11,9 @@ namespace Prismedia.Infrastructure.Assistant;
 /// <summary>Reads task summaries without loading large tool outputs. Identity and state are checked in the transition itself.</summary>
 public sealed class EfAssistantTaskStore(PrismediaDbContext db, IAssistantRunStore runs) : IAssistantTaskStore {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AssistantTaskView>> ListAsync(Guid userId, CancellationToken token) {
+    public async Task<IReadOnlyList<AssistantTaskView>> ListAsync(Guid userId, CancellationToken token, bool showNsfw = false) {
         var query = from run in db.AssistantRuns.AsNoTracking()
-                    join chat in db.AssistantConversations on run.ConversationId equals chat.Id
+                    join chat in db.VisibleChats(userId, showNsfw) on run.ConversationId equals chat.Id
                     where run.UserId == userId && chat.UserId == userId
                     select new {
                         run.Id, ChatId = chat.Id, chat.Title, run.Prompt, run.Status, run.CreatedAt, run.CompletedAt, run.BudgetJson, run.ModelCalls,

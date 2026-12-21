@@ -119,6 +119,7 @@ import type {
   DatabaseRestoreRequest,
   DatabaseRestoreScheduledResponse,
   DatabaseRestoreStatusResponse,
+  DecideAssistantProposalParams,
   DecideAssistantProposalRequest,
   DeleteConnectionParams,
   DeleteEntityParams,
@@ -172,6 +173,7 @@ import type {
   FileRescanRequest,
   FileRootsResponse,
   GetAssistantActivityParams,
+  GetAssistantConversationParams,
   GetAttentionStorageParams,
   GetAttentionWorkParams,
   GetConsumptionHistoryParams,
@@ -242,7 +244,9 @@ import type {
   ListAcquisitionHistoryParams,
   ListAcquisitionRulePresetsParams,
   ListAssistantChatModelsParams,
+  ListAssistantConversationsParams,
   ListAssistantProviderModelsParams,
+  ListAssistantTasksParams,
   ListAudioLibrariesParams,
   ListAudioTracksParams,
   ListBookAuthorsParams,
@@ -414,6 +418,7 @@ import type {
   RescanFileRootParams,
   ResolveIdentifyQueueCandidateParams,
   RestoreEpisodeUpgradeParams,
+  ResumeAssistantRunParams,
   RetryAssistantMessageRequest,
   RetryAttentionStorageParams,
   ReviewEntityRequestParams,
@@ -452,11 +457,13 @@ import type {
   StartOpenRouterConnectionRequest,
   StashScraperListing,
   Stream,
+  StreamAssistantRunParams,
   SubtitleProviderTestResponse,
   SuggestPhotoPlaceParams,
   TownRenameRequest,
   TrackManagedHoldingRequest,
   TranscodeCacheStatusResponse,
+  UndoAssistantProposalParams,
   UndoBulkEditParams,
   UndoBulkEditRequest,
   UndoMetadataReviewParams,
@@ -5800,20 +5807,27 @@ export type listAssistantTasksResponseSuccess = (listAssistantTasksResponse200) 
 
 export type listAssistantTasksResponse = (listAssistantTasksResponseSuccess)
 
-export const getListAssistantTasksUrl = () => {
+export const getListAssistantTasksUrl = (params?: ListAssistantTasksParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/assistant/tasks`
+  return stringifiedParams.length > 0 ? `/api/assistant/tasks?${stringifiedParams}` : `/api/assistant/tasks`
 }
 
 /**
  * @summary List my open and recent tasks with their tool steps and pending approvals.
  */
-export const listAssistantTasks = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantTasksResponse> => {
+export const listAssistantTasks = async (params?: ListAssistantTasksParams, options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantTasksResponse> => {
 
-  return orvalFetch<listAssistantTasksResponse>(getListAssistantTasksUrl(),
+  return orvalFetch<listAssistantTasksResponse>(getListAssistantTasksUrl(params),
   {
     ...options,
     method: 'GET'
@@ -5883,17 +5897,26 @@ export type resumeAssistantRunResponseError = (resumeAssistantRunResponse404) & 
 
 export type resumeAssistantRunResponse = (resumeAssistantRunResponseSuccess | resumeAssistantRunResponseError)
 
-export const getResumeAssistantRunUrl = (id: string,) => {
+export const getResumeAssistantRunUrl = (id: string,
+    params?: ResumeAssistantRunParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/assistant/runs/${id}/resume`
+  return stringifiedParams.length > 0 ? `/api/assistant/runs/${id}/resume?${stringifiedParams}` : `/api/assistant/runs/${id}/resume`
 }
 
-export const resumeAssistantRun = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<resumeAssistantRunResponse> => {
+export const resumeAssistantRun = async (id: string,
+    params?: ResumeAssistantRunParams, options?: Parameters<typeof orvalFetch>[1]): Promise<resumeAssistantRunResponse> => {
 
-  return orvalFetch<resumeAssistantRunResponse>(getResumeAssistantRunUrl(id),
+  return orvalFetch<resumeAssistantRunResponse>(getResumeAssistantRunUrl(id,params),
   {
     ...options,
     method: 'POST'
@@ -5916,20 +5939,27 @@ export type listAssistantConversationsResponseSuccess = (listAssistantConversati
 
 export type listAssistantConversationsResponse = (listAssistantConversationsResponseSuccess)
 
-export const getListAssistantConversationsUrl = () => {
+export const getListAssistantConversationsUrl = (params?: ListAssistantConversationsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/assistant/conversations`
+  return stringifiedParams.length > 0 ? `/api/assistant/conversations?${stringifiedParams}` : `/api/assistant/conversations`
 }
 
 /**
  * @summary List my assistant conversations, most recent first.
  */
-export const listAssistantConversations = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantConversationsResponse> => {
+export const listAssistantConversations = async (params?: ListAssistantConversationsParams, options?: Parameters<typeof orvalFetch>[1]): Promise<listAssistantConversationsResponse> => {
 
-  return orvalFetch<listAssistantConversationsResponse>(getListAssistantConversationsUrl(),
+  return orvalFetch<listAssistantConversationsResponse>(getListAssistantConversationsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -5959,20 +5989,29 @@ export type getAssistantConversationResponseError = (getAssistantConversationRes
 
 export type getAssistantConversationResponse = (getAssistantConversationResponseSuccess | getAssistantConversationResponseError)
 
-export const getGetAssistantConversationUrl = (id: string,) => {
+export const getGetAssistantConversationUrl = (id: string,
+    params?: GetAssistantConversationParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/assistant/conversations/${id}`
+  return stringifiedParams.length > 0 ? `/api/assistant/conversations/${id}?${stringifiedParams}` : `/api/assistant/conversations/${id}`
 }
 
 /**
  * @summary Read one of my conversations as AI SDK UI messages.
  */
-export const getAssistantConversation = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantConversationResponse> => {
+export const getAssistantConversation = async (id: string,
+    params?: GetAssistantConversationParams, options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantConversationResponse> => {
 
-  return orvalFetch<getAssistantConversationResponse>(getGetAssistantConversationUrl(id),
+  return orvalFetch<getAssistantConversationResponse>(getGetAssistantConversationUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -6269,20 +6308,29 @@ export type streamAssistantRunResponseError = (streamAssistantRunResponse404) & 
 
 export type streamAssistantRunResponse = (streamAssistantRunResponseSuccess | streamAssistantRunResponseError)
 
-export const getStreamAssistantRunUrl = (id: string,) => {
+export const getStreamAssistantRunUrl = (id: string,
+    params?: StreamAssistantRunParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/assistant/runs/${id}/stream`
+  return stringifiedParams.length > 0 ? `/api/assistant/runs/${id}/stream?${stringifiedParams}` : `/api/assistant/runs/${id}/stream`
 }
 
 /**
  * @summary Replay and follow one of my runs as an AI SDK UI message stream, for example after navigating or reloading.
  */
-export const streamAssistantRun = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<streamAssistantRunResponse> => {
+export const streamAssistantRun = async (id: string,
+    params?: StreamAssistantRunParams, options?: Parameters<typeof orvalFetch>[1]): Promise<streamAssistantRunResponse> => {
 
-  return orvalFetch<streamAssistantRunResponse>(getStreamAssistantRunUrl(id),
+  return orvalFetch<streamAssistantRunResponse>(getStreamAssistantRunUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -6365,21 +6413,30 @@ export type decideAssistantProposalResponseError = (decideAssistantProposalRespo
 
 export type decideAssistantProposalResponse = (decideAssistantProposalResponseSuccess | decideAssistantProposalResponseError)
 
-export const getDecideAssistantProposalUrl = (id: string,) => {
+export const getDecideAssistantProposalUrl = (id: string,
+    params?: DecideAssistantProposalParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/assistant/proposals/${id}/decision`
+  return stringifiedParams.length > 0 ? `/api/assistant/proposals/${id}/decision?${stringifiedParams}` : `/api/assistant/proposals/${id}/decision`
 }
 
 /**
  * @summary Approve or decline a change the assistant proposed in one of my conversations. Approving applies it as me.
  */
 export const decideAssistantProposal = async (id: string,
-    decideAssistantProposalRequest: DecideAssistantProposalRequest, options?: Parameters<typeof orvalFetch>[1]): Promise<decideAssistantProposalResponse> => {
+    decideAssistantProposalRequest: DecideAssistantProposalRequest,
+    params?: DecideAssistantProposalParams, options?: Parameters<typeof orvalFetch>[1]): Promise<decideAssistantProposalResponse> => {
 
-  return orvalFetch<decideAssistantProposalResponse>(getDecideAssistantProposalUrl(id),
+  return orvalFetch<decideAssistantProposalResponse>(getDecideAssistantProposalUrl(id,params),
   {
     ...options,
     ...jsonRequestOptions('POST', decideAssistantProposalRequest, options?.headers)
@@ -6417,20 +6474,29 @@ export type undoAssistantProposalResponseError = (undoAssistantProposalResponse4
 
 export type undoAssistantProposalResponse = (undoAssistantProposalResponseSuccess | undoAssistantProposalResponseError)
 
-export const getUndoAssistantProposalUrl = (id: string,) => {
+export const getUndoAssistantProposalUrl = (id: string,
+    params?: UndoAssistantProposalParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/assistant/proposals/${id}/undo`
+  return stringifiedParams.length > 0 ? `/api/assistant/proposals/${id}/undo?${stringifiedParams}` : `/api/assistant/proposals/${id}/undo`
 }
 
 /**
  * @summary Reverse a change I approved from the assistant, restoring what it replaced.
  */
-export const undoAssistantProposal = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<undoAssistantProposalResponse> => {
+export const undoAssistantProposal = async (id: string,
+    params?: UndoAssistantProposalParams, options?: Parameters<typeof orvalFetch>[1]): Promise<undoAssistantProposalResponse> => {
 
-  return orvalFetch<undoAssistantProposalResponse>(getUndoAssistantProposalUrl(id),
+  return orvalFetch<undoAssistantProposalResponse>(getUndoAssistantProposalUrl(id,params),
   {
     ...options,
     method: 'POST'

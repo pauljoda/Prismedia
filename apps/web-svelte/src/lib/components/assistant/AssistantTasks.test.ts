@@ -6,7 +6,7 @@ import type { AssistantTaskView } from "$lib/api/generated/model";
 import AssistantTasks from "./AssistantTasks.svelte";
 
 const session = vi.hoisted(() => ({
-  conversationId: "current", activeRunId: "other", busy: false, chat: { messages: [] }, openConversation: vi.fn(),
+  visibility: { showNsfw: false }, conversationId: "current", activeRunId: "other", busy: false, chat: { messages: [] }, openConversation: vi.fn(),
 }));
 vi.mock("$lib/assistant/assistant-session.svelte", () => ({ useAssistantSession: () => session }));
 vi.mock("$lib/api/generated/prismedia", () => ({
@@ -36,7 +36,7 @@ it("follows a background task across mounts and resumes it without switching the
   first.unmount();
   render(AssistantTasks);
   await fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
-  await waitFor(() => expect(resumeAssistantRun).toHaveBeenCalledWith("job"));
+  await waitFor(() => expect(resumeAssistantRun).toHaveBeenCalledWith("job", { showNsfw: false }));
   expect(session.openConversation).not.toHaveBeenCalled();
   await fireEvent.click(screen.getByRole("button", { name: "Review in chat" }));
   expect(session.openConversation).toHaveBeenCalledWith("background");

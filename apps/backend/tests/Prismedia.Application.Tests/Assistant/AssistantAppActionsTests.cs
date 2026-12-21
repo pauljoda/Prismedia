@@ -49,6 +49,10 @@ public sealed class AssistantAppActionsTests {
         var (missing, error) = AssistantAppActions.BuildPath(Collection, null, null, hideNsfw: false);
 
         Assert.Equal("/api/collections/a%2Fb?hideNsfw=true", path);
+        var optIn = Collection with { Parameters = [.. Collection.Parameters,
+            new AssistantAppActionParameter("showNsfw", AssistantAppParameterLocation.Query.ToCode(), "boolean", false, null)] };
+        query["showNsfw"] = JsonSerializer.SerializeToElement(true);
+        Assert.EndsWith("showNsfw=false", AssistantAppActions.BuildPath(optIn, routeValues, query, true).Path);
         Assert.Null(missing);
         Assert.NotNull(error);
     }

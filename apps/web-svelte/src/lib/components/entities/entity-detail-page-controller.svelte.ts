@@ -283,7 +283,9 @@ export function useEntityDetailPage<T extends EntityDetailPageEntity>(
     const reloadForNsfw = options.reloadOnNsfwChange !== false && nsfwChanged;
     if (initialized && !keyChanged && !reloadForNsfw) return;
 
-    const showLoading = !initialized || keyChanged;
+    const hiding = reloadForNsfw && nsfwMode === "off";
+    if (hiding) controller.entity = null;
+    const showLoading = !initialized || keyChanged || hiding;
     initialized = true;
     previousKey = key;
     previousNsfwMode = nsfwMode;

@@ -43,7 +43,14 @@ public sealed class AssistantFollowUpTests {
         await runs.CompleteMessageAsync(id, "Partial answer", new AssistantRunUsage(1, 1, 1000, 200, TimeSpan.Zero), default);
         await runs.RecordStatusAsync(id, AssistantRunStatus.Paused, null, default);
         Assert.Empty(await tasks.ListAsync(Guid.NewGuid(), default));
-        var view = Assert.Single(await tasks.ListAsync(owner, default));
+        Assert.Empty(await tasks.ListAsync(owner, default));
+        Assert.Empty(await chats.ListAsync(owner, 50, default));
+        Assert.Null(await chats.GetAsync(owner, chat.ConversationId, default));
+        Assert.False(await chats.CanReadRunAsync(owner, id, false, default));
+        Assert.True(await chats.CanReadRunAsync(owner, id, true, default));
+        Assert.False(await chats.CanReadRunAsync(Guid.NewGuid(), id, true, default));
+        Assert.NotNull(await chats.GetAsync(owner, chat.ConversationId, default, showNsfw: true));
+        var view = Assert.Single(await tasks.ListAsync(owner, default, showNsfw: true));
         Assert.Equal(32, view.MaxModelCalls);
         Assert.NotNull(Assert.Single(view.Steps).FinishedAt);
         Assert.DoesNotContain("payload withheld", JsonSerializer.Serialize(view));
@@ -54,6 +61,8 @@ public sealed class AssistantFollowUpTests {
         Assert.Equal(usage.EstimatedUsd, continued.Checkpoint!.Usage.EstimatedUsd);
         Assert.Equal(tool, Assert.Single(continued.Checkpoint.CompletedTools));
         await runs.SetStatusAsync(id, AssistantRunStatus.Completed, null, default);
+        Assert.Null(await chats.StartTurnAsync(turn with { ConversationId = chat.ConversationId, HideNsfw = true }, default));
+        Assert.Null(await chats.RetryTurnAsync(new RetryAssistantTurn(owner, chat.ConversationId, null, true, turn.Autonomy, turn.Budget, null, false), default));
         var retry = await chats.RetryTurnAsync(new RetryAssistantTurn(owner, chat.ConversationId, null, false, turn.Autonomy, turn.Budget, null, false), default);
         var replacement = retry!.Value.Started!.RunId;
         Assert.Equal(turn.AdditionalContextEntityIds, (await db.AssistantRuns.FindAsync(replacement))!.AdditionalContextEntityIds);
@@ -93,6 +102,11 @@ public sealed class AssistantFollowUpTests {
         var card = new AssistantProposal(Guid.NewGuid(), prior.RunId, owner, AssistantActionKind.SetFavorite, "A private title", [],
             new(), AssistantProposalStatus.Pending, null);
         await proposals.AddAsync(card, default);
+        Assert.False(await conversations.CanReadProposalAsync(owner, card.Id, false, default));
+        Assert.True(await conversations.CanReadProposalAsync(owner, card.Id, true, default));
+        var safe = (await conversations.StartTurnAsync(turn with { HideNsfw = true }, default))!;
+        Assert.Equal(safe.ConversationId, Assert.Single(await conversations.ListAsync(owner, 1, default)).Id);
+        Assert.NotNull(await conversations.GetAsync(owner, safe.ConversationId, default));
         await proposals.TransitionAsync(card.Id, card.Status, AssistantProposalStatus.Declined, null, default);
         var current = (await conversations.StartTurnAsync(turn with { ConversationId = prior.ConversationId, Text = "The second one" }, default))!;
         var history = Assert.Single(await runs.LoadHistoryAsync(prior.ConversationId, current.RunId, 6, default));

@@ -24,6 +24,8 @@ To include other items in web chat, choose **+ › Add context** and search your
 
 For example, select two films and ask *“Which of these is shorter, and have I watched either?”* Items you add stay in the draft as you browse. They clear when you send the message or switch chats. Retrying the message uses the original selection, subject to your current access.
 
+A conversation that used NSFW mode is visible only while that mode is on and your account has permission. This includes its tasks, approvals and earlier messages, since a reply may quote previous turns. Turning the mode off clears the draft and closes access without deleting your history.
+
 Drag the panel's inner edge to make it wider or narrower; double-click the edge to restore its width. With the edge focused, the arrow keys resize it too.
 
 Select **Full page** (the expand button) to move the conversation into the page. Your conversations are listed beside the chat, newest first, with a search box and **New chat**. Each conversation has its own address, so you can reload or bookmark it. Select **Side panel** to return to the page you came from with the panel open. On a phone, the conversation list opens from the button at the top left.

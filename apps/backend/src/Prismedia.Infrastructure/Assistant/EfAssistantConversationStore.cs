@@ -17,7 +17,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
         var now = clock.GetUtcNow();
         AssistantConversationRow? conversation;
         if (turn.ConversationId is { } existing) {
-            conversation = await db.AssistantConversations.FirstOrDefaultAsync(item => item.Id == existing && item.UserId == turn.UserId, cancellationToken);
+            conversation = await db.VisibleChats(turn.UserId, !turn.HideNsfw).FirstOrDefaultAsync(item => item.Id == existing, cancellationToken);
             if (conversation is null) return null;
             if (await db.AssistantRuns.AnyAsync(run => run.ConversationId == existing &&
                 (run.Status == AssistantRunStatus.Paused || run.Status == AssistantRunStatus.Pausing || run.Status == AssistantRunStatus.Running ||
@@ -58,7 +58,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
 
     /// <inheritdoc />
     public async Task<(AssistantChatStart? Started, string? Error)?> RetryTurnAsync(RetryAssistantTurn turn, CancellationToken cancellationToken) {
-        var conversation = await db.AssistantConversations.FirstOrDefaultAsync(item => item.Id == turn.ConversationId && item.UserId == turn.UserId, cancellationToken);
+        var conversation = await db.VisibleChats(turn.UserId, !turn.HideNsfw).FirstOrDefaultAsync(item => item.Id == turn.ConversationId, cancellationToken);
         if (conversation is null) return null;
         if (await db.AssistantRuns.AnyAsync(run => run.ConversationId == conversation.Id &&
                 (run.Status == AssistantRunStatus.Queued || run.Status == AssistantRunStatus.Running || run.Status == AssistantRunStatus.AwaitingApproval || run.Status == AssistantRunStatus.Pausing || run.Status == AssistantRunStatus.Paused), cancellationToken)) {
@@ -143,22 +143,22 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AssistantConversationSummary>> ListAsync(Guid userId, int limit, CancellationToken cancellationToken) =>
-        await db.AssistantConversations.AsNoTracking()
-            .Where(item => item.UserId == userId)
+    public async Task<IReadOnlyList<AssistantConversationSummary>> ListAsync(Guid userId, int limit, CancellationToken cancellationToken, bool showNsfw = false) =>
+        await db.VisibleChats(userId, showNsfw).AsNoTracking()
             .OrderByDescending(item => item.UpdatedAt).ThenByDescending(item => item.Id)
             .Take(limit)
             .Select(item => new AssistantConversationSummary(item.Id, item.Title, item.UpdatedAt))
             .ToArrayAsync(cancellationToken);
 
     /// <inheritdoc />
-    public async Task<AssistantStoredConversation?> GetAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken) {
-        var conversation = await db.AssistantConversations.AsNoTracking()
-            .FirstOrDefaultAsync(item => item.Id == conversationId && item.UserId == userId, cancellationToken);
+    public async Task<AssistantStoredConversation?> GetAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken, bool showNsfw = false) {
+        var visible = db.VisibleChats(userId, showNsfw);
+        var conversation = await visible.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.Id == conversationId, cancellationToken);
         if (conversation is null) return null;
         var messages = await (
             from message in db.AssistantMessages.AsNoTracking()
-            where message.ConversationId == conversationId
+            where message.ConversationId == conversationId && visible.Any(chat => chat.Id == conversationId)
             join run in db.AssistantRuns.AsNoTracking() on message.RunId equals run.Id into runs
             from run in runs.DefaultIfEmpty()
             orderby message.CreatedAt, message.Id
@@ -169,6 +169,16 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
             : null;
         return new AssistantStoredConversation(conversation.Title, selection, messages.Select(item =>
             new AssistantStoredMessage(item.Id, item.Role.ToCode(), item.Text, item.RunId, item.Status, item.CreatedAt)).ToArray());
+    }
+
+    /// <inheritdoc />
+    public Task<bool> CanReadRunAsync(Guid userId, Guid runId, bool showNsfw, CancellationToken token) =>
+        db.VisibleRuns(userId, showNsfw).AnyAsync(run => run.Id == runId, token);
+
+    /// <inheritdoc />
+    public Task<bool> CanReadProposalAsync(Guid userId, Guid proposalId, bool showNsfw, CancellationToken token) {
+        var runs = db.VisibleRuns(userId, showNsfw);
+        return db.AssistantProposals.AnyAsync(p => p.Id == proposalId && p.UserId == userId && runs.Any(run => run.Id == p.RunId), token);
     }
 
     /// <inheritdoc />

@@ -50,10 +50,16 @@ public interface IAssistantConversationStore {
     Task<AssistantChatStart?> StartTurnAsync(NewAssistantChatTurn turn, CancellationToken cancellationToken);
 
     /// <summary>Lists the user's conversations, most recent first.</summary>
-    Task<IReadOnlyList<AssistantConversationSummary>> ListAsync(Guid userId, int limit, CancellationToken cancellationToken);
+    Task<IReadOnlyList<AssistantConversationSummary>> ListAsync(Guid userId, int limit, CancellationToken cancellationToken, bool showNsfw = false);
 
     /// <summary>Reads one of the user's conversations, or null when it is not theirs.</summary>
-    Task<AssistantStoredConversation?> GetAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken);
+    Task<AssistantStoredConversation?> GetAsync(Guid userId, Guid conversationId, CancellationToken cancellationToken, bool showNsfw = false);
+
+    /// <summary>Checks replay and resume access without reading any event payloads.</summary>
+    Task<bool> CanReadRunAsync(Guid userId, Guid runId, bool showNsfw, CancellationToken token);
+
+    /// <summary>Checks proposal access before a decision can expose its summary or modify the library.</summary>
+    Task<bool> CanReadProposalAsync(Guid userId, Guid proposalId, bool showNsfw, CancellationToken token);
 
     /// <summary>
     /// Replaces the reply to the conversation's last message with a new queued run, after removing
@@ -164,13 +170,13 @@ public sealed class AssistantConversationService(
     }
 
     /// <summary>Lists the caller's conversations.</summary>
-    public Task<IReadOnlyList<AssistantConversationSummary>> ListAsync(CancellationToken cancellationToken) =>
-        conversations.ListAsync(UserId, 50, cancellationToken);
+    public Task<IReadOnlyList<AssistantConversationSummary>> ListAsync(CancellationToken cancellationToken, bool showNsfw = false) =>
+        conversations.ListAsync(UserId, 50, cancellationToken, showNsfw && currentUser.AllowNsfw);
 
     /// <summary>Reads one of the caller's conversations with each assistant message's events.</summary>
     public async Task<(string Title, AssistantModelSelection? Selection, IReadOnlyList<(AssistantStoredMessage Message, IReadOnlyList<AssistantRunEvent> Events)> Messages)?> GetAsync(
-        Guid conversationId, CancellationToken cancellationToken) {
-        if (await conversations.GetAsync(UserId, conversationId, cancellationToken) is not { } conversation) return null;
+        Guid conversationId, CancellationToken cancellationToken, bool showNsfw = false) {
+        if (await conversations.GetAsync(UserId, conversationId, cancellationToken, showNsfw && currentUser.AllowNsfw) is not { } conversation) return null;
         var messages = new List<(AssistantStoredMessage, IReadOnlyList<AssistantRunEvent>)>();
         foreach (var message in conversation.Messages) {
             var events = new List<AssistantRunEvent>();

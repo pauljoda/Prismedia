@@ -106,11 +106,11 @@
   const notices = new JobNotices(() => nsfw.mode === "off");
   provideJobNotices(notices);
   const assistantContext = provideAssistantContext();
-  const assistant = provideAssistantSession(assistantContext, () => nsfw.mode !== "off");
+  const assistant = provideAssistantSession(assistantContext, () => nsfw.mode === "show" && session.allowNsfw);
   let privacyScope: string | null = null;
   $effect(() => {
     // Never carry a private target label or conversation across account or visibility changes.
-    const scope = `${session.user?.id ?? ""}|${session.isAdmin}|${nsfw.mode}`;
+    const scope = `${session.user?.id ?? ""}|${session.isAdmin}|${session.allowNsfw}|${nsfw.mode}`;
     const changed = privacyScope !== null && privacyScope !== scope;
     privacyScope = scope;
     untrack(() => {
@@ -432,7 +432,7 @@
     </main>
 
     {#if assistantPanelOpen}
-      <AssistantPanel />
+      {#key assistant.privacyRevision}<AssistantPanel />{/key}
     {/if}
     <MobileNav />
     <CommandPalette />

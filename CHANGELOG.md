@@ -392,6 +392,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Turning off NSFW now hides assistant conversations and tasks that had access to adult content, including saved replies and approvals.
+
 - Undo in chat checks for newer ratings, favorites and playback changes. It preserves edited collections and only removes entries the assistant added.
 
 - Shared metadata edits now require administrator access through every title edit route, including changes proposed in chat.

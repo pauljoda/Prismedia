@@ -44,7 +44,7 @@
   async function refresh() {
     const version = ++request;
     try {
-      const result = unwrapGenerated<AssistantTaskView[]>(await listAssistantTasks(), "Couldn’t read tasks.");
+      const result = unwrapGenerated<AssistantTaskView[]>(await listAssistantTasks(assistant.visibility), "Couldn’t read tasks.");
       if (version !== request) return;
       tasks = result;
       loaded = true;
@@ -81,7 +81,8 @@
     if (pending) return;
     pending = task.runId;
     try {
-      const result = await action(task.runId);
+      const result = action === resumeAssistantRun
+        ? await resumeAssistantRun(task.runId, assistant.visibility) : await action(task.runId);
       await refresh();
       unwrapGenerated(result, "The task changed. Review its current status.", [204]);
       if (task.conversationId === assistant.conversationId && !assistant.busy) await assistant.openConversation(task.conversationId);
