@@ -16,11 +16,15 @@ public interface IContentFinderSettings {
 public interface IContentFinder {
     Task<ContentRetry?> PlanAsync(Guid monitorId, AcquisitionSearchInput input, IReadOnlyCollection<string> tried,
         IReadOnlyList<ScoredRelease> rejected, CancellationToken token);
-    Task<bool> CompleteAsync(ContentRetry retry, bool found, bool unavailable, CancellationToken token);
+    Task<bool> CompleteAsync(ContentRetry retry, ContentSearchEvidence evidence, CancellationToken token);
 }
 
 /// <summary>A bounded, one-use search. No release, URL, credentials or provider-generated code can be supplied.</summary>
 public sealed record ContentRetry(Guid MonitorId, Guid AcquisitionId, Guid EntityId, Guid AttemptId, Guid OwnerId, string Query);
+
+/// <summary>Incremental evidence from the assisted query. Possible recordings are for review only.</summary>
+public sealed record ContentSearchEvidence(bool Found, bool Unavailable, int NewReleases, int PossibleRecordings,
+    ReleaseRejectionReason? MainRejection);
 
 /// <summary>Choose a new wording from catalog metadata. The model sees aggregate rejection reasons only,
 /// and can neither relax a rule nor send arbitrary text to an indexer.</summary>
@@ -28,15 +32,47 @@ public static partial class ContentSearchStrategy {
     [GeneratedRegex(@"[\p{L}\p{M}\p{Nd}]+")]
     private static partial Regex Words();
 
+    /// <summary>Compare supported releases by the same identity used by the final acquisition decision.</summary>
+    public static ContentSearchEvidence Measure(AcquisitionSearchInput input, IReadOnlyList<ScoredRelease> before,
+        IReadOnlyList<ScoredRelease> after, bool unavailable) {
+        static string Identity(ScoredRelease item) =>
+            ReleaseIdentity.For(item.Release.InfoHash, item.IndexerName, item.Release.Title);
+        var seen = before.Select(Identity).ToHashSet(StringComparer.Ordinal);
+        var added = after.Where(item => !seen.Contains(Identity(item))).DistinctBy(Identity).ToArray();
+        var reason = added.SelectMany(item => item.Rejections.Distinct()).GroupBy(code => code)
+            .OrderByDescending(group => group.Count()).Select(group => (ReleaseRejectionReason?)group.Key).FirstOrDefault();
+        // An album or compilation name can differ. Never turn a possible recording into an
+        // automatic match without proof of the recording and edition.
+        var possible = input.Kind == EntityKind.AudioTrack ? after.Where(item =>
+            item.Rejections is [ReleaseRejectionReason.TitleMismatch] &&
+            PossibleRecording(input, item.Release.Title)).DistinctBy(Identity).Count() : 0;
+        return new(after.Any(item => item.Accepted), unavailable, added.Length, possible, reason);
+    }
+
+    private static string Clean(string? value) => string.Join(" ", Words().Matches(value ?? "").Select(m => m.Value));
+
+    private static bool PossibleRecording(AcquisitionSearchInput input, string release) {
+        if (string.IsNullOrWhiteSpace(input.Author)) return false;
+        var file = release.Trim().TrimEnd('"');
+        if (!MusicImportPlanBuilder.IsAudioFile(file)) return false;
+        var parts = Path.GetFileNameWithoutExtension(file).Split(" - ", StringSplitOptions.TrimEntries);
+        if (parts.Length < 2 || !AudioTrackTitleText.MatchesMetadataTitle(input.Title, parts[^1],
+            input.Author, requireArtistMatch: true)) return false;
+        var artist = Clean(input.Author);
+        return artist.Length > 0 && parts[..^1].Any(part => Clean(part).Equals(artist, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Build only untried catalog-derived wordings that the release validator can recognize.</summary>
     public static IReadOnlyList<string> Options(AcquisitionSearchInput input, IEnumerable<string> tried) {
-        static string Clean(string? value) => string.Join(" ", Words().Matches(value ?? "").Select(m => m.Value));
         var seen = tried.Select(Clean).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var options = new List<string>();
         void Add(string query) {
             var value = Clean(query);
             if (value.Length is >= 4 and <= 128 && value.Any(char.IsLetter) && seen.Add(value)) options.Add(value);
         }
-        var title = Clean(input.Title);
+        var title = input.Kind == EntityKind.VideoEpisode
+            ? Clean(TvEpisodeIdentifiers.Create(input.Title, input.AbsoluteEpisodeNumber).ProviderTitle)
+            : Clean(input.Title);
         var unit = input.SeasonNumber is int season
             ? input.EpisodeNumber is int episode ? $"S{season:00}E{episode:00}" : $"S{season:00}"
             : input.InstallmentLabel ?? input.VolumeNumber?.ToString() ?? "";
@@ -68,7 +104,8 @@ public static partial class ContentSearchStrategy {
         var facts = new {
             Kind = input.Kind.ToCode(), Title = input.Title[..Math.Min(input.Title.Length, 160)],
             input.SeasonNumber, input.EpisodeNumber, input.AbsoluteEpisodeNumber, input.VolumeNumber, input.Year,
-            Reasons = rejected.SelectMany(r => r.Rejections).GroupBy(r => r).OrderByDescending(g => g.Count())
+            Reasons = rejected.DistinctBy(r => ReleaseIdentity.For(r.Release.InfoHash, r.IndexerName, r.Release.Title))
+                .SelectMany(r => r.Rejections.Distinct()).GroupBy(r => r).OrderByDescending(g => g.Count())
                 .Take(8).Select(g => new { Reason = g.Key.ToCode(), Count = g.Count() }),
             Choices = options.Select((query, index) => new { Number = index + 1, Query = query })
         };

@@ -73,12 +73,76 @@ public sealed class ContentFinderTests {
         Assert.Equal(1, model.Calls);
         monitor.Status = MonitorStatus.Paused;
         await db.SaveChangesAsync();
-        Assert.False(await worker.CompleteAsync(retry, true, false, default));
+        Assert.False(await worker.CompleteAsync(retry, new(true, false, 1, 0, null), default));
         book.IsNsfw = true;
         await db.SaveChangesAsync();
         var view = await finder.ReadAsync(default);
         Assert.Empty(view.Recent);
         Assert.Equal(1, view.CallsToday);
+    }
+
+    [Fact]
+    public async Task ReservesChecksForOtherSeriesAndBacksOffRepeatedMisses() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var admin = TestUserContext.Admin();
+        var clock = new Clock();
+        var now = clock.GetUtcNow();
+        db.Users.Add(new() { Id = admin.UserId, Username = "admin", NormalizedUsername = "ADMIN", Enabled = true, Role = UserRole.Admin });
+        db.Set<ContentFinderRow>().Add(new() { UserId = admin.UserId, Enabled = true, Revision = Guid.NewGuid() });
+        (MonitorRow Monitor, AcquisitionSearchInput Input) Episode(string series, int number) {
+            var id = Guid.NewGuid();
+            var input = new AcquisitionSearchInput(Guid.NewGuid(), $"Chapter {number}", null, EntityKind.VideoEpisode, id,
+                Series: series, SeasonNumber: 1, EpisodeNumber: number);
+            db.Entities.Add(new() { Id = id, Title = input.Title, KindCode = input.Kind.ToCode(),
+                IsWanted = true, CreatedAt = now, UpdatedAt = now });
+            db.Acquisitions.Add(new() { Id = input.Id, Title = input.Title, EntityId = id, Kind = input.Kind, Series = series,
+                CreatedAt = now, UpdatedAt = now, Status = AcquisitionStatus.Searching });
+            var monitor = new MonitorRow { Id = Guid.NewGuid(), EntityId = id, Title = input.Title,
+                AcquisitionId = input.Id, Kind = input.Kind, CreatedAt = now, UpdatedAt = now };
+            db.Monitors.Add(monitor);
+            return (monitor, input);
+        }
+        var items = Enumerable.Range(1, 4).Select(i => Episode("First Series", i)).ToArray();
+        var other = Episode("Other Series", 1);
+        await db.SaveChangesAsync();
+        var model = new Model();
+        var finder = new EfContentFinder(db, clock, admin, new(db, admin), new EfAssistantAvailability(db, admin), model);
+        Task<ContentRetry?> Plan((MonitorRow Monitor, AcquisitionSearchInput Input) item) =>
+            finder.PlanAsync(item.Monitor.Id, item.Input, [], [], default);
+        async Task<ContentRetry> Miss((MonitorRow Monitor, AcquisitionSearchInput Input) item) {
+            var retry = Assert.IsType<ContentRetry>(await Plan(item));
+            Assert.True(await finder.CompleteAsync(retry, new(false, false, 2, 0, ReleaseRejectionReason.TitleMismatch), default));
+            return retry;
+        }
+        var first = await Miss(items[0]);
+        await Miss(items[1]);
+        await Miss(items[2]);
+        Assert.Null(await Plan(items[3]));
+        Assert.Equal(3, model.Calls);
+        var success = Assert.IsType<ContentRetry>(await Plan(other));
+        Assert.True(await finder.CompleteAsync(success, new(true, false, 1, 0, null), default));
+        Assert.False(await finder.CompleteAsync(success, new(true, false, 1, 0, null), default));
+        (await db.Acquisitions.SingleAsync(a => a.Id == other.Input.Id)).Status = AcquisitionStatus.Imported;
+        await db.SaveChangesAsync();
+        await Miss(items[3]);
+        clock.Advance();
+        var second = await Miss(items[0]);
+        Assert.NotEqual(first.Query, second.Query);
+        clock.Advance();
+        Assert.Null(await Plan(items[0]));
+        var view = await finder.ReadAsync(default);
+        Assert.Equal(6, view.Recent.Count);
+        Assert.Contains(view.Recent, a => a.Result.Contains("Acquisition imported"));
+        Assert.Contains(view.Recent, a => a.Result.Contains("2 new releases"));
+        clock.Advance();
+        Assert.NotNull(await Plan(items[0]));
+    }
+
+    private sealed class Clock : TimeProvider {
+        private DateTimeOffset now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => now;
+        public void Advance() => now = now.AddDays(1);
     }
 
     private sealed class Model : IAssistantModelResolver, IAssistantChatModel {

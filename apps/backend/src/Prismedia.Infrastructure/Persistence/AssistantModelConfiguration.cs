@@ -58,10 +58,14 @@ internal static partial class PrismediaModelConfiguration {
         });
         modelBuilder.Entity<ContentRetryRow>(entity => {
             entity.ToTable("assistant_content_retries");
-            entity.HasKey(row => row.EntityId);
-            entity.Property(row => row.EntityId).HasColumnName("entity_id").ValueGeneratedNever();
+            entity.HasKey(row => row.AttemptId);
+            entity.Property(row => row.EntityId).HasColumnName("entity_id");
             entity.Property(row => row.AcquisitionId).HasColumnName("acquisition_id");
-            entity.Property(row => row.AttemptId).HasColumnName("attempt_id").IsConcurrencyToken();
+            entity.Property(row => row.AttemptId).HasColumnName("attempt_id").ValueGeneratedNever();
+            entity.Property(row => row.NewReleases).HasColumnName("new_releases");
+            entity.Property(row => row.Found).HasColumnName("found");
+            entity.Property(row => row.RetryAfter).HasColumnName("retry_after");
+            entity.HasIndex(row => new { row.EntityId, row.At });
             entity.Property(row => row.At).HasColumnName("at");
             entity.Property(row => row.Result).HasColumnName("result");
             entity.Property(row => row.Query).HasColumnName("query");

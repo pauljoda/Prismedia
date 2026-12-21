@@ -140,7 +140,8 @@ public sealed class AcquisitionSearchRunner(
                     && await finder.PlanAsync(monitorId, input, tried, rejected, cancellationToken) is { } retry) {
                     var before = releases.Count;
                     await SearchQueriesAsync([retry.Query]);
-                    if (!await finder.CompleteAsync(retry, HasAccepted(), failedIndexers.Count == configs.Length, cancellationToken)) {
+                    var evidence = ContentSearchStrategy.Measure(input, rejected, Evaluate().ToArray(), failedIndexers.Count == configs.Length);
+                    if (!await finder.CompleteAsync(retry, evidence, cancellationToken)) {
                         releases.RemoveRange(before, releases.Count - before);
                     }
                 }

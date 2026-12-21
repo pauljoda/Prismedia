@@ -19,8 +19,8 @@ internal sealed class ContentFinder(IServiceScopeFactory scopes, ILogger<Content
         IReadOnlyList<ScoredRelease> rejected, CancellationToken token) =>
         RunAsync<ContentRetry?>(null, (finder, ct) => finder.PlanAsync(monitorId, input, tried, rejected, ct), token);
 
-    public Task<bool> CompleteAsync(ContentRetry retry, bool found, bool unavailable, CancellationToken token) =>
-        RunAsync(retry.OwnerId, (finder, ct) => finder.CompleteAsync(retry, found, unavailable, ct), token);
+    public Task<bool> CompleteAsync(ContentRetry retry, ContentSearchEvidence evidence, CancellationToken token) =>
+        RunAsync(retry.OwnerId, (finder, ct) => finder.CompleteAsync(retry, evidence, ct), token);
 
     private async Task<T> RunAsync<T>(Guid? owner, Func<EfContentFinder, CancellationToken, Task<T>> run, CancellationToken token) {
         try {
@@ -43,12 +43,14 @@ internal sealed class ContentFinder(IServiceScopeFactory scopes, ILogger<Content
     }
 }
 
-/// <summary>Each entity has one receipt and at most one paid attempt per 24 hours.
+/// <summary>Keep a rolling month of receipts with at most one paid attempt per entity per 24 hours.
 /// Only ordinary, unfulfilled monitored searches are eligible, even on a shared server.</summary>
 internal sealed class EfContentFinder(PrismediaDbContext db, TimeProvider clock, ICurrentUserContext user,
     EfEntityLibraryVisibilityFilter visibility, IAssistantAvailability availability, IAssistantModelResolver models)
     : IContentFinderSettings {
     private const int DailyLimit = 25;
+    private const int PerSeriesLimit = 3;
+    private static readonly EntityKind[] TvKinds = [EntityKind.VideoEpisode, EntityKind.VideoSeason];
     private DateTimeOffset Now => clock.GetUtcNow();
     private DateTimeOffset Today => new(Now.UtcDateTime.Date, TimeSpan.Zero);
     private DbSet<ContentFinderRow> Settings => db.Set<ContentFinderRow>();
@@ -62,8 +64,11 @@ internal sealed class EfContentFinder(PrismediaDbContext db, TimeProvider clock,
         var config = await Settings.AsNoTracking().SingleOrDefaultAsync(token);
         var recent = await (from a in Attempts.AsNoTracking()
             join e in Visible on a.EntityId equals e.Id
+            where a.At >= Now.AddDays(-30)
             orderby a.At descending
-            select new ContentRetryView(e.Title, a.At, a.Result, a.Query)).Take(10).ToListAsync(token);
+            select new ContentRetryView(e.Title, a.At, a.Found == true && db.Acquisitions.Any(acquisition =>
+                acquisition.Id == a.AcquisitionId && acquisition.EntityId == e.Id && acquisition.Status == AcquisitionStatus.Imported)
+                ? a.Result + " · Acquisition imported" : a.Result, a.Query)).Take(DailyLimit).ToListAsync(token);
         return new(config?.Enabled == true, (await availability.ReadAsync(token)).UpgradeReady,
             config?.Day == Today ? config.Calls : 0, DailyLimit, recent);
     }
@@ -93,23 +98,52 @@ internal sealed class EfContentFinder(PrismediaDbContext db, TimeProvider clock,
                 && !db.AcquisitionImportHints.Any(h => h.AcquisitionId == acquisitionId && !h.Consumed), token);
     }
 
+    private async Task<bool> ReserveForOtherWorkAsync(AcquisitionSearchInput input, CancellationToken token) {
+        if (!TvKinds.Contains(input.Kind) || string.IsNullOrWhiteSpace(input.Series)) return false;
+        var series = input.Series;
+        var today = Today;
+        var used = await (from attempt in Attempts
+            join acquisition in db.Acquisitions on attempt.AcquisitionId equals acquisition.Id
+            join visible in Visible on attempt.EntityId equals visible.Id
+            where attempt.At >= today && TvKinds.Contains(acquisition.Kind) && acquisition.Series == series
+            select attempt.AttemptId).CountAsync(token);
+        if (used < PerSeriesLimit) return false;
+
+        // Leave normal monitor scheduling alone. Reserve the remaining paid checks for
+        // other visible missing works, releasing the cap when no other work is waiting.
+        var now = Now;
+        return await (from m in db.Monitors
+            join a in db.Acquisitions on m.AcquisitionId equals a.Id
+            join e in Visible on m.EntityId equals e.Id
+            where m.Status == MonitorStatus.Active && m.UpgradeChildAcquisitionId == null && a.EntityId == e.Id &&
+                (!TvKinds.Contains(a.Kind) || a.Series != series) &&
+                (a.Status == AcquisitionStatus.AwaitingSelection || a.Status == AcquisitionStatus.Searching || a.Status == AcquisitionStatus.Pending) &&
+                a.UpgradeOfAcquisitionId == null && a.RecoveryOfAcquisitionId == null && a.TeardownIntent == null &&
+                a.FinalSourcePath == null && !a.ImportManualReview &&
+                !db.AcquisitionImportHints.Any(h => h.AcquisitionId == a.Id && !h.Consumed) &&
+                !db.EntityFiles.Any(f => f.EntityId == e.Id && f.Role == EntityFileRole.Source) &&
+                !db.ReleaseCandidates.Any(c => c.AcquisitionId == a.Id && c.Accepted) &&
+                !Attempts.Any(r => r.EntityId == e.Id && (r.At > now.AddDays(-1) || r.RetryAfter > now))
+            select e.Id).AnyAsync(token);
+    }
+
     internal async Task<ContentRetry?> PlanAsync(Guid monitorId, AcquisitionSearchInput input,
         IReadOnlyCollection<string> tried, IReadOnlyList<ScoredRelease> rejected, CancellationToken token) {
         if (input.EntityId is not Guid id || !await EligibleAsync(monitorId, input.Id, id, token)) return null;
         var config = await Settings.SingleAsync(token);
         if (!config.Enabled || config.UserId != user.UserId || config.Day == Today && config.Calls >= DailyLimit) return null;
-        var last = await Attempts.SingleOrDefaultAsync(a => a.EntityId == id, token);
-        if (last != null && last.At > Now.AddHours(-24)) return null;
-        var options = ContentSearchStrategy.Options(input, last?.Query is string prior ? tried.Append(prior) : tried);
-        if (options.Count == 0) return null;
+        var now = Now;
+        var history = await Attempts.AsNoTracking().Where(a => a.EntityId == id && a.At >= now.AddDays(-30))
+            .OrderByDescending(a => a.At).ToListAsync(token);
+        if (history.FirstOrDefault() is { } prior && (prior.At > now.AddDays(-1) || prior.RetryAfter > now)) return null;
+        var options = ContentSearchStrategy.Options(input, tried.Concat(history.Where(a => a.At > now.AddDays(-7)).Select(a => a.Query).OfType<string>()));
+        if (options.Count == 0 || await ReserveForOtherWorkAsync(input, token)) return null;
         var model = await models.ResolveAsync(AssistantModelRole.Background, token);
         if (model == null || !model.Profile.Egress.Contains(AssistantEgressCategory.Metadata)) return null;
-        if (last == null) Attempts.Add(last = new() { EntityId = id });
-        last.AcquisitionId = input.Id;
-        last.AttemptId = Guid.NewGuid();
-        last.At = Now;
-        last.Result = "Check started";
-        last.Query = null;
+        var last = new ContentRetryRow { EntityId = id, AcquisitionId = input.Id, AttemptId = Guid.NewGuid(),
+            At = now, Result = "Check started" };
+        Attempts.Add(last);
+        if (config.Day != Today) await Attempts.Where(a => a.At < now.AddDays(-30)).ExecuteDeleteAsync(token);
         config.Revision = Guid.NewGuid();
         config.Calls = config.Day == Today ? config.Calls + 1 : 1;
         config.Day = Today;
@@ -118,16 +152,34 @@ internal sealed class EfContentFinder(PrismediaDbContext db, TimeProvider clock,
         var choice = await MetadataMatch.ChooseAsync(model.Chat, ContentSearchStrategy.Prompt(input, options, rejected), options.Count, token);
         if (!await EligibleAsync(monitorId, input.Id, id, token)) return null;
         last.Query = choice >= 0 ? options[choice] : null;
+        if (last.Query == null) last.RetryAfter = NextAttempt(now, history);
         last.Result = last.Query == null ? "No reliable alternative" : "Search requested";
         await db.SaveChangesAsync(token);
         return last.Query is null ? null : new(monitorId, input.Id, id, last.AttemptId, user.UserId, last.Query);
     }
 
-    internal async Task<bool> CompleteAsync(ContentRetry retry, bool found, bool unavailable, CancellationToken token) {
+    private static DateTimeOffset NextAttempt(DateTimeOffset at, IEnumerable<ContentRetryRow> history) {
+        var consecutive = history.TakeWhile(r => r.RetryAfter != null).Take(3).Count();
+        return at.AddDays(Math.Min(7, 1 << consecutive));
+    }
+
+    internal async Task<bool> CompleteAsync(ContentRetry retry, ContentSearchEvidence evidence, CancellationToken token) {
         if (!await EligibleAsync(retry.MonitorId, retry.AcquisitionId, retry.EntityId, token)) return false;
         var row = await Attempts.SingleOrDefaultAsync(a => a.EntityId == retry.EntityId && a.AttemptId == retry.AttemptId, token);
-        if (row == null) return false;
-        row.Result = found ? "Eligible match found" : unavailable ? "Indexer unavailable" : "No eligible match";
+        if (row == null || row.AcquisitionId != retry.AcquisitionId || row.Found != null || row.Query != retry.Query ||
+            await Attempts.AnyAsync(a => a.EntityId == retry.EntityId && a.At > row.At, token)) return false;
+        row.Found = evidence.Found;
+        row.NewReleases = evidence.NewReleases;
+        row.Result = evidence.Found ? "Eligible match found" : evidence.Unavailable ? "Indexer unavailable" : "No eligible match";
+        if (!evidence.Unavailable) row.Result += $" · {evidence.NewReleases} new releases";
+        if (!evidence.Found && !evidence.Unavailable) {
+            var history = await Attempts.AsNoTracking().Where(a => a.EntityId == row.EntityId && a.At < row.At)
+                .OrderByDescending(a => a.At).Take(3).ToListAsync(token);
+            row.RetryAfter = NextAttempt(row.At, history);
+            if (evidence.MainRejection is { } reason) row.Result += $" · {reason.ToCode().Replace('-', ' ')}";
+            if (evidence.PossibleRecordings > 0)
+                row.Result += $" · {evidence.PossibleRecordings} possible recordings in search results. Check the edition.";
+        }
         await db.SaveChangesAsync(token);
         return true;
     }

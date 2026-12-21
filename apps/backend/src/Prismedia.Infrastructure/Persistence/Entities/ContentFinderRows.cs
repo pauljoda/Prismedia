@@ -10,7 +10,7 @@ public sealed class ContentFinderRow {
     public int Calls { get; set; }
 }
 
-/// <summary>Last retry per entity, including abstentions. Never stores prompts or provider replies.</summary>
+/// <summary>One retry receipt in a rolling month of activity, including abstentions. Never stores prompts or provider replies.</summary>
 public sealed class ContentRetryRow {
     public Guid EntityId { get; set; }
     public Guid AcquisitionId { get; set; }
@@ -18,4 +18,7 @@ public sealed class ContentRetryRow {
     public DateTimeOffset At { get; set; }
     public string Result { get; set; } = "";
     public string? Query { get; set; }
+    public int? NewReleases { get; set; }
+    public bool? Found { get; set; }
+    public DateTimeOffset? RetryAfter { get; set; }
 }

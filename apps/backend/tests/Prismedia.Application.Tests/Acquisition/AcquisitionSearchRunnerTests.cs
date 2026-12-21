@@ -55,12 +55,41 @@ public sealed class AcquisitionSearchRunnerTests {
         Assert.DoesNotContain(input.Title, options);
     }
 
+    [Fact]
+    public void GenericEpisodeLabelsAreNotIndependentAbsoluteNumberEvidence() {
+        var input = new AcquisitionSearchInput(Guid.NewGuid(), "Episode 2149", null, EntityKind.VideoEpisode,
+            Guid.NewGuid(), Series: "Primary Series", SeasonNumber: 17, EpisodeNumber: 54);
+        Assert.DoesNotContain(ContentSearchStrategy.Options(input, []), q => q.Contains("2149"));
+        Assert.Contains("Primary Series 2149", ContentSearchStrategy.Options(input with { AbsoluteEpisodeNumber = 2149 }, []));
+    }
+
+    [Fact]
+    public void RetryEvidenceCountsDistinctNewReleasesAndKeepsCompilationsForReview() {
+        var input = new AcquisitionSearchInput(Guid.NewGuid(), "Winter Song", "Harbor Band", EntityKind.AudioTrack,
+            Guid.NewGuid(), Series: "Night Sky");
+        var track = new IndexerRelease("Harbor Band - Anthology - 203 Winter Song.mp3", 5_000_000, 10, 2,
+            DownloadProtocol.Torrent, "https://download.test/release", null, "track", null, null, null);
+        var candidate = new ScoredRelease(track, null, "Index", false, 0, [ReleaseRejectionReason.TitleMismatch]);
+        var other = candidate with { Release = track with { InfoHash = "other", Title = "Other Band - Winter Song.mp3" } };
+        var result = ContentSearchStrategy.Measure(input, [other], [other, candidate, candidate], false);
+        Assert.Equal(1, result.NewReleases);
+        Assert.Equal(1, result.PossibleRecordings);
+        Assert.False(result.Found);
+        Assert.Equal(0, ContentSearchStrategy.Measure(input, [], [candidate with {
+            Release = track with { Title = "Harbor Band - Anthology - 203 Winter Song (Live).mp3" } }], false).PossibleRecordings);
+        Assert.Equal(1, ContentSearchStrategy.Measure(input with { Author = "Harbor‐Band" }, [], [candidate with {
+            Release = track with { Title = "(VBR) - \"Harbor-Band - Anthology - 203 Winter Song.mp3\"" } }], false).PossibleRecordings);
+        Assert.Equal(0, ContentSearchStrategy.Measure(input, [], [other], false).PossibleRecordings);
+        Assert.Equal(0, ContentSearchStrategy.Measure(input, [], [candidate with {
+            Rejections = [ReleaseRejectionReason.TitleMismatch, ReleaseRejectionReason.Blocklisted] }], false).PossibleRecordings);
+    }
+
     private sealed class RetryFinder(bool current) : IContentFinder {
         public const string Query = "alternate title";
         public Task<ContentRetry?> PlanAsync(Guid monitorId, AcquisitionSearchInput input, IReadOnlyCollection<string> tried,
             IReadOnlyList<ScoredRelease> rejected, CancellationToken token) =>
             Task.FromResult<ContentRetry?>(new(monitorId, input.Id, input.EntityId!.Value, Guid.NewGuid(), Guid.NewGuid(), Query));
-        public Task<bool> CompleteAsync(ContentRetry retry, bool found, bool unavailable, CancellationToken token) =>
+        public Task<bool> CompleteAsync(ContentRetry retry, ContentSearchEvidence evidence, CancellationToken token) =>
             Task.FromResult(current);
     }
 

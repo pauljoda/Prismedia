@@ -1756,9 +1756,9 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.ContentRetryRow", b =>
                 {
-                    b.Property<Guid>("EntityId")
+                    b.Property<Guid>("AttemptId")
                         .HasColumnType("uuid")
-                        .HasColumnName("entity_id");
+                        .HasColumnName("attempt_id");
 
                     b.Property<Guid>("AcquisitionId")
                         .HasColumnType("uuid")
@@ -1768,10 +1768,17 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("at");
 
-                    b.Property<Guid>("AttemptId")
-                        .IsConcurrencyToken()
+                    b.Property<Guid>("EntityId")
                         .HasColumnType("uuid")
-                        .HasColumnName("attempt_id");
+                        .HasColumnName("entity_id");
+
+                    b.Property<bool?>("Found")
+                        .HasColumnType("boolean")
+                        .HasColumnName("found");
+
+                    b.Property<int?>("NewReleases")
+                        .HasColumnType("integer")
+                        .HasColumnName("new_releases");
 
                     b.Property<string>("Query")
                         .HasColumnType("text")
@@ -1782,9 +1789,15 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("result");
 
-                    b.HasKey("EntityId");
+                    b.Property<DateTimeOffset?>("RetryAfter")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retry_after");
+
+                    b.HasKey("AttemptId");
 
                     b.HasIndex("At");
+
+                    b.HasIndex("EntityId", "At");
 
                     b.ToTable("assistant_content_retries", (string)null);
                 });

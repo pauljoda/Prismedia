@@ -35,7 +35,8 @@
 <SettingsRow label="Find missing content" for="content-finder" descriptionId="content-finder-help">
   {#snippet description()}
     When a monitored item still has no match, try another search using its title, aliases or numbering.
-    This covers all monitored media. Existing files stay as they are.
+    After three checks for one series today, other waiting titles get priority. Repeated misses wait up to a week.
+    Existing files stay as they are.
     <span class="mt-1 block text-xs">The Background model receives title details and rejection reasons. Matches can download automatically under your profiles, including in shared libraries. Adult content is excluded.</span>
     {#if view && !ready}
       <span class="mt-1 block">{view.enabled ? "Paused." : ""} Choose a Background model with “Titles and descriptions” access.</span>
@@ -50,7 +51,7 @@
     {/if}
     {#if view && (view.enabled || view.recent.length)}
       <div class="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
-        <span>{view.callsToday} of {view.dailyLimit} checks today · Once per item every 24 hours</span>
+        <span>{view.callsToday} of {view.dailyLimit} checks today · At most once per item every 24 hours</span>
         <Button variant="secondary" size="sm" aria-expanded={expanded} onclick={() => { expanded = !expanded; if (expanded) void update(); }}>
           {expanded ? "Hide activity" : "Recent activity"}
         </Button>
