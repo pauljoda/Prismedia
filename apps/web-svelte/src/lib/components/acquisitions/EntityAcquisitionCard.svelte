@@ -8,8 +8,6 @@
    * this component only renders it. Renders nothing while the state says there is no story.
    */
   import type { Snippet } from "svelte";
-  import { useSession } from "$lib/stores/session.svelte";
-  import EntityContentFinder from "./EntityContentFinder.svelte";
   import { RefreshCw, Search, Wrench } from "@lucide/svelte";
   import { Alert, Button, Card, Disclosure } from "@prismedia/ui-svelte";
   import { ACQUISITION_STATUS, ENTITY_KIND, ENTITY_KIND_DEFINITIONS } from "$lib/api/generated/codes";
@@ -57,7 +55,6 @@
     onImported?: () => void | Promise<void>;
   } = $props();
 
-  const session = useSession();
   const hasActions = $derived(
     acq.showSync ||
       (showEntityRequestControls && acq.showSearch) ||
@@ -199,12 +196,6 @@
             kindInfo={monitorKindInfo}
             footer={!monitorExpanded && acq.showFileManagement && entity && fileManagement ? managedFileAction : undefined}
           />
-        {/if}
-
-        {#if session.isAdmin && session.ai?.enabled && session.ai.upgradeReady && entity?.kind && monitorKindInfo && !acq.monitorUnavailableReason}
-          {#key entity.id}
-            <EntityContentFinder id={entity.id} kind={entity.kind} monitored={acq.monitorActive} />
-          {/key}
         {/if}
 
         {#if acq.monitorError}

@@ -149,6 +149,7 @@
   >
     {#if card && artist}
     <EntityDetail
+      acquisition={acq}
       {card}
       onRatingChange={detail.changeRating}
       onFavoriteToggle={detail.toggleFavorite}

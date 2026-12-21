@@ -1,3 +1,4 @@
+import type { EntityAcquisition } from "$lib/components/acquisitions/use-entity-acquisition.svelte";
 import type { LucideIcon } from "@lucide/svelte";
 import type { Snippet } from "svelte";
 import type { CreditRoleCode, EntityFileRoleCode } from "$lib/entities/entity-codes";
@@ -78,6 +79,8 @@ export interface EntityDetailProps {
    */
   showFlagActions?: boolean;
   tabs?: EntityDetailTab[];
+  /** Reuse the route's live monitor state for scoped AI controls without another monitor request. */
+  acquisition?: Pick<EntityAcquisition, "monitorActive" | "monitorUnavailableReason">;
   /** Keep a route's format-specific acquisition tab beside external library ownership. */
   allowExternalAcquisitionTab?: boolean;
   /** Built-in lower metadata sections used when this route does not provide tabs. */

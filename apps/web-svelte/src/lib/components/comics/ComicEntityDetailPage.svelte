@@ -336,6 +336,7 @@
   >
     {#if card && entity}
       <EntityDetail
+        acquisition={acq}
         {card}
         wantedStatus={acq.acquisition?.summary.status ?? null}
         onRatingChange={detail.changeRating}

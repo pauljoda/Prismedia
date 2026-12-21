@@ -9,6 +9,16 @@ import type { EntityDetailCard, EntityDetailCardFull } from "$lib/entities/entit
 import type { EntityDetailSection } from "./EntityDetail.svelte";
 import EntityDetail from "./EntityDetail.test-harness.svelte";
 
+const finder = vi.hoisted(() => ({
+  getContentScope: vi.fn(),
+  setContentScope: vi.fn(async () => ({ status: 204 })),
+  checkContentFinder: vi.fn(async () => ({ status: 200, data: 2 })),
+}));
+vi.mock("$lib/api/generated/prismedia", async importOriginal => ({
+  ...await importOriginal<typeof import("$lib/api/generated/prismedia")>(),
+  ...finder,
+}));
+
 function buildCard(): EntityDetailCard {
   return {
     entity: {
@@ -41,6 +51,63 @@ function buildCard(): EntityDetailCard {
 }
 
 describe("EntityDetail", () => {
+  function musicDetail(kind: EntityDetailCard["entity"]["kind"] = ENTITY_KIND.musicArtist) {
+    const card = buildCard();
+    card.entity.kind = kind;
+    card.entity.id = "music-1";
+    card.description = "A music collection";
+    return {
+      card, admin: true, ai: { enabled: true, upgradeReady: true },
+      acquisition: { monitorActive: true, monitorUnavailableReason: null },
+      tabs: [
+        { id: "details", label: "Details", sections: ["description"] },
+        { id: "acquisition", label: "Acquisition", sections: ["description"] },
+      ],
+    };
+  }
+
+  it.each([ENTITY_KIND.musicArtist, ENTITY_KIND.audioLibrary, ENTITY_KIND.audioTrack])(
+    "loads AI Management on demand next to Acquisition for %s and scopes checks to that item",
+    async kind => {
+      vi.clearAllMocks();
+      finder.getContentScope.mockResolvedValueOnce({
+        status: 200, data: { globalEnabled: true, enabled: true, localEnabled: null, retryable: 2, finding: null },
+      });
+      render(EntityDetail, { props: musicDetail(kind) });
+      expect(screen.getAllByRole("tab").map(tab => tab.textContent?.trim())).toEqual(["Details", "AI Management", "Acquisition"]);
+      expect(finder.getContentScope).not.toHaveBeenCalled();
+      await fireEvent.click(screen.getByRole("tab", { name: "AI Management" }));
+      expect(await screen.findByText("Inherited · On")).toBeVisible();
+      expect(finder.getContentScope).toHaveBeenCalledWith("music-1");
+      await fireEvent.click(screen.getByRole("button", { name: "Check Now" }));
+      expect(finder.checkContentFinder).toHaveBeenLastCalledWith({ entityId: "music-1" });
+      expect(finder.setContentScope).not.toHaveBeenCalled();
+    },
+  );
+
+  it("lets an admin override a paused artist without changing other monitors", async () => {
+    const data = { globalEnabled: true, localEnabled: null, enabled: false, retryable: 2, finding: null };
+    finder.getContentScope.mockResolvedValueOnce({ status: 200, data })
+      .mockResolvedValueOnce({ status: 200, data: { ...data, localEnabled: true, enabled: true } });
+    render(EntityDetail, { props: { ...musicDetail(), initialTabId: "ai-management" } });
+    const choice = await screen.findByRole("button", { name: "Find missing content" });
+    choice.focus();
+    await fireEvent.keyDown(choice, { key: "ArrowDown" });
+    await fireEvent.pointerUp(await screen.findByRole("option", { name: "On here" }));
+    expect(finder.setContentScope).toHaveBeenCalledWith("music-1", { enabled: true });
+    expect(await screen.findByRole("button", { name: "Check Now" })).toBeEnabled();
+  });
+
+  it.each([
+    { admin: false },
+    { ai: { enabled: false, upgradeReady: true } },
+    { ai: { enabled: true, upgradeReady: false } },
+    { acquisition: { monitorActive: false, monitorUnavailableReason: "Unavailable" } },
+  ])("hides AI Management when access or eligibility is missing %o", override => {
+    render(EntityDetail, { props: { ...musicDetail(), ...override } });
+    expect(screen.queryByRole("tab", { name: "AI Management" })).not.toBeInTheDocument();
+  });
+
   it("omits external-library origin for a native library entity", () => {
     render(EntityDetail, { card: buildCard() });
 

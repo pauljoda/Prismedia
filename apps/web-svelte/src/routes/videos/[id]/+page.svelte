@@ -833,6 +833,7 @@
     {/snippet}
 
     <EntityDetail
+      acquisition={acq}
       heroPrimary={playbackPrimary}
       {card}
       wantedStatus={acq.acquisition?.summary.status ?? null}
@@ -895,6 +896,7 @@
     <!-- A phantom episode: no file to play yet — metadata plus the Acquisition tab (search,
          releases, live download, monitoring, cancel), exactly like a wanted movie or book. -->
     <EntityDetail
+      acquisition={acq}
       {card}
       wantedStatus={acq.acquisition?.summary.status ?? null}
       onRatingChange={detail.changeRating}

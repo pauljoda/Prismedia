@@ -405,6 +405,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- AI Management now has its own tab beside Acquisition on supported items, including artists, albums and tracks. See inherited settings, change them for one item or check for missing content right away.
 - Series and season picture settings open on a still frame. Scrub through scenes and adjust the picture without waiting for video playback to start.
 
 - Assistant setting approvals compare subtitle weights and metadata providers in plain language. Expand the comparison to see unchanged entries.

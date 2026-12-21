@@ -4,11 +4,15 @@
   import EntityDetail from "./EntityDetail.svelte";
   import { provideSession } from "$lib/stores/session.svelte";
   import { USER_ROLE } from "$lib/api/generated/codes";
+  import type { AssistantAvailability } from "$lib/api/generated/model";
 
-  let { admin = false, ...props }: ComponentProps<typeof EntityDetail> & { admin?: boolean } = $props();
+  let { admin = false, ai = null, ...props }: ComponentProps<typeof EntityDetail> & {
+    admin?: boolean;
+    ai?: AssistantAvailability | null;
+  } = $props();
 
   provideNsfw(() => ({ initialMode: "show", allowed: true }));
-  provideSession({
+  const session = provideSession({
     user: untrack(() => admin) ? {
       id: "admin-user",
       username: "admin",
@@ -25,6 +29,7 @@
     } : null,
     needsSetup: false,
   });
+  session.ai = untrack(() => ai);
 </script>
 
 <EntityDetail {...props} />

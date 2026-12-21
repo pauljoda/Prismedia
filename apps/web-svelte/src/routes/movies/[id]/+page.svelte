@@ -796,6 +796,7 @@
     {/if}
 
     <EntityDetail
+      acquisition={acq}
       {card}
       wantedStatus={acq.acquisition?.summary.status ?? null}
       onRatingChange={detail.changeRating}
@@ -865,6 +866,7 @@
     <!-- Fileless movie (a wanted request placeholder): metadata plus the Acquisition tab —
          wanted/tracking state is managed on the entity itself, same as books. -->
     <EntityDetail
+      acquisition={acq}
       {card}
       wantedStatus={acq.acquisition?.summary.status ?? null}
       onRatingChange={detail.changeRating}

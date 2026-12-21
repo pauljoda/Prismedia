@@ -34,6 +34,7 @@
     ListOrdered,
     MonitorCog,
     SlidersHorizontal,
+    Sparkles,
     Pencil,
     Play,
     Users,
@@ -64,6 +65,8 @@
   import FormField from "$lib/components/forms/FormField.svelte";
   import ToggleChip from "$lib/components/forms/ToggleChip.svelte";
   import TextField from "$lib/components/forms/TextField.svelte";
+  import EntityContentFinder from "$lib/components/acquisitions/EntityContentFinder.svelte";
+  import { requestKindForEntityKind } from "$lib/requests/request-helpers";
   import { acquisitionStatusDisplay } from "$lib/requests/acquisition-status-display";
   import { isWanted, isNsfw as hasNsfwCapability } from "$lib/api/capabilities";
   import { useNsfw } from "$lib/nsfw/store.svelte";
@@ -106,6 +109,7 @@
     compactHero = false,
     showFlagActions = true,
     tabs = [],
+    acquisition,
     initialTabId,
     allowExternalAcquisitionTab = false,
     standaloneMetadataSectionIds = DEFAULT_STANDALONE_METADATA_SECTION_IDS,
@@ -179,6 +183,9 @@
   });
 
   type HeroMode = "image" | "poster-blur" | "gradient";
+  const managementTab: EntityDetailTab = {
+    id: "ai-management", label: "AI Management", icon: Sparkles, sections: [], readOnly: true,
+  };
   const standaloneDetailsTabId = "entity-details";
   const externalLibraryTabId = "external-library";
 
@@ -220,8 +227,17 @@
     });
     return actions;
   });
-  const routeTabs = $derived.by(() => tabs.filter(tab => tabHasContent(tab)
-    && (!externalLibraryProvenance || allowExternalAcquisitionTab || tab.id !== "acquisition")));
+  const routeTabs = $derived.by(() => {
+    const result = tabs.filter(tab => tabHasContent(tab)
+      && (!externalLibraryProvenance || allowExternalAcquisitionTab || tab.id !== "acquisition"));
+    const index = result.findIndex(tab => tab.id === "acquisition");
+    if (index >= 0 && acquisition && !acquisition.monitorUnavailableReason && !isNsfw
+      && session.isAdmin && session.ai?.enabled && session.ai.upgradeReady
+      && requestKindForEntityKind(card.entity.kind)) {
+      result.splice(index, 0, managementTab);
+    }
+    return result;
+  });
   const visibleTabs = $derived.by((): EntityDetailTab[] => {
     if (!externalLibraryProvenance) return routeTabs;
 
@@ -810,6 +826,11 @@
           {#key activeTab.id}
             {#if isStandaloneDetailsTab}
               {@render defaultDetailContent()}
+            {:else if activeTab.id === managementTab.id && acquisition}
+              {#key card.entity.id}
+                <EntityContentFinder id={card.entity.id} kind={card.entity.kind}
+                  monitored={acquisition.monitorActive} openAcquisition={() => requestTab("acquisition")} />
+              {/key}
             {:else if isExternalLibraryTab}
               <div class="detail-tab-sections">
                 {@render externalLibraryContent()}

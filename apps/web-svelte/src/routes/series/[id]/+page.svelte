@@ -243,6 +243,7 @@
   >
     {#if card && series}
       <EntityDetail
+      acquisition={acq}
       {card}
       onRatingChange={detail.changeRating}
       onFavoriteToggle={detail.toggleFavorite}

@@ -48,7 +48,7 @@
   {#snippet description()}
     When a monitored item still has no match, try another search using its title, aliases or numbering.
     After three checks for one series today, other waiting titles get priority. Repeated misses wait up to a week.
-    Manage individual items and their children in the Acquisition tab.
+    Use the AI Management tab on an item to change this setting for it and its children.
     <span class="mt-1 block">Daily local checks flag season gaps, unusual runtimes and missing songs. If a missing audiobook entry has verified replacement chapters, it can be hidden. Undo it in Recent activity. Files stay in place.</span>
     <span class="mt-1 block text-xs">The Background model receives title details and rejection reasons. Matches can download automatically under your profiles, including in shared libraries. Adult content is excluded.</span>
     {#if view && !ready}

@@ -158,6 +158,7 @@
   >
   {#if card && track && trackItem}
     <EntityDetail
+      acquisition={acq}
       {card}
       onRatingChange={detail.changeRating}
       onFavoriteToggle={detail.toggleFavorite}
