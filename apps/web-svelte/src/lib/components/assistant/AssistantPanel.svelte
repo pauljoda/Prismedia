@@ -16,6 +16,7 @@
   const max = $derived(Math.max(PANEL_WIDTH.min, Math.min(PANEL_WIDTH.max, (innerWidth.current ?? 1440) - 560)));
 
   function expand() {
+    assistant.context.carry(page.url.pathname, assistant.includeContext);
     assistant.returnTo = page.url.pathname + page.url.search;
     const id = assistant.conversationId;
     void goto(id ? `/assistant/${id}` : "/assistant");

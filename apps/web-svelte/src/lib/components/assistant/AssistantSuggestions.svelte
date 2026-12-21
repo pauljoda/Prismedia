@@ -6,7 +6,7 @@
   import { ENTITY_KIND } from "$lib/api/generated/codes";
   import type { AssistantContextEntity } from "$lib/assistant/assistant-context.svelte";
 
-  let { entity, onpick }: { entity: AssistantContextEntity | null; onpick: (prompt: string) => void } = $props();
+  let { entity, playing = false, path = "", onpick }: { playing?: boolean; path?: string; entity: AssistantContextEntity | null; onpick: (prompt: string) => void } = $props();
 
   const session = useSession();
   const decks = [
@@ -45,7 +45,33 @@
   });
   const cards = $derived.by(() => {
     const deck = decks[index];
-    if (!entity) return deck;
+    if (playing && entity) return [
+      { icon: Subtitles, title: "What did I miss?", prompt: "Read the dialogue from the last minute up to my current position. Explain what just happened without spoiling anything ahead." },
+      { icon: Play, title: "Replay a line", prompt: "Find the last few lines before this moment and show timestamps so I can play them again." },
+      deck[2],
+    ];
+    if (entity?.kind === ENTITY_KIND.collection || path === "/collections") return [
+      { icon: FolderPlus, title: "Round out a collection", prompt: entity ? "Find titles that fit this collection but aren’t in it yet. Explain why and let me review the additions." : "Check my collections for gaps. Suggest related titles I already own before looking for missing ones." },
+      ...deck.slice(1),
+    ];
+    if (!entity) {
+      if (path.startsWith("/downloads")) return [
+        { icon: ListChecks, title: "Check the queue", prompt: "Check my downloads for failures or stalls. Explain what to try first and leave paused items alone." },
+        { icon: Search, title: "Check for duplicates", prompt: "Compare active downloads with existing copies and recent imports. Flag possible duplicates for review." },
+        deck[2],
+      ];
+      if (path.startsWith("/settings") && session.isAdmin) return [
+        { icon: ListChecks, title: "Check my setup", prompt: "Check my server and worker status. Look for configuration issues and explain what needs attention before changing anything." },
+        ...deck.slice(1),
+      ];
+      if (path === "/" && index % 2 === 0) return [
+        { icon: Play, title: "Tonight’s picks", prompt: "Use my recent viewing and favorites to suggest something I can finish tonight. Include one title I’ve already started." },
+        ...deck.slice(1),
+      ];
+      return deck;
+    }
+    if (entity.kind === ENTITY_KIND.videoEpisode || entity.kind === ENTITY_KIND.movie || entity.kind === ENTITY_KIND.video)
+      return [{ icon: Subtitles, title: "Find a line", prompt: "Help me find a scene in this title. Ask what I remember, then look for matching dialogue and show playable timestamps." }, ...deck.slice(1)];
     const focus = entity.kind === ENTITY_KIND.videoSeries
       ? { icon: ListChecks, title: "Check this series", prompt: "Compare this series with the episode guide. Separate missing episodes from pending requests." }
       : { icon: Search, title: "Explore this title", prompt: "What else in my library is connected to this title? Tell me what they have in common." };

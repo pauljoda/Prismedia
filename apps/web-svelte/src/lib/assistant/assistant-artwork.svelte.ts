@@ -11,6 +11,7 @@ export class AssistantArtworkCache {
   private readonly entries = new SvelteMap<string, EntityThumbnail | null>();
   private readonly queued = new Set<string>();
   private scheduled = false;
+  private revision = 0;
 
   constructor(private readonly hideNsfw: () => boolean) {}
 
@@ -25,6 +26,7 @@ export class AssistantArtworkCache {
   }
 
   clear() {
+    this.revision++;
     this.entries.clear();
     this.queued.clear();
   }
@@ -38,16 +40,19 @@ export class AssistantArtworkCache {
 
   private async flush() {
     this.scheduled = false;
+    const ticket = this.revision;
     const ids = [...this.queued];
     if (ids.length === 0) return;
     try {
       const items = await fetchEntityThumbnails(ids, { hideNsfw: this.hideNsfw() });
+      if (ticket !== this.revision) return;
       const found = new Map(items.map((item) => [item.id, item]));
       for (const id of ids) this.entries.set(id, found.get(id) ?? null);
     } catch {
+      if (ticket !== this.revision) return;
       for (const id of ids) this.entries.set(id, null);
     } finally {
-      for (const id of ids) this.queued.delete(id);
+      if (ticket === this.revision) for (const id of ids) this.queued.delete(id);
     }
   }
 }

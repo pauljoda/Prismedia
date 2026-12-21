@@ -136,7 +136,7 @@ export class AssistantSession {
 
   /** The Entity that will be attached to the next message, if any. */
   get pendingContext(): AssistantContextEntity | null {
-    return this.includeContext ? this.context.entity : null;
+    return this.includeContext ? this.context.current : null;
   }
 
   setOpen(open: boolean) {
@@ -325,6 +325,7 @@ export class AssistantSession {
 
   /** Forgets everything private, for account or adult-content visibility changes. */
   reset() {
+    this.context.clearCarried();
     this.restoreId = null;
     this.startNew();
     this.conversations = [];

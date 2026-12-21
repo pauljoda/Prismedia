@@ -54,7 +54,7 @@
 <article class="assistant-result rounded-md border border-border-subtle bg-surface-2 p-3" aria-label={`Result ${rank}: ${title}`}>
   <div class="flex items-start gap-3">
     <span class="font-mono text-mono-sm text-text-disabled">{rank}</span>
-    <AssistantArtwork entityId={candidate.entityId} src={frame} class="w-24 sm:w-28" />
+    <AssistantArtwork entityId={candidate.entityId} src={frame} seconds={candidate.owned ? candidate.bestMomentSeconds : null} class="w-24 sm:w-28" />
     <div class="min-w-0 flex-1">
       {#if candidate.seriesTitle}
         <p class="truncate text-mono-sm text-text-muted">

@@ -121,6 +121,9 @@
   const assistantPage = $derived(page.url.pathname === "/assistant" || page.url.pathname.startsWith("/assistant/"));
   /** The panel's chosen width, never crowding the page below a usable canvas. */
   const assistantWidth = $derived(`min(${assistant.width}px, max(340px, 100vw - 560px))`);
+  afterNavigate(({ to }) => {
+    if (!to?.url.pathname.startsWith("/assistant")) assistantContext.clearCarried();
+  });
   const assistantPanelOpen = $derived(session.ai?.enabled && assistant.open && !assistantPage);
   $effect(() => {
     if (session.ai?.enabled === false) untrack(() => {
@@ -145,7 +148,10 @@
       if (session.status !== "authed" || !session.ai?.enabled) return;
       event.preventDefault();
       if (window.matchMedia("(min-width: 768px)").matches) assistant.toggle();
-      else void goto("/assistant");
+      else {
+        assistant.context.carry(page.url.pathname, assistant.includeContext);
+        void goto("/assistant");
+      }
     };
     window.addEventListener("keydown", handler, true);
     return () => window.removeEventListener("keydown", handler, true);

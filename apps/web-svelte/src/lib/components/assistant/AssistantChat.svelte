@@ -7,9 +7,10 @@
 <script lang="ts">
   import { Check, Copy, Telescope, History, Maximize2, PenLine, Plus, Radar, RotateCcw, Settings2, X } from "@lucide/svelte";
   import { onMount, type Snippet } from "svelte";
+  import { page as route } from "$app/state";
   import { goto } from "$app/navigation";
   import { Ai, Button, DropdownMenu, Textarea, buttonVariants, cn } from "@prismedia/ui-svelte";
-  import { runData, seriesReport, toolView, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
+  import { clock, runData, seriesReport, toolView, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
   import { demoProposal } from "$lib/assistant/assistant-demo";
   import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS, ASSISTANT_RUN_STATUS } from "$lib/api/generated/codes";
   import type { AssistantProposalView } from "$lib/api/generated/model";
@@ -66,6 +67,8 @@
   const canRevise = $derived(!paused && !lastMessage?.parts.some(part => part.type === "data-proposal")
     && (Boolean(demo) || Boolean(assistant.conversationId)));
   const contextEntity = $derived(assistant.pendingContext);
+  const playhead = $derived(contextEntity ? assistant.context.positionSeconds() : null);
+  const sourcePath = $derived(assistant.context.sourcePath ?? route.url.pathname);
   const status = $derived(assistant.status);
   const page = $derived(layout === "page");
   /** No model is connected: the empty state explains how to connect one. */
@@ -110,7 +113,7 @@
 
   // A newly opened page offers its own context again.
   $effect(() => {
-    void assistant.context.entity?.id;
+    void assistant.context.current?.id;
     assistant.includeContext = true;
   });
 
@@ -334,7 +337,7 @@
           <p class="mt-3 text-mono-sm text-text-muted">Dialogue search works without one.</p>
         </div>
       {/if}
-      <AssistantSuggestions entity={contextEntity} onpick={useSuggestion} />
+      <AssistantSuggestions entity={contextEntity} playing={playhead !== null} path={sourcePath} onpick={useSuggestion} />
       {#if recent.length}
         <div class={cn("relative flex w-full flex-col gap-0.5", page ? "max-w-2xl" : "max-w-sm")}>
           <p class="px-2 pb-1 font-mono text-mono-sm text-text-disabled">Recent</p>
@@ -447,6 +450,7 @@
               <span class="inline-flex min-w-0 items-center gap-1.5 rounded-xs border border-border-subtle bg-surface-3 py-0.5 pr-0.5 pl-1.5 text-mono-sm text-text-secondary">
                 <AssistantArtwork entityId={contextEntity.id} shape="square" class="size-4 rounded-[3px]" />
                 <span class="min-w-0 truncate">{contextEntity.title}</span>
+                {#if playhead !== null}<span class="shrink-0 tabular-nums">{clock(playhead)}</span>{/if}
                 <Button variant="ghost" size="icon-xs" class="size-5" aria-label={`Don’t include ${contextEntity.title}`}
                   onclick={() => (assistant.includeContext = false)}>
                   <X class="size-3" />

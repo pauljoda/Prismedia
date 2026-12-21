@@ -77,7 +77,10 @@
   /** Wide screens toggle the side panel; phones open the assistant page. */
   function openAssistant() {
     if (window.matchMedia("(min-width: 768px)").matches) assistant.toggle();
-    else void goto("/assistant");
+    else {
+        assistant.context.carry(page.url.pathname, assistant.includeContext);
+        void goto("/assistant");
+      }
   }
 
   function resolveHref(href: string) {

@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Take the current title and playback position into full-page chat. Get suggestions for the page you’re on and see local scene previews beside timed results.
+
 - Review assistant work from the notification bell, save a message to Memory after editing it, and manage household usage in Assistant settings.
 
 - Save personal chat preferences separately from guidance for approved AI Upgrades. Review assistant activity and set server-wide call and estimated API spending limits.

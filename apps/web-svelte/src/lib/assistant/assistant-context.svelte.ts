@@ -13,7 +13,17 @@ export interface AssistantContextEntity {
  */
 export class AssistantContextStore {
   entity = $state.raw<AssistantContextEntity | null>(null);
-  private position: (() => number | null) | null = null;
+  private position = $state.raw<(() => number | null) | null>(null);
+  private carried = $state.raw<{ entity: AssistantContextEntity | null; seconds: number | null; path: string } | null>(null);
+
+  /** Carry context to full-page chat in memory only, without putting titles or playheads in a URL. */
+  carry(path: string, include: boolean) {
+    this.carried = { entity: include ? this.entity : null, seconds: include ? this.positionSeconds() : null, path };
+  }
+
+  clearCarried() { this.carried = null; }
+  get current() { return this.entity ?? this.carried?.entity ?? null; }
+  get sourcePath() { return this.carried?.path ?? null; }
 
   /** Publishes the on-screen Entity. Returns a cleanup that clears it only if it is still current. */
   publish(entity: AssistantContextEntity) {
@@ -33,7 +43,7 @@ export class AssistantContextStore {
 
   /** The current playback position in whole seconds, when a player reported one. */
   positionSeconds(): number | null {
-    const value = this.position?.();
+    const value = this.position?.() ?? (!this.entity ? this.carried?.seconds : null);
     return value != null && Number.isFinite(value) && value > 0 ? Math.floor(value) : null;
   }
 }
