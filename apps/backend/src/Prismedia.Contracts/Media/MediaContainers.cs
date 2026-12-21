@@ -6,6 +6,9 @@ namespace Prismedia.Contracts.Media;
 /// spelling is reused everywhere instead of being retyped inline.
 /// </summary>
 public static class MediaContainers {
+    /// <summary>Local ffmpeg input demuxers allowed for stills and scene samples. Excludes playlists.</summary>
+    public const string LocalDemuxers = "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,mpegts,mpeg,flv,ogg";
+
     /// <summary>Matroska container.</summary>
     public const string Mkv = "mkv";
 

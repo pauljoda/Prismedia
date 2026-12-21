@@ -465,6 +465,7 @@ public static class DependencyInjection {
         string cacheDir,
         MediaToolOptions mediaToolOptions) {
         services.AddScoped<IVideoSourceService, VideoSourceService>();
+        services.AddScoped<IPictureFrameReader, PictureFrameReader>();
         services.AddScoped<IAudioSourceService, AudioSourceService>();
         services.AddSingleton<IAudioTranscodeStreamer, FfmpegAudioTranscodeStreamer>();
         services.AddSingleton<IAudioTranscodeOptions, MediaToolAudioTranscodeOptions>();

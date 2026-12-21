@@ -216,6 +216,7 @@ import type {
   GetSettingValuesParams,
   GetUpdateCheckParams,
   GetVideoPlaybackHlsAssetParams,
+  GetVisualFilterFrameParams,
   GetVisualFiltersParams,
   HeadFileContentParams,
   HealthResponse,
@@ -4719,6 +4720,63 @@ export const deleteVisualFilters = async (entityId: string,
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type getVisualFilterFrameResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type getVisualFilterFrameResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type getVisualFilterFrameResponse404 = {
+  data: void
+  status: 404
+}
+
+export type getVisualFilterFrameResponseSuccess = (getVisualFilterFrameResponse200) & {
+  headers: Headers;
+};
+export type getVisualFilterFrameResponseError = (getVisualFilterFrameResponse400 | getVisualFilterFrameResponse404) & {
+  headers: Headers;
+};
+
+export type getVisualFilterFrameResponse = (getVisualFilterFrameResponseSuccess | getVisualFilterFrameResponseError)
+
+export const getGetVisualFilterFrameUrl = (entityId: string,
+    params: GetVisualFilterFrameParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/entities/${entityId}/visual-filters/frame?${stringifiedParams}` : `/api/entities/${entityId}/visual-filters/frame`
+}
+
+/**
+ * @summary Preview one video frame without starting playback or recording progress.
+ */
+export const getVisualFilterFrame = async (entityId: string,
+    params: GetVisualFilterFrameParams, options?: Parameters<typeof orvalFetch>[1]): Promise<getVisualFilterFrameResponse> => {
+
+  return orvalFetch<getVisualFilterFrameResponse>(getGetVisualFilterFrameUrl(entityId,params),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

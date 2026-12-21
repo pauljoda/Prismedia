@@ -1,5 +1,6 @@
 using Prismedia.Api.Security;
 using Prismedia.Application.Entities;
+using Prismedia.Application.Videos;
 using Prismedia.Contracts.Entities;
 using Prismedia.Contracts.System;
 
@@ -42,6 +43,20 @@ internal static class VisualFilterEndpoints {
             .Produces<VisualFilterState>()
             .Produces<ApiProblem>(StatusCodes.Status403Forbidden)
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
+
+        filters.MapGet("/frame", async (Guid entityId, double seconds, bool? hideNsfw,
+            HttpContext context, IPictureFrameReader reader, CancellationToken token) => {
+            context.Response.Headers.CacheControl = "private, no-store";
+            if (!double.IsFinite(seconds) || seconds < 0) return Invalid("Choose a valid preview position.");
+            var frame = await reader.ReadAsync(entityId, seconds, NsfwVisibility.ShouldHide(hideNsfw, context), token);
+            return frame is null ? Results.NotFound() : Results.File(frame, "image/jpeg");
+        })
+            .RequireAdmin()
+            .WithName("GetVisualFilterFrame")
+            .WithSummary("Preview one video frame without starting playback or recording progress.")
+            .Produces<byte[]>(StatusCodes.Status200OK, "image/jpeg")
+            .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
 
         filters.MapGet("/sources", async (Guid entityId, string? search, int? offset, int? limit, bool? hideNsfw,
             HttpContext context, IVisualFilterStore store, CancellationToken token) => {

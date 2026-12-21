@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Entities;
 using Prismedia.Application.Security;
+using Prismedia.Application.Videos;
 using Prismedia.Contracts.Entities;
+using Prismedia.Infrastructure.Processes;
+using Prismedia.Infrastructure.Videos;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Entities;
 using Prismedia.Infrastructure.Persistence;
@@ -112,6 +115,46 @@ public sealed class VisualFilterPostgresTests {
         Assert.False(Assert.Single((await store.SourcesAsync(season, true, "snow", 0, 10, default))!.Items).HasOverride);
         await service.SetAsync(episode, Original, false, default);
         Assert.True(Assert.Single((await store.SourcesAsync(season, true, null, 0, 10, default))!.Items).HasOverride);
+    }
+
+    [Fact]
+    public async Task PreviewSeeksOnlyVisibleSourcesWithinDurationWithoutRecordingProgress() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var episode = Add(db, EntityKind.VideoEpisode, source: true);
+        var hidden = Add(db, EntityKind.VideoEpisode, Add(db, EntityKind.VideoSeason, nsfw: true), source: true);
+        await db.SaveChangesAsync();
+        var process = new FrameProcess();
+        PictureFrameReader Reader(ICurrentUserContext user) => new(Store(db, user), new FrameSource(), process, new());
+        var reader = Reader(TestUserContext.Admin());
+        Assert.Null(await reader.ReadAsync(hidden, 1, true, default));
+        Assert.Null(await reader.ReadAsync(episode, 3, true, default));
+        Assert.Null(await Reader(TestUserContext.MemberAs(Guid.NewGuid())).ReadAsync(episode, 1, true, default));
+        Assert.Empty(process.Arguments);
+        Assert.NotNull(await reader.ReadAsync(episode, 1.75, true, default));
+        var args = process.Arguments.ToList();
+        Assert.True(args.IndexOf("-ss") < args.IndexOf("-i"));
+        Assert.Equal("1.750", args[args.IndexOf("-ss") + 1]);
+        Assert.Equal("1", args[args.IndexOf("-frames:v") + 1]);
+        Assert.Contains("tonemap", args[args.IndexOf("-vf") + 1]);
+        Assert.Empty(await db.UserEntityStates.ToArrayAsync());
+    }
+
+    private sealed class FrameSource : IVideoSourceService {
+        public Task<VideoSourceFile?> GetSourceAsync(Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult<VideoSourceFile?>(new(id, Path.GetFullPath("clip.mkv"), "video/x-matroska", false, 3,
+                Streams: [new(0, StreamKind.Video.ToCode(), null, null, null, 3840, 2160, 24, null, null,
+                    null, true, false, Hdr10PlusPresentFlag: true)]));
+    }
+
+    private sealed class FrameProcess : ProcessExecutor {
+        public IReadOnlyList<string> Arguments { get; private set; } = [];
+        public override Task<ProcessExecutionResult> RunToStreamAsync(string fileName, IReadOnlyList<string> arguments,
+            IReadOnlyDictionary<string, string>? environment, Stream output, CancellationToken cancellationToken) {
+            Arguments = arguments;
+            output.WriteByte(1);
+            return Task.FromResult(new ProcessExecutionResult(0, "", ""));
+        }
     }
 
     private static EfVisualFilterStore Store(PrismediaDbContext db, ICurrentUserContext user) =>

@@ -20,6 +20,7 @@
     duration: number;
     onSeek: (time: number) => void;
     markers?: FilmStripMarker[];
+    onPreview?: (time: number | null) => void;
     onStripInteractionChange?: (active: boolean) => void;
   }
 
@@ -30,6 +31,7 @@
     duration,
     onSeek,
     markers = [],
+    onPreview,
     onStripInteractionChange,
   }: Props = $props();
 
@@ -61,6 +63,9 @@
     frames ? frames.reduce((m, f) => Math.max(m, f.y + f.height), 0) : 0,
   );
   const trackWidth = $derived(frames ? frames.length * frameWidth : 0);
+
+  // Keep video seeks deferred until release. Still-image editors can follow the drag live.
+  $effect(() => { onPreview?.(previewTime); });
 
   function clearWheelIdleTimer() {
     if (wheelIdleTimer != null) {

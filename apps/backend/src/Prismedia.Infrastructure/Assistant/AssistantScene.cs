@@ -3,6 +3,7 @@ using Prismedia.Application.Assistant;
 using Prismedia.Application.Assistant.Moments;
 using Prismedia.Application.Security;
 using Prismedia.Contracts.Assistant;
+using Prismedia.Contracts.Media;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Media.Processing;
 using Prismedia.Infrastructure.Processes;
@@ -65,7 +66,7 @@ internal sealed class AssistantScene(IAssistantCatalogReader catalog, VideoFrame
                 var output = Path.Combine(folder.FullName, "dialogue");
                 var options = new ProcessExecutionOptions(4096, 4096, InheritEnvironment: false);
                 var audio = await processes.RunAsync(tools.FfmpegPath, ["-nostdin", "-v", "error", "-threads", "1",
-                    "-protocol_whitelist", "file", "-format_whitelist", VideoFrameSampler.Containers,
+                    "-protocol_whitelist", "file", "-format_whitelist", MediaContainers.LocalDemuxers,
                     "-ss", start.ToString("F3", CultureInfo.InvariantCulture), "-i", source.Path, "-map", "0:a:0",
                     "-t", length.ToString("F3", CultureInfo.InvariantCulture), "-ac", "1", "-ar", "16000",
                     "-c:a", "pcm_s16le", "-map_metadata", "-1", "-f", "wav", wav], null, timeout.Token, options, lowPriority: true);

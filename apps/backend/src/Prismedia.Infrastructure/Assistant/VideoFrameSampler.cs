@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Assistant;
+using Prismedia.Contracts.Media;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Media.Persistence;
 using Prismedia.Infrastructure.Media.Processing;
@@ -16,8 +17,6 @@ namespace Prismedia.Infrastructure.Assistant;
 internal sealed class VideoFrameSampler(PrismediaDbContext db, ProcessExecutor processes, MediaToolOptions tools) {
     internal sealed record Source(string Path, double Duration, string Stamp);
     private sealed record Shot(IdentificationSample Sample, int[] Grid, int Contrast);
-    // prism-vocab: external ffmpeg input demuxers. Never accept playlists or network protocols.
-    internal const string Containers = "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,mpegts,mpeg,flv,ogg";
 
     internal async Task<Source?> SourceAsync(Guid id, bool adult, CancellationToken token) {
         var video = StreamKind.Video.ToCode();
@@ -67,7 +66,7 @@ internal sealed class VideoFrameSampler(PrismediaDbContext db, ProcessExecutor p
                 .Select(t => Math.Max(1, (int)t)).Distinct()) {
                 File.Delete(output);
                 var result = await processes.RunAsync(tools.FfmpegPath, ["-nostdin", "-v", "error", "-threads", "1",
-                    "-protocol_whitelist", "file", "-format_whitelist", Containers, "-ss", point.ToString(CultureInfo.InvariantCulture),
+                    "-protocol_whitelist", "file", "-format_whitelist", MediaContainers.LocalDemuxers, "-ss", point.ToString(CultureInfo.InvariantCulture),
                     "-i", source.Path, "-map", "0:V:0", "-map_metadata", "-1", "-an", "-sn", "-dn", "-frames:v", "1",
                     "-filter_threads", "1", "-vf", "scale=w='min(640,480*dar)':h='min(480,640/dar)',setsar=1",
                     "-q:v", "3", "-threads", "1", output], null, limit.Token, lowPriority: true);

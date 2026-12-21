@@ -477,6 +477,7 @@ export * from './getSeriesOptimizationParams.ts';
 export * from './getSettingValuesParams.ts';
 export * from './getUpdateCheckParams.ts';
 export * from './getVideoPlaybackHlsAssetParams.ts';
+export * from './getVisualFilterFrameParams.ts';
 export * from './getVisualFiltersParams.ts';
 export * from './headFileContentParams.ts';
 export * from './healthResponse.ts';

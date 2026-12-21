@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Button } from "@prismedia/ui-svelte";
+  import { ScanLine } from "@lucide/svelte";
+  import PictureScrubber from "./PictureScrubber.svelte";
   import { onMount } from "svelte";
   import { fetchEntity, type EntityCardFull } from "$lib/api/entities";
   import { isNsfw } from "$lib/api/capabilities";
@@ -17,7 +20,21 @@
   let error = $state(false);
   let imageIndex = $state(0);
 
-  // The preview negotiates a stream but never attaches the page's consumption reporter.
+  let time = $state(0);
+  let playing = $state(false);
+  let starting = $state(false);
+
+  // Negotiate only when playback is requested or the catalog has no duration for scrubbing.
+  async function play(entity: EntityCardFull, resolveDuration = false) {
+    starting = true;
+    const plan = await loadPlaybackPlan(entity.id);
+    player = extractVideoPlayerProps(entity.id, entity.capabilities, plan);
+    starting = false;
+    if (resolveDuration && player.duration) return;
+    if (player.src || player.directSrc) playing = true;
+    else error = true;
+  }
+
   onMount(() => {
     const abort = new AbortController();
     const signal = abort.signal;
@@ -25,10 +42,10 @@
       const entity = await fetchEntity(entityId, { signal, hideNsfw });
       signal.throwIfAborted();
       if (entity.kind !== ENTITY_KIND.image) {
-        const plan = await loadPlaybackPlan(entityId);
+        player = extractVideoPlayerProps(entityId, entity.capabilities);
+        if (!player.duration) await play(entity, true);
         signal.throwIfAborted();
-        player = extractVideoPlayerProps(entityId, entity.capabilities, plan);
-        if (!player.src && !player.directSrc) error = true;
+        if (!playing) time = Math.floor(player.duration / 3);
       }
       item = entity;
     })().catch(() => { if (!signal.aborted) error = true; });
@@ -43,12 +60,23 @@
   <NsfwBlur isNsfw={isNsfw(entity.capabilities)} class="w-full">
     {#if player}
       {@const source = player}
-      <VideoPlayer src={source.src} directSrc={source.directSrc} codec={source.codec}
-        sourceWidth={source.sourceWidth} sourceHeight={source.sourceHeight}
-        streamMethod={source.streamMethod} markers={source.markers} duration={source.duration || undefined}
-        trickplayPlaylist={source.trickplayPlaylist} {pictureFilter} autoPlay initialMuted pinControls
-        enableKeyboardShortcuts={false} showCastControls={false}
-        onForceTranscode={() => negotiateForceTranscodeSrc(entity, null, source.sessionId)} />
+      {#if !playing}
+        <PictureScrubber {entityId} {hideNsfw} {pictureFilter} {starting}
+          duration={source.duration} playlist={source.trickplayPlaylist}
+          bind:time onPlay={() => play(entity)} />
+      {:else}
+        {#if source.duration}
+          <Button variant="secondary" size="sm" class="absolute left-1/2 -translate-x-1/2 top-3 z-40"
+            onclick={() => playing = false}><ScanLine /> Still preview</Button>
+        {/if}
+        <VideoPlayer initialTime={time} onTimeUpdate={value => time = value}
+          src={source.src} directSrc={source.directSrc} codec={source.codec}
+          sourceWidth={source.sourceWidth} sourceHeight={source.sourceHeight}
+          streamMethod={source.streamMethod} markers={source.markers} duration={source.duration || undefined}
+          trickplayPlaylist={source.trickplayPlaylist} {pictureFilter} autoPlay initialMuted pinControls
+          enableKeyboardShortcuts={false} showCastControls={false}
+          onForceTranscode={() => negotiateForceTranscodeSrc(entity, null, source.sessionId)} />
+      {/if}
     {:else}
       {@const image = buildLightboxImageSources(entity)[imageIndex]}
       {#if image}

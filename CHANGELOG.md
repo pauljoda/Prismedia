@@ -405,6 +405,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Series and season picture settings open on a still frame. Scrub through scenes and adjust the picture without waiting for video playback to start.
+
 - Assistant setting approvals compare subtitle weights and metadata providers in plain language. Expand the comparison to see unchanged entries.
 
 - Assistant replies show cards for linked titles and cited matches, keeping unrelated search results and season lists out of the conversation.
