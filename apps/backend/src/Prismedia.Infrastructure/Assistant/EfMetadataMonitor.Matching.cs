@@ -61,9 +61,11 @@ internal sealed partial class EfMetadataMonitor {
             || facts.Episode != numbers.GetValueOrDefault(EntityPositionCodes.Episode)) return false;
         var parent = await Visible(show).AsNoTracking().SingleOrDefaultAsync(e => e.Id == entity.ParentEntityId, token);
         var seriesId = parent?.KindCode == SeriesKind ? parent.Id : parent?.ParentEntityId;
-        return seriesId != null && await Visible(show).AnyAsync(e => e.Id == seriesId && e.KindCode == SeriesKind
-            && db.EntityExternalIds.Any(x => x.EntityId == e.Id && x.Provider == provider), token)
-            && await db.EntityDescriptions.AnyAsync(d => d.EntityId == entity.Id && d.Value == synopsis, token);
+        if (seriesId == null || !await Visible(show).AnyAsync(e => e.Id == seriesId && e.KindCode == SeriesKind, token)
+            || !await db.EntityDescriptions.AnyAsync(d => d.EntityId == entity.Id && d.Value == synopsis, token)) return false;
+        var ids = await db.EntityExternalIds.Where(x => x.EntityId == seriesId)
+            .ToDictionaryAsync(x => x.Provider, x => x.Value, token);
+        return (await LookupIdentitiesAsync(SeriesKind, provider, ids, token)).Length > 0;
     }
 
     private async Task MatchAsync(MetadataLease lease, EntityRow entity, MetadataReviewRow review, FillPlan plan, CancellationToken token) {

@@ -58,7 +58,9 @@ public sealed class MetadataMonitorTests {
     [Theory]
     [InlineData(2, true)]
     [InlineData(3, false)]
-    public async Task EpisodeWithVerifiedSeriesAndSynopsisStillRequiresExactNumbering(int episodeNumber, bool expected) {
+    [InlineData(2, false, false)]
+    public async Task EpisodeWithVerifiedSeriesAndSynopsisStillRequiresExactNumbering(int episodeNumber, bool expected,
+        bool supportsSeries = true) {
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using var db = database.CreateContext();
         var admin = TestUserContext.Admin();
@@ -74,7 +76,7 @@ public sealed class MetadataMonitorTests {
         db.Entities.Add(new() { Id = child, Title = Name, ParentEntityId = series, KindCode = EntityKind.VideoEpisode.ToCode(),
             CreatedAt = now, UpdatedAt = now });
         db.EntityFiles.Add(new() { Id = Guid.NewGuid(), EntityId = child, Role = EntityFileRole.Source, Path = "/pilot.mkv" });
-        db.EntityExternalIds.Add(new() { Id = Guid.NewGuid(), EntityId = series, Provider = "fixture", Value = "31" });
+        db.EntityExternalIds.Add(new() { Id = Guid.NewGuid(), EntityId = series, Provider = "catalog", Value = "31" });
         db.EntityDescriptions.Add(new() { EntityId = child, Value = Synopsis, UpdatedAt = now });
         db.EntityPositions.Add(new() { EntityId = child, Code = EntityPositionCodes.Season, Value = 1 });
         db.EntityPositions.Add(new() { EntityId = child, Code = EntityPositionCodes.Episode, Value = episodeNumber });
@@ -82,7 +84,7 @@ public sealed class MetadataMonitorTests {
         var model = new FakeModel();
         var monitor = new EfMetadataMonitor(db, TimeProvider.System, admin, new(db, admin),
             new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)), new EfAssistantAvailability(db, admin),
-            model, new EfIdentifyTargetEligibilityService(db), new Plugin { Direct = true }, new(new EfSettingsPersistence(db)), router: new Router());
+            model, new EfIdentifyTargetEligibilityService(db), new Plugin { Direct = true }, new(new EfSettingsPersistence(db)), router: new Router(supportsSeries));
         Assert.True(await monitor.ConfigureAsync(new(true, Coverage: new(EpisodeIds: true)), default));
         await monitor.ReviewAsync((await monitor.ClaimAsync(default))!, default);
         Assert.Equal(expected, await db.EntityExternalIds.AnyAsync(x => x.EntityId == child));
@@ -572,10 +574,11 @@ public sealed class MetadataMonitorTests {
         public void Dispose() => folder.Delete(true);
     }
 
-    private sealed class Router : IPluginIdentityRouter {
+    private sealed class Router(bool supportsSeries = true) : IPluginIdentityRouter {
         public Task<IReadOnlyList<PluginIdentityRoute>> ResolveAsync(string kind, IdentifyAction action,
             IReadOnlyList<ExternalIdentity> ids, CancellationToken token) =>
-            Task.FromResult<IReadOnlyList<PluginIdentityRoute>>([new("fixture", ids.Single())]);
+            Task.FromResult<IReadOnlyList<PluginIdentityRoute>>(!supportsSeries && kind == EntityKind.VideoSeries.ToCode()
+                ? [] : [new("fixture", ids.Single())]);
     }
 
     private sealed class PosterFixture : HttpMessageHandler {

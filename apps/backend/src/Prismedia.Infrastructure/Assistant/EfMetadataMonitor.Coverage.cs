@@ -81,6 +81,20 @@ internal sealed partial class EfMetadataMonitor {
         };
     }
 
+    // A plugin can support multiple external ID namespaces. Its installation ID is not a namespace.
+    private async Task<ExternalIdentity[]> LookupIdentitiesAsync(string kind, string? provider,
+        IReadOnlyDictionary<string, string> ids, CancellationToken token) {
+        if (router == null || ids.Count == 0) return [];
+        var identities = new List<ExternalIdentity>();
+        foreach (var (key, value) in ids.Take(12)) {
+            if (Value(key, 64) == null || Value(value, 200) == null || value.Any(char.IsControl)) continue;
+            try { identities.Add(new(key, value)); } catch (ArgumentException) { }
+        }
+        var routes = await router.ResolveAsync(kind, IdentifyAction.LookupId, identities, token);
+        return routes.Where(route => route.PluginId.Equals(provider, StringComparison.OrdinalIgnoreCase)
+            && identities.Contains(route.Identity)).Select(route => route.Identity).Distinct().ToArray();
+    }
+
     // Resolve remote evidence before taking the catalog lock. Only verified plugin data enters this plan.
     private async Task PreparePlanAsync(MetadataLease lease, EntityRow entity, MetadataReviewRow review, FillPlan plan,
         EntityMetadataProposal proposal, MetadataFacts facts, IReadOnlyDictionary<string, int> numbers, CancellationToken token, bool manual = false) {
@@ -104,14 +118,7 @@ internal sealed partial class EfMetadataMonitor {
         if (scope.EpisodeIds && facts.IsEpisode && facts.Parent != null && facts.Ids.Count == 0 && router != null
             && facts.Season is > 0 && facts.Episode is > 0 && numbers.GetValueOrDefault(EntityPositionCodes.Season) == facts.Season
             && numbers.GetValueOrDefault(EntityPositionCodes.Episode) == facts.Episode) {
-            var identities = new List<ExternalIdentity>();
-            foreach (var (key, value) in patch.ExternalIds.Take(12)) {
-                if (Value(key, 64) == null || Value(value, 200) == null || value.Any(char.IsControl)) continue;
-                try { identities.Add(new(key, value)); } catch (ArgumentException) { }
-            }
-            var routes = await router.ResolveAsync(entity.KindCode, IdentifyAction.LookupId, identities, token);
-            var accepted = routes.Where(route => route.PluginId.Equals(review.Provider, StringComparison.OrdinalIgnoreCase)
-                && identities.Contains(route.Identity)).Select(route => route.Identity).Distinct().ToArray();
+            var accepted = await LookupIdentitiesAsync(entity.KindCode, review.Provider, patch.ExternalIds, token);
             if (accepted.Length == 1) {
                 plan.Episode = accepted[0];
                 plan.SeasonNumber = facts.Season.Value;
