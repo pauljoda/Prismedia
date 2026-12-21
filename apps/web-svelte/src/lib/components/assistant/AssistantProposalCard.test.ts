@@ -45,3 +45,26 @@ it("warns before requesting episodes and does not present an in-flight approval 
   expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   expect(screen.queryByText("Done.")).toBeNull();
 });
+
+it("shows the actual subtitle weight changes on saved cards with old JSON labels", async () => {
+  const before = [{ term: "English", weight: 100 }, { term: "Forced", weight: 20 }, { term: "Old", weight: -10 }];
+  const after = [before[0], { term: "Forced", weight: -100 }, { term: "Signs & Songs", weight: 35 }];
+  const proposal: AssistantProposalView = {
+    id: "terms", runId: "run", action: ASSISTANT_ACTION_KIND.setSetting, summary: "Preferred subtitle terms",
+    status: ASSISTANT_PROPOSAL_STATUS.pending, targets: [], result: null,
+    values: { setting: {
+      key: SETTING_KEYS.subtitlesPreferredLanguages, group: "Subtitles", description: "Prioritize matching tracks.",
+      before, after, beforeLabel: JSON.stringify(before), afterLabel: JSON.stringify(after), applyHint: null,
+    } },
+  };
+  const decide = vi.fn();
+  const { container } = render(AssistantProposalCard, { proposal, decide });
+  expect(container.textContent).not.toContain('"weight"');
+  expect(screen.getByRole("row", { name: "Forced +20 -100" })).toBeVisible();
+  expect(screen.getByRole("row", { name: "Signs & Songs None +35" })).toBeVisible();
+  expect(screen.getByRole("row", { name: "Old -10 Removed" })).toBeVisible();
+  expect(screen.queryByText("English")).toBeNull();
+  await fireEvent.click(screen.getByRole("button", { name: "Show 1 unchanged" }));
+  expect(screen.getByRole("row", { name: "English +100 +100" })).toBeVisible();
+  expect(decide).not.toHaveBeenCalled();
+});

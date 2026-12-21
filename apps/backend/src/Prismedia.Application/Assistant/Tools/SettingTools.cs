@@ -46,7 +46,14 @@ internal static class AssistantSettings {
         JsonValueKind.String => definition.Options.FirstOrDefault(option => option.Value == value.GetString())?.Label ?? value.ToString(),
         JsonValueKind.Array when definition.Type == SettingValueType.StringList => value.GetArrayLength() == 0
             ? "None" : string.Join(", ", value.EnumerateArray().Select(item => item.GetString())),
-        _ => value.GetRawText()
+        JsonValueKind.Array when definition.Type == SettingValueType.WeightedTermList => value.GetArrayLength() == 0
+            ? "None" : string.Join(", ", AppSettings.Subtitles.PreferredLanguages.Read(value)
+                .Select(item => $"{item.Term} {item.Weight:+0;-0;0}")),
+        JsonValueKind.Object when definition.Type == SettingValueType.StringMap => value.EnumerateObject().Any()
+            ? string.Join(", ", value.EnumerateObject().Select(entry =>
+                $"{(EntityKindRegistry.TryDescribe(entry.Name, out var kind) ? kind.DisplayName : entry.Name)} → {entry.Value.GetString()}"))
+            : "Automatic",
+        _ => value.ToString()
     };
 
     internal static async Task<string?> SaveAsync(

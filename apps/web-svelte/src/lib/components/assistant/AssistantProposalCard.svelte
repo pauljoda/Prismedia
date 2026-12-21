@@ -11,6 +11,7 @@
   import type { AssistantProposalView } from "$lib/api/generated/model";
   import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
   import { resolveEntityHref } from "$lib/entities/entity-codes";
+  import AssistantSettingComparison from "./AssistantSettingComparison.svelte";
   import AssistantArtwork from "./AssistantArtwork.svelte";
 
   interface Props {
@@ -144,16 +145,8 @@
   </div>
 
   {#if setting}
-    <dl class="mt-2.5 grid grid-cols-2 divide-x divide-border-subtle rounded-sm border border-border-subtle bg-surface-2/60">
-      <div class="min-w-0 px-3 py-2">
-        <dt class="text-mono-sm text-text-muted">Before</dt>
-        <dd class="mt-0.5 text-sm [overflow-wrap:anywhere] text-text-secondary">{setting.beforeLabel}</dd>
-      </div>
-      <div class="min-w-0 px-3 py-2">
-        <dt class="text-mono-sm text-text-muted">{status === ASSISTANT_PROPOSAL_STATUS.applied || status === ASSISTANT_PROPOSAL_STATUS.undone ? "Approved" : "Proposed"}</dt>
-        <dd class="mt-0.5 text-sm font-semibold [overflow-wrap:anywhere] text-text-primary">{setting.afterLabel}</dd>
-      </div>
-    </dl>
+    <AssistantSettingComparison {setting}
+      approved={status === ASSISTANT_PROPOSAL_STATUS.applied || status === ASSISTANT_PROPOSAL_STATUS.undone} />
     {#if setting.applyHint}
       <p class="mt-2 text-mono-sm text-text-muted">{setting.applyHint}</p>
     {/if}

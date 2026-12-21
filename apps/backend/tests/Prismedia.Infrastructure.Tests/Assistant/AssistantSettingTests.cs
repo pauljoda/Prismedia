@@ -49,6 +49,20 @@ public sealed class AssistantSettingTests {
         Assert.Equal("90", card.Values.Setting.AfterLabel);
         Assert.Equal(AssistantProposalStatus.Pending, Assert.Single(store.Cards).Status);
         Assert.Equal("75", (await persistence.LoadSettingOverridesAsync(default))[scan.Key]);
+
+        Assert.Null((await Preview(AppSettings.Subtitles.PreferredLanguages.Key, new[] {
+            new { term = "English", weight = 100 }, new { term = "Signs & Songs", weight = -50 }
+        })).Error);
+        var terms = context.Proposals.Last().Values.Setting!;
+        Assert.Equal("English +100, Eng +80", terms.BeforeLabel);
+        Assert.Equal("English +100, Signs & Songs -50", terms.AfterLabel);
+        Assert.Equal(-50, terms.After[1].GetProperty("weight").GetInt32());
+
+        Assert.Null((await Preview(AppSettings.Identify.DefaultProviders.Key,
+            new Dictionary<string, string> { [EntityKind.Movie.ToCode()] = "Example" })).Error);
+        var providers = context.Proposals.Last().Values.Setting!;
+        Assert.Equal("Automatic", providers.BeforeLabel);
+        Assert.Equal($"{EntityKindRegistry.Describe(EntityKind.Movie).DisplayName} → Example", providers.AfterLabel);
     }
 
     [Fact]
