@@ -822,6 +822,8 @@ public static class DependencyInjection {
 
     /// <summary>Registers assistant persistence, model adapters and the cross-process run signal.</summary>
     private static void AddAssistantInfrastructure(IServiceCollection services) {
+        services.AddScoped<Application.Assistant.IAssistantPreferences, Assistant.EfAssistantPreferences>();
+        services.AddScoped<Assistant.AssistantMeter>();
         services.AddScoped<Assistant.EfAssistantProviderStore>();
         services.AddScoped<Application.Assistant.IAssistantProviderStore>(sp => sp.GetRequiredService<Assistant.EfAssistantProviderStore>());
         services.AddScoped<Application.Assistant.IAssistantModelResolver>(sp => sp.GetRequiredService<Assistant.EfAssistantProviderStore>());

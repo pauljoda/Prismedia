@@ -67,6 +67,25 @@ internal static class AssistantEndpoints {
             return await next(context);
         });
 
+        group.MapGet("/preferences", async (IAssistantPreferences preferences, HttpContext context, CancellationToken token) => {
+            context.Response.Headers.CacheControl = "private, no-store";
+            return Results.Ok(await preferences.ReadAsync(token));
+        }).WithName("GetAssistantPreferences").WithSummary("Read your private notes and notification preferences.").Produces<AssistantPreferences>();
+        group.MapPut("/preferences", async (AssistantPreferences request, IAssistantPreferences preferences, CancellationToken token) =>
+            await preferences.SaveAsync(request, token) ? Results.NoContent() : Results.BadRequest())
+            .WithName("SaveAssistantPreferences").WithSummary("Save or clear your assistant notes.").Produces(204).Produces(400);
+        group.MapGet("/activity", async (IAssistantPreferences preferences, HttpContext context, CancellationToken token, bool showNsfw = false) => {
+            context.Response.Headers.CacheControl = "private, no-store";
+            return await preferences.ActivityAsync(showNsfw, token) is { } activity ? Results.Ok(activity) : Results.NoContent();
+        }).WithName("GetAssistantActivity").WithSummary("Summarize local assistant activity.").Produces<AssistantActivity>().Produces(204);
+        group.MapGet("/usage", async (IAssistantPreferences preferences, HttpContext context, CancellationToken token) => {
+            context.Response.Headers.CacheControl = "private, no-store";
+            return Results.Ok(await preferences.UsageAsync(token));
+        }).RequireAdmin().WithName("GetAssistantUsage").WithSummary("Review this month's model usage and limits.").Produces<AssistantUsageReport>();
+        group.MapPut("/limits", async (AssistantLimits limits, IAssistantPreferences preferences, CancellationToken token) =>
+            await preferences.SetLimitsAsync(limits, token) ? Results.NoContent() : Results.BadRequest())
+            .RequireAdmin().WithName("SaveAssistantLimits").WithSummary("Set server-wide assistant limits.").Produces(204).Produces(400);
+
         group.MapGet("/evidence/{seriesId:guid}/{changeId:guid}", async (Guid seriesId, Guid changeId,
             IEpisodeEvidence evidence, ICurrentUserContext user, HttpContext context, CancellationToken token, bool showNsfw = false) => {
             context.Response.Headers.CacheControl = "private, no-store";

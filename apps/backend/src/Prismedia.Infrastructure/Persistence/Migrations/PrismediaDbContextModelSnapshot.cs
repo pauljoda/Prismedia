@@ -536,6 +536,58 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.ToTable("app_settings", (string)null);
                 });
 
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantCallRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<bool>("Automation")
+                        .HasColumnType("boolean")
+                        .HasColumnName("automation");
+
+                    b.Property<string>("Connection")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("connection");
+
+                    b.Property<decimal?>("EstimatedUsd")
+                        .HasColumnType("numeric")
+                        .HasColumnName("estimated_usd");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("input_tokens");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("model");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("output_tokens");
+
+                    b.Property<bool>("Plan")
+                        .HasColumnType("boolean")
+                        .HasColumnName("plan");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.ToTable("assistant_calls", (string)null);
+                });
+
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantChatModelOptionRow", b =>
                 {
                     b.Property<Guid>("ProviderId")
@@ -605,6 +657,37 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "UpdatedAt");
 
                     b.ToTable("assistant_conversations", (string)null);
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantLimitRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("DailyAutomationCalls")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_automation_calls");
+
+                    b.Property<int?>("DailyCalls")
+                        .HasColumnType("integer")
+                        .HasColumnName("daily_calls");
+
+                    b.Property<decimal?>("DailyUsd")
+                        .HasColumnType("numeric")
+                        .HasColumnName("daily_usd");
+
+                    b.Property<int?>("MonthlyCalls")
+                        .HasColumnType("integer")
+                        .HasColumnName("monthly_calls");
+
+                    b.Property<decimal?>("MonthlyUsd")
+                        .HasColumnType("numeric")
+                        .HasColumnName("monthly_usd");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("assistant_limits", (string)null);
                 });
 
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantMessageRow", b =>
@@ -678,6 +761,29 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.HasIndex("ProviderId");
 
                     b.ToTable("assistant_model_assignments", (string)null);
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantPreferenceRow", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Chat")
+                        .HasColumnType("text")
+                        .HasColumnName("chat");
+
+                    b.Property<bool>("ShowActivity")
+                        .HasColumnType("boolean")
+                        .HasColumnName("show_activity");
+
+                    b.Property<string>("Upgrade")
+                        .HasColumnType("text")
+                        .HasColumnName("upgrade");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("assistant_preferences", (string)null);
                 });
 
             modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantProposalRow", b =>
@@ -6843,6 +6949,15 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.HasOne("Prismedia.Infrastructure.Persistence.Entities.AssistantProviderRow", null)
                         .WithMany()
                         .HasForeignKey("ProviderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantPreferenceRow", b =>
+                {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.UserRow", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

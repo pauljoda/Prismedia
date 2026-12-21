@@ -34,7 +34,7 @@ public sealed record AssistantProviderConnection(
 /// Stores provider connections and resolves the model chosen for each kind of work. API keys are
 /// encrypted with the shared credential protector and never returned.
 /// </summary>
-public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCredentialProtector protector, TimeProvider clock, ICurrentUserContext user, ChatGptConnection? chatGpt = null)
+public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCredentialProtector protector, TimeProvider clock, ICurrentUserContext user, ChatGptConnection? chatGpt = null, AssistantMeter? meter = null)
     : IAssistantProviderStore, IAssistantModelResolver {
     /// <summary>Protector purpose key for a provider's API key.</summary>
     private const string ApiKeyPurpose = "assistant-api-key";
@@ -119,6 +119,7 @@ public sealed class EfAssistantProviderStore(PrismediaDbContext db, ProviderCred
         } else {
             model = ChatClientAssistantModel.Create(connection.Kind, connection.Endpoint, name, connection.ApiKey, settings);
         }
+        if (meter != null) model = meter.Wrap(model, connection, role, name);
         return new ResolvedAssistantModel(new AssistantModelProfile(row.Id, row.Name, row.Kind, name, connection.Egress), model);
     }
 

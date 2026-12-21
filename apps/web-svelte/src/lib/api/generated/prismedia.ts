@@ -30,19 +30,23 @@ import type {
   ApplyIdentifyProposalRequest,
   ApplyIdentifyQueueItemRequest,
   AssessSeriesUpgradeParams,
+  AssistantActivity,
   AssistantAppActionCatalog,
   AssistantAvailability,
   AssistantChatModelsView,
   AssistantConversationDetail,
   AssistantConversationSummary,
+  AssistantLimits,
   AssistantModelAssignmentView,
   AssistantModelCatalogView,
+  AssistantPreferences,
   AssistantProposalView,
   AssistantProviderAccountView,
   AssistantProviderTestResult,
   AssistantProviderView,
   AssistantStatus,
   AssistantTaskView,
+  AssistantUsageReport,
   AttachExistingExternalLibraryMountRequest,
   AttentionStorageIssue,
   AttentionWork,
@@ -163,6 +167,7 @@ import type {
   FileRenameRequest,
   FileRescanRequest,
   FileRootsResponse,
+  GetAssistantActivityParams,
   GetAttentionStorageParams,
   GetAttentionWorkParams,
   GetConsumptionHistoryParams,
@@ -5166,6 +5171,208 @@ export const restoreEpisodeUpgrade = async (seriesId: string,
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type getAssistantPreferencesResponse200 = {
+  data: AssistantPreferences
+  status: 200
+}
+
+export type getAssistantPreferencesResponseSuccess = (getAssistantPreferencesResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getAssistantPreferencesResponse = (getAssistantPreferencesResponseSuccess)
+
+export const getGetAssistantPreferencesUrl = () => {
+
+
+
+
+  return `/api/assistant/preferences`
+}
+
+/**
+ * @summary Read your private notes and notification preferences.
+ */
+export const getAssistantPreferences = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantPreferencesResponse> => {
+
+  return orvalFetch<getAssistantPreferencesResponse>(getGetAssistantPreferencesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveAssistantPreferencesResponse204 = {
+  data: void
+  status: 204
+}
+
+export type saveAssistantPreferencesResponse400 = {
+  data: void
+  status: 400
+}
+
+export type saveAssistantPreferencesResponseSuccess = (saveAssistantPreferencesResponse204) & {
+  headers: Headers;
+};
+export type saveAssistantPreferencesResponseError = (saveAssistantPreferencesResponse400) & {
+  headers: Headers;
+};
+
+export type saveAssistantPreferencesResponse = (saveAssistantPreferencesResponseSuccess | saveAssistantPreferencesResponseError)
+
+export const getSaveAssistantPreferencesUrl = () => {
+
+
+
+
+  return `/api/assistant/preferences`
+}
+
+/**
+ * @summary Save or clear your assistant notes.
+ */
+export const saveAssistantPreferences = async (assistantPreferences: AssistantPreferences, options?: Parameters<typeof orvalFetch>[1]): Promise<saveAssistantPreferencesResponse> => {
+
+  return orvalFetch<saveAssistantPreferencesResponse>(getSaveAssistantPreferencesUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', assistantPreferences, options?.headers)
+  }
+);}
+
+
+
+export type getAssistantActivityResponse200 = {
+  data: AssistantActivity
+  status: 200
+}
+
+export type getAssistantActivityResponse204 = {
+  data: void
+  status: 204
+}
+
+export type getAssistantActivityResponseSuccess = (getAssistantActivityResponse200 | getAssistantActivityResponse204) & {
+  headers: Headers;
+};
+;
+
+export type getAssistantActivityResponse = (getAssistantActivityResponseSuccess)
+
+export const getGetAssistantActivityUrl = (params?: GetAssistantActivityParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/activity?${stringifiedParams}` : `/api/assistant/activity`
+}
+
+/**
+ * @summary Summarize local assistant activity.
+ */
+export const getAssistantActivity = async (params?: GetAssistantActivityParams, options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantActivityResponse> => {
+
+  return orvalFetch<getAssistantActivityResponse>(getGetAssistantActivityUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAssistantUsageResponse200 = {
+  data: AssistantUsageReport
+  status: 200
+}
+
+export type getAssistantUsageResponseSuccess = (getAssistantUsageResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getAssistantUsageResponse = (getAssistantUsageResponseSuccess)
+
+export const getGetAssistantUsageUrl = () => {
+
+
+
+
+  return `/api/assistant/usage`
+}
+
+/**
+ * @summary Review this month's model usage and limits.
+ */
+export const getAssistantUsage = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantUsageResponse> => {
+
+  return orvalFetch<getAssistantUsageResponse>(getGetAssistantUsageUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveAssistantLimitsResponse204 = {
+  data: void
+  status: 204
+}
+
+export type saveAssistantLimitsResponse400 = {
+  data: void
+  status: 400
+}
+
+export type saveAssistantLimitsResponseSuccess = (saveAssistantLimitsResponse204) & {
+  headers: Headers;
+};
+export type saveAssistantLimitsResponseError = (saveAssistantLimitsResponse400) & {
+  headers: Headers;
+};
+
+export type saveAssistantLimitsResponse = (saveAssistantLimitsResponseSuccess | saveAssistantLimitsResponseError)
+
+export const getSaveAssistantLimitsUrl = () => {
+
+
+
+
+  return `/api/assistant/limits`
+}
+
+/**
+ * @summary Set server-wide assistant limits.
+ */
+export const saveAssistantLimits = async (assistantLimits: AssistantLimits, options?: Parameters<typeof orvalFetch>[1]): Promise<saveAssistantLimitsResponse> => {
+
+  return orvalFetch<saveAssistantLimitsResponse>(getSaveAssistantLimitsUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', assistantLimits, options?.headers)
   }
 );}
 

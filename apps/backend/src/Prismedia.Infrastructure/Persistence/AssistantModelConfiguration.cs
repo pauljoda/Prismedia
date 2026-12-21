@@ -6,6 +6,40 @@ namespace Prismedia.Infrastructure.Persistence;
 
 internal static partial class PrismediaModelConfiguration {
     private static void ConfigureAssistantTables(ModelBuilder modelBuilder) {
+        modelBuilder.Entity<AssistantPreferenceRow>(entity => {
+            entity.ToTable("assistant_preferences");
+            entity.HasKey(row => row.UserId);
+            entity.Property(row => row.UserId).HasColumnName("user_id").ValueGeneratedNever();
+            entity.Property(row => row.Chat).HasColumnName("chat");
+            entity.Property(row => row.Upgrade).HasColumnName("upgrade");
+            entity.Property(row => row.ShowActivity).HasColumnName("show_activity");
+            entity.HasOne<UserRow>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AssistantLimitRow>(entity => {
+            entity.ToTable("assistant_limits");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.DailyCalls).HasColumnName("daily_calls");
+            entity.Property(row => row.MonthlyCalls).HasColumnName("monthly_calls");
+            entity.Property(row => row.DailyAutomationCalls).HasColumnName("daily_automation_calls");
+            entity.Property(row => row.DailyUsd).HasColumnName("daily_usd");
+            entity.Property(row => row.MonthlyUsd).HasColumnName("monthly_usd");
+        });
+        modelBuilder.Entity<AssistantCallRow>(entity => {
+            entity.ToTable("assistant_calls");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+            entity.Property(row => row.At).HasColumnName("at");
+            entity.Property(row => row.Connection).HasColumnName("connection");
+            entity.Property(row => row.Model).HasColumnName("model");
+            entity.Property(row => row.Role).HasColumnName("role");
+            entity.Property(row => row.Automation).HasColumnName("automation");
+            entity.Property(row => row.Plan).HasColumnName("plan");
+            entity.Property(row => row.InputTokens).HasColumnName("input_tokens");
+            entity.Property(row => row.OutputTokens).HasColumnName("output_tokens");
+            entity.Property(row => row.EstimatedUsd).HasColumnName("estimated_usd");
+            entity.HasIndex(row => row.At);
+        });
         modelBuilder.Entity<MetadataMonitorRow>(entity => {
             entity.ToTable("assistant_metadata_monitor");
             entity.HasKey(row => row.Id);
