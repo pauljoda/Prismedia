@@ -205,10 +205,12 @@ public sealed partial class AcquisitionDownloadRemovalTests {
         public Task<IReadOnlyList<string>> GetCompletedDirectoriesAsync(DownloadClientConnection connection, CancellationToken token) => Task.FromResult(CompletedDirectories);
         public DownloadItemStatus? Item { get; init; }
         public bool Removed { get; private set; }
+        public bool DataDeletionRequested { get; private set; }
         public Func<Task>? BeforeRemove { get; init; }
         public DownloadItemProperties? Properties { get; init; }
         public async Task RemoveAsync(DownloadClientConnection connection, string itemId, bool deleteData, CancellationToken token) {
             if (BeforeRemove is not null) await BeforeRemove();
+            DataDeletionRequested = deleteData;
             Removed = true;
         }
         public Task<DownloadItemProperties?> GetPropertiesAsync(DownloadClientConnection connection, string itemId, CancellationToken token) => Task.FromResult(Properties);

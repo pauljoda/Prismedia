@@ -76,7 +76,7 @@ public sealed class EfAcquisitionDownloadRemoval(PrismediaDbContext db, EfComple
         }
         if (deleteData && !client.DeletesCompletedPayload) {
             var cleanup = completedPayloads ?? throw new InvalidOperationException("Completed payload cleanup is not configured.");
-            await cleanup.DeleteAsync(client, connection, acquisitionId, clientItemId,
+            deleteData = await cleanup.DeleteAsync(client, connection, acquisitionId, clientItemId,
                 await client.GetItemAsync(connection, clientItemId, cancellationToken), cancellationToken);
         }
         await client.RemoveAsync(connection, clientItemId, deleteData, cancellationToken);

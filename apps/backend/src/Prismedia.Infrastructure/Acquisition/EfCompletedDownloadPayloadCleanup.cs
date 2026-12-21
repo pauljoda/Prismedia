@@ -13,9 +13,10 @@ public sealed class EfCompletedDownloadPayloadCleanup(ILibraryFileMutationGuard 
         AcquisitionStatus.Cancelled, AcquisitionStatus.Stopping];
 
     /// <summary>Runs inside the caller's ownership lock, before remote history deletion makes the path unavailable.</summary>
-    public async Task DeleteAsync(IDownloadClient client, DownloadClientConnection connection, Guid? acquisitionId, string itemId,
+    /// <returns>False when only remote history should be removed. Leave residual descriptors intact.</returns>
+    public async Task<bool> DeleteAsync(IDownloadClient client, DownloadClientConnection connection, Guid? acquisitionId, string itemId,
         DownloadItemStatus? live, CancellationToken token) {
-        if (live is { IsComplete: false }) return;
+        if (live is { IsComplete: false }) return true;
         var transfers = await db.DownloadTransfers.AsNoTracking().Where(row => row.AcquisitionId == acquisitionId
             && row.DownloadClientConfigId == connection.Id && row.ClientItemId == itemId).ToArrayAsync(token);
         var receipts = await db.DetachedDownloadCleanups.AsNoTracking().Where(row => row.SourceAcquisitionId == acquisitionId
@@ -26,7 +27,7 @@ public sealed class EfCompletedDownloadPayloadCleanup(ILibraryFileMutationGuard 
         if (!string.IsNullOrWhiteSpace(reported)) recorded.Add(reported);
         if (recorded.Count == 0) {
             if (live is { IsComplete: true }) throw new IOException("The completed download has no usable local payload path.");
-            return;
+            return true;
         }
         var canonical = recorded.Select(path => CompletedPayloadFileSystem.CanonicalPath(path, rejectLeafLink: true))
             .Distinct(FileSystemPathComparison.Comparer).ToArray();
@@ -34,7 +35,7 @@ public sealed class EfCompletedDownloadPayloadCleanup(ILibraryFileMutationGuard 
         var payload = canonical[0];
         await using var protection = await mutations.EnterAsync([payload], token);
         var ownershipKey = $"{connection.Id:N}:{itemId}";
-        if (!CompletedPayloadFileSystem.HasPayload(payload, ownershipKey)) return;
+        if (!CompletedPayloadFileSystem.HasPayload(payload, ownershipKey)) return true;
         var completedRoots = new List<string>();
         if (!string.IsNullOrWhiteSpace(connection.DownloadDirectory)) {
             completedRoots.Add(CompletedPayloadFileSystem.CanonicalPath(connection.DownloadDirectory));
@@ -77,6 +78,11 @@ public sealed class EfCompletedDownloadPayloadCleanup(ILibraryFileMutationGuard 
         var ownerIds = shared.Where(row => row.Status == AcquisitionStatus.Imported).Select(row => row.AcquisitionId)
             .Concat(acquisitionId is { } id ? [id] : []).Distinct().ToArray();
         var owners = await db.Acquisitions.AsNoTracking().Where(row => ownerIds.Contains(row.Id)).ToArrayAsync(token);
+        // An old import can have been replaced or deliberately removed. No proof of the
+        // old destinations is needed to retire a watch without deleting any bytes.
+        if (owners is [{ Status: AcquisitionStatus.Imported }] && receipts.Length == 0 && shared.Length == 0
+            && transfers is [{ Progress: >= 1, SeedingSince: not null, SeedGoalRatio: null, SeedGoalTimeMinutes: null }]
+            && CompletedPayloadFileSystem.OnlyDownloadMetadataRemains(payload, ownershipKey)) return false;
         var required = new List<string>();
         foreach (var owner in owners) {
             if (owner.UpgradeOfAcquisitionId is { } parentId && string.IsNullOrWhiteSpace(owner.FinalSourcePath)) {
@@ -93,6 +99,7 @@ public sealed class EfCompletedDownloadPayloadCleanup(ILibraryFileMutationGuard 
         }
         CompletedPayloadFileSystem.Delete(payload, ownershipKey, roots.Select(root => root.Path)
             .Concat(protectedFiles).ToArray(), required.Distinct(FileSystemPathComparison.Comparer).ToArray(), token);
+        return true;
     }
 
     private async Task AddRequiredSourcesAsync(string? finalSource, string? ledgerJson, Guid? rootId, bool imported,

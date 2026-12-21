@@ -137,6 +137,28 @@ public sealed partial class AcquisitionDownloadRemovalTests {
         Assert.Equal("validated", File.ReadAllText(files.Owned));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ObsoleteImportWatchRetiresOnlyWhenNoMediaRemains(bool descriptor) {
+        await using var db = Context();
+        var (owner, clientId, transfer) = await SeedAsync(db);
+        using var files = await PayloadFiles.CreateAsync(db, owner, transfer);
+        (await db.DownloadTransfers.FindAsync(transfer))!.SeedingSince = DateTimeOffset.UtcNow;
+        (await db.Acquisitions.FindAsync(owner))!.FinalSourcePath = Path.GetDirectoryName(files.Owned);
+        await db.SaveChangesAsync();
+        var client = new Client { DeletesCompletedPayload = false, CompletedDirectories = [Path.GetDirectoryName(files.Payload)!] };
+        Task Remove() => Cleaner(db).RemoveAsync(client, Connection(clientId), owner, "same-item", true, default, transfer);
+        if (descriptor) File.WriteAllText(Path.Combine(files.Payload, "job.nzb"), "retained");
+        await Assert.ThrowsAsync<IOException>(Remove);
+        Assert.False(client.Removed);
+        File.Delete(Path.Combine(files.Payload, "film.mkv"));
+        await Remove();
+        Assert.True(client.Removed);
+        Assert.False(client.DataDeletionRequested);
+        Assert.Equal(descriptor ? 1 : 0, Directory.GetFileSystemEntries(files.Payload).Length);
+    }
+
     private static EfAcquisitionDownloadRemoval Cleaner(PrismediaDbContext db) => new(db,
         new EfCompletedDownloadPayloadCleanup(new TestFileMutationGuard(), db, new RemotePathMapper(new EfRemotePathMappingStore(db))));
 

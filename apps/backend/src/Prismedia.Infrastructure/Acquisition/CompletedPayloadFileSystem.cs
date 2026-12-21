@@ -96,6 +96,19 @@ public static class CompletedPayloadFileSystem {
     /// <summary>Whether the exact payload or its interrupted cleanup still exists; links remain a protected error.</summary>
     public static bool HasPayload(string path, string ownershipKey) => Exists(path) || Exists(StagingPath(path, ownershipKey));
 
+    /// <summary>Recognize an empty folder or a lone downloader descriptor. Never abandon
+    /// interrupted staging, linked paths, subfolders, unknown files or companion media.</summary>
+    internal static bool OnlyDownloadMetadataRemains(string path, string ownershipKey) {
+        EnsureNotLink(path);
+        if (!Directory.Exists(path) || Exists(StagingPath(path, ownershipKey))) return false;
+        var entries = Directory.EnumerateFileSystemEntries(path).Take(2).ToArray();
+        if (entries.Length == 0) return true;
+        if (entries.Length != 1) return false;
+        EnsureNotLink(entries[0]);
+        return File.Exists(entries[0]) && Path.GetExtension(entries[0]).Equals(
+            SabnzbdProtocol.DescriptorExtension, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string StagingPath(string path, string ownershipKey) => path + ".prismedia-cleanup-"
         + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ownershipKey)))[..16];
 

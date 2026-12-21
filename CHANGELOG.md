@@ -400,6 +400,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Old imports stop retrying download cleanup when only an empty folder or a download descriptor remains. Media and recovery files stay protected.
+
 - Missing release dates no longer block automatic searches or hold up season packs. The acquisition status now appears below the title on detail pages.
 
 - Find missing content spreads searches across series, waits longer after repeated misses, and shows new releases, rejection reasons, possible alternate recordings and later imports in recent activity.

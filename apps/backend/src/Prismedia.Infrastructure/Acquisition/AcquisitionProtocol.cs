@@ -73,6 +73,7 @@ public static class TransmissionProtocol {
 
 /// <summary>SABnzbd JSON API wire vocabulary. Referenced by the SABnzbd download client; never retyped.</summary>
 public static class SabnzbdProtocol {
+    public const string DescriptorExtension = ".nzb";
     public const string ApiEndpoint = "api";
 
     // ── request parameters ──────────────────────────────────────
