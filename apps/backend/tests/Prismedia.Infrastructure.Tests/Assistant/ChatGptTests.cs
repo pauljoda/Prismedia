@@ -29,7 +29,13 @@ public sealed class ChatGptTests {
             var states = new ChatGptSignIns(TimeProvider.System);
             var connection = new ChatGptConnection(db, owner, vault, states, wire, TimeProvider.System);
             var origin = new Uri("https://media.example.org");
-            var start = await connection.StartAsync(new(null, Interactive), origin, default);
+            db.Users.Add(new() { Id = owner.UserId, Username = "owner", NormalizedUsername = "OWNER", Role = UserRole.Admin });
+            db.Users.Add(new() { Id = Guid.NewGuid(), Username = "member", NormalizedUsername = "MEMBER" });
+            await db.SaveChangesAsync();
+            var request = new ChatGptStart(null, Interactive with { AllowAutomation = true });
+            var member = new ChatGptConnection(db, TestUserContext.Member(), vault, states, wire, TimeProvider.System);
+            await Assert.ThrowsAsync<AssistantRunException>(() => member.StartAsync(request, origin, default));
+            var start = await connection.StartAsync(request, origin, default);
             var query = HttpUtility.ParseQueryString(new Uri(start.AuthorizationUrl).Query);
             var callback = new Uri(query["redirect_uri"]!);
             Assert.Equal("http://127.0.0.1:" + callback.Port + IChatGptConnection.Callback, callback.AbsoluteUri);
@@ -114,6 +120,8 @@ public sealed class ChatGptTests {
             Assert.Equal("answer", Assert.IsType<AssistantTextDelta>(response[0]).Text);
             Assert.Equal(12, Assert.IsType<AssistantUsageUpdate>(response[1]).InputTokens);
 
+            var admin = db.Users.Add(new() { Id = owner.UserId, Username = "owner", NormalizedUsername = "OWNER", Role = UserRole.Admin }).Entity;
+            await db.SaveChangesAsync();
             var automation = Interactive with { AllowAutomation = true, Frames = true };
             await connection.UpdateAsync(id, automation, false, default);
             Assert.NotNull(await store.ResolveAsync(AssistantModelRole.Background, selection, default));
@@ -122,8 +130,23 @@ public sealed class ChatGptTests {
             Assert.NotNull((await catalog.GetAsync(id, true, default))!.Error);
             db.Users.Add(new() { Id = Guid.NewGuid(), Username = "second", NormalizedUsername = "SECOND", Enabled = true });
             await db.SaveChangesAsync();
+            await connection.UpdateAsync(id, automation, true, default);
+            await assignments.SaveAsync(new(AssistantModelRole.Background, id, "model", null, null), default);
+            var availability = new EfAssistantAvailability(db, owner);
+            Assert.True((await availability.ReadAsync(default)).UpgradeReady);
+            Assert.Null(await foreign.ResolveAsync(AssistantModelRole.Background, default));
+            var background = (await store.ResolveAsync(AssistantModelRole.Background, default))!.Chat;
+            var question = new AssistantModelRequest("system", [new AssistantUserMessage("question")], []);
+            Assert.NotEmpty(await background.StreamAsync(question, default).ToListAsync());
+            admin.Role = UserRole.Member;
+            await db.SaveChangesAsync();
+            Assert.False((await availability.ReadAsync(default)).UpgradeReady);
             await Assert.ThrowsAsync<AssistantRunException>(() => connection.UpdateAsync(id, automation, true, default));
+            await Assert.ThrowsAsync<AssistantRunException>(async () => await background.StreamAsync(question, default).ToListAsync());
+            admin.Role = UserRole.Admin;
+            await db.SaveChangesAsync();
             await connection.UpdateAsync(id, Interactive, true, default);
+            Assert.False((await availability.ReadAsync(default)).UpgradeReady);
             Assert.False(Assert.Single(await connection.ListAsync(default)).Paused);
             await connection.DisconnectAsync(id, default);
             Assert.True(wire.Revoked);

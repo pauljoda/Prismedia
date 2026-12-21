@@ -20,7 +20,7 @@ internal sealed class EfAssistantAvailability(PrismediaDbContext db, ICurrentUse
             join row in db.AssistantProviders.AsNoTracking() on choice.ProviderId equals row.Id
             where (choice.Role == AssistantModelRole.Background || choice.Role == AssistantModelRole.Chat) && choice.Model != "" && row.Enabled
             where row.Kind != AssistantProviderKind.ChatGpt || row.OwnerUserId == user.UserId
-                && (choice.Role == AssistantModelRole.Chat || row.AllowAutomation && !db.Users.Any(u => u.Enabled && u.Id != user.UserId))
+                && (choice.Role == AssistantModelRole.Chat || row.AllowAutomation && db.AssistantAdmins().Any(u => u.Id == user.UserId))
             select new { choice.Role, Provider = row }).ToArrayAsync(token);
         var ready = providers.Any(item => item.Role == AssistantModelRole.Background
             && EfAssistantProviderStore.Egress(item.Provider).Contains(AssistantEgressCategory.Metadata));
@@ -29,6 +29,9 @@ internal sealed class EfAssistantAvailability(PrismediaDbContext db, ICurrentUse
 }
 
 internal static class AssistantAccessQuery {
+    internal static IQueryable<UserRow> AssistantAdmins(this PrismediaDbContext db) =>
+        db.Users.Where(user => user.Enabled && user.Role == UserRole.Admin);
+
     internal static IQueryable<AppSettingRow> DisabledAi(this PrismediaDbContext db) =>
         db.AppSettings.Where(row => row.Key == AppSettings.Assistant.Enabled.Key && row.ValueJson != "true");
 }

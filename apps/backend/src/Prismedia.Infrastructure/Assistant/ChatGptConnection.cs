@@ -21,9 +21,13 @@ public sealed class ChatGptConnection(PrismediaDbContext db, ICurrentUserContext
         return client;
     }
 
-    private IQueryable<AssistantProviderRow> Mine() {
+    private void RequireOwner() {
         if (!user.IsAuthenticated || !user.IsAdmin || user.IsSystem || user.UserId == Guid.Empty)
-            throw new AssistantRunException("Personal ChatGPT connections require their owner.");
+            throw new AssistantRunException("Personal ChatGPT connections require their administrator owner.");
+    }
+
+    private IQueryable<AssistantProviderRow> Mine() {
+        RequireOwner();
         return db.AssistantProviders.Where(p => p.OwnerUserId == user.UserId && p.Kind == AssistantProviderKind.ChatGpt);
     }
 
@@ -31,12 +35,13 @@ public sealed class ChatGptConnection(PrismediaDbContext db, ICurrentUserContext
         await Mine().SingleOrDefaultAsync(p => p.Id == id, token) ?? throw new AssistantRunException("ChatGPT connection not found.");
 
     private async Task Consent(ChatGptPermissions request, CancellationToken token) {
+        RequireOwner();
         if (request is not { PersonalRuntime: true } || user.SessionId == Guid.Empty)
             throw new AssistantRunException("Confirm this is your personal, locally controlled installation.");
         if (!request.AllowAutomation && (request.Artwork || request.Frames))
             throw new AssistantRunException("Enable background use before allowing Vision.");
-        if (request.AllowAutomation && await db.Users.AnyAsync(u => u.Enabled && u.Id != user.UserId, token))
-            throw new AssistantRunException("Background plan use is available on single-user installations only.");
+        if (request.AllowAutomation && !await db.AssistantAdmins().AnyAsync(u => u.Id == user.UserId, token))
+            throw new AssistantRunException("Only an active administrator can enable background work.");
     }
 
     /// <inheritdoc />
@@ -151,7 +156,7 @@ public sealed class ChatGptConnection(PrismediaDbContext db, ICurrentUserContext
         var row = await Mine().AsNoTracking().FirstOrDefaultAsync(p => p.Id == provider.Id && p.Enabled, token);
         if (row is null || !provider.Egress.IsSubsetOf(EfAssistantProviderStore.Egress(row)) ||
             await db.DisabledAi().AnyAsync(token) || role != AssistantModelRole.Chat &&
-            (!row.AllowAutomation || await db.Users.AnyAsync(u => u.Enabled && u.Id != user.UserId, token)))
+            (!row.AllowAutomation || !await db.AssistantAdmins().AnyAsync(u => u.Id == user.UserId, token)))
             throw new AssistantRunException("ChatGPT access changed. Check the personal connection in Assistant settings.");
         var profile = vault.Read(row.Id);
         if (profile?.Grant?.Authorized != true) throw new AssistantRunException(ChatGptProtocol.Reconnect);

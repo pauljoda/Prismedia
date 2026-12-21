@@ -45,7 +45,12 @@ it("keeps HTTPS settings open and accepts only the address for this attempt", as
   const { component } = render(ChatGptConnections, { props: { providers: [], refresh: vi.fn() } });
   await act(() => component.begin());
   await fireEvent.click(screen.getByRole("checkbox", { name: /I control this local/ }));
+  await fireEvent.click(screen.getByRole("checkbox", { name: /Allow background work with my plan/ }));
+  expect(screen.getByRole("status")).toHaveTextContent(/libraries you share/);
   await fireEvent.click(screen.getByRole("button", { name: "Continue with ChatGPT" }));
+  expect(startChatGptConnection).toHaveBeenLastCalledWith(expect.objectContaining({
+    permissions: expect.objectContaining({ allowAutomation: true, frames: false, artwork: false }),
+  }));
   expect(await screen.findByRole("link", { name: /Open ChatGPT sign-in/ })).toHaveAttribute("href", authorizationUrl);
   const input = screen.getByLabelText("Return address");
   const finish = screen.getByRole("button", { name: "Finish sign-in" });

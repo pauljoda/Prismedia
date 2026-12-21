@@ -166,12 +166,13 @@
         <label class="flex items-start gap-2.5"><Checkbox class="mt-0.5" checked={draft?.attachments ?? false} onchange={value => { if (draft) draft.attachments = value; }} />
           Allow screenshots and text excerpts explicitly shared in chat</label>
         <label class="flex items-start gap-2.5"><Checkbox class="mt-0.5" checked={draft?.allowAutomation ?? false} onchange={value => { if (draft) draft.allowAutomation = value; }} />
-          <span>Allow background work on my single-user server
-            <span class="mt-0.5 block text-xs text-text-muted">Quick tasks and configured monitors may use your plan while you’re away. Choose Background and Vision models separately.</span>
+          <span>Allow background work with my plan
+            <span class="mt-0.5 block text-xs text-text-muted">Only administrators can enable this. Tasks and monitors you set up can use your plan while you’re away.</span>
           </span>
         </label>
         {#if draft?.allowAutomation}
           <div class="ml-6 flex flex-col gap-2.5 text-text-secondary">
+            <p role="status" class="text-sm text-text-primary">Background work can change files and metadata in libraries you share with other users.</p>
             <label class="flex items-start gap-2.5"><Checkbox class="mt-0.5" checked={draft.artwork} onchange={value => { if (draft) draft.artwork = value; }} />Allow Vision to see artwork thumbnails</label>
             <label class="flex items-start gap-2.5"><Checkbox class="mt-0.5" checked={draft.frames} onchange={value => { if (draft) draft.frames = value; }} />Allow Vision to see video stills, including faces and subtitles</label>
           </div>

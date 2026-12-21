@@ -392,6 +392,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Administrators can use their own ChatGPT plan for background work on shared servers. Settings warn when changes may affect shared libraries.
+
 - Connect a personal ChatGPT plan from HTTPS Assistant settings behind a reverse proxy without publishing an HTTP port or opening an SSH tunnel.
 
 - Assistant settings show the OpenRouter logo on connections and model assignments.
