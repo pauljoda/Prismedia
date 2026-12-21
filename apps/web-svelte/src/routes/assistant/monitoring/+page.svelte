@@ -1,6 +1,8 @@
 <script lang="ts">
   import { page } from "$app/state";
   import MetadataMonitor from "$lib/components/assistant/MetadataMonitor.svelte";
+  import { monitorArtwork } from "$lib/components/assistant/monitor-artwork.svelte";
+  import MonitorThumbnail from "$lib/components/assistant/MonitorThumbnail.svelte";
   import { onMount } from "svelte";
   import { ArrowLeft, Check, Radar, Settings2, CircleAlert, Pause, ChevronDown } from "@lucide/svelte";
   import { Button, SearchInput, Select, buttonVariants } from "@prismedia/ui-svelte";
@@ -17,6 +19,7 @@
   const metadata = $derived(page.url.searchParams.get("view") === "metadata");
   const chrome = useAppChrome();
   const nsfw = useNsfw();
+  const artwork = monitorArtwork(() => shown.map(item => item.seriesId));
   let plans = $state.raw<SeriesOptimizationView[]>([]);
   let selected = $state<string | null>(null);
   let error = $state(false);
@@ -116,26 +119,26 @@
             {@const Icon = attention ? CircleAlert : paused ? Pause : item.caughtUp ? Check : Radar}
             {@const change = item.changes[0]}
             <div class="min-w-0 py-1">
-              <Button variant="ghost" aria-expanded={expanded}
-                class="grid h-auto w-full grid-cols-[auto_minmax(0,1fr)_auto] gap-3 whitespace-normal px-2 py-4 text-left sm:grid-cols-[auto_minmax(0,1fr)_10rem_auto] sm:px-4"
-                onclick={() => selected = expanded ? null : item.seriesId}>
-                <Icon class="size-5 text-text-secondary" />
-                <span class="grid min-w-0 gap-1">
-                  <span class="break-words font-heading text-base font-medium text-text-primary">{item.title}</span>
-                  <span class="text-xs font-normal text-text-muted">
-                    {item.preferences?.targetHeight ? item.preferences.targetHeight + "p target" : "Keep existing copies"}
-                    {item.preferences?.requestMissing ? " · Fill gaps" : ""}
-                    {#if change} · {item.changes.length} {item.changes.length === 1 ? "change" : "changes"}{/if}
+              <div class="flex min-w-0 items-center gap-3 py-1">
+                <MonitorThumbnail card={artwork(item.seriesId)} poster />
+                <Button variant="ghost" aria-expanded={expanded}
+                  class="grid h-auto min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 whitespace-normal px-2 py-2 text-left sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+                  onclick={() => selected = expanded ? null : item.seriesId}>
+                  <span class="grid min-w-0 gap-1 font-normal">
+                    <span class="truncate text-sm text-text-primary">{item.title}</span>
+                    <span class="text-xs text-text-secondary">
+                      {item.preferences?.automatic ? "Automatic" : item.preferences?.targetHeight ? item.preferences.targetHeight + "p target" : "Keep existing copies"}
+                      {item.preferences?.requestMissing ? " · Fill gaps" : ""}
+                      {#if change} · {item.changes.length} {item.changes.length === 1 ? "change" : "changes"}{/if}
+                    </span>
                   </span>
-                </span>
-                <span class="col-start-2 grid gap-1 sm:col-start-3 sm:text-right">
-                  <span class="text-sm font-medium text-text-primary">{attention ? "Needs review" : paused ? "Paused" : item.running ? "Checking" : item.caughtUp ? "Caught up" : "Monitoring"}</span>
-                  <span class="text-xs font-normal text-text-muted">
-                    {attention ? "Check Downloads" : item.caughtUp ? "Waiting for new episodes" : item.nextCheck && !item.running ? "Next " + date(item.nextCheck) : change ? date(change.createdAt) : ""}
+                  <span class="col-start-1 flex items-center gap-1.5 text-xs font-normal text-text-secondary sm:col-start-2" title={item.nextCheck ? "Next " + date(item.nextCheck) : undefined}>
+                    <Icon class="size-4" />
+                    {attention ? "Needs review" : paused ? "Paused" : item.running ? "Checking" : item.caughtUp ? "Caught up" : "Monitoring"}
                   </span>
-                </span>
-                <ChevronDown class={`col-start-3 row-start-1 size-4 text-text-muted transition-transform sm:col-start-4 ${expanded ? "rotate-180" : ""}`} />
-              </Button>
+                  <ChevronDown class={`col-start-2 row-span-2 row-start-1 size-4 text-text-muted transition-transform sm:col-start-3 sm:row-span-1 ${expanded ? "rotate-180" : ""}`} />
+                </Button>
+              </div>
               {#if expanded}
                 <div class="mb-4 mt-1"><EpisodeOptimization seriesId={item.seriesId} dashboard canManage={session.ai?.upgradeReady === true} /></div>
               {/if}

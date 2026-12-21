@@ -10,12 +10,16 @@
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import { useNsfw } from "$lib/nsfw/store.svelte";
 
+  import { monitorArtwork } from "./monitor-artwork.svelte";
+  import MonitorThumbnail from "./MonitorThumbnail.svelte";
+
   let { seriesId, changes, onrestore, allowComparison = true }: {
     seriesId: string;
     changes: EpisodeUpgradeView[];
     allowComparison?: boolean;
     onrestore?: () => Promise<void>;
   } = $props();
+  const artwork = monitorArtwork(() => changes.map(change => change.episodeId));
   const nsfw = useNsfw();
   let restore = $state<EpisodeUpgradeView | null>(null);
   const time = (date: string) => new Date(date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -32,6 +36,7 @@
 {#each changes as item (item.id)}
   <article class="min-w-0 border-t border-border-subtle py-3 text-sm">
     <div class="flex flex-wrap items-center gap-3">
+      <MonitorThumbnail card={artwork(item.episodeId)} />
       <div class="min-w-0 flex-1">
         <a class="font-medium text-text-primary hover:underline" href={resolveEntityHref(ENTITY_KIND.videoEpisode, item.episodeId)}>{item.title}</a>
         <p class="mt-1 break-all text-xs text-text-secondary">{item.previousQuality ? item.previousQuality + " → " : ""}{item.release}</p>

@@ -251,6 +251,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- AI Upgrade reviews show series and episode thumbnails with compact status icons. Expand a search to see shortlisted releases and the model decision, or an episode to inspect its source and review notes.
+
 - AI Upgrade can follow a prompt without a fixed resolution. Describe what matters and enable it directly on a series. Existing plans keep their limits.
 
 - Assistant settings are redesigned around a routing table. See which connection handles Chat, quick tasks, Vision and AI Upgrade, and how each is billed (ChatGPT plan or API key, with the remaining balance). Move work to another connection in one click. Connections show their marks and what they're used for, and can be turned off without being removed. Keep your ChatGPT plan private while offering API models to other users. Changes to the Chat menu refresh the open side panel.

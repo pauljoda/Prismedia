@@ -20,6 +20,8 @@ const api = vi.hoisted(() => ({
   restoreEpisodeUpgrade: vi.fn(async () => ({ status: 204 })),
 }));
 vi.mock("$lib/api/generated/prismedia", () => api);
+const thumbnails = vi.hoisted(() => vi.fn(async () => []));
+vi.mock("$lib/api/entities", () => ({ fetchEntityThumbnails: thumbnails }));
 vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 
 const view = { seriesId: "example", title: "Test series", preferences: null, changes: [], history: [], running: false, caughtUp: false };
@@ -30,6 +32,7 @@ it("enables a standing request directly without imposing a resolution or request
   await fireEvent.input(await screen.findByRole("textbox", { name: "What would you like improved?" }), { target: { value: "Keep the broadcast cut." } });
   expect(screen.queryByText("Set a goal for this series")).toBeNull();
   await fireEvent.click(await screen.findByText("1 episode"));
+  await fireEvent.click(screen.getByLabelText(/details for First episode/));
   expect(screen.getByText("Unusually low bitrate")).toBeVisible();
   expect(screen.getByText("1 Mbps video")).toBeVisible();
   expect(api.assessSeriesUpgrade).toHaveBeenCalledTimes(1);
@@ -85,6 +88,7 @@ it("keeps dashboard review read only and shows timed evidence", async () => {
   expect(screen.getByRole("link", { name: /Manage on series/ }).getAttribute("href")).toContain("?tab=ai-upgrade");
   await fireEvent.click(screen.getByRole("tab", { name: "Review" }));
   await fireEvent.click(await screen.findByRole("button", { name: "Assess series" }));
+  await fireEvent.click(await screen.findByLabelText(/details for First episode/));
   expect(await screen.findByText("Unusually low bitrate")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Review plan" })).toBeNull();
 });
@@ -99,4 +103,23 @@ it("requests a pass without changing a fixed plan", async () => {
   expect(await screen.findByRole("button", { name: "Check Now" })).toBeDisabled();
   expect(api.checkSeriesOptimization).toHaveBeenCalledWith(view.seriesId, { showNsfw: false });
   expect(api.configureSeriesOptimization).not.toHaveBeenCalled();
+});
+
+it("shows the shortlist separately from a selection and loads only visible episode artwork", async () => {
+  thumbnails.mockClear();
+  const findings = Array.from({ length: 15 }, (_, i) => ({
+    episodeId: "ep" + i, title: "Episode " + i, season: 1, episode: i + 1, canSearch: true, reasons: ["Check audio"],
+  }));
+  api.getSeriesOptimization.mockResolvedValue({ status: 200, data: { ...view, preferences: { enabled: true, automatic: true },
+    history: [{ id: "review", description: "No confident match.", report: { total: 15, attached: 15, findings,
+      searchNote: "107 releases considered · 0 indexer errors", model: "Test", searchedEpisodeId: "ep0",
+      leads: [{ title: "Example S01E01 MULTI", indexer: "Example", bytes: 1000 }] } }] } });
+  render(EpisodeOptimization, { props: { seriesId: view.seriesId } });
+  await fireEvent.click(await screen.findByText(/107 releases considered · 1 shortlisted/));
+  expect(screen.getByText("Example S01E01 MULTI")).toBeVisible();
+  expect(screen.getByText(/Audio and video were not verified/)).toBeVisible();
+  expect(thumbnails).toHaveBeenCalledWith(findings.slice(0, 12).map(f => f.episodeId).sort(), expect.objectContaining({ hideNsfw: true }));
+  expect(screen.queryByText("Check audio")).toBeNull();
+  await fireEvent.click(screen.getByLabelText("Last search details for Episode 0"));
+  expect(screen.getByText("Check audio")).toBeVisible();
 });

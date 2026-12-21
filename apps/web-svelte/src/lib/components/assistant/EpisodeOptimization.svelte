@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { History } from "@lucide/svelte";
-  import { Button, Checkbox, Meter, Panel, Select, Tabs, buttonVariants } from "@prismedia/ui-svelte";
+  import { Button, Checkbox, Panel, Select, Tabs, buttonVariants } from "@prismedia/ui-svelte";
   import SeriesAssessmentList from "./SeriesAssessmentList.svelte";
   import type { SeriesAssessment, SeriesOptimizationRequest, SeriesOptimizationView } from "$lib/api/generated/model";
   import CheckNow from "./CheckNow.svelte";
@@ -9,7 +9,8 @@
   import { unwrapGenerated } from "$lib/api/generated-response";
   import { ENTITY_KIND, resolveEntityHref } from "$lib/entities/entity-codes";
   import { numberValue } from "$lib/utils/format";
-  import { episodeCode } from "$lib/entities/episode-playback";
+  import EpisodeReviewList from "./EpisodeReviewList.svelte";
+  import ReleaseEvidence from "./ReleaseEvidence.svelte";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import ConfirmDialog from "$lib/components/entities/ConfirmDialog.svelte";
   import UpgradeChanges from "./UpgradeChanges.svelte";
@@ -39,7 +40,6 @@
   let excluded = $state("");
   let tips = $state("");
   let error = $state("");
-  let limit = $state(12);
   let request = 0;
   const current = $derived(view?.preferences);
   const latest = $derived(view?.history[0]);
@@ -265,22 +265,13 @@
           {#if checking}
             {@render assessment()}
           {:else if report}
-            <p class="font-mono text-xs text-text-muted">{report.attached} of {report.total} attached · {report.findings.length} outstanding</p>
-            {#if Number(report.total)}<Meter value={100 * Number(report.attached) / Number(report.total)} label="Episodes with an attached source" />{/if}
-            {#if report.searchNote}<p>{report.searchNote}</p>{/if}
-            {#if report.model}<p class="text-text-secondary">{report.model} · {report.summary ?? "No selection"}</p>{/if}
-            {#each report.leads as lead, index}
-              <p class="break-all text-xs text-text-muted">{index + 1}. {lead.title} · {lead.indexer}</p>
-            {/each}
-            {#each report.findings.slice(0, limit) as item (item.episodeId)}
-              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border-subtle pt-3">
-                <span class="font-mono text-xs text-text-muted">{episodeCode(numberValue(item.season), numberValue(item.episode))}</span>
-                <a class="font-medium hover:underline" href={resolveEntityHref(ENTITY_KIND.videoEpisode, item.episodeId)}>{item.title}</a>
-                {#if item.source}<span class="text-xs text-text-muted">{item.source}</span>{/if}
-                <span class="ml-auto text-xs text-text-secondary">{item.reasons.join(" · ")}</span>
-              </div>
-            {/each}
-            {#if report.findings.length > limit}<Button variant="ghost" size="sm" onclick={() => limit += 24}>Show more episodes</Button>{/if}
+            <div class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 text-sm text-text-secondary">
+              <p>{report.attached} of {report.total} attached · {report.findings.length} outstanding</p>
+              {#key report.searchedEpisodeId}<ReleaseEvidence {report} />{/key}
+            </div>
+            {#if tab === "review" && report.findings.length}
+              <EpisodeReviewList rows={report.findings.map(episode => ({ episode }))} searchedId={report.searchedEpisodeId} />
+            {/if}
           {/if}
         </Tabs.Content>
         <Tabs.Content value="changes" class="grid gap-3 pt-3 text-sm">
@@ -289,7 +280,10 @@
         </Tabs.Content>
         <Tabs.Content value="history" class="grid gap-3 pt-3 text-sm">
           {#each view.history as event (event.id)}
-            <div class="flex items-start gap-3"><History class="mt-0.5 size-4 shrink-0 text-text-muted" /><div>{event.description}<p class="text-xs text-text-muted">{time(event.at)}</p></div></div>
+            <div class="flex items-start gap-3"><History class="mt-0.5 size-4 shrink-0 text-text-muted" /><div class="min-w-0">
+              {event.description}<p class="text-xs text-text-muted">{time(event.at)}</p>
+              {#if tab === "history" && event.report}<ReleaseEvidence report={event.report} />{/if}
+            </div></div>
           {/each}
         </Tabs.Content>
       </Tabs.Root>
