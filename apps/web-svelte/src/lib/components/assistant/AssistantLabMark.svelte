@@ -12,7 +12,7 @@
 
   // Local Lobe Icons (MIT). Never request icons from a third party while browsing private models.
   const icons = new Map(Object.entries({
-    openai: "openai", anthropic: "claude-color", google: "gemini-color", "x-ai": "grok", xai: "grok",
+    openai: "openai", openrouter: "openrouter", anthropic: "claude-color", google: "gemini-color", "x-ai": "grok", xai: "grok",
     deepseek: "deepseek-color", qwen: "qwen-color", mistralai: "mistral-color", "meta-llama": "meta-color",
   }));
   const icon = $derived(icons.get(lab.key));
