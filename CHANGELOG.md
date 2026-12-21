@@ -400,6 +400,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Soulseek searches now match individual songs by recording title even when the search ends with the artist. Unrelated searches no longer reset a disconnected Soulseek indexer's retry delay.
+
 - Old imports stop retrying download cleanup when only an empty folder or a download descriptor remains. Media and recovery files stay protected.
 
 - Missing release dates no longer block automatic searches or hold up season packs. The acquisition status now appears below the title on detail pages.

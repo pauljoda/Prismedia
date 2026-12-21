@@ -250,6 +250,10 @@ public sealed record IndexerQuery(
     string Text,
     IReadOnlyList<int> Categories,
     EntityKind Kind) {
+    /// <summary>Canonical recording identity, independent of the query chosen for automatic discovery.</summary>
+    public string? TrackTitle { get; init; }
+    public string? TrackArtist { get; init; }
+
     /// <summary>Download protocols the caller can acquire; null leaves the provider scope unrestricted.</summary>
     public IReadOnlyList<DownloadProtocol>? Protocols { get; init; }
 

@@ -54,6 +54,8 @@ public sealed class AcquisitionSearchRunner(
 
         var protocols = (await downloadClients.GetEnabledProtocolsAsync(cancellationToken)).Distinct().ToArray();
         if (protocols.Length == 0) return new AcquisitionSearchOutcome([], []);
+        configs = configs.Where(c => clients.Get(c.Kind).Supports(input.Kind, protocols)).ToArray();
+        if (configs.Length == 0) return new AcquisitionSearchOutcome([], []);
         var rules = AcquisitionRuleContext.Apply(
             await profiles.GetRulesAsync(input.ProfileId, input.Kind, cancellationToken), input, upgradeOwnedQuality,
             (await settings.GetProperDownloadSettingsAsync(cancellationToken)).Policy, protocols);
@@ -82,7 +84,7 @@ public sealed class AcquisitionSearchRunner(
                     break;
                 }
 
-                var searches = await Task.WhenAll(searchable.Select(config => SearchIndexerAsync(config, text, input, policy, protocols, cancellationToken)));
+                var searches = await Task.WhenAll(searchable.Select(config => SearchIndexerAsync(config, text, input, policy, protocols, string.IsNullOrWhiteSpace(customQuery), cancellationToken)));
                 await RecordHealthAsync(searches, cancellationToken);
 
                 foreach (var search in searches) {
@@ -212,6 +214,7 @@ public sealed class AcquisitionSearchRunner(
         AcquisitionSearchInput input,
         IAcquisitionPolicyModule policy,
         IReadOnlyList<DownloadProtocol> protocols,
+        bool automatic,
         CancellationToken cancellationToken) {
         // A rate-limited skip is surfaced (so a thin result set is explainable) but is NOT a failure —
         // it must not climb the backoff ladder.
@@ -226,7 +229,9 @@ public sealed class AcquisitionSearchRunner(
             // movie or album search never queries the book categories the indexer was set up with.
             var categories = connection.Categories;
             var found = await client.SearchAsync(connection, new IndexerQuery(text, categories, input.Kind) {
-                Protocols = protocols, BookRendition = input.BookRendition
+                Protocols = protocols, BookRendition = input.BookRendition,
+                TrackTitle = automatic && input.Kind == EntityKind.AudioTrack ? input.Title : null,
+                TrackArtist = automatic && input.Kind == EntityKind.AudioTrack ? input.Author : null
             }, cancellationToken);
             return new IndexerSearchResult(config, found, null);
         } catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested) {

@@ -60,6 +60,28 @@ public sealed class SlskdIndexerClientTests {
     }
 
     [Fact]
+    public async Task AutomaticTrackSearchUsesTheRecordingEvenWhenTheQueryEndsInAnArtist() {
+        var handler = new Handler(request => request.RequestUri!.AbsolutePath.EndsWith("/responses", StringComparison.Ordinal)
+            ? """
+              [{"username":"peer","files":[
+                {"filename":"Artist\\Album\\03 First Light.flac","size":300},
+                {"filename":"Artist\\Album\\03 First Light.flac","size":300},
+                {"filename":"Artist\\Album\\03 First Light (Live).flac","size":300},
+                {"filename":"Artist\\Album\\Other - First Light.flac","size":300},
+                {"filename":"Artist\\Album\\03 First Light.mp3","size":0}
+              ]}]
+              """
+            : """{"state":"Completed"}""");
+        var client = new SlskdIndexerClient(new HttpClient(handler));
+        Assert.False(client.Supports(EntityKind.VideoEpisode, [DownloadProtocol.Soulseek]));
+        Assert.False(client.Supports(EntityKind.AudioTrack, [DownloadProtocol.Torrent]));
+        var releases = await client.SearchAsync(Connection(), new IndexerQuery("Light Artist", [], EntityKind.AudioTrack) {
+            TrackTitle = "First Light", TrackArtist = "Artist"
+        }, default);
+        Assert.Equal(["Artist\\Album\\03 First Light.flac"], Assert.Single(releases).KnownFileNames);
+    }
+
+    [Fact]
     public async Task SearchWaitsForSlskdCompletionBeforeReadingResponses() {
         var handler = new Handler(request => request.RequestUri!.AbsolutePath.EndsWith("/responses", StringComparison.Ordinal)
             ? """[{"username":"peer","files":[{"filename":"Music\\Artist\\Album\\01 First.flac","size":100}]}]"""

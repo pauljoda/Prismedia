@@ -21,6 +21,9 @@ public interface IIndexerSearchClient {
     /// </summary>
     JobExecutionPolicy? ExecutionPolicy => null;
 
+    /// <summary>Skip unsupported searches before reserving quota or recording provider health.</summary>
+    bool Supports(EntityKind kind, IReadOnlyList<DownloadProtocol> protocols) => true;
+
     /// <summary>Runs a release search against the connection, returning normalized releases.</summary>
     Task<IReadOnlyList<IndexerRelease>> SearchAsync(IndexerConnection connection, IndexerQuery query, CancellationToken cancellationToken);
 

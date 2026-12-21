@@ -120,15 +120,16 @@ public sealed partial class SlskdIndexerClient(
     /// <inheritdoc />
     public JobExecutionPolicy? ExecutionPolicy => SlskdSearchConcurrencyGate.ExecutionPolicy;
 
+    /// <inheritdoc />
+    public bool Supports(EntityKind kind, IReadOnlyList<DownloadProtocol> protocols) =>
+        (kind is EntityKind.AudioLibrary or EntityKind.AudioTrack or EntityKind.MusicArtist || IsPublication(kind))
+        && protocols.Contains(DownloadProtocol.Soulseek);
+
     public async Task<IReadOnlyList<IndexerRelease>> SearchAsync(
         IndexerConnection connection,
         IndexerQuery query,
         CancellationToken cancellationToken) {
-        if (query.Kind is not (EntityKind.AudioLibrary or EntityKind.AudioTrack or EntityKind.MusicArtist)
-            && !IsPublication(query.Kind)) {
-            return [];
-        }
-        if (query.Protocols is { } protocols && !protocols.Contains(DownloadProtocol.Soulseek)) return [];
+        if (!Supports(query.Kind, query.Protocols ?? [DownloadProtocol.Soulseek])) return [];
 
         using var searchLease = concurrency is null
             ? null
@@ -212,8 +213,16 @@ public sealed partial class SlskdIndexerClient(
             .ThenByDescending(peer => peer.UploadSpeed)
             .ThenBy(peer => peer.QueueLength)
             .SelectMany(peer => peer.Files
-                .Where(file => IsAudio(file)
-                    && (sought is null || Normalize(Path.GetFileNameWithoutExtension(file.Filename)).Contains(sought, StringComparison.Ordinal)))
+                .Where(file => IsAudio(file) && file.Size > 0)
+                .GroupBy(file => file.Filename, StringComparer.Ordinal)
+                .Where(group => group.All(f => f.Size == group.First().Size))
+                .Select(group => group.First())
+                .Where(file => {
+                    var stem = Path.GetFileNameWithoutExtension(file.Filename.Replace('\\', '/'));
+                    return string.IsNullOrWhiteSpace(query.TrackTitle)
+                        ? sought is null || Normalize(stem).Contains(sought, StringComparison.Ordinal)
+                        : AudioTrackTitleText.MatchesMetadataTitle(query.TrackTitle, stem, query.TrackArtist, requireArtistMatch: true);
+                })
                 .Select(file => Release(searchId, peer, file.Filename, [file])))
             .ToArray();
     }
