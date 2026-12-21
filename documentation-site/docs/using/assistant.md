@@ -77,6 +77,16 @@ Search by name, model ID, lab or connection. Select a lab icon or the star to na
 
 Select a model, then choose a reasoning effort if available. The next message saves the choice to this conversation. A new chat starts with the configured default. Administrators can browse compatible models on enabled connections. Other accounts see only the models offered in **Chat menu**.
 
+## Attach a screenshot or file
+
+In web chat, paste a screenshot into the prompt, drop files onto it or choose **+ › Attach files**. Plain text still pastes into the message. **Extended investigation** also lives under **+**.
+
+Files upload in 8 MiB chunks to private temporary storage on your server. You can retry an interrupted upload in the open draft or remove it with **×**. Up to six files can go in a message. Each file can be up to 8 GiB, or 250 GiB for administrators, subject to free space. Each account can stage 32 files totaling up to 12 GiB, or 300 GiB for administrators. Temporary files expire 24 hours after upload starts.
+
+When you send a message, the model receives file names and sizes. To let it see more, enable **Chat attachments** for the connection under **Settings › Assistant**, then check the sharing box on each attachment. Choose an image-capable model for screenshots. Prismedia sends a resized JPEG for PNG, JPEG or WebP images up to 20 MiB and 20 megapixels, or the first 4,000 characters of a TXT, Markdown, SRT, VTT, CSV, JSON or log file. Check screenshots and logs for private information first. The temporary file expiry does not delete conversation history.
+
+Administrators can ask for a move in the message that includes the file. For example, *“Move this video into the Incoming folder in Movies.”* Review the file name and destination before approving. Prismedia uses the normal library upload and scan process and never overwrites an existing file. Allow space for both copies until the move finishes.
+
 ## Ask for changes
 
 The assistant can prepare changes for you:
@@ -314,12 +324,15 @@ Each provider receives only the data categories ticked for it:
 
 - **Titles and descriptions** — required for the provider to answer at all.
 - **Dialogue excerpts** — the short subtitle lines that a search found. When this is off, the model sees where a match is but not the words.
+- **Chat attachments** allows you to share a resized image or text excerpt. Each file starts with sharing off. Switching models clears your selection.
 - **Artwork thumbnails** permits the Vision model to receive small plugin posters and covers when you approve artwork checks.
 - **Video frames** permits up to five local stills per approved video identification check.
 - **Audio clips** are reserved for later releases and are not sent in 4.0.
 
-File paths, credentials and titles that the asking account cannot open are never sent. Text from subtitles, metadata and plugins is passed to the model as untrusted content, so instructions hidden in that text are not obeyed. Each run is limited in model calls, tool calls, tokens and time.
+Prismedia excludes internal media paths, server credentials and titles that the asking account cannot open. Review your own messages, notes and attachments for sensitive information before sending. The assistant treats subtitles, metadata, plugin responses and attachments as untrusted content. Check the details of any action before you approve it. Each run is limited in model calls, tool calls, tokens and time.
 
 ## Behind a reverse proxy
+
+If your proxy limits request sizes, allow at least 8 MiB per upload request under `/api/assistant/attachments/`. Large files use multiple requests.
 
 Replies stream over server-sent events. Prismedia sends `X-Accel-Buffering: no` so nginx does not buffer them. If replies only appear when they are complete, turn off response buffering for `/api/assistant/` in your proxy.

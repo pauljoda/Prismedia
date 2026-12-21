@@ -18,7 +18,7 @@ it("requires personal consent and leaves dialogue, automation and both kinds of 
   await fireEvent.click(screen.getByRole("checkbox", { name: /I control this local/ }));
   await fireEvent.click(proceed);
   expect(startChatGptConnection).toHaveBeenCalledWith({ providerId: null, permissions: {
-    personalRuntime: true, allowAutomation: false, dialogue: false, artwork: false, frames: false,
+    personalRuntime: true, allowAutomation: false, dialogue: false, artwork: false, attachments: false, frames: false,
   } });
   expect(await screen.findByRole("alert")).toHaveTextContent("Test sign-in declined");
 });

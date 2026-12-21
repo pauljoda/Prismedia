@@ -28,7 +28,8 @@ public sealed class EfAssistantRunStore(PrismediaDbContext db, TimeProvider cloc
         var budget = JsonSerializer.Deserialize<AssistantRunBudget>(row.BudgetJson, AssistantJson.Options) ?? AssistantRunBudget.ChatTurn;
         var checkpoint = row.ModelCalls == 0 ? null : await ReadCheckpointAsync(row, cancellationToken);
         return new AssistantRunSnapshot(row.Id, row.ConversationId, row.AssistantMessageId, row.UserId, row.Origin, row.Prompt,
-            row.ContextEntityId, row.ContextPositionSeconds, row.HideNsfw, row.ProviderId, row.Autonomy, budget, row.Model, row.ReasoningEffort, checkpoint);
+            row.ContextEntityId, row.ContextPositionSeconds, row.HideNsfw, row.ProviderId, row.Autonomy, budget, row.Model, row.ReasoningEffort, checkpoint,
+            row.AttachmentsJson == null ? null : JsonSerializer.Deserialize<AssistantAttachmentBatch>(row.AttachmentsJson, AssistantJson.Options));
     }
 
     private async Task<AssistantCheckpoint> ReadCheckpointAsync(AssistantRunRow row, CancellationToken token) {

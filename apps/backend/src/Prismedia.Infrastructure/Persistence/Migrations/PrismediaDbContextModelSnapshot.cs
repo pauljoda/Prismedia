@@ -952,6 +952,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("assistant_message_id");
 
+                    b.Property<string>("AttachmentsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("attachments_json");
+
                     b.Property<string>("Autonomy")
                         .IsRequired()
                         .HasMaxLength(32)

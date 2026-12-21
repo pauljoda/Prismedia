@@ -34,5 +34,9 @@ public enum AssistantActionKind {
 
     /// <summary>Changes one server preference if the preview still matches.</summary>
     [Code("set-setting")]
-    SetSetting
+    SetSetting,
+
+    /// <summary>Explicit chat attachments, separate from library media.</summary>
+    [Code("import-attachment")]
+    ImportAttachment
 }

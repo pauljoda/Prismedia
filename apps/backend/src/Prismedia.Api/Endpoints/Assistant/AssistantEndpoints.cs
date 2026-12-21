@@ -18,6 +18,12 @@ namespace Prismedia.Api.Endpoints.Assistant;
 internal static class AssistantEndpoints {
     private static readonly TimeSpan StreamWait = TimeSpan.FromSeconds(15);
 
+    private static async Task<IResult> TransferAsync(Func<Task<AssistantUpload>> action) {
+        try { return Results.Ok(await action()); }
+        catch (AssistantRunException error) { return Results.BadRequest(new ApiProblem(ApiProblemCodes.InvalidUpload, error.Message)); }
+        catch (IOException) { return Results.Conflict(); }
+    }
+
     internal static void MapAssistantEndpoints(this IEndpointRouteBuilder routes) {
         var optimization = routes.MapGroup("/api/series-optimization").WithTags("SeriesOptimization").RequireAdmin();
         optimization.MapGet("/", async (SeriesOptimizationService service, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) =>
@@ -66,6 +72,18 @@ internal static class AssistantEndpoints {
             if (!await access.EnabledAsync(http.RequestAborted)) return Results.NotFound();
             return await next(context);
         });
+
+        group.MapPost("/attachments", async (StartAssistantUpload input, IAssistantAttachments files, CancellationToken token) =>
+            await TransferAsync(() => files.StartAsync(input, token)))
+            .WithName("StartAssistantUpload").WithSummary("Reserve temporary space for one private attachment.")
+            .Produces<AssistantUpload>().Produces<ApiProblem>(400);
+        group.MapPut("/attachments/{id:guid}", async (Guid id, long offset, HttpRequest request, IAssistantAttachments files, CancellationToken token) =>
+            await TransferAsync(() => files.AppendAsync(id, offset, request.ContentLength ?? 0, request.Body, token)))
+            .WithName("AppendAssistantUpload").WithSummary("Append up to eight MiB at a verified byte offset.")
+            .Accepts<Stream>("application/octet-stream").Produces<AssistantUpload>().Produces<ApiProblem>(400);
+        group.MapDelete("/attachments/{id:guid}", (Guid id, IAssistantAttachments files) =>
+            files.Discard(id) ? Results.NoContent() : Results.Conflict())
+            .WithName("DiscardAssistantUpload").Produces(204).Produces(409);
 
         group.MapGet("/scenes/{id:guid}", async (Guid id, IAssistantScene scenes, HttpContext context, CancellationToken token,
             bool showNsfw = false) => {

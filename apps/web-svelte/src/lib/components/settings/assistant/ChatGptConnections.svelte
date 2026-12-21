@@ -39,6 +39,7 @@
       personalRuntime: false, allowAutomation: !!provider?.allowAutomation,
       dialogue: !!provider?.egressCategories.includes(Egress.transcriptExcerpts),
       artwork: !!provider?.egressCategories.includes(Egress.artwork),
+      attachments: !!provider?.egressCategories.includes(Egress.attachments),
       frames: !!provider?.egressCategories.includes(Egress.frames),
     };
   }
@@ -123,6 +124,8 @@
         <legend class="sr-only">What ChatGPT may receive</legend>
         <label class="flex items-start gap-2.5"><Checkbox class="mt-0.5" checked={draft?.dialogue ?? false} onchange={value => { if (draft) draft.dialogue = value; }} />
           Share short dialogue excerpts from subtitle searches</label>
+        <label class="flex items-start gap-2.5"><Checkbox class="mt-0.5" checked={draft?.attachments ?? false} onchange={value => { if (draft) draft.attachments = value; }} />
+          Allow screenshots and text excerpts explicitly shared in chat</label>
         <label class="flex items-start gap-2.5"><Checkbox class="mt-0.5" checked={draft?.allowAutomation ?? false} onchange={value => { if (draft) draft.allowAutomation = value; }} />
           <span>Allow background work on my single-user server
             <span class="mt-0.5 block text-xs text-text-muted">Quick tasks and configured monitors may use your plan while you’re away. Choose Background and Vision models separately.</span>

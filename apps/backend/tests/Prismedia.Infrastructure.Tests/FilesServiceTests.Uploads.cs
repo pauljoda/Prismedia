@@ -6,6 +6,32 @@ namespace Prismedia.Infrastructure.Tests;
 
 /// <summary>An upload appears in the library complete or not at all, and never replaces another file.</summary>
 public sealed partial class FilesServiceTests {
+    [Fact]
+    public async Task AssistantFileMoveRequiresThePreviewedDestinationAndKeepsTheOriginalOnConflict() {
+        var spool = Directory.CreateTempSubdirectory();
+        try {
+            var area = new Infrastructure.Assistant.AssistantStagingArea(spool.FullName, TimeProvider.System);
+            var owner = TestUserContext.Admin();
+            var attachments = new Infrastructure.Assistant.AssistantAttachments(area, owner, null!, CreateService());
+            var file = await attachments.StartAsync(new("movie.mkv", 6), default);
+            await attachments.AppendAsync(file.Id, 0, 6, Content("sample"), default);
+            var preview = await attachments.PreviewAsync(file.Id, "Test Root", "Incoming", true, default);
+            Assert.False(Directory.Exists(IncomingFolder));
+            await Assert.ThrowsAsync<Application.Assistant.AssistantRunException>(() =>
+                attachments.ImportAsync(preview with { RootId = Guid.NewGuid() }, default));
+            Directory.CreateDirectory(IncomingFolder);
+            var target = Path.Combine(IncomingFolder, "movie.mkv");
+            await File.WriteAllTextAsync(target, "original");
+            await Assert.ThrowsAsync<FileConflictException>(() => attachments.ImportAsync(preview, default));
+            Assert.Equal("original", await File.ReadAllTextAsync(target));
+            Assert.Equal(6, area.Get(owner.UserId, file.Id).Received);
+            File.Delete(target);
+            await attachments.ImportAsync(preview, default);
+            Assert.Equal("sample", await File.ReadAllTextAsync(target));
+            Assert.Empty(spool.GetFiles("*", SearchOption.AllDirectories));
+        } finally { spool.Delete(true); }
+    }
+
     private string IncomingFolder => Path.Combine(_tempRoot.FullName, "Incoming");
 
     [Fact]

@@ -21,7 +21,7 @@ public sealed record AssistantContextRef(Guid? EntityId, string? Route, double? 
 /// <param name="Model">The model to answer with; null uses the conversation's last choice, or the default.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record SendAssistantMessageRequest(Guid? ConversationId, string Text, AssistantContextRef? Context, bool ShowNsfw,
-    AssistantModelChoice? Model = null, bool Extended = false);
+    AssistantModelChoice? Model = null, bool Extended = false, AssistantAttachment[]? Attachments = null);
 
 /// <summary>A model chosen for a conversation.</summary>
 /// <param name="ProviderId">Provider connection.</param>
@@ -63,7 +63,7 @@ public sealed record AssistantChatModelOption(
     decimal? PromptPricePerMillion,
     decimal? CompletionPricePerMillion,
     bool IsDefault,
-    bool CapabilitiesKnown = true, bool? UsesChatGptPlan = null);
+    bool CapabilitiesKnown = true, bool? UsesChatGptPlan = null, bool AllowsAttachments = false);
 
 /// <summary>Models people can choose in chat, default first.</summary>
 /// <param name="Options">Choices.</param>

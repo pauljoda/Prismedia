@@ -123,5 +123,9 @@ public enum AssistantToolKind {
 
     /// <summary>Previews one validated preference change for administrator approval.</summary>
     [Code("propose_setting")]
-    ProposeSetting
+    ProposeSetting,
+
+    /// <summary>Explicit chat attachments, separate from library media.</summary>
+    [Code("propose_import_attachment")]
+    ImportAttachment
 }

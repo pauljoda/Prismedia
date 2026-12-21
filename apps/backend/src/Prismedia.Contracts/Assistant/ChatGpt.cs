@@ -1,7 +1,7 @@
 namespace Prismedia.Contracts.Assistant;
 
 /// <summary>Consent for a personal account. No credential is sent to the browser.</summary>
-public sealed record ChatGptPermissions(bool PersonalRuntime, bool AllowAutomation, bool Dialogue, bool Artwork, bool Frames);
+public sealed record ChatGptPermissions(bool PersonalRuntime, bool AllowAutomation, bool Dialogue, bool Artwork, bool Frames, bool Attachments = false);
 
 /// <summary>Starts a new registration or reauthorizes a saved account.</summary>
 public sealed record ChatGptStart(Guid? ProviderId, ChatGptPermissions Permissions);

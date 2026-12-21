@@ -16,6 +16,7 @@ export const EGRESS_OPTIONS = [
   { value: ASSISTANT_EGRESS_CATEGORY.metadata, label: "Titles and descriptions", detail: "Required to answer questions" },
   { value: ASSISTANT_EGRESS_CATEGORY.transcriptExcerpts, label: "Dialogue excerpts", detail: "Short subtitle lines found by search" },
   { value: ASSISTANT_EGRESS_CATEGORY.artwork, label: "Artwork thumbnails", detail: "Small plugin posters and covers for approved Vision checks" },
+  { value: ASSISTANT_EGRESS_CATEGORY.attachments, label: "Chat attachments", detail: "Allow people to share resized screenshots and short text excerpts they attach in chat" },
   { value: ASSISTANT_EGRESS_CATEGORY.frames, label: "Video frames", detail: "Up to five stills from a local video for approved identification checks. May include faces and burned-in subtitles." },
   { value: ASSISTANT_EGRESS_CATEGORY.audio, label: "Audio clips", detail: "Not used yet" },
 ];

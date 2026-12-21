@@ -455,6 +455,7 @@ export const ASSISTANT_ACTION_KIND = {
   request: "request",
   appCommand: "app-command",
   setSetting: "set-setting",
+  importAttachment: "import-attachment",
 } as const;
 
 export type AssistantActionKindCode = (typeof ASSISTANT_ACTION_KIND)[keyof typeof ASSISTANT_ACTION_KIND];
@@ -483,6 +484,7 @@ export const ASSISTANT_EGRESS_CATEGORY = {
   frames: "frames",
   audio: "audio",
   artwork: "artwork",
+  attachments: "attachments",
 } as const;
 
 export type AssistantEgressCategoryCode = (typeof ASSISTANT_EGRESS_CATEGORY)[keyof typeof ASSISTANT_EGRESS_CATEGORY];
@@ -499,6 +501,7 @@ export const ASSISTANT_EVENT_KIND = {
   usage: "usage",
   error: "error",
   priorUsage: "prior-usage",
+  attachmentReceipt: "attachment-receipt",
 } as const;
 
 export type AssistantEventKindCode = (typeof ASSISTANT_EVENT_KIND)[keyof typeof ASSISTANT_EVENT_KIND];
@@ -644,6 +647,7 @@ export const ASSISTANT_TOOL_KIND = {
   proposeAppAction: "propose_app_action",
   findSettings: "find_settings",
   proposeSetting: "propose_setting",
+  importAttachment: "propose_import_attachment",
 } as const;
 
 export type AssistantToolKindCode = (typeof ASSISTANT_TOOL_KIND)[keyof typeof ASSISTANT_TOOL_KIND];

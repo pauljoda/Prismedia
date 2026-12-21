@@ -11,4 +11,5 @@ export interface ChatGptPermissions {
   dialogue: boolean;
   artwork: boolean;
   frames: boolean;
+  attachments?: boolean;
 }

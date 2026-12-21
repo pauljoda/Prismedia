@@ -31,4 +31,5 @@ export interface AssistantChatModelOption {
   capabilitiesKnown?: boolean;
   /** @nullable */
   usesChatGptPlan?: boolean | null;
+  allowsAttachments?: boolean;
 }

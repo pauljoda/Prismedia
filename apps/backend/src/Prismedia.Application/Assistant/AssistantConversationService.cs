@@ -21,7 +21,7 @@ public sealed record NewAssistantChatTurn(
     AssistantAutonomyLevel Autonomy,
     AssistantRunBudget Budget,
     AssistantModelSelection? Selection = null,
-    bool ChangeSelection = false);
+    bool ChangeSelection = false, AssistantAttachmentBatch? Attachments = null);
 
 /// <summary>Input for answering a conversation's last message again.</summary>
 /// <param name="Text">Replacement text for that message, or null to keep it.</param>
@@ -85,7 +85,7 @@ public sealed class AssistantConversationService(
     IAssistantRunStore runs,
     IAssistantRunSignal signal,
     ICurrentUserContext currentUser,
-    IEntityVisibilityChecker visibility) {
+    IEntityVisibilityChecker visibility, IAssistantAttachments? uploads = null) {
     /// <summary>Longest message accepted.</summary>
     public const int MaxMessageLength = 4000;
 
@@ -106,13 +106,19 @@ public sealed class AssistantConversationService(
         if (choice.Error is { } choiceError) return new(null, choiceError);
         AssistantChatStart? started;
         try {
+            var attachments = request.Attachments is { Length: > 0 } items
+                ? await (uploads ?? throw new AssistantRunException("Uploads are unavailable.")).PrepareTurnAsync(items, choice.Selection, cancellationToken)
+                : null;
+            if (attachments != null && (request.Model == null || attachments.ProviderId != request.Model.ProviderId ||
+                attachments.Model != request.Model.Model))
+                return new(null, "Choose the model that should receive these attachments.");
             started = await conversations.StartTurnAsync(new NewAssistantChatTurn(
             UserId, request.ConversationId, text, contextEntity, route, position,
             HideNsfw: !request.ShowNsfw || !currentUser.AllowNsfw,
             AssistantAutonomyLevel.Investigate,
             request.Extended ? AssistantRunBudget.Investigation : AssistantRunBudget.ChatTurn,
             choice.Selection,
-            ChangeSelection: request.Model is not null), cancellationToken);
+            ChangeSelection: request.Model is not null, Attachments: attachments), cancellationToken);
         } catch (AssistantRunException exception) {
             return new(null, exception.Message);
         }

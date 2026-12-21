@@ -4,6 +4,7 @@
  * Prismedia.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { AssistantAttachment } from './assistantAttachment.ts';
 import type { AssistantContextRef } from './assistantContextRef.ts';
 import type { AssistantModelChoice } from './assistantModelChoice.ts';
 
@@ -15,4 +16,6 @@ export interface SendAssistantMessageRequest {
   showNsfw: boolean;
   model?: null | AssistantModelChoice;
   extended?: boolean;
+  /** @nullable */
+  attachments?: AssistantAttachment[] | null;
 }

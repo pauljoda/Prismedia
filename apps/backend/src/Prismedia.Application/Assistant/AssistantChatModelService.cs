@@ -56,7 +56,8 @@ public sealed class AssistantChatModelService(
                 : info.ReasoningEfforts;
             return new AssistantChatModelOption(entry.Provider.Id, entry.Provider.Name, entry.Model, info?.Name ?? entry.Model,
                 info?.CapabilitiesKnown == true ? info.Capabilities : [], efforts, info?.ContextLength,
-                info?.PromptPricePerMillion, info?.CompletionPricePerMillion, entry.IsDefault, info?.CapabilitiesKnown == true, entry.Provider.Kind == AssistantProviderKind.ChatGpt.ToCode() ? true : null);
+                info?.PromptPricePerMillion, info?.CompletionPricePerMillion, entry.IsDefault, info?.CapabilitiesKnown == true, entry.Provider.Kind == AssistantProviderKind.ChatGpt.ToCode() ? true : null,
+                entry.Provider.EgressCategories.Contains(AssistantEgressCategory.Attachments.ToCode()));
         }).ToArray();
         return new AssistantChatModelsView(views, chat?.ReasoningEffort?.ToCode());
     }

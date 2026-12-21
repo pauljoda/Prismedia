@@ -32,7 +32,7 @@ public sealed record AssistantRunSnapshot(
     AssistantAutonomyLevel Autonomy,
     AssistantRunBudget Budget,
     string? Model = null,
-    AssistantReasoningEffort? ReasoningEffort = null, AssistantCheckpoint? Checkpoint = null) {
+    AssistantReasoningEffort? ReasoningEffort = null, AssistantCheckpoint? Checkpoint = null, AssistantAttachmentBatch? Attachments = null) {
     /// <summary>The model chosen for this run, or null for the chat default.</summary>
     public AssistantModelSelection? Selection => ProviderId is { } providerId && Model is { } model
         ? new AssistantModelSelection(providerId, model, ReasoningEffort)

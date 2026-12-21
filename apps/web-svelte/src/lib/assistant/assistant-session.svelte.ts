@@ -1,3 +1,5 @@
+import { AssistantUploads } from "./assistant-uploads.svelte";
+import type { AssistantAttachment } from "$lib/api/generated/model";
 import { modelKey } from "$lib/components/settings/assistant/assistant-models";
 import { AssistantArtworkCache } from "./assistant-artwork.svelte";
 import { Chat } from "@ai-sdk/svelte";
@@ -46,6 +48,7 @@ const CONVERSATION_KEY = "prismedia-assistant-conversation";
 
 /** Per-send options frozen at the moment a message is sent. */
 interface SendBody {
+  attachments?: AssistantAttachment[];
   extended?: boolean;
   context: AssistantContextRef | null;
   showNsfw: boolean;
@@ -60,6 +63,7 @@ interface SendBody {
  * Runs execute on the server; stopping the stream here also asks the server to cancel the run.
  */
 export class AssistantSession {
+  readonly uploads = new AssistantUploads();
   /** Conversation to reopen after a reload, until the chat view first mounts. */
   private restoreId: string | null = null;
 
@@ -168,6 +172,9 @@ export class AssistantSession {
 
   /** Chooses the model (and effort) for this conversation's next messages. */
   choose(option: AssistantChatModelOption, reasoningEffort: string | null) {
+    if (!this.selectedModel || modelKey(option) !== modelKey(this.selectedModel)) {
+      for (const item of this.uploads.items) item.sharingWith = "";
+    }
     const effort = reasoningEffort && option.reasoningEfforts.includes(reasoningEffort) ? reasoningEffort : null;
     // An omitted choice keeps the last saved model. Send an explicit selection even when returning to the default.
     this.choice = { providerId: option.providerId, model: option.model, reasoningEffort: effort };
@@ -201,12 +208,20 @@ export class AssistantSession {
   }
 
   async send(text: string, extended = false) {
+    if (this.uploads.blocked) return;
     const entity = this.pendingContext;
+    const selected = this.selectedModel;
+    if (this.uploads.items.length && !selected) return;
+    const attachments = this.uploads.take(selected);
     const body: SendBody = {
+      attachments,
       extended,
       context: entity ? { entityId: entity.id, route: null, positionSeconds: this.context.positionSeconds() } : null,
       showNsfw: this.showNsfw(),
-      model: this.choice,
+      // Pin the model that was visible when the user agreed to share the attachment.
+      model: attachments.length && selected && !this.choice
+        ? { providerId: selected.providerId, model: selected.model, reasoningEffort: null }
+        : this.choice,
     };
     this.loadError = null;
     await this.chat.sendMessage({ text }, { body });
@@ -278,6 +293,7 @@ export class AssistantSession {
 
   /** Starts an empty conversation without deleting the current one. */
   startNew() {
+    this.uploads.clear();
     if (this.busy) void this.chat.stop();
     this.storedConversationId = null;
     this.resumeRunId = null;
@@ -301,6 +317,7 @@ export class AssistantSession {
       })) satisfies AssistantMessage[];
       const last = detail.messages.at(-1);
       const following = last?.role === "assistant" && last.runId && isRunActive(last.runStatus) ? last.runId : null;
+      if (this.storedConversationId !== detail.id) this.uploads.clear();
       this.storedConversationId = detail.id;
       this.title = detail.title;
       this.choice = detail.model ?? null;
@@ -367,6 +384,7 @@ export class AssistantSession {
               conversationId,
               text,
               extended: options?.extended ?? false,
+              ...(options?.attachments?.length ? { attachments: options.attachments } : {}),
               context: options?.context ?? null,
               showNsfw: options?.showNsfw ?? false,
               model: options?.model ?? null,

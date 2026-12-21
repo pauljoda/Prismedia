@@ -43,5 +43,9 @@ public enum AssistantEventKind {
 
     /// <summary>Accumulated usage of replies replaced by a retry, without their contents.</summary>
     [Code("prior-usage")]
-    PriorUsage
+    PriorUsage,
+
+    /// <summary>Receipt for temporary files, with names only.</summary>
+    [Code("attachment-receipt")]
+    AttachmentReceipt
 }

@@ -109,6 +109,7 @@ public sealed class ChatGptConnection(PrismediaDbContext db, ICurrentUserContext
 
     private Task Apply(AssistantProviderRow row, ChatGptPermissions consent, CancellationToken token) {
         var categories = new List<AssistantEgressCategory> { AssistantEgressCategory.Metadata };
+        if (consent.Attachments) categories.Add(AssistantEgressCategory.Attachments);
         if (consent.Dialogue) categories.Add(AssistantEgressCategory.TranscriptExcerpts);
         if (consent.Artwork) categories.Add(AssistantEgressCategory.Artwork);
         if (consent.Frames) categories.Add(AssistantEgressCategory.Frames);

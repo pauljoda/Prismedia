@@ -15,6 +15,11 @@
     label?: string;
     busy?: boolean;
     disabled?: boolean;
+    /** Keep editing available while an upload prevents submission. */
+    blockSend?: boolean;
+    allowEmpty?: boolean;
+    onpaste?: (event: ClipboardEvent) => void;
+    ondropfiles?: (files: FileList) => void;
     maxLength?: number;
     onsubmit: (text: string) => void;
     onstop?: () => void;
@@ -34,6 +39,10 @@
     label = "Message",
     busy = false,
     disabled = false,
+    blockSend = false,
+    allowEmpty = false,
+    onpaste,
+    ondropfiles,
     maxLength = 4000,
     onsubmit,
     onstop,
@@ -44,7 +53,7 @@
     ref = $bindable(null),
   }: Props = $props();
 
-  const canSend = $derived(!busy && !disabled && value.trim().length > 0);
+  const canSend = $derived(!busy && !disabled && !blockSend && (allowEmpty || value.trim().length > 0));
 
   function submit() {
     if (!canSend) return;
@@ -55,6 +64,13 @@
 </script>
 
 <form
+  ondragover={(event) => { if (ondropfiles && event.dataTransfer?.types.includes("Files")) event.preventDefault(); }}
+  ondrop={(event) => {
+    if (ondropfiles && event.dataTransfer?.files.length) {
+      event.preventDefault();
+      ondropfiles(event.dataTransfer.files);
+    }
+  }}
   data-busy={busy || undefined}
   class={cn("flex flex-col gap-2 rounded-md border border-border-subtle bg-surface-2 p-2 focus-within:border-border-default", className)}
   onsubmit={(event) => {
@@ -65,6 +81,7 @@
   {#if header}{@render header()}{/if}
   <div class={cn("flex gap-2", toolbar ? "flex-col" : "items-end")}>
     <Textarea
+      {onpaste}
       bind:ref
       bind:value
       rows={1}

@@ -282,6 +282,29 @@ public sealed class AuthEndpointTests {
     }
 
     [Fact]
+    public async Task AssistantUploadUsesRawChunksAndSupportsCancellation() {
+        var folder = Directory.CreateTempSubdirectory();
+        try {
+            using var factory = CreateFactory().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.AddSingleton(new Infrastructure.Assistant.AssistantStagingArea(folder.FullName, TimeProvider.System))));
+            using var admin = factory.CreateAuthenticatedClient();
+            using var created = await admin.PostAsJsonAsync("/api/assistant/attachments", new StartAssistantUpload("screenshot.png", 4));
+            created.EnsureSuccessStatusCode();
+            var upload = await created.Content.ReadFromJsonAsync<AssistantUpload>();
+            Assert.NotNull(upload);
+            var path = $"/api/assistant/attachments/{upload.Id}";
+            using var chunk = new ByteArrayContent([1, 2, 3, 4]);
+            chunk.Headers.ContentType = new("application/octet-stream");
+            using var response = await admin.PutAsync(path + "?offset=0", chunk);
+            response.EnsureSuccessStatusCode();
+            Assert.Equal(4, (await response.Content.ReadFromJsonAsync<AssistantUpload>())!.Received);
+            using var cancelled = await admin.DeleteAsync(path);
+            Assert.Equal(HttpStatusCode.NoContent, cancelled.StatusCode);
+            Assert.Empty(folder.GetFiles("*", SearchOption.AllDirectories));
+        } finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task AssistantCatalogLeavesCredentialsAndPreferenceValuesOutOfGenericCommands() {
         using var factory = CreateFactory();
         using var admin = factory.CreateAuthenticatedClient();

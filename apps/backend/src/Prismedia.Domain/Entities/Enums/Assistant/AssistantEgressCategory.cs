@@ -23,5 +23,9 @@ public enum AssistantEgressCategory {
 
     /// <summary>Downscaled poster and cover candidates from Identify plugins.</summary>
     [Code("artwork")]
-    Artwork
+    Artwork,
+
+    /// <summary>Explicit chat attachments, separate from library media.</summary>
+    [Code("attachments")]
+    Attachments
 }

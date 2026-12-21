@@ -32,6 +32,7 @@ public sealed class AssistantToolContext(
     IReadOnlySet<AssistantEgressCategory> egress) {
     private readonly List<AssistantEvidenceView> _evidence = [];
     private readonly List<AssistantProposalView> _proposals = [];
+    internal IReadOnlyList<AssistantAttachment> Attachments { get; init; } = [];
     private int _nextRef;
 
     /// <summary>Run being executed.</summary>

@@ -45,6 +45,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
         db.AssistantRuns.Add(new AssistantRunRow {
             Id = runId, UserId = turn.UserId, ConversationId = conversation.Id, AssistantMessageId = assistantMessage.Id,
             Origin = AssistantRunOrigin.Chat, Status = AssistantRunStatus.Queued, Prompt = turn.Text,
+            AttachmentsJson = turn.Attachments == null ? null : JsonSerializer.Serialize(turn.Attachments, AssistantJson.Options),
             ContextEntityId = turn.ContextEntityId, ContextRoute = turn.ContextRoute, ContextPositionSeconds = turn.ContextPositionSeconds,
             HideNsfw = turn.HideNsfw, Autonomy = turn.Autonomy,
             ProviderId = conversation.ModelProviderId, Model = conversation.Model, ReasoningEffort = conversation.ReasoningEffort,
@@ -101,6 +102,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
         db.AssistantRuns.Add(new AssistantRunRow {
             Id = runId, UserId = turn.UserId, ConversationId = conversation.Id, AssistantMessageId = assistantMessage.Id,
             Origin = AssistantRunOrigin.Chat, Status = AssistantRunStatus.Queued, Prompt = lastUser.Text,
+            AttachmentsJson = previous?.AttachmentsJson,
             ContextEntityId = previous?.ContextEntityId, ContextRoute = previous?.ContextRoute, ContextPositionSeconds = previous?.ContextPositionSeconds,
             HideNsfw = turn.HideNsfw, Autonomy = turn.Autonomy,
             ProviderId = conversation.ModelProviderId, Model = conversation.Model, ReasoningEffort = conversation.ReasoningEffort,

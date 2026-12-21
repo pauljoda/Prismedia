@@ -70,6 +70,8 @@ public sealed class AssistantRunRow {
     public AssistantRunStatus Status { get; set; }
     public string Prompt { get; set; } = string.Empty;
     public Guid? ContextEntityId { get; set; }
+    /// <summary>Only server-validated attachment references. File contents stay in private staging.</summary>
+    public string? AttachmentsJson { get; set; }
     public string? ContextRoute { get; set; }
     public double? ContextPositionSeconds { get; set; }
     public bool HideNsfw { get; set; }

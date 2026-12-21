@@ -28,7 +28,7 @@ public sealed record AssistantProposalValues(
     string? CollectionTitle = null,
     AssistantAppCommand? Command = null,
     AssistantSettingChange? Setting = null,
-    AssistantSeriesScope? Series = null);
+    AssistantSeriesScope? Series = null, AssistantFileImport? Import = null);
 
 /// <summary>One existing series and an optional season. Season zero explicitly selects specials.</summary>
 public sealed record AssistantSeriesScope(Guid SeriesId, int? SeasonNumber);

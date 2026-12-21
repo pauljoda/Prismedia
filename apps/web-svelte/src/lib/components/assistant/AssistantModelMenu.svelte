@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Check, ChevronUp, CircleUserRound, KeyRound, Layers, SlidersHorizontal, Star } from "@lucide/svelte";
-  import { Badge, Button, Popover, SearchInput, Select, ToggleGroup, cn } from "@prismedia/ui-svelte";
+  import { Button, Popover, SearchInput, Select, ToggleGroup, cn } from "@prismedia/ui-svelte";
   import type { AssistantChatModelOption } from "$lib/api/generated/model";
   import { useSession } from "$lib/stores/session.svelte";
   import { CAPABILITY_LABELS, EFFORT_LABELS, formatTokens, formatUsd, groupByLab, modelKey, modelLab } from "$lib/components/settings/assistant/assistant-models";
@@ -59,7 +59,6 @@
     .filter(kind => connections.some(item => source(item) === kind)));
   const providers = $derived(connections.filter(item => !mode || source(item) === mode));
   const showConnections = $derived(providers.length > 1 || !!connection);
-  const selectedSource = $derived(selected && source(selected));
   const inScope = (option: AssistantChatModelOption) =>
     (!mode || source(option) === mode) && (!connection || option.providerId === connection);
   const scoped = $derived(options.filter(inScope));
@@ -148,20 +147,11 @@
     {#snippet child({ props })}
       <Button {...props} variant={compact ? "ghost" : "outline"} size={compact ? "xs" : "sm"}
         class={cn("min-w-0 shrink gap-1.5 text-text-secondary", compact ? "h-7 px-1.5 text-xs" : "w-full justify-start font-normal")}
-        title={selected ? `${selected.name} · ${selected.providerName}` : placeholder}
+        title={selected ? `${selected.name} · ${selected.providerName} · ${BILLING_LABELS[source(selected)]}${effective ? " · " + (EFFORT_LABELS[effective] ?? effective) : ""}` : placeholder}
         aria-label={selected ? `Choose model, ${selected.name} on ${selected.providerName}, ${BILLING_LABELS[source(selected)]}` : "Choose model"}>
         {#if selected}
           <AssistantLabMark lab={modelLab(selected)} size="sm" />
           <span class="truncate">{shortName(selected)}</span>
-          {#if effective && compact}<span class="hidden shrink-0 text-text-muted @min-[23rem]:inline">{EFFORT_LABELS[effective] ?? effective}</span>{/if}
-          {#if compact && selectedSource}
-            {@const Mark = modeIcons[selectedSource]}
-            <Badge variant="outline" class="gap-1 px-1 py-0 text-[0.6875rem] text-text-secondary @min-[32rem]:max-w-[46%]">
-              <Mark aria-hidden="true" />
-              {selectedSource === "plan" ? "Plan" : "API"}
-              <span class="hidden truncate @min-[32rem]:inline">· {selected.providerName}</span>
-            </Badge>
-          {/if}
         {:else}{placeholder}{/if}
         <ChevronUp class="ml-auto size-3 shrink-0" />
       </Button>

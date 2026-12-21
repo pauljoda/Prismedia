@@ -138,6 +138,14 @@ internal sealed class AiSdkUiMessageProjector(Guid runId) {
                 };
                 break;
             }
+            case AssistantEventKind.AttachmentReceipt: {
+                var names = item.Payload.Deserialize<string[]>(AssistantJson.Options)!;
+                yield return new JsonObject {
+                    ["type"] = AiSdkUiStreamProtocol.NoticePart, ["id"] = $"files-{item.Sequence}",
+                    ["data"] = new JsonObject { ["message"] = "Attached · " + string.Join(" · ", names) }
+                };
+                break;
+            }
             case AssistantEventKind.Error: {
                 var error = item.Payload.Deserialize<AssistantErrorEvent>(AssistantJson.Options)!;
                 yield return new JsonObject {

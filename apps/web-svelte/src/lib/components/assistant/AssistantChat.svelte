@@ -5,7 +5,7 @@
   centres the conversation in a reading column.
 -->
 <script lang="ts">
-  import { Check, Copy, Telescope, History, Maximize2, PenLine, Plus, Radar, RotateCcw, Settings2, X } from "@lucide/svelte";
+  import { Check, Copy, Paperclip, Telescope, History, Maximize2, PenLine, Plus, Radar, RotateCcw, Settings2, X } from "@lucide/svelte";
   import { onMount, type Snippet } from "svelte";
   import { page as route } from "$app/state";
   import { goto } from "$app/navigation";
@@ -18,6 +18,7 @@
   import { useSession } from "$lib/stores/session.svelte";
   import { formatTokens, formatUsd } from "$lib/components/settings/assistant/assistant-models";
   import { copyText } from "$lib/utils/clipboard";
+  import AssistantAttachmentTray from "./AssistantAttachmentTray.svelte";
   import AssistantArtwork from "./AssistantArtwork.svelte";
   import AssistantMark from "./AssistantMark.svelte";
   import AssistantMemory from "./AssistantMemory.svelte";
@@ -51,6 +52,7 @@
   const session = useSession();
   let memory = $state<string | null>(null);
   let extended = $state(false);
+  let picker: HTMLInputElement;
   let draft = $state("");
   let input: HTMLTextAreaElement | null = $state(null);
   let editing = $state<string | null>(null);
@@ -183,7 +185,7 @@
   }
 
   function send(text: string) {
-    if (!demo) void assistant.send(text, extended);
+    if (!demo) void assistant.send(text || "What can you tell me about these attachments?", extended);
     extended = false;
   }
 
@@ -429,10 +431,18 @@
 
   <div class={cn("shrink-0 p-3", page ? "pb-5" : "border-t border-border-subtle")}>
     <div class={cn(page && "mx-auto w-full max-w-3xl")}>
+      <input bind:this={picker} type="file" multiple hidden aria-label="Attach files" onchange={() => {
+        if (picker.files?.length) assistant.uploads.add(picker.files);
+        picker.value = "";
+      }} />
       <Ai.PromptInput
         bind:value={draft}
         bind:ref={input}
         busy={streaming}
+        onpaste={event => { if (!demo && !paused && !streaming) assistant.uploads.paste(event); }}
+        ondropfiles={files => { if (!demo && !paused && !streaming) assistant.uploads.add(files); }}
+        blockSend={!demo && !!assistant.uploads?.items.length && (assistant.uploads.blocked || !assistant.selectedModel)}
+        allowEmpty={!demo && !!assistant.uploads?.items.length}
         disabled={paused}
         class="assistant-composer @container"
         placeholder={paused ? "Resume or stop this task to continue" : "Ask about your library"}
@@ -441,6 +451,9 @@
         onstop={() => { if (!demo) void assistant.stop(); }}
       >
         {#snippet header()}
+          {#if !demo && assistant.uploads}
+            <AssistantAttachmentTray uploads={assistant.uploads} model={assistant.selectedModel} admin={session.isAdmin} />
+          {/if}
           {#if extended}
             <p class="px-1.5 py-1 text-xs text-text-secondary">This message can use up to 20 minutes, 32 model calls and 64 tools.
               Work stops after 500K reported tokens. Longer investigations may cost more.</p>
@@ -461,14 +474,31 @@
         {/snippet}
         {#snippet toolbar()}
           {#if assistant.models?.options.length}
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger>
+                {#snippet child({ props })}
+                  <Button {...props} variant="ghost" size="icon-sm" aria-label="Add files or change task mode" title="Add files or change task mode" disabled={streaming || paused}>
+                    <Plus class="size-4" />
+                  </Button>
+                {/snippet}
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content align="start" side="top" class="w-56">
+                <DropdownMenu.Item disabled={!!demo} onSelect={() => picker.click()}>
+                  <Paperclip class="size-4" /> Attach files
+                </DropdownMenu.Item>
+                <DropdownMenu.Item onSelect={() => extended = !extended}>
+                  <Telescope class="size-4" /> Extended investigation
+                  {#if extended}<Check class="ml-auto size-3.5" />{/if}
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
             <AssistantModelMenu disabled={streaming || paused} compact options={assistant.models.options} selected={assistant.selectedModel}
               effort={assistant.choice?.reasoningEffort} defaultEffort={assistant.models.defaultReasoningEffort}
               onchoose={(option, effort) => assistant.choose(option, effort)} onopen={() => void assistant.refreshModels()} />
-            <Button variant="ghost" size="xs" disabled={streaming || paused} aria-pressed={extended}
-              title="Allow a longer investigation for the next message" class="gap-1 px-1.5 text-text-muted aria-pressed:bg-surface-3 aria-pressed:text-text-primary"
-              onclick={() => (extended = !extended)}>
-              <Telescope class="size-3.5" /> Extended
-            </Button>
+            {#if extended}
+              <Button variant="ghost" size="icon-xs" aria-label="Turn off extended investigation" title="Turn off extended investigation"
+                disabled={streaming || paused} onclick={() => extended = false}><Telescope class="size-4" /></Button>
+            {/if}
           {:else if status && !status.modelConfigured}
             <span class="px-1.5 text-mono-sm text-text-muted">
               Dialogue search only{#if session.isAdmin}

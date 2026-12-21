@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Paste screenshots, drop files or pick large uploads in assistant chat. Choose which previews to share and review a proposed move into your library before it happens.
+
 - Inspect a scene with Vision after confirming where frames will go. Optional local speech recognition can help when subtitles are missing.
 
 - Take the current title and playback position into full-page chat. Get suggestions for the page you’re on and see local scene previews beside timed results.

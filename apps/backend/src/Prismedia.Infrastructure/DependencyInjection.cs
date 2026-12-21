@@ -141,6 +141,8 @@ public static class DependencyInjection {
         services.AddScoped<ReviewedManagedComicRunService>();
         services.AddScoped<ManagedRequestProcessor>();
         services.AddSingleton(new ExternalLibraryStorageOptions(dataDir, cacheDir));
+        services.AddSingleton(sp => new Assistant.AssistantStagingArea(Path.Combine(dataDir, "assistant-staging"), sp.GetRequiredService<TimeProvider>()));
+        services.AddScoped<Application.Assistant.IAssistantAttachments, Assistant.AssistantAttachments>();
         services.AddScoped<IExternalLibraryMountStore, EfExternalLibraryMountStore>();
         services.AddScoped<ExternalLibraryService>();
         services.AddSingleton<IDiscoveryTokenProtector>(new DiscoveryTokenProtector(dataDir));

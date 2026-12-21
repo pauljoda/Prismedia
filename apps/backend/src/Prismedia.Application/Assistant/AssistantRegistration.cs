@@ -33,6 +33,7 @@ public static class AssistantRegistration {
         services.AddScoped<IAssistantTool, GetEntityTool>();
         services.AddScoped<IAssistantTool, ListChildrenTool>();
         services.AddScoped<IAssistantTool, ReadTranscriptTool>();
+        services.AddScoped<IAssistantTool, ImportAttachmentTool>();
         services.AddScoped<IAssistantTool, SearchProviderEpisodesTool>();
         services.AddScoped<AssistantTitleRequest>(provider => {
             var requests = provider.GetRequiredService<Requests.RequestCommitService>();

@@ -25,6 +25,7 @@ import type {
   AcquisitionTransferView,
   AdminSetPasswordRequest,
   ApiProblem,
+  AppendAssistantUploadParams,
   ApplyBulkEditParams,
   ApplyBulkEditRequest,
   ApplyIdentifyProposalRequest,
@@ -48,6 +49,7 @@ import type {
   AssistantSceneRequest,
   AssistantStatus,
   AssistantTaskView,
+  AssistantUpload,
   AssistantUsageReport,
   AttachExistingExternalLibraryMountRequest,
   AttentionStorageIssue,
@@ -445,6 +447,7 @@ import type {
   SettingsCatalogResponse,
   SettingsValuesResponse,
   SetupStatusResponse,
+  StartAssistantUpload,
   StartBulkIdentifyParams,
   StartOpenRouterConnectionRequest,
   StashScraperListing,
@@ -5173,6 +5176,140 @@ export const restoreEpisodeUpgrade = async (seriesId: string,
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type startAssistantUploadResponse200 = {
+  data: AssistantUpload
+  status: 200
+}
+
+export type startAssistantUploadResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type startAssistantUploadResponseSuccess = (startAssistantUploadResponse200) & {
+  headers: Headers;
+};
+export type startAssistantUploadResponseError = (startAssistantUploadResponse400) & {
+  headers: Headers;
+};
+
+export type startAssistantUploadResponse = (startAssistantUploadResponseSuccess | startAssistantUploadResponseError)
+
+export const getStartAssistantUploadUrl = () => {
+
+
+
+
+  return `/api/assistant/attachments`
+}
+
+/**
+ * @summary Reserve temporary space for one private attachment.
+ */
+export const startAssistantUpload = async (startAssistantUploadBody: StartAssistantUpload, options?: Parameters<typeof orvalFetch>[1]): Promise<startAssistantUploadResponse> => {
+
+  return orvalFetch<startAssistantUploadResponse>(getStartAssistantUploadUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', startAssistantUploadBody, options?.headers)
+  }
+);}
+
+
+
+export type appendAssistantUploadResponse200 = {
+  data: AssistantUpload
+  status: 200
+}
+
+export type appendAssistantUploadResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type appendAssistantUploadResponseSuccess = (appendAssistantUploadResponse200) & {
+  headers: Headers;
+};
+export type appendAssistantUploadResponseError = (appendAssistantUploadResponse400) & {
+  headers: Headers;
+};
+
+export type appendAssistantUploadResponse = (appendAssistantUploadResponseSuccess | appendAssistantUploadResponseError)
+
+export const getAppendAssistantUploadUrl = (id: string,
+    params: AppendAssistantUploadParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/attachments/${id}?${stringifiedParams}` : `/api/assistant/attachments/${id}`
+}
+
+/**
+ * @summary Append up to eight MiB at a verified byte offset.
+ */
+export const appendAssistantUpload = async (id: string,
+    appendAssistantUploadBody: Blob,
+    params: AppendAssistantUploadParams, options?: Parameters<typeof orvalFetch>[1]): Promise<appendAssistantUploadResponse> => {
+
+  return orvalFetch<appendAssistantUploadResponse>(getAppendAssistantUploadUrl(id,params),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/octet-stream' }, options?.headers),
+    body: appendAssistantUploadBody
+  }
+);}
+
+
+
+export type discardAssistantUploadResponse204 = {
+  data: void
+  status: 204
+}
+
+export type discardAssistantUploadResponse409 = {
+  data: void
+  status: 409
+}
+
+export type discardAssistantUploadResponseSuccess = (discardAssistantUploadResponse204) & {
+  headers: Headers;
+};
+export type discardAssistantUploadResponseError = (discardAssistantUploadResponse409) & {
+  headers: Headers;
+};
+
+export type discardAssistantUploadResponse = (discardAssistantUploadResponseSuccess | discardAssistantUploadResponseError)
+
+export const getDiscardAssistantUploadUrl = (id: string,) => {
+
+
+
+
+  return `/api/assistant/attachments/${id}`
+}
+
+export const discardAssistantUpload = async (id: string, options?: Parameters<typeof orvalFetch>[1]): Promise<discardAssistantUploadResponse> => {
+
+  return orvalFetch<discardAssistantUploadResponse>(getDiscardAssistantUploadUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }

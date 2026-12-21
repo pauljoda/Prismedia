@@ -4,6 +4,7 @@ using Prismedia.Application.Settings;
 using Microsoft.Extensions.Logging;
 using Prismedia.Application.Collections;
 using Prismedia.Application.Entities;
+using Prismedia.Application.Files;
 using Prismedia.Contracts.Requests;
 using Prismedia.Application.Security;
 using Prismedia.Contracts.Assistant;
@@ -148,7 +149,7 @@ public sealed class AssistantProposalService(
     IAssistantCommandExecutor commands,
     IConditionalSettingWriter settings,
     AssistantSeriesReview series,
-    ILogger<AssistantProposalService> logger) {
+    ILogger<AssistantProposalService> logger, IAssistantAttachments? uploads = null) {
     /// <summary>Approves (applies) or declines proposal <paramref name="id"/> for the current person.</summary>
     public async Task<(AssistantDecisionOutcome Outcome, AssistantProposalView? Proposal)> DecideAsync(
         Guid id, bool approve, CancellationToken cancellationToken) {
@@ -159,7 +160,7 @@ public sealed class AssistantProposalService(
             return (AssistantDecisionOutcome.Forbidden, proposal.ToView());
         }
 
-        if (approve && (proposal.Action == AssistantActionKind.SetSetting || proposal.Values.Series is not null) && !user.IsAdmin)
+        if (approve && (proposal.Action is AssistantActionKind.SetSetting or AssistantActionKind.ImportAttachment || proposal.Values.Series is not null) && !user.IsAdmin)
             return (AssistantDecisionOutcome.AdminRequired, proposal.ToView());
 
         var claimed = approve ? AssistantProposalStatus.Applying : AssistantProposalStatus.Declined;
@@ -260,6 +261,16 @@ public sealed class AssistantProposalService(
             case AssistantActionKind.SetSetting when values.Setting is { } change: {
                 var failure = await AssistantSettings.SaveAsync(settings, change, reverse: false, cancellationToken);
                 return failure is null ? new Applied("Saved.", null, new AssistantProposalUndo()) : Applied.Failed(failure);
+            }
+            case AssistantActionKind.ImportAttachment when values.Import is { } file && uploads != null: {
+                try {
+                    await uploads.ImportAsync(file, cancellationToken);
+                } catch (FileConflictException) {
+                    return Applied.Failed("A file already exists there. Nothing was replaced. Choose another folder.");
+                } catch (AssistantRunException error) {
+                    return Applied.Failed(error.Message);
+                }
+                return new Applied($"Moved {file.Name} into {file.Library}.", null, null);
             }
             case AssistantActionKind.AppCommand when values.Command is { } command: {
                 var result = await commands.ExecuteAsync(command, cancellationToken);
