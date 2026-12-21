@@ -457,7 +457,7 @@ describe("AcquisitionPanel", () => {
     expect(view.queryByRole("button", { name: /monitor/i })).toBeNull();
   });
 
-  it("only prompts for a date after the provider returned no release date", async () => {
+  it("explains how previously held requests resume without a release date", async () => {
     const waiting = acquisition(ACQUISITION_STATUS.waitingForRelease);
     waiting.summary.releaseDateMetadataUnavailable = true;
     waiting.summary.statusMessage = "The configured metadata provider did not return a streaming release date. This item is waiting: check again later, search manually, or enter the date yourself.";
@@ -469,18 +469,18 @@ describe("AcquisitionPanel", () => {
       detail: waiting,
     });
 
-    expect(await view.findByRole("heading", { name: "Waiting for release" })).toBeInTheDocument();
-    expect(view.getByText("Scheduled")).toBeInTheDocument();
-    expect(view.getByText(/provider did not return/i)).toBeInTheDocument();
+    expect(await view.findByRole("heading", { name: "Release date unknown" })).toBeInTheDocument();
+    expect(view.getByText("Wanted")).toBeInTheDocument();
+    expect(view.getByText(/next check without a release date/i)).toBeInTheDocument();
     await fireEvent.click(view.getByRole("button", { name: "Enter release date" }));
     expect(mocks.goto).toHaveBeenCalledWith("/?edit=dates#entity-dates-editor");
     await fireEvent.click(view.getByRole("button", { name: "Manual search" }));
     expect(mocks.reSearchAcquisition).toHaveBeenCalledWith("acquisition-1", undefined);
   });
 
-  it("does not prompt for a manual date while the initial provider check is pending", async () => {
+  it("keeps manual search available for known future releases", async () => {
     const waiting = acquisition(ACQUISITION_STATUS.waitingForRelease);
-    waiting.summary.statusMessage = "No streaming release date was included in the request metadata. Checking the configured provider once before asking you to choose what to do.";
+    waiting.summary.statusMessage = "Waiting for a future streaming release.";
     mocks.fetchAcquisition.mockResolvedValue(waiting);
 
     const view = render(AcquisitionPanel, {

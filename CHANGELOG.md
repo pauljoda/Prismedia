@@ -400,6 +400,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Missing release dates no longer block automatic searches or hold up season packs. The acquisition status now appears below the title on detail pages.
+
 - Find missing content spreads searches across series, waits longer after repeated misses, and shows new releases, rejection reasons, possible alternate recordings and later imports in recent activity.
 
 - Metadata cleanup prioritizes verified series and missing descriptions, uses series IDs, episode synopses and numbering to confirm missing episode IDs, and records when a verified series is marked organized.

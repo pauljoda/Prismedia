@@ -334,13 +334,8 @@ public sealed class AcquisitionServiceTests {
     }
 
     [Fact]
-    public async Task MissingReleaseDateSchedulesOneMetadataRefresh() {
-        var timing = new FixedReleaseTimingService(new AcquisitionReleaseTimingDecision(
-            false,
-            EntityDateType.StreamingRelease,
-            WaitingForMetadata: true,
-            Message: "Waiting for streaming release date metadata."));
-        var harness = Harness(TransferInfo(RecordedClientId), releaseTiming: timing);
+    public async Task UngatedRequestSearchesAndEnrichesInParallel() {
+        var harness = Harness(TransferInfo(RecordedClientId), releaseTiming: new FixedReleaseTimingService(AcquisitionReleaseTimingDecision.Ready));
 
         var created = await harness.Service.CreateAndSearchAsync(
             new AcquisitionCreateRequest(
@@ -349,31 +344,8 @@ public sealed class AcquisitionServiceTests {
                 EntityId: WantedEntityId),
             CancellationToken.None);
 
-        Assert.Equal(AcquisitionStatus.WaitingForRelease, created.Status);
-        Assert.Equal(JobType.AcquisitionEnrich, Assert.Single(harness.Queue.Requests).Type);
-    }
-
-    [Fact]
-    public async Task MissingReleaseDateWithoutProviderIdentityRemainsWaitingAndEnablesDatePrompt() {
-        var timing = new FixedReleaseTimingService(new AcquisitionReleaseTimingDecision(
-            false,
-            EntityDateType.PhysicalRelease,
-            WaitingForMetadata: true,
-            Message: "Waiting for physical release date metadata."));
-        var harness = Harness(TransferInfo(RecordedClientId), releaseTiming: timing);
-
-        var created = await harness.Service.CreateAndSearchAsync(
-            new AcquisitionCreateRequest(
-                "Unknown Movie", null, null, null, null, null, null,
-                Kind: EntityKind.Movie,
-                EntityId: WantedEntityId),
-            CancellationToken.None);
-
-        Assert.Equal(AcquisitionStatus.WaitingForRelease, created.Status);
-        Assert.True(created.ReleaseDateMetadataUnavailable);
-        Assert.Contains("did not return", created.StatusMessage);
-        Assert.Contains("enter the date", created.StatusMessage);
-        Assert.Empty(harness.Queue.Requests);
+        Assert.Equal(AcquisitionStatus.Searching, created.Status);
+        Assert.Equal([JobType.AcquisitionSearch, JobType.AcquisitionEnrich], harness.Queue.Requests.Select(request => request.Type));
     }
 
     [Fact]

@@ -33,6 +33,6 @@
     {/if}
   </div>
   <p class="text-[0.72rem] leading-relaxed text-text-muted">
-    Immediately is the default and searches regardless of release timing. For a selected milestone, Prismedia asks the metadata plugin once when the date is missing; if none is supplied, the item stays Wanted for manual Search again.
+    A known release date and any delay you set determine when searches start. If the selected date is missing, Prismedia checks for a compatible or general release date. With no date, it searches immediately.
   </p>
 </div>

@@ -117,6 +117,11 @@ monitoring, release search, active transfer/import state, retry controls, and fi
 Externally managed items use the **External library** tab instead: it identifies the provider and
 shows request progress while that application manages acquisition and file organization.
 
+An unknown release date no longer blocks a search. Prismedia checks the milestone selected in
+your profile, accepts a digital date for streaming or vice versa, then checks the general release
+date. A known future date or a delay you set can still postpone a search. If an upcoming episode
+prevents a season pack search, Prismedia can search for the other episodes individually.
+
 ## Request workspace
 
 On the web, open **Request → Browse** to find a title. Administrators can switch to **Activity**

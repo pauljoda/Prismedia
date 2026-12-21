@@ -410,7 +410,9 @@ describe("EntityDetail", () => {
 
     expect(container.querySelector(".poster-frame .entity-thumbnail")).toBeInTheDocument();
     expect(container.querySelector(".poster-frame img")).toHaveAttribute("src", "/covers/book.jpg");
-    expect(screen.getAllByLabelText("Acquisition status: Waiting for release")).toHaveLength(1);
+    const status = screen.getByLabelText("Acquisition status: Waiting for release");
+    expect(container.querySelector(".hero-title")?.nextElementSibling).toContainElement(status);
+    expect(status.closest(".position-badges")).toBeNull();
     expect(container.querySelector(".poster-frame .thumbnail-badges")).toBeNull();
     expect(container.querySelector(".poster-frame [tabindex]")).toBeNull();
     expect(container.querySelector(".hero-backdrop")).toHaveAttribute("aria-hidden", "true");

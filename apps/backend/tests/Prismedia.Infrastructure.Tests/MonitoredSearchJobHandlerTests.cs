@@ -251,7 +251,7 @@ public sealed class MonitoredSearchJobHandlerTests {
     }
 
     [Fact]
-    public async Task WaitingReleaseMonitorRefreshesProviderWhenMilestoneMetadataIsMissing() {
+    public async Task WaitingReleaseMonitorSearchesWhenMilestoneMetadataIsMissing() {
         var acquisitionId = Guid.NewGuid();
         var monitorId = Guid.NewGuid();
         var entityId = Guid.NewGuid();
@@ -265,21 +265,16 @@ public sealed class MonitoredSearchJobHandlerTests {
         ]);
         var acquisitions = new FakeAcquisitionLifecycleStore(acquisitionId);
         acquisitions.Statuses[acquisitionId] = AcquisitionStatus.WaitingForRelease;
-        var timing = new FixedReleaseTimingService(new AcquisitionReleaseTimingDecision(
-            false,
-            EntityDateType.StreamingRelease,
-            WaitingForMetadata: true,
-            Message: "Waiting for streaming release date metadata."));
+        var timing = new FixedReleaseTimingService(AcquisitionReleaseTimingDecision.Ready);
         var queue = new RecordingJobQueue();
 
         await Handler(monitors, acquisitions, timing)
             .HandleAsync(new JobContext(Job(), queue), CancellationToken.None);
 
-        var refresh = Assert.Single(queue.Enqueued);
-        Assert.Equal(JobType.AcquisitionEnrich, refresh.Type);
-        Assert.Equal(acquisitionId.ToString(), refresh.TargetEntityId);
-        Assert.Equal(entityId.ToString(), refresh.GraphRootEntityId);
-        Assert.Equal(AcquisitionStatus.WaitingForRelease, acquisitions.Statuses[acquisitionId]);
+        var search = Assert.Single(queue.Enqueued);
+        Assert.Equal(JobType.AcquisitionSearch, search.Type);
+        Assert.Equal(acquisitionId.ToString(), search.TargetEntityId);
+        Assert.Equal(AcquisitionStatus.Searching, acquisitions.Statuses[acquisitionId]);
         Assert.Equal(monitorId, Assert.Single(monitors.Searched));
     }
 

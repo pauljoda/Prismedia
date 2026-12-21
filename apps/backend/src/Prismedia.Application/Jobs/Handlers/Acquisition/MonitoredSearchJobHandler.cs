@@ -147,40 +147,18 @@ public sealed partial class MonitoredSearchJobHandler(
         }
 
         var searchStatus = await acquisitions.GetStatusAsync(acquisitionId, cancellationToken);
-        if (searchStatus == AcquisitionStatus.WaitingForRelease && releaseTiming is not null) {
+        if (searchStatus is (AcquisitionStatus.WaitingForRelease or AcquisitionStatus.ManualSearchRequired) && releaseTiming is not null) {
             var timing = await releaseTiming.EvaluateAsync(
                 monitor.EntityId,
                 monitor.ProfileId,
                 monitor.Kind,
                 cancellationToken);
+            await acquisitions.SetReleaseDateMetadataUnavailableAsync(
+                acquisitionId, unavailable: false, timing.Message, cancellationToken);
             if (!timing.CanSearch) {
-                if (timing.WaitingForMetadata) {
-                    await context.EnqueueIfNeededAsync(
-                        new EnqueueJobRequest(
-                            JobType.AcquisitionEnrich,
-                            PayloadJson: AcquisitionJobPayload.Serialize(acquisitionId),
-                            TargetEntityId: acquisitionId.ToString(),
-                            TargetLabel: monitor.Title,
-                            Origin: JobGraphOrigin.Background,
-                            GraphRootEntityKind: monitor.Kind.ToCode(),
-                            GraphRootEntityId: monitor.EntityId?.ToString()),
-                        cancellationToken);
-                } else {
-                    await acquisitions.SetReleaseDateMetadataUnavailableAsync(
-                        acquisitionId,
-                        unavailable: false,
-                        timing.Message,
-                        cancellationToken);
-                }
                 await monitors.MarkSearchedAsync(monitor.MonitorId, cancellationToken);
                 return timing.Message ?? $"Waiting to search for {monitor.Title}";
             }
-
-            await acquisitions.SetReleaseDateMetadataUnavailableAsync(
-                acquisitionId,
-                unavailable: false,
-                message: null,
-                cancellationToken);
         }
 
         // An upgrade-due monitor searches on a fresh CHILD acquisition (claimed atomically), so the

@@ -162,7 +162,7 @@
     if (value === ACQUISITION_STATUS.failed) return "Acquisition failed";
     if (value === ACQUISITION_STATUS.cancelled) return "Acquisition cancelled";
     if (value === ACQUISITION_STATUS.stopping) return "Cleaning up acquisition";
-    if (value === ACQUISITION_STATUS.waitingForRelease || value === ACQUISITION_STATUS.manualSearchRequired) return "Waiting for release";
+    if (value === ACQUISITION_STATUS.waitingForRelease || value === ACQUISITION_STATUS.manualSearchRequired) return releaseDateMetadataUnavailable ? "Release date unknown" : "Waiting for release";
     return value ? acquisitionStatusLabel(value) : "Acquisition";
   }
 
@@ -176,8 +176,7 @@
 
   function statusBadgeLabel(value: AcquisitionDetail["summary"]["status"]): string {
     if (value === ACQUISITION_STATUS.manualImportRequired) return "Review required";
-    if (value === ACQUISITION_STATUS.waitingForRelease) return "Scheduled";
-    if (value === ACQUISITION_STATUS.manualSearchRequired) return "Date needed";
+    if (value === ACQUISITION_STATUS.waitingForRelease || value === ACQUISITION_STATUS.manualSearchRequired) return releaseDateMetadataUnavailable ? "Wanted" : "Scheduled";
     if (value === ACQUISITION_STATUS.searching || value === ACQUISITION_STATUS.stopping) return "In progress";
     return acquisitionStatusLabel(value);
   }
@@ -557,8 +556,10 @@
       {:else if status === ACQUISITION_STATUS.waitingForRelease || status === ACQUISITION_STATUS.manualSearchRequired}
       <StatePlaceholder
         icon={CalendarClock}
-        title="Waiting for release"
-        description={detail.summary.statusMessage ?? "Automatic searches will begin when the configured release milestone arrives. You can still search manually now."}
+        title={panelTitle}
+        description={releaseDateMetadataUnavailable
+          ? "An active monitor can search on its next check without a release date. You can also search manually now."
+          : detail.summary.statusMessage ?? "Automatic searches will begin when the configured release milestone arrives. You can still search manually now."}
       >
         <div class="flex flex-wrap items-center justify-center gap-2">
           <Button type="button" variant="secondary" class="gap-1.5" disabled={busy} onclick={() => void reSearch()}>

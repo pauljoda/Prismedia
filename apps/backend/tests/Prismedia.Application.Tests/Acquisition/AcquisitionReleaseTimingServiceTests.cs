@@ -47,8 +47,22 @@ public sealed class AcquisitionReleaseTimingServiceTests {
         Assert.True((await readyService.EvaluateAsync(EntityId, null, EntityKind.Movie, CancellationToken.None)).CanSearch);
     }
 
+    [Theory]
+    [InlineData(8, true)]
+    [InlineData(9, false)]
+    public async Task WithoutDelayOnlyAFutureMonthCanBlockSearch(int month, bool canSearch) {
+        var service = Create(new AcquisitionReleaseTimingPolicy(EntityDateType.Release, 0),
+            new EntityDate(EntityDateType.Release.ToCode(), $"2026-{month:00}", new DateOnly(2026, month, 1), DatePrecision.Month.ToCode()),
+            new DateTimeOffset(2026, 8, 8, 0, 0, 0, TimeSpan.Zero));
+
+        var decision = await service.EvaluateAsync(EntityId, null, EntityKind.Movie, default);
+
+        Assert.Equal(canSearch, decision.CanSearch);
+        Assert.Equal(new DateOnly(2026, month, 1), decision.SearchNotBefore);
+    }
+
     [Fact]
-    public async Task MissingConfiguredMilestoneWaitsForProviderMetadata() {
+    public async Task MissingConfiguredMilestoneAllowsAutomaticSearch() {
         var service = Create(
             new AcquisitionReleaseTimingPolicy(EntityDateType.StreamingRelease, 0),
             date: null,
@@ -56,8 +70,9 @@ public sealed class AcquisitionReleaseTimingServiceTests {
 
         var decision = await service.EvaluateAsync(EntityId, null, EntityKind.Movie, CancellationToken.None);
 
-        Assert.False(decision.CanSearch);
-        Assert.True(decision.WaitingForMetadata);
+        Assert.True(decision.CanSearch);
+        Assert.False(decision.PreferChildAcquisitions);
+        Assert.Null(decision.SearchNotBefore);
     }
 
     [Fact]
@@ -79,7 +94,6 @@ public sealed class AcquisitionReleaseTimingServiceTests {
             CancellationToken.None);
 
         Assert.False(decision.CanSearch);
-        Assert.False(decision.WaitingForMetadata);
         Assert.Equal(EntityDateType.Air, decision.DateType);
         Assert.Equal(EntityDateType.Air, decision.ResolvedDateType);
         Assert.Equal(airDate, decision.Date);
@@ -87,7 +101,7 @@ public sealed class AcquisitionReleaseTimingServiceTests {
     }
 
     [Fact]
-    public async Task EpisodeWithoutAirDateWaitsForProviderMetadataBeforeSearching() {
+    public async Task EpisodeWithoutAirDateCanSearchImmediately() {
         var service = Create(
             AcquisitionReleaseTimingPolicy.Immediate,
             date: null,
@@ -99,8 +113,9 @@ public sealed class AcquisitionReleaseTimingServiceTests {
             EntityKind.VideoEpisode,
             CancellationToken.None);
 
-        Assert.False(decision.CanSearch);
-        Assert.True(decision.WaitingForMetadata);
+        Assert.True(decision.CanSearch);
+        Assert.False(decision.PreferChildAcquisitions);
+        Assert.Null(decision.SearchNotBefore);
     }
 
     [Fact]
@@ -123,13 +138,12 @@ public sealed class AcquisitionReleaseTimingServiceTests {
             CancellationToken.None);
 
         Assert.False(decision.CanSearch);
-        Assert.False(decision.WaitingForMetadata);
         Assert.True(decision.PreferChildAcquisitions);
         Assert.Equal(new DateOnly(2026, 8, 11), decision.SearchNotBefore);
     }
 
     [Fact]
-    public async Task SeasonWaitsForCompleteEpisodeDateCoverageBeforeIndexerWork() {
+    public async Task UndatedEpisodesDoNotBlockASeasonSearch() {
         var service = Create(
             AcquisitionReleaseTimingPolicy.Immediate,
             date: null,
@@ -142,9 +156,9 @@ public sealed class AcquisitionReleaseTimingServiceTests {
             EntityKind.VideoSeason,
             CancellationToken.None);
 
-        Assert.False(decision.CanSearch);
-        Assert.True(decision.WaitingForMetadata);
-        Assert.True(decision.PreferChildAcquisitions);
+        Assert.True(decision.CanSearch);
+        Assert.False(decision.PreferChildAcquisitions);
+        Assert.Null(decision.SearchNotBefore);
     }
 
     [Fact]
@@ -172,12 +186,11 @@ public sealed class AcquisitionReleaseTimingServiceTests {
             CancellationToken.None);
 
         Assert.True(decision.CanSearch);
-        Assert.False(decision.WaitingForMetadata);
         Assert.False(decision.PreferChildAcquisitions);
     }
 
     [Fact]
-    public async Task RecentlyStartedSeasonWithIncompleteCoverageStillSearchesChildren() {
+    public async Task IncompleteSeasonDoesNotInventAFutureCompletionDate() {
         var seasonAirDate = new EntityDate(
             EntityDateType.Air.ToCode(),
             "2026-07-15",
@@ -195,11 +208,9 @@ public sealed class AcquisitionReleaseTimingServiceTests {
             EntityKind.VideoSeason,
             CancellationToken.None);
 
-        Assert.False(decision.CanSearch);
-        Assert.False(decision.WaitingForMetadata);
-        Assert.True(decision.PreferChildAcquisitions);
-        Assert.Equal(new DateOnly(2027, 7, 15), decision.SearchNotBefore);
-        Assert.Contains("Acquiring released episodes individually", decision.Message);
+        Assert.True(decision.CanSearch);
+        Assert.False(decision.PreferChildAcquisitions);
+        Assert.Null(decision.SearchNotBefore);
     }
 
     [Fact]
@@ -222,7 +233,6 @@ public sealed class AcquisitionReleaseTimingServiceTests {
             CancellationToken.None);
 
         Assert.False(decision.CanSearch);
-        Assert.False(decision.WaitingForMetadata);
         Assert.True(decision.PreferChildAcquisitions);
         Assert.Equal(new DateOnly(2026, 9, 15), decision.SearchNotBefore);
         Assert.Contains("when the season is scheduled to air", decision.Message);
@@ -268,7 +278,6 @@ public sealed class AcquisitionReleaseTimingServiceTests {
         var decision = await service.EvaluateAsync(EntityId, null, EntityKind.Movie, CancellationToken.None);
 
         Assert.False(decision.CanSearch);
-        Assert.False(decision.WaitingForMetadata);
         Assert.Equal(EntityDateType.StreamingRelease, decision.DateType);
         Assert.Equal(EntityDateType.DigitalRelease, decision.ResolvedDateType);
         Assert.Equal(digitalDate, decision.Date);
@@ -281,6 +290,35 @@ public sealed class AcquisitionReleaseTimingServiceTests {
         Assert.True(AcquisitionReleaseTimingService.Supports(EntityKind.VideoEpisode, EntityDateType.FirstAir));
         Assert.True(AcquisitionReleaseTimingService.Supports(EntityKind.Book, EntityDateType.Publication));
         Assert.False(AcquisitionReleaseTimingService.Supports(EntityKind.AudioLibrary, EntityDateType.TheatricalRelease));
+    }
+
+    [Fact]
+    public async Task PartialEpisodeCoverageStillHonorsAKnownFutureEpisode() {
+        var future = new EntityDate(EntityDateType.Air.ToCode(), "2026-08-20", new DateOnly(2026, 8, 20), DatePrecision.Day.ToCode());
+        var service = Create(AcquisitionReleaseTimingPolicy.Immediate, null,
+            new DateTimeOffset(2026, 8, 8, 0, 0, 0, TimeSpan.Zero), new EntityReleaseDateCoverage(8, 2, future));
+
+        var decision = await service.EvaluateAsync(EntityId, null, EntityKind.VideoSeason, default);
+
+        Assert.False(decision.CanSearch);
+        Assert.True(decision.PreferChildAcquisitions);
+        Assert.Equal(future.SortableValue, decision.SearchNotBefore);
+    }
+
+    [Theory]
+    [InlineData(1993, true)]
+    [InlineData(2027, false)]
+    public async Task MissingStreamingMilestoneUsesGeneralReleaseWhenKnown(int year, bool canSearch) {
+        var date = new EntityDate(EntityDateType.Release.ToCode(), $"{year}-09-15", new DateOnly(year, 9, 15), DatePrecision.Day.ToCode());
+        var service = new AcquisitionReleaseTimingService(
+            new StubProfiles(new AcquisitionReleaseTimingPolicy(EntityDateType.StreamingRelease, 0)),
+            new StubDates(new Dictionary<EntityDateType, EntityDate> { [EntityDateType.Release] = date }),
+            new FixedTimeProvider(new DateTimeOffset(2026, 8, 8, 0, 0, 0, TimeSpan.Zero)));
+
+        var decision = await service.EvaluateAsync(EntityId, null, EntityKind.Movie, default);
+
+        Assert.Equal(canSearch, decision.CanSearch);
+        Assert.Equal(EntityDateType.Release, decision.ResolvedDateType);
     }
 
     private static AcquisitionReleaseTimingService Create(

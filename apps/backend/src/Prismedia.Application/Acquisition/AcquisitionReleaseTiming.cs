@@ -15,7 +15,6 @@ public sealed record AcquisitionReleaseTimingDecision(
     EntityDateType? DateType = null,
     EntityDate? Date = null,
     DateOnly? SearchNotBefore = null,
-    bool WaitingForMetadata = false,
     string? Message = null,
     EntityDateType? ResolvedDateType = null,
     bool PreferChildAcquisitions = false) {
@@ -80,10 +79,6 @@ public sealed class AcquisitionReleaseDateChangeHandler(
                 import.ProfileId,
                 import.Kind,
                 cancellationToken);
-            if (timing.WaitingForMetadata) {
-                continue;
-            }
-
             await acquisitions.SetReleaseDateMetadataUnavailableAsync(
                 detail.Summary.Id,
                 unavailable: false,
@@ -108,8 +103,6 @@ public sealed class AcquisitionReleaseTimingService(
     IBookAcquisitionProfileStore profiles,
     IEntityReleaseDateStore dates,
     TimeProvider timeProvider) : IAcquisitionReleaseTimingService {
-    private const int HistoricalSeasonCompletionWindowDays = 365;
-
     public async Task<AcquisitionReleaseTimingDecision> EvaluateAsync(
         Guid? entityId,
         Guid? profileId,
@@ -142,23 +135,12 @@ public sealed class AcquisitionReleaseTimingService(
             break;
         }
         if (date?.SortableValue is not { } sortable) {
-            if (isImplicitEpisodeGate) {
-                return new AcquisitionReleaseTimingDecision(
-                    false,
-                    type,
-                    WaitingForMetadata: true,
-                    Message: $"No {DisplayName(type)} date was included in the request metadata. Checking the configured provider before searching.");
-            }
-            return new AcquisitionReleaseTimingDecision(
-                false,
-                type,
-                date,
-                WaitingForMetadata: true,
-                Message: $"No {DisplayName(type)} date was included in the request metadata. Checking the configured provider once before asking you to choose what to do.");
+            // A provider omission says nothing about availability. Enrichment may still supply a
+            // future date, which automatic jobs check again before contacting indexers.
+            return AcquisitionReleaseTimingDecision.Ready;
         }
 
-        var milestone = EndOfPrecision(sortable, date.Precision);
-        var searchNotBefore = milestone.AddDays(isImplicitEpisodeGate ? 0 : policy.SearchDelayDays);
+        var searchNotBefore = SearchStart(sortable, date.Precision, isImplicitEpisodeGate ? 0 : policy.SearchDelayDays);
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
         return new AcquisitionReleaseTimingDecision(
             today >= searchNotBefore,
@@ -173,80 +155,28 @@ public sealed class AcquisitionReleaseTimingService(
             ResolvedDateType: resolvedType);
     }
 
-    /// <summary>
-    /// A whole-season release cannot exist before its final episode. Incomplete or recently started
-    /// seasons therefore acquire their episodes independently. Once a season's own air date is at least
-    /// one year old, it is safe to treat the season as complete even when a provider omitted some child
-    /// dates; otherwise historical seasons such as long-running daily television remain blocked forever.
-    /// </summary>
+    /// <summary>Search individual episodes while a season or any known episode is still in the future.
+    /// Partial coverage alone cannot establish that a season is unfinished.</summary>
     private async Task<AcquisitionReleaseTimingDecision> EvaluateVideoSeasonAsync(
         Guid seasonId,
         CancellationToken cancellationToken) {
         var coverage = await dates.GetDirectChildCoverageAsync(
-            seasonId,
-            EntityKind.VideoEpisode,
-            EntityDateType.Air,
-            cancellationToken);
+            seasonId, EntityKind.VideoEpisode, EntityDateType.Air, cancellationToken);
+        var season = await dates.GetAsync(seasonId, EntityDateType.Air, cancellationToken);
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
-        if (coverage.TotalChildren == 0
-            || coverage.DatedChildren != coverage.TotalChildren
-            || coverage.LatestDate?.SortableValue is null) {
-            var seasonAirDate = await dates.GetAsync(
-                seasonId,
-                EntityDateType.Air,
-                cancellationToken);
-            if (seasonAirDate?.SortableValue is { } seasonAirSortable) {
-                var seasonStartedOn = EndOfPrecision(seasonAirSortable, seasonAirDate.Precision);
-                if (seasonStartedOn <= today.AddDays(-HistoricalSeasonCompletionWindowDays)) {
-                    return AcquisitionReleaseTimingDecision.Ready;
-                }
-
-                if (today < seasonStartedOn) {
-                    return new AcquisitionReleaseTimingDecision(
-                        false,
-                        EntityDateType.Air,
-                        seasonAirDate,
-                        seasonStartedOn,
-                        Message: $"Waiting until {seasonStartedOn:yyyy-MM-dd}, when the season is scheduled to air.",
-                        ResolvedDateType: EntityDateType.Air,
-                        PreferChildAcquisitions: true);
-                }
-
-                var wholeSeasonFallback = seasonStartedOn.AddDays(HistoricalSeasonCompletionWindowDays);
-                return new AcquisitionReleaseTimingDecision(
-                    false,
-                    EntityDateType.Air,
-                    seasonAirDate,
-                    wholeSeasonFallback,
-                    Message: $"Acquiring released episodes individually until {wholeSeasonFallback:yyyy-MM-dd}, when a whole-season release is expected to exist.",
-                    ResolvedDateType: EntityDateType.Air,
-                    PreferChildAcquisitions: true);
-            }
-
-            return new AcquisitionReleaseTimingDecision(
-                false,
-                EntityDateType.Air,
-                coverage.LatestDate,
-                WaitingForMetadata: true,
-                Message: "Waiting for air dates for every episode before considering a whole-season search.",
-                PreferChildAcquisitions: true);
+        var episodeDate = coverage.LatestDate?.SortableValue;
+        var seasonDate = season?.SortableValue;
+        if (episodeDate > today && (seasonDate is null || episodeDate >= seasonDate)) {
+            return new(false, EntityDateType.Air, coverage.LatestDate, episodeDate,
+                Message: $"Waiting until {episodeDate:yyyy-MM-dd}, when the latest scheduled episode airs.",
+                ResolvedDateType: EntityDateType.Air, PreferChildAcquisitions: true);
         }
-
-        var searchNotBefore = EndOfPrecision(
-            coverage.LatestDate.SortableValue.Value,
-            coverage.LatestDate.Precision);
-        if (today >= searchNotBefore) {
-            return AcquisitionReleaseTimingDecision.Ready;
+        if (seasonDate > today) {
+            return new(false, EntityDateType.Air, season, seasonDate,
+                Message: $"Waiting until {seasonDate:yyyy-MM-dd}, when the season is scheduled to air.",
+                ResolvedDateType: EntityDateType.Air, PreferChildAcquisitions: true);
         }
-
-        return new AcquisitionReleaseTimingDecision(
-            false,
-            EntityDateType.Air,
-            coverage.LatestDate,
-            searchNotBefore,
-            Message: $"Waiting until {searchNotBefore:yyyy-MM-dd}, when the final episode is scheduled to air.",
-            ResolvedDateType: EntityDateType.Air,
-            PreferChildAcquisitions: true);
+        return AcquisitionReleaseTimingDecision.Ready;
     }
 
     /// <summary>
@@ -259,12 +189,13 @@ public sealed class AcquisitionReleaseTimingService(
     /// <summary>
     /// Ordered milestones that can satisfy a configured gate. Subscription streaming and digital/VOD
     /// describe the same downloadable availability tier across providers, so either may supply the date;
-    /// an exact provider milestone wins when both exist.
+    /// an exact provider milestone wins. A general release is the last fallback when the provider omits a specific date.
     /// </summary>
     public static IReadOnlyList<EntityDateType> ResolutionOrder(EntityDateType configuredType) => configuredType switch {
-        EntityDateType.StreamingRelease => [EntityDateType.StreamingRelease, EntityDateType.DigitalRelease],
-        EntityDateType.DigitalRelease => [EntityDateType.DigitalRelease, EntityDateType.StreamingRelease],
-        _ => [configuredType]
+        EntityDateType.StreamingRelease => [EntityDateType.StreamingRelease, EntityDateType.DigitalRelease, EntityDateType.Release],
+        EntityDateType.DigitalRelease => [EntityDateType.DigitalRelease, EntityDateType.StreamingRelease, EntityDateType.Release],
+        EntityDateType.Release => [EntityDateType.Release],
+        _ => [configuredType, EntityDateType.Release]
     };
 
     /// <summary>Whether a release milestone is meaningful for a profile kind.</summary>
@@ -274,7 +205,12 @@ public sealed class AcquisitionReleaseTimingService(
             .SupportedReleaseDateTypes
             .Contains(type) == true;
 
-    /// <summary>Last date represented by an imprecise year or month, preventing an early automatic search.</summary>
+    /// <summary>Search as soon as the known period starts. An explicit grace period counts from
+    /// the end of that period to honor the requested minimum delay after release.</summary>
+    public static DateOnly SearchStart(DateOnly value, string? precision, int delayDays) =>
+        delayDays > 0 ? EndOfPrecision(value, precision).AddDays(delayDays) : value;
+
+    /// <summary>Last date represented by an imprecise year or month.</summary>
     public static DateOnly EndOfPrecision(DateOnly value, string? precision) {
         if (precision == DatePrecision.Year.ToCode()) {
             return new DateOnly(value.Year, 12, 31);
@@ -306,12 +242,4 @@ public sealed class AcquisitionReleaseTimingService(
         EntityDateType.CareerEnd => "career end",
         _ => type.ToCode()
     };
-
-    /// <summary>
-    /// Explains that a configured release gate could not be evaluated after its metadata refresh. The
-    /// request retains its waiting state and monitoring intent while offering date entry and manual search.
-    /// </summary>
-    public static string ReleaseDateUnavailableMessage(EntityDateType? type) => type is { } dateType
-        ? $"The configured metadata provider did not return a {DisplayName(dateType)} date. This item is waiting: check again later, search manually, or enter the date yourself."
-        : "The configured metadata provider did not return the required release date. This item is waiting: check again later, search manually, or enter the date yourself.";
 }

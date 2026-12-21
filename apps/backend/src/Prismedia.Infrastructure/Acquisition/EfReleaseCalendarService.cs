@@ -169,8 +169,8 @@ public sealed class EfReleaseCalendarService(PrismediaDbContext db, TimeProvider
                     ? decodedPrecision
                     : DatePrecision.Day;
             var searchNotBefore = isSearchGate
-                ? AcquisitionReleaseTimingService.EndOfPrecision(date.SortableValue!.Value, date.Precision)
-                    .AddDays(profile?.SearchAfterDateType is null ? 0 : profile.SearchDelayDays)
+                ? AcquisitionReleaseTimingService.SearchStart(date.SortableValue!.Value, date.Precision,
+                    profile?.SearchAfterDateType is null ? 0 : profile.SearchDelayDays)
                 : (DateOnly?)null;
             var calendarEntity = entities[target.EntityId];
             var parent = calendarEntity.ParentEntityId is { } parentId

@@ -7,8 +7,6 @@
   import EntityActionButton from "./EntityActionButton.svelte";
   import EntityMetadataProtection from "./EntityMetadataProtection.svelte";
   import { useSession } from "$lib/stores/session.svelte";
-  import { isWanted } from "$lib/api/capabilities";
-  import { acquisitionStatusDisplay } from "$lib/requests/acquisition-status-display";
   import type { EntityDetailActionButton, EntityDetailProps } from "./entity-detail-types";
 
   interface Props {
@@ -32,7 +30,6 @@
     ratingBusy: boolean;
     savingEdit: boolean;
     showFlagActions: boolean;
-    wantedStatus?: EntityDetailProps["wantedStatus"];
   }
 
   let {
@@ -56,17 +53,12 @@
     ratingBusy,
     savingEdit,
     showFlagActions,
-    wantedStatus,
   }: Props = $props();
 
   const session = useSession();
   let protection = $state<ReturnType<typeof EntityMetadataProtection>>();
   const showProtection = $derived(canEdit && !editing && session.isAdmin);
   const providerIdentityLabel = $derived(card.providerIdentity?.pluginId ?? "");
-  const wanted = $derived(isWanted(card.entity.capabilities));
-  const acquisitionStatus = $derived(acquisitionStatusDisplay(
-    wantedStatus === undefined ? card.posterCard?.wantedStatus : wantedStatus,
-  ));
   const providerIdentityTitle = $derived.by(() => {
     const identity = card.providerIdentity;
     if (!identity) return "";
@@ -85,15 +77,8 @@
 
 {#if !groupHeroControls}{@render rating()}{/if}
 
-{#if wanted || card.providerIdentity || heroBadges}
+{#if card.providerIdentity || heroBadges}
   <div class="position-badges">
-    {#if wanted}
-      {@const StatusIcon = acquisitionStatus.icon}
-      <Badge variant="outline" aria-label={`Acquisition status: ${acquisitionStatus.label}`}>
-        <StatusIcon data-icon="inline-start" aria-hidden="true" />
-        {acquisitionStatus.label}
-      </Badge>
-    {/if}
     {#if card.providerIdentity}
       {#if card.providerIdentity.url}
         <a

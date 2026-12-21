@@ -102,10 +102,7 @@ public sealed partial class RequestCommitService {
             targeting = await ResolveStoredTargetingAsync(entity, descriptor.BookRendition, cancellationToken);
         }
 
-        // A recent season pack cannot exist while episodes are undated or still in the future. Use the
-        // already-committed episode graph as the acquisition plan instead: aired episodes can search now
-        // and each future episode enters its own release-date wait without touching indexers. Historical
-        // seasons become pack-eligible from their own air date when provider child coverage is incomplete.
+        // A known future air date defers the pack. Each episode can still search on its own schedule.
         if (descriptor.WantedEntityKind == EntityKind.VideoSeason && releaseTiming is not null) {
             var timing = await releaseTiming.EvaluateAsync(
                 entity.EntityId,

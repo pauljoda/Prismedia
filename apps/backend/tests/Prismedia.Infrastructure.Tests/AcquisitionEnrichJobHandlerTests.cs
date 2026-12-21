@@ -145,7 +145,7 @@ public sealed class AcquisitionEnrichJobHandlerTests {
     }
 
     [Fact]
-    public async Task ProviderMissKeepsReleaseGateWaitingAndEnablesDatePrompt() {
+    public async Task ProviderMissMakesExistingUndatedMonitorDue() {
         await using var db = CreateContext();
         var id = await SeedAsync(
             db,
@@ -155,20 +155,13 @@ public sealed class AcquisitionEnrichJobHandlerTests {
             entityId: Guid.NewGuid(),
             status: AcquisitionStatus.WaitingForRelease);
 
-        await RunAsync(
-            db,
-            new FakeEnricher(null),
-            id,
-            releaseTiming: new FixedReleaseTimingService(new AcquisitionReleaseTimingDecision(
-                false,
-                EntityDateType.StreamingRelease,
-                WaitingForMetadata: true)));
+        var monitors = new RecordingMonitorStore();
+        await RunAsync(db, new FakeEnricher(null), id, monitors: monitors,
+            releaseTiming: new FixedReleaseTimingService(AcquisitionReleaseTimingDecision.Ready));
 
         var row = await db.Acquisitions.AsNoTracking().SingleAsync(acquisition => acquisition.Id == id);
-        Assert.Equal(AcquisitionStatus.WaitingForRelease, row.Status);
-        Assert.True(row.ReleaseDateMetadataUnavailable);
-        Assert.Contains("did not return", row.StatusMessage);
-        Assert.Contains("enter the date", row.StatusMessage);
+        Assert.False(row.ReleaseDateMetadataUnavailable);
+        Assert.Equal(id, Assert.Single(monitors.Due));
     }
 
     [Fact]
@@ -239,10 +232,7 @@ public sealed class AcquisitionEnrichJobHandlerTests {
             db,
             new ThrowingEnricher(),
             id,
-            releaseTiming: new FixedReleaseTimingService(new AcquisitionReleaseTimingDecision(
-                false,
-                EntityDateType.StreamingRelease,
-                WaitingForMetadata: true)));
+            releaseTiming: new FixedReleaseTimingService(AcquisitionReleaseTimingDecision.Ready));
 
         Assert.Equal(
             AcquisitionStatus.WaitingForRelease,

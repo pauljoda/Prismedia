@@ -609,11 +609,11 @@ public sealed class EfMonitorStoreTests {
     }
 
     [Fact]
-    public async Task ManualSearchRequiredRemainsWantedButIsNotAutomaticallyDue() {
+    public async Task LegacyReleaseHoldRemainsWantedAndIsDueForReevaluation() {
         await using var db = CreateContext();
         var store = await SeedMonitorAsync(db, AcquisitionStatus.ManualSearchRequired);
 
-        Assert.Empty(await store.ListDueMonitorsAsync(360, CancellationToken.None));
+        Assert.Single(await store.ListDueMonitorsAsync(360, CancellationToken.None));
         Assert.Equal(MonitorStatus.Active, Assert.Single(await store.ListAsync(CancellationToken.None)).Status);
         var wanted = Assert.Single((await store.ListMissingAsync(1, 50, null, CancellationToken.None)).Items);
         Assert.Equal(AcquisitionStatus.ManualSearchRequired, wanted.AcquisitionStatus);

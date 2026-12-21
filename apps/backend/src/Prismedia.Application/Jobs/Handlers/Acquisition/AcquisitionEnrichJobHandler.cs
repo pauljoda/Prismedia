@@ -11,9 +11,7 @@ namespace Prismedia.Application.Jobs.Handlers;
 /// Enriches a request from its originating metadata plugin after the interactive commit: resolves the
 /// cover, fuller description, dates, and missing positions by persistent work identity and, for structural acquisition units,
 /// materializes their child graph from the same provider response. Best-effort — a provider miss or error
-/// leaves held descriptive metadata untouched; a successful release-date miss records that the date-entry
-/// prompt is now appropriate while the request remains WaitingForRelease. A transient provider error remains retryable. Import still runs authoritative
-/// auto-identify.
+/// leaves held descriptive metadata untouched. Import still runs authoritative auto-identify.
 /// </summary>
 [JobDefinition(JobType.AcquisitionEnrich)]
 public sealed class AcquisitionEnrichJobHandler(
@@ -111,8 +109,8 @@ public sealed class AcquisitionEnrichJobHandler(
 
     /// <summary>
     /// Re-evaluates a release gate after one completed provider pass. A newly available or removed gate is
-    /// scheduled automatically while its monitor remains active; a still-missing date enables the date prompt;
-    /// a known future date remains on its normal low-frequency monitor cadence.
+    /// scheduled automatically while its monitor remains active, even if the provider omitted the date.
+    /// A known future date remains on its normal low-frequency monitor cadence.
     /// </summary>
     private async Task CompleteReleaseTimingRefreshAsync(
         AcquisitionImportContext import,
@@ -140,15 +138,6 @@ public sealed class AcquisitionEnrichJobHandler(
             if (requests is not null) {
                 await requests.ResumeReleasedAsync(import.Id, cancellationToken);
             }
-            return;
-        }
-
-        if (timing.WaitingForMetadata) {
-            await acquisitions.SetReleaseDateMetadataUnavailableAsync(
-                import.Id,
-                unavailable: true,
-                AcquisitionReleaseTimingService.ReleaseDateUnavailableMessage(timing.DateType),
-                cancellationToken);
             return;
         }
 

@@ -252,41 +252,20 @@ public sealed partial class AcquisitionService {
                 metadata.Kind,
                 cancellationToken);
         if (!timing.CanSearch) {
-            var waitingStatus = AcquisitionStatus.WaitingForRelease;
-            var releaseDateUnavailable = timing.WaitingForMetadata && metadata.ExternalIdentity is null;
-            var waitingMessage = releaseDateUnavailable
-                ? AcquisitionReleaseTimingService.ReleaseDateUnavailableMessage(timing.DateType)
-                : timing.Message;
             if (!await store.TryTransitionStatusAsync(
                     summary.Id,
                     [AcquisitionStatus.Pending],
-                    waitingStatus,
-                    waitingMessage,
+                    AcquisitionStatus.WaitingForRelease,
+                    timing.Message,
                     cancellationToken)) {
                 throw LifecycleChangedConflict();
             }
 
-            summary = summary with {
-                Status = waitingStatus,
-                StatusMessage = waitingMessage,
-                UpdatedAt = DateTimeOffset.UtcNow,
-                ReleaseDateMetadataUnavailable = releaseDateUnavailable
+            return summary with {
+                Status = AcquisitionStatus.WaitingForRelease,
+                StatusMessage = timing.Message,
+                UpdatedAt = DateTimeOffset.UtcNow
             };
-            if (releaseDateUnavailable) {
-                await store.SetReleaseDateMetadataUnavailableAsync(
-                    summary.Id,
-                    unavailable: true,
-                    waitingMessage,
-                    cancellationToken);
-            } else if (timing.WaitingForMetadata) {
-                await EnqueueStandaloneEnrichmentAsync(
-                    summary,
-                    metadata,
-                    parentContext,
-                    origin,
-                    cancellationToken);
-            }
-            return summary;
         }
 
         if (!await store.TryTransitionStatusAsync(
@@ -336,36 +315,6 @@ public sealed partial class AcquisitionService {
         }
 
         return summary;
-    }
-
-    /// <summary>
-    /// A release-gated request still refreshes provider metadata so a missing future milestone can arrive.
-    /// It has no search parent yet, so enrichment is published as its own graph node in the caller's scope.
-    /// </summary>
-    private async Task EnqueueStandaloneEnrichmentAsync(
-        AcquisitionSummary summary,
-        AcquisitionMetadata metadata,
-        JobContext? parentContext,
-        JobGraphOrigin origin,
-        CancellationToken cancellationToken) {
-        if (metadata.ExternalIdentity is null) {
-            return;
-        }
-
-        var request = new EnqueueJobRequest(
-            JobType.AcquisitionEnrich,
-            PayloadJson: AcquisitionJobPayload.Serialize(summary.Id),
-            TargetEntityId: summary.Id.ToString(),
-            TargetLabel: summary.Title,
-            Origin: origin,
-            GraphRootEntityKind: summary.Kind.ToCode(),
-            GraphRootEntityId: summary.EntityId?.ToString());
-        var job = parentContext is null
-            ? await queue.EnqueueAsync(request, cancellationToken)
-            : await parentContext.EnqueueAsync(request, cancellationToken);
-        if (job.GraphId is { } graphId) {
-            await store.SetJobGraphIdAsync(summary.Id, graphId, cancellationToken);
-        }
     }
 
     /// <summary>

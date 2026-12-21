@@ -17,7 +17,7 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import {
-    Badge,
+    Badge as ClassificationIcon,
     ArrowUpRight,
     BarChart3,
     Building2,
@@ -38,7 +38,7 @@
     Play,
     Users,
   } from "@lucide/svelte";
-  import { Button, Tabs, buttonVariants, Dialog } from "@prismedia/ui-svelte";
+  import { Badge, Button, Tabs, buttonVariants, Dialog } from "@prismedia/ui-svelte";
   import EntityDetailEditLayout from "./EntityDetailEditLayout.svelte";
   import EntityDetailArtworkEditor from "./EntityDetailArtworkEditor.svelte";
   import type { EntityDetailCard, EntityDetailCardFull } from "$lib/entities/entity-detail";
@@ -64,7 +64,8 @@
   import FormField from "$lib/components/forms/FormField.svelte";
   import ToggleChip from "$lib/components/forms/ToggleChip.svelte";
   import TextField from "$lib/components/forms/TextField.svelte";
-  import { isNsfw as hasNsfwCapability } from "$lib/api/capabilities";
+  import { acquisitionStatusDisplay } from "$lib/requests/acquisition-status-display";
+  import { isWanted, isNsfw as hasNsfwCapability } from "$lib/api/capabilities";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { CREDIT_ROLE, ENTITY_FILE_ROLE, type EntityFileRoleCode } from "$lib/entities/entity-codes";
   import type { EntityDetailEditDraft } from "$lib/entities/entity-detail-edit";
@@ -195,7 +196,7 @@
     { id: "technical", label: "Technical", icon: MonitorCog },
     { id: "progress", label: "Progress", icon: Play },
     { id: "positions", label: "Positions", icon: ListOrdered },
-    { id: "classification", label: "Classification", icon: Badge },
+    { id: "classification", label: "Classification", icon: ClassificationIcon },
     { id: "rating", label: "Rating", icon: Star },
     { id: "flags", label: "Flags", icon: CheckCircle },
     { id: "source", label: "Source", icon: Database },
@@ -667,7 +668,19 @@
           {#if isEditingActiveTab}
             <span class="text-caption font-medium text-text-secondary">{editActionLabel}</span>
           {/if}
-          <h1 class="hero-title">{card.entity.title}</h1>
+          <div class="hero-heading">
+            <h1 class="hero-title">{card.entity.title}</h1>
+            {#if !isEditingActiveTab && isWanted(card.entity.capabilities)}
+              {@const status = acquisitionStatusDisplay(wantedStatus === undefined ? card.posterCard?.wantedStatus : wantedStatus)}
+              {@const StatusIcon = status.icon}
+              <div class="mt-1.5">
+                <Badge variant="outline" aria-label={`Acquisition status: ${status.label}`}>
+                  <StatusIcon data-icon="inline-start" aria-hidden="true" />
+                  {status.label}
+                </Badge>
+              </div>
+            {/if}
+          </div>
 
           {#if !isEditingActiveTab}
             {#if heroMeta}
@@ -689,7 +702,6 @@
               editing={isEditingActiveTab}
               {heroBadges}
               {groupHeroControls}
-              {wantedStatus}
               {isFavorite}
               {isNsfw}
               {isOrganized}
@@ -1096,7 +1108,7 @@
     .grouped-controls.has-primary .hero-text :global(.action-row) { grid-row: 5; }
     .grouped-controls .hero-content { row-gap: 0; }
     .grouped-controls .hero-content .meta-row { margin-top: var(--spacing-control-gap-sm); }
-    .has-primary .hero-title { align-self: end; }
+    .has-primary .hero-heading { align-self: end; }
     .hero-primary { grid-column: 1 / -1; grid-row: 5; }
     :is(.has-primary, .compact-hero) .hero-text :global(.action-row) {
       grid-row: 6;
@@ -1205,7 +1217,7 @@
       --detail-text-column: 1;
     }
 
-    .hero-title {
+    .hero-heading {
       grid-column: var(--detail-text-column, 2);
       grid-row: 1;
     }
@@ -1220,6 +1232,8 @@
   @media (max-width: 400px) {
     .poster-frame { grid-row: 1 / span 2; }
   }
+
+  .hero-heading { min-width: 0; }
 
   .hero-title {
     margin: 0;
@@ -1594,7 +1608,7 @@
     .compact-hero .hero-content.has-poster {
       grid-template-columns: min(28%, 6rem) minmax(0, 1fr);
     }
-    .compact-hero .hero-title { align-self: end; }
+    .compact-hero .hero-heading { align-self: end; }
     .compact-hero .hero-text :global(.action-row) { grid-row: 3; }
   }
   /* Keep the original artwork drop targets while giving the form priority. */
