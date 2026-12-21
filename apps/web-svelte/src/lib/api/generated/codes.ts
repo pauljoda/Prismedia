@@ -460,6 +460,18 @@ export const ASSISTANT_ACTION_KIND = {
 
 export type AssistantActionKindCode = (typeof ASSISTANT_ACTION_KIND)[keyof typeof ASSISTANT_ACTION_KIND];
 
+// source: enum AssistantActivitySource
+export const ASSISTANT_ACTIVITY_SOURCE = {
+  chat: "chat",
+  metadata: "metadata",
+  upgrades: "upgrades",
+  monitoring: "monitoring",
+  searches: "searches",
+  findings: "findings",
+} as const;
+
+export type AssistantActivitySourceCode = (typeof ASSISTANT_ACTIVITY_SOURCE)[keyof typeof ASSISTANT_ACTIVITY_SOURCE];
+
 // source: enum AssistantAppParameterLocation
 export const ASSISTANT_APP_PARAMETER_LOCATION = {
   route: "route",
@@ -648,6 +660,7 @@ export const ASSISTANT_TOOL_KIND = {
   findSettings: "find_settings",
   proposeSetting: "propose_setting",
   importAttachment: "propose_import_attachment",
+  readActivity: "read_activity",
 } as const;
 
 export type AssistantToolKindCode = (typeof ASSISTANT_TOOL_KIND)[keyof typeof ASSISTANT_TOOL_KIND];

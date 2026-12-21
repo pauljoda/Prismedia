@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Ask Assistant what changed across your chats, or open AI activity to filter the full retained list by date and source. Administrators can also review background searches, findings, metadata edits, episode upgrades and reversals.
+
 - Check Now brings forward an enabled series upgrade, metadata check or missing-content search, including searches for a single monitored item or branch. Automatic upgrades now explain how standard-definition copies qualify.
 - Manage AI content finding from Acquisition for artists, albums, songs and other monitored items. More specific choices override their parents. Local checks flag missing songs, duplicate or unusually short episodes and obsolete audiobook entries, with undo for hidden entries.
 

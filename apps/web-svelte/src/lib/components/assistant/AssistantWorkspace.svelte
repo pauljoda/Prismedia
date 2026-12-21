@@ -13,6 +13,7 @@
   import { useSession } from "$lib/stores/session.svelte";
   import AssistantChat from "$lib/components/assistant/AssistantChat.svelte";
   import AssistantConversationList from "$lib/components/assistant/AssistantConversationList.svelte";
+  import AssistantHistory from "./AssistantHistory.svelte";
   import AssistantMark from "$lib/components/assistant/AssistantMark.svelte";
 
   interface Props {
@@ -117,6 +118,7 @@
       {/if}
       <span class="flex-1"></span>
     {/if}
+    <AssistantHistory />
     {#if session.isAdmin}
       <a href="/assistant/monitoring" class={buttonVariants({ variant: "ghost", size: "sm" })} aria-label="Review AI monitoring" title="Review AI monitoring">
         <Radar class="size-4" /><span class="hidden sm:inline">Monitoring</span>

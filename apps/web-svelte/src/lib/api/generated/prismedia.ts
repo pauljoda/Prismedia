@@ -32,6 +32,7 @@ import type {
   ApplyIdentifyQueueItemRequest,
   AssessSeriesUpgradeParams,
   AssistantActivity,
+  AssistantActivityPage,
   AssistantAppActionCatalog,
   AssistantAvailability,
   AssistantChatModelsView,
@@ -179,6 +180,7 @@ import type {
   FileRenameRequest,
   FileRescanRequest,
   FileRootsResponse,
+  GetAssistantActivityHistoryParams,
   GetAssistantActivityParams,
   GetAssistantConversationParams,
   GetAssistantUsageParams,
@@ -5922,6 +5924,56 @@ export const searchProviderEpisodes = async (providerEpisodeSearchRequest: Provi
   {
     ...options,
     ...jsonRequestOptions('POST', providerEpisodeSearchRequest, options?.headers)
+  }
+);}
+
+
+
+export type getAssistantActivityHistoryResponse200 = {
+  data: AssistantActivityPage
+  status: 200
+}
+
+export type getAssistantActivityHistoryResponse400 = {
+  data: void
+  status: 400
+}
+
+export type getAssistantActivityHistoryResponseSuccess = (getAssistantActivityHistoryResponse200) & {
+  headers: Headers;
+};
+export type getAssistantActivityHistoryResponseError = (getAssistantActivityHistoryResponse400) & {
+  headers: Headers;
+};
+
+export type getAssistantActivityHistoryResponse = (getAssistantActivityHistoryResponseSuccess | getAssistantActivityHistoryResponseError)
+
+export const getGetAssistantActivityHistoryUrl = (params?: GetAssistantActivityHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/assistant/activity/history?${stringifiedParams}` : `/api/assistant/activity/history`
+}
+
+/**
+ * @summary Browse personal chat decisions and authorized AI background activity.
+ */
+export const getAssistantActivityHistory = async (params?: GetAssistantActivityHistoryParams, options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantActivityHistoryResponse> => {
+
+  return orvalFetch<getAssistantActivityHistoryResponse>(getGetAssistantActivityHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

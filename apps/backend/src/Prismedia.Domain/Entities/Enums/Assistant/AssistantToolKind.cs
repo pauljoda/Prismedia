@@ -127,5 +127,9 @@ public enum AssistantToolKind {
 
     /// <summary>Explicit chat attachments, separate from library media.</summary>
     [Code("propose_import_attachment")]
-    ImportAttachment
+    ImportAttachment,
+
+    /// <summary>Looks up the caller's previous decisions and authorized background activity.</summary>
+    [Code("read_activity")]
+    ReadActivity
 }

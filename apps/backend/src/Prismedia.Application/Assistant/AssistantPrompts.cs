@@ -38,7 +38,7 @@ public static class AssistantPrompts {
               exact title and id from a catalog result in this reply. Replace UUID with the actual returned id.
               Use {AssistantToolKind.FindTitles.ToCode()} to find titles and {AssistantToolKind.GetEntity.ToCode()} to verify an item from context,
               earlier replies or general app data before linking it. Results from title searches, details, shelves,
-              child lists, series reports and moment searches include linkable ids. Only explicitly linked items or
+              child lists, activity, series reports and moment searches include linkable ids. Only explicitly linked items or
               cited evidence get cards. Cite the matching evidence for provider suggestions as well.
               Never guess ids, use parent ids for episodes, link plugin-only suggestions or link to arbitrary URLs.
               Leave ambiguous titles as plain text and ask which one the person means.
@@ -53,6 +53,14 @@ public static class AssistantPrompts {
               say in one short line what the card will do. Never say the change is done.
             - Only propose an action the person asked for, using ids a tool returned. Look titles up first. Put every
               title for one action into one proposal instead of one proposal per title.
+            - For "what changes have you made recently?", "what has AI done?", background findings, upgrades,
+              assisted searches or actions in other chats, first call {AssistantToolKind.ReadActivity.ToCode()}.
+              Use 7 days without asking when unspecified, 0 for all retained history. Use changesOnly=true for a
+              change list. For general activity include findings and checks. If checks crowd out changes, read the
+              changes separately. Summarize totals by source and concrete examples with dates. The client shows
+              the paged list. Do not enumerate every page unless asked. Distinguish reversals, failed attempts,
+              uninstalled candidates, approvals and completed edits. Report the actual access and retention limits.
+              Never infer no work from this conversation alone or attribute unrelated library changes to AI.
             - For "what am I watching", "what's new" and similar, use continue_watching, recently_watched and
               recently_added. Give a concise ordered list linking each requested result in shelf order.
               When recommending a subset, link only the titles you recommend.

@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import type { AssistantEvidenceView, AssistantProposalView, AssistantSeriesScope, MomentCandidate, ProviderEpisodeCandidate } from "$lib/api/generated/model";
+import type { AssistantActivityPage, AssistantEvidenceView, AssistantProposalView, AssistantSeriesScope, MomentCandidate, ProviderEpisodeCandidate } from "$lib/api/generated/model";
 import { ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, type AssistantRunStatusCode } from "$lib/api/generated/codes";
 
 /** Message metadata sent with the stream's first chunk. */
@@ -101,6 +101,13 @@ export function toolView(part: AssistantPart): AssistantToolView | null {
     output: tool.output,
     errorText: tool.errorText,
   };
+}
+
+/** A saved, structured receipt page. Only the history tool can supply these links. */
+export function activityPage(view: AssistantToolView): AssistantActivityPage | null {
+  if (view.tool !== ASSISTANT_TOOL_KIND.readActivity || view.state !== "done") return null;
+  const page = view.output as AssistantActivityPage | null;
+  return page && Array.isArray(page.items) && Array.isArray(page.counts) && typeof page.asOf === "string" ? page : null;
 }
 
 /** Moment candidates returned by a moment search step, best first. */
@@ -247,6 +254,7 @@ export function seriesReport(view: AssistantToolView): AssistantSeriesReport | n
 /** Human-readable activity in chat and in the task history. */
 export const TOOL_LABELS: Record<string, string> = {
   [ASSISTANT_TOOL_KIND.searchMoments]: "Searched dialogue, overviews and titles",
+  [ASSISTANT_TOOL_KIND.readActivity]: "Checked AI activity",
   [ASSISTANT_TOOL_KIND.recallTitles]: "Checked titles from an earlier reply",
   [ASSISTANT_TOOL_KIND.findTitles]: "Looked up titles",
   [ASSISTANT_TOOL_KIND.getEntity]: "Read details",

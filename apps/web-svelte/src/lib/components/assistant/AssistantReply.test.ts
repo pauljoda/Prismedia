@@ -1,11 +1,11 @@
-import { render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
-import { ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, ENTITY_KIND } from "$lib/api/generated/codes";
+import { ASSISTANT_ACTIVITY_SOURCE, ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, ENTITY_KIND } from "$lib/api/generated/codes";
 import type { AssistantMessage, AssistantPart } from "$lib/assistant/assistant-messages";
 import AssistantReply from "./AssistantReply.svelte";
 
 vi.mock("$lib/assistant/assistant-session.svelte", () => ({
-  useAssistantSession: () => ({ artwork: { get: () => null } }),
+  useAssistantSession: () => ({ visibility: { showNsfw: false }, artwork: { get: () => null } }),
 }));
 vi.mock("$lib/stores/session.svelte", () => ({ useSession: () => ({}) }));
 
@@ -42,4 +42,33 @@ it("preserves direct dialogue results when no model is configured", () => {
   ] };
   render(AssistantReply, { message, streaming: false, decide: vi.fn() });
   expect(screen.getByText(show.title)).toBeVisible();
+});
+
+const history = vi.hoisted(() => vi.fn());
+vi.mock("$lib/api/generated/prismedia", async importOriginal => ({
+  ...await importOriginal<typeof import("$lib/api/generated/prismedia")>(),
+  getAssistantActivityHistory: history,
+}));
+
+it("opens filterable history from a saved receipt and uses the server cutoff while paging", async () => {
+  const stamp = "2026-01-03T08:00:00Z";
+  const source = ASSISTANT_ACTIVITY_SOURCE.upgrades;
+  const item = { source, at: stamp, title: show.title, seriesId: show.id, detail: "Replacement installed", changed: true };
+  const page = { asOf: stamp, days: 30, source, changesOnly: false, offset: 0, total: 2, includesBackground: true,
+    counts: [{ source, total: 2, changes: 1 }], items: [item] };
+  history.mockResolvedValueOnce({ status: 200, data: page })
+    .mockResolvedValueOnce({ status: 200, data: { ...page, offset: 1, items: [{ ...item, detail: "Still searching", changed: false }] } })
+    .mockResolvedValueOnce({ status: 200, data: { ...page, changesOnly: true, total: 1 } });
+  const message: AssistantMessage = { id: "history", role: "assistant", parts: [step(ASSISTANT_TOOL_KIND.readActivity, page)] };
+  render(AssistantReply, { message, streaming: false, decide: vi.fn() });
+  expect(screen.getByRole("link", { name: show.title }).getAttribute("href")).toContain(show.id);
+  expect(history).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole("button", { name: "View activity" }));
+  await fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+  expect(await screen.findByText("Still searching")).toBeVisible();
+  expect(history.mock.calls[1][0]).toMatchObject({ days: 30, source, offset: 1, showNsfw: false, asOf: stamp });
+  await fireEvent.click(screen.getByRole("button", { name: "Changes (1)" }));
+  expect(await screen.findByRole("button", { name: "Changes (1)" })).toHaveAttribute("aria-pressed", "true");
+  expect(history.mock.calls[2][0]).toMatchObject({ offset: 0, changesOnly: true });
+  expect(screen.queryByText("Still searching")).toBeNull();
 });

@@ -9,6 +9,7 @@
   import type { AssistantEvidenceView, AssistantProposalView } from "$lib/api/generated/model";
   import { ASSISTANT_EVIDENCE_KIND, ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, ENTITY_KIND } from "$lib/api/generated/codes";
   import {
+    activityPage,
     clock,
     dialogueLines,
     entityFacts,
@@ -28,6 +29,7 @@
   import { renderAssistantMarkdown } from "$lib/assistant/assistant-markdown";
   import { playEpisode } from "$lib/entities/play-episode";
   import { resolveEntityHref } from "$lib/entities/entity-codes";
+  import AssistantHistory from "./AssistantHistory.svelte";
   import AssistantAnswer from "./AssistantAnswer.svelte";
   import AssistantArtwork from "./AssistantArtwork.svelte";
   import AssistantDialogue from "./AssistantDialogue.svelte";
@@ -78,6 +80,11 @@
       if (report) found.set(report.scope.seriesId.toLowerCase(), {
         title: report.title, href: resolveEntityHref(ENTITY_KIND.videoSeries, report.scope.seriesId),
       });
+      for (const item of activityPage(view)?.items ?? []) {
+        if (item.entityId && item.kind) found.set(item.entityId.toLowerCase(), {
+          title: item.title, href: resolveEntityHref(item.kind, item.entityId),
+        });
+      }
       for (const item of entityFacts(view)) {
         found.set(item.id.toLowerCase(), { title: item.title, href: resolveEntityHref(item.kind, item.id) });
       }
@@ -236,6 +243,10 @@
     {#if segment.type === "steps"}
       <AssistantSteps steps={segment.steps} />
       {#each segment.steps as { view } (view.id)}
+        {@const history = activityPage(view)}
+        {#if history}
+          <AssistantHistory snapshot={history} {onnavigate} />
+        {/if}
         {@const candidates = momentCandidates(view).filter(item => directSearch || relevant.has(item.entityId.toLowerCase()))}
         {#if candidates.length}
           <div class="flex flex-col gap-2">

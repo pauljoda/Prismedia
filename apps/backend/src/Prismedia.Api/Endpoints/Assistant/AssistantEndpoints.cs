@@ -221,6 +221,14 @@ internal static class AssistantEndpoints {
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
+        group.MapGet("/activity/history", async (IAssistantActivityReader reader, CancellationToken token, int days = 7,
+            string? source = null, bool changesOnly = false, int offset = 0, DateTimeOffset? asOf = null, bool showNsfw = false) => {
+            var query = new AssistantActivityQuery(days, source, changesOnly, offset, asOf);
+            if (!query.Valid) return Results.BadRequest();
+            return Results.Ok(await reader.ReadAsync(query, !showNsfw, token));
+        }).WithName("GetAssistantActivityHistory").WithSummary("Browse personal chat decisions and authorized AI background activity.")
+            .Produces<AssistantActivityPage>().Produces(400);
+
         group.MapGet("/tasks", async (IAssistantTaskStore tasks, ICurrentUserContext user, CancellationToken token, bool showNsfw = false) =>
             Results.Ok(await tasks.ListAsync(user.UserId, token, showNsfw && user.AllowNsfw)))
             .WithName("ListAssistantTasks")

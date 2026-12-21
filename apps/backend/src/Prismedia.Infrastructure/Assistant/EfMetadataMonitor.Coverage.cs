@@ -54,6 +54,9 @@ internal sealed partial class EfMetadataMonitor {
 
     private sealed record SavedCredit(Guid Person, string Name, int Order, string Metadata, string Detail);
     private sealed record SavedIdentity(Guid Id, string Provider, string Value);
+    internal static string[] ChangedFields(MetadataReviewRow row) =>
+        Additions.Read(row).Display().Select(field => field.Label).Distinct().ToArray();
+
     private sealed record Additions(Dictionary<string, string> Dates, SavedCredit[] Credits, SavedIdentity? Episode, SavedImage? Image,
         SavedLink[]? Links = null, SavedMembership? Membership = null, bool Organized = false) {
         internal bool Any => Organized || Dates.Count > 0 || Credits.Length > 0 || Episode != null || Image != null || Links is { Length: > 0 } || Membership != null;
