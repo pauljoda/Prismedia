@@ -46,11 +46,10 @@ internal static class ChatGptEndpoints {
         plan.MapGet("/", async (IChatGptConnection account, CancellationToken token) => Results.Ok(await account.ListAsync(token)))
             .WithName("ListChatGptAccounts").Produces<IReadOnlyList<ChatGptAccount>>();
         plan.MapPost("/start", async (ChatGptStart request, HttpContext http, IChatGptConnection account, CancellationToken token) => {
-            var origin = new Uri($"{http.Request.Scheme}://{http.Request.Host}/");
-            return Results.Ok(await account.StartAsync(request, origin, token));
+            return Results.Ok(await account.StartAsync(request, BrowserOrigin(http.Request), token));
         }).WithName("StartChatGptConnection").Produces<ChatGptAuthorization>().Produces<ApiProblem>(400);
-        plan.MapPost("/finish", async (ChatGptFinish request, IChatGptConnection account, CancellationToken token) =>
-            Results.Ok(await account.FinishAsync(request, token)))
+        plan.MapPost("/finish", async (ChatGptFinish request, HttpContext http, IChatGptConnection account, CancellationToken token) =>
+            Results.Ok(await account.FinishAsync(request, token, BrowserOrigin(http.Request))))
             .WithName("FinishChatGptConnection").Produces<ChatGptResult>().Produces<ApiProblem>(400);
         plan.MapPut("/{id:guid}", async (Guid id, ChatGptPermissions request, bool resume, IChatGptConnection account, CancellationToken token) =>
             Results.Ok(await account.UpdateAsync(id, request, resume, token)))
@@ -58,6 +57,19 @@ internal static class ChatGptEndpoints {
         plan.MapDelete("/{id:guid}", async (Guid id, IChatGptConnection account, CancellationToken token) =>
             Results.Ok(await account.DisconnectAsync(id, token)))
             .WithName("DisconnectChatGpt").Produces<ChatGptResult>().Produces<ApiProblem>(400);
+    }
+
+    // A TLS-terminating proxy preserves Host. Cross-check the browser's Origin rather than
+    // letting forwarded headers choose an arbitrary redirect destination.
+    private static Uri BrowserOrigin(HttpRequest request) {
+        var origin = request.Headers.Origin.ToString();
+        var externalTls = request.Headers["X-Forwarded-Proto"].ToString().Equals("https", StringComparison.OrdinalIgnoreCase)
+            && origin.Length > 0;
+        var scheme = request.IsHttps || externalTls ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
+        if (!Uri.TryCreate($"{scheme}://{request.Host}/", UriKind.Absolute, out var site) ||
+            origin.Length > 0 && !origin.Equals(site.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase))
+            throw new AssistantRunException("Start sign-in from this server’s Assistant settings.");
+        return site;
     }
 
     private static IResult Invalid(string message) => Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, message));

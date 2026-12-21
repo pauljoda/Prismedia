@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { Badge, Button, Checkbox, StatusLed } from "@prismedia/ui-svelte";
+  import { Badge, Button, Checkbox, StatusLed, TextInput, buttonVariants } from "@prismedia/ui-svelte";
   import { ASSISTANT_EGRESS_CATEGORY as Egress, ASSISTANT_PROVIDER_KIND as Kind } from "$lib/api/generated/codes";
   import type { AssistantProviderView, ChatGptAccount, ChatGptAuthorization, ChatGptPermissions, ChatGptResult } from "$lib/api/generated/model";
   import { disconnectChatGpt, finishChatGptConnection, listChatGptAccounts, startChatGptConnection, updateChatGptConnection } from "$lib/api/generated/prismedia";
@@ -28,7 +28,17 @@
   let current = $state<AssistantProviderView | null>(null);
   let signingIn = $state(false);
   let removing = $state<AssistantProviderView | null>(null);
+  let secure = $state(false);
   let local = $state(false);
+  let authorization = $state<URL | null>(null);
+  let address = $state("");
+  const expectedReturn = $derived(authorization?.searchParams.get("redirect_uri"));
+  const returnMatches = $derived.by(() => {
+    if (!expectedReturn || !address.startsWith(expectedReturn + "?") || address.includes("#")) return false;
+    const query = new URLSearchParams(address.slice(expectedReturn.length + 1));
+    return query.getAll("state").length === 1 && query.get("state") === authorization?.searchParams.get("state")
+      && (query.has("error") || query.getAll("code").length === 1);
+  });
   let busy = $state(false);
   let error = $state("");
   let notice = $state("");
@@ -52,6 +62,8 @@
   $effect(() => { open = draft !== null; });
 
   function edit(provider: AssistantProviderView | null, signIn: boolean) {
+    authorization = null;
+    address = "";
     current = provider;
     signingIn = signIn;
     draft = permissions(provider);
@@ -86,13 +98,24 @@
     if (!draft.allowAutomation) draft.artwork = draft.frames = false;
     if (signingIn) {
       const result = unwrapGenerated<ChatGptAuthorization>(await startChatGptConnection({ providerId: current?.id ?? null, permissions: draft }), "Couldn’t start sign-in.");
-      window.location.assign(result.authorizationUrl);
+      if (local) window.location.assign(result.authorizationUrl);
+      else authorization = new URL(result.authorizationUrl);
     } else if (current) {
       await changed(await updateChatGptConnection(current.id, draft, { resume: false }), "Sharing preferences saved.");
     }
   }
 
+  async function finishReturn() {
+    if (!returnMatches) return;
+    const callbackUrl = address;
+    address = "";
+    authorization = null;
+    await changed(await finishChatGptConnection({ callbackUrl }), "Connected. Choose a Chat model below or select one in the assistant.");
+    connected = accounts.some(a => a.connected);
+  }
+
   onMount(() => {
+    secure = window.location.protocol === "https:";
     local = window.location.protocol === "http:" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
     const receipt = new URLSearchParams(window.location.hash.slice(1)).get("chatgpt");
     void run(async () => {
@@ -108,9 +131,25 @@
 {#snippet form()}
   <div class="flex flex-col gap-4 py-4 text-sm" role="group" aria-labelledby="chatgpt-form-title">
     <p id="chatgpt-form-title" class="font-heading font-medium text-text-primary">{current ? `${current.name} sharing` : "Connect your ChatGPT plan"}</p>
-    {#if signingIn && !local}
-      <p class="max-w-prose text-text-secondary">Open Prismedia through HTTP on localhost to sign in. For a NAS or another computer, forward its Prismedia port to your computer over SSH and open Assistant settings through that local port.</p>
-      <p class="text-xs text-text-muted">Use the same browser tab until OpenAI returns you to Prismedia. You can use your usual address afterward.</p>
+    {#if authorization}
+      <div class="flex max-w-prose flex-col gap-3 text-text-secondary">
+        <p>Sign in with OpenAI in a new tab. When the address starts with <strong>127.0.0.1</strong>, copy the full address even if the page can’t load.</p>
+        <a class={buttonVariants({ variant: "secondary", size: "sm" }) + " self-start"}
+          href={authorization.href} target="_blank" rel="noopener noreferrer">Open ChatGPT sign-in ↗</a>
+        <label class="flex flex-col gap-1.5 text-text-primary">
+          Return address
+          <TextInput type="password" autocomplete="off" autocapitalize="none" spellcheck={false} maxlength={16384}
+            placeholder="Paste the full http://127.0.0.1:… address" value={address}
+            oninput={(event) => (address = event.currentTarget.value.trim())} />
+        </label>
+        {#if address && !returnMatches}
+          <p role="alert" class="text-error-text">Use the full return address from the tab you opened here.</p>
+        {:else}
+          <p class="text-xs">Only paste it here. It expires in eight minutes and works once.</p>
+        {/if}
+      </div>
+    {:else if signingIn && !local && !secure}
+      <p class="max-w-prose text-text-secondary">Open Prismedia over HTTPS to connect ChatGPT. On the server itself you can also use HTTP on localhost.</p>
     {:else}
       <p class="max-w-prose leading-relaxed text-text-secondary">
         Eligible ChatGPT plans can cover your requests. Each request can use plan limits or available credits.
@@ -140,12 +179,14 @@
       </fieldset>
     {/if}
     <div class="flex flex-wrap gap-2">
-      {#if !signingIn || local}
+      {#if authorization}
+        <Button size="sm" disabled={busy || !returnMatches} onclick={() => void run(finishReturn)}>Finish sign-in</Button>
+      {:else if !signingIn || local || secure}
         <Button size="sm" disabled={busy || !draft?.personalRuntime} onclick={() => void run(save)}>
           {busy ? "Connecting…" : signingIn ? "Continue with ChatGPT" : "Save preferences"}
         </Button>
       {/if}
-      <Button size="sm" variant="ghost" disabled={busy} onclick={() => (draft = null)}>Cancel</Button>
+      <Button size="sm" variant="ghost" disabled={busy} onclick={() => { draft = null; address = ""; authorization = null; error = ""; }}>Cancel</Button>
     </div>
   </div>
 {/snippet}

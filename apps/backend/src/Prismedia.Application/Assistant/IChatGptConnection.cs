@@ -9,12 +9,12 @@ public interface IChatGptConnection {
 
     /// <summary>Show saved accounts without contacting OpenAI.</summary>
     Task<IReadOnlyList<ChatGptAccount>> ListAsync(CancellationToken token);
-    /// <summary>Start browser authorization from a verified local origin.</summary>
+    /// <summary>Start browser authorization from local HTTP or the administrator’s HTTPS origin.</summary>
     Task<ChatGptAuthorization> StartAsync(ChatGptStart request, Uri origin, CancellationToken token);
     /// <summary>Exchange an untrusted browser redirect for a one-use receipt. No token exchange occurs here.</summary>
     Uri? Receive(string state, string? code, string? clientId, bool denied, int port);
-    /// <summary>Complete a receipt only from the initiating browser session.</summary>
-    Task<ChatGptResult> FinishAsync(ChatGptFinish request, CancellationToken token);
+    /// <summary>Complete the authorization only from the initiating browser session.</summary>
+    Task<ChatGptResult> FinishAsync(ChatGptFinish request, CancellationToken token, Uri? origin = null);
     /// <summary>Change consent and optionally resume after the owner reviewed plan limits.</summary>
     Task<ChatGptResult> UpdateAsync(Guid id, ChatGptPermissions request, bool resume, CancellationToken token);
     /// <summary>Revoke renewable access and disable this provider without rerouting its conversations.</summary>

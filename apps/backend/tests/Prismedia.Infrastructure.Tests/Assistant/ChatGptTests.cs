@@ -18,6 +18,42 @@ public sealed class ChatGptTests {
     private static readonly ChatGptPermissions Interactive = new(true, false, false, false, false);
 
     [Fact]
+    public async Task HttpsReturnIsBoundToTheExactCallbackOriginSessionAndAttempt() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var owner = TestUserContext.Admin();
+        var folder = Directory.CreateTempSubdirectory();
+        try {
+            using var wire = new OpenAiFixture();
+            var vault = new ChatGptVault(folder.FullName, new ProviderCredentialProtector(folder.FullName));
+            var states = new ChatGptSignIns(TimeProvider.System);
+            var connection = new ChatGptConnection(db, owner, vault, states, wire, TimeProvider.System);
+            var origin = new Uri("https://media.example.org");
+            var start = await connection.StartAsync(new(null, Interactive), origin, default);
+            var query = HttpUtility.ParseQueryString(new Uri(start.AuthorizationUrl).Query);
+            var callback = new Uri(query["redirect_uri"]!);
+            Assert.Equal("http://127.0.0.1:" + callback.Port + IChatGptConnection.Callback, callback.AbsoluteUri);
+            Assert.InRange(callback.Port, 49152, 65535);
+            wire.Nonce = query["nonce"]!;
+            wire.ExpectedCallback = callback.AbsoluteUri;
+            var state = query["state"]!;
+            var value = $"{callback}?state={state}&code=one-time&client_id=issued";
+            Assert.Null(connection.Receive(state, "wrong", "issued", false, 443));
+            Assert.Throws<AssistantRunException>(() => states.TakeReturn(value, origin, owner.UserId, Guid.NewGuid()));
+            Assert.Throws<AssistantRunException>(() => states.TakeReturn(value, origin, Guid.NewGuid(), owner.SessionId));
+            Assert.Throws<AssistantRunException>(() => states.TakeReturn(value, new Uri("https://other.example.org"), owner.UserId, owner.SessionId));
+            foreach (var invalid in new[] { value.Replace("127.0.0.1", "example.org"), value.Replace(state, "invalid"),
+                value + "&code=other", value + "&state=other", value + "#test", value.Replace(callback.Port.ToString(), "8008") }) {
+                await Assert.ThrowsAsync<AssistantRunException>(() => connection.FinishAsync(new(CallbackUrl: invalid), default, origin));
+            }
+            var finish = new ChatGptFinish(CallbackUrl: value);
+            await connection.FinishAsync(finish, default, origin);
+            Assert.True(Assert.Single(await connection.ListAsync(default)).Connected);
+            await Assert.ThrowsAsync<AssistantRunException>(() => connection.FinishAsync(finish, default, origin));
+        } finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task LocalAuthorizationBindsSessionOwnerAndGrantAndNeverFallsBack() {
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using var db = database.CreateContext();
@@ -31,7 +67,7 @@ public sealed class ChatGptTests {
             var connection = new ChatGptConnection(db, owner, vault, states, wire, TimeProvider.System);
             var store = new EfAssistantProviderStore(db, protector, TimeProvider.System, owner, connection);
             var local = new Uri("http://localhost:8008");
-            await Assert.ThrowsAsync<AssistantRunException>(() => connection.StartAsync(new(null, Interactive), new Uri("https://example.org"), default));
+            await Assert.ThrowsAsync<AssistantRunException>(() => connection.StartAsync(new(null, Interactive), new Uri("http://example.org"), default));
             var start = await connection.StartAsync(new(null, Interactive), local, default);
             var query = HttpUtility.ParseQueryString(new Uri(start.AuthorizationUrl).Query);
             Assert.Equal("http://127.0.0.1:8008/auth/chatgpt/callback", query["redirect_uri"]);
@@ -141,6 +177,7 @@ public sealed class ChatGptTests {
         private readonly RSA rsa = RSA.Create(2048);
         public string Nonce { get; set; } = "";
         public bool Revoked { get; private set; }
+        public string? ExpectedCallback { get; set; }
         public HttpClient CreateClient(string name) => new(this, false);
         protected override void Dispose(bool disposing) { if (disposing) rsa.Dispose(); base.Dispose(disposing); }
 
@@ -157,6 +194,7 @@ public sealed class ChatGptTests {
                         Assert.Equal("private-refresh", form["refresh_token"]);
                         return Json(new { access_token = "new", refresh_token = "rotated", expires_in = 3600 });
                     }
+                    if (ExpectedCallback != null) Assert.Equal(ExpectedCallback, form["redirect_uri"]);
                     var jwt = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor {
                         Issuer = "https://auth.openai.com", Audience = "issued", Expires = DateTime.UtcNow.AddMinutes(20),
                         Claims = new Dictionary<string, object> { ["nonce"] = Nonce, ["sub"] = "person", ["email"] = "tester@example.org" },

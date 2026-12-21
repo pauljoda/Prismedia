@@ -9,8 +9,8 @@ public sealed record ChatGptStart(Guid? ProviderId, ChatGptPermissions Permissio
 /// <summary>One-time navigation to OpenAI.</summary>
 public sealed record ChatGptAuthorization(string AuthorizationUrl);
 
-/// <summary>One-time reference to a completed loopback callback.</summary>
-public sealed record ChatGptFinish(string Receipt);
+/// <summary>Either a local receipt or the one-time loopback return address supplied over HTTPS.</summary>
+public sealed record ChatGptFinish(string? Receipt = null, string? CallbackUrl = null);
 
 /// <summary>Local registration status. The label identifies the validated account.</summary>
 public sealed record ChatGptAccount(Guid ProviderId, string Label, bool Connected, bool Paused, string? Notice);

@@ -392,6 +392,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Connect a personal ChatGPT plan from HTTPS Assistant settings behind a reverse proxy without publishing an HTTP port or opening an SSH tunnel.
+
 - Assistant settings show the OpenRouter logo on connections and model assignments.
 
 - Turning off NSFW now hides assistant conversations and tasks that had access to adult content, including saved replies and approvals.

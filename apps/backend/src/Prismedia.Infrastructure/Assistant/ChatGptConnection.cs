@@ -56,15 +56,19 @@ public sealed class ChatGptConnection(PrismediaDbContext db, ICurrentUserContext
     /// <inheritdoc />
     public async Task<ChatGptAuthorization> StartAsync(ChatGptStart request, Uri origin, CancellationToken token) {
         await Consent(request.Permissions, token);
-        if (origin.Scheme != Uri.UriSchemeHttp || origin.Host is not ("localhost" or "127.0.0.1") || origin.UserInfo.Length > 0)
-            throw new AssistantRunException("Open Assistant settings through localhost to connect ChatGPT.");
+        var local = origin.Scheme == Uri.UriSchemeHttp && origin.Host is "localhost" or "127.0.0.1";
+        if ((!local && origin.Scheme != Uri.UriSchemeHttps) || origin.UserInfo.Length > 0)
+            throw new AssistantRunException("Use HTTPS or open Assistant settings on localhost to connect ChatGPT.");
         using var held = await vault.LockAsync(token);
         var id = request.ProviderId ?? Guid.CreateVersion7();
         var saved = request.ProviderId.HasValue ? vault.Read((await Owned(id, token)).Id) : null;
         if (request.ProviderId.HasValue && saved == null)
             throw new AssistantRunException("The original registration is missing. Restore local storage or add a new ChatGPT account.");
+        // The registered redirect is always loopback on the browser's computer. An HTTPS
+        // installation never needs to expose an HTTP listener or redirect to a forwarded host.
+        var port = local ? origin.Port : System.Security.Cryptography.RandomNumberGenerator.GetInt32(49152, 65536);
         var flow = new ChatGptAttempt(user.UserId, user.SessionId, id, request.Permissions, origin,
-            $"http://127.0.0.1:{origin.Port}{IChatGptConnection.Callback}", ChatGptSignIns.Random(), ChatGptSignIns.Random(),
+            $"http://127.0.0.1:{port}{IChatGptConnection.Callback}", ChatGptSignIns.Random(), ChatGptSignIns.Random(),
             saved?.ClientId, clock.GetUtcNow().AddMinutes(8));
         return new(ChatGptProtocol.Authorization(flow, signIns.Add(flow), vault.Host(), saved?.Grant is { Authorized: false }));
     }
@@ -74,9 +78,14 @@ public sealed class ChatGptConnection(PrismediaDbContext db, ICurrentUserContext
         signIns.Receive(state, code, clientId, denied, port);
 
     /// <inheritdoc />
-    public async Task<ChatGptResult> FinishAsync(ChatGptFinish request, CancellationToken token) {
+    public async Task<ChatGptResult> FinishAsync(ChatGptFinish request, CancellationToken token, Uri? origin = null) {
         using var held = await vault.LockAsync(token);
-        var flow = signIns.Take(request.Receipt, user.UserId, user.SessionId);
+        var flow = request switch {
+            { Receipt: { } receipt, CallbackUrl: null } => signIns.Take(receipt, user.UserId, user.SessionId),
+            { Receipt: null, CallbackUrl: { } address } when origin?.Scheme == Uri.UriSchemeHttps =>
+                signIns.TakeReturn(address, origin, user.UserId, user.SessionId),
+            _ => throw new AssistantRunException("Return to the sign-in you started in Assistant settings.")
+        };
         await Consent(flow.Permissions, token);
         var row = await Mine().SingleOrDefaultAsync(p => p.Id == flow.ProviderId, token);
         using var http = Client();

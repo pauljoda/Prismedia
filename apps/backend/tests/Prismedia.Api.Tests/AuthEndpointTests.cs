@@ -358,6 +358,34 @@ public sealed class AuthEndpointTests {
     }
 
     [Fact]
+    public async Task ChatGptBehindTlsProxyChecksTheBrowserOriginAndRejectsReplayedDenials() {
+        var folder = Directory.CreateTempSubdirectory();
+        try {
+            using var factory = CreateFactory().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.AddSingleton(new Infrastructure.Assistant.ChatGptVault(folder.FullName,
+                    new Infrastructure.Security.ProviderCredentialProtector(folder.FullName)))));
+            using var client = factory.CreateAuthenticatedClient();
+            const string root = "http://media.example.org/api/assistant/chatgpt";
+            var request = new ChatGptStart(null, new(true, false, false, false, false));
+            client.DefaultRequestHeaders.Add("Origin", "https://media.example.org");
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(root + "/start", request)).StatusCode);
+            client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(root.Replace("media.", "other.") + "/start", request)).StatusCode);
+            var result = await client.PostAsJsonAsync(root + "/start", request);
+            result.EnsureSuccessStatusCode();
+            var redirect = (await result.Content.ReadFromJsonAsync<ChatGptAuthorization>())!.AuthorizationUrl;
+            var query = System.Web.HttpUtility.ParseQueryString(new Uri(redirect).Query);
+            var finish = new ChatGptFinish(CallbackUrl: query["redirect_uri"] + "?state=" + query["state"] + "&error=access_denied");
+            var denied = await client.PostAsJsonAsync(root + "/finish", finish);
+            Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
+            Assert.Contains("declined", await denied.Content.ReadAsStringAsync());
+            var replay = await client.PostAsJsonAsync(root + "/finish", finish);
+            Assert.Equal(HttpStatusCode.BadRequest, replay.StatusCode);
+            Assert.DoesNotContain("declined", await replay.Content.ReadAsStringAsync());
+        } finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task ChatGptCallbackReturnsOnlyAOneTimeReceiptToTheStartingOrigin() {
         var folder = Directory.CreateTempSubdirectory();
         try {

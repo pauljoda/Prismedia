@@ -1,3 +1,4 @@
+// @vitest-environment-options {"url":"https://media.example.org/settings/assistant"}
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
 import ChatGptConnections from "./ChatGptConnections.svelte";
@@ -33,4 +34,28 @@ it("finishes the returned receipt and reloads the owner’s saved accounts", asy
     expect(refresh).toHaveBeenCalledOnce();
     expect(listChatGptAccounts).toHaveBeenCalledOnce();
   } finally { history.replaceState(null, "", prior); }
+});
+
+it("keeps HTTPS settings open and accepts only the address for this attempt", async () => {
+  const callback = "http://127.0.0.1:53219/auth/chatgpt/callback";
+  const authorizationUrl = "https://auth.openai.com/api/accounts/authorize?" +
+    new URLSearchParams({ redirect_uri: callback, state: "attempt" });
+  vi.mocked(startChatGptConnection).mockResolvedValueOnce({ status: 200, data: { authorizationUrl }, headers: new Headers() });
+  vi.mocked(finishChatGptConnection).mockClear();
+  const { component } = render(ChatGptConnections, { props: { providers: [], refresh: vi.fn() } });
+  await act(() => component.begin());
+  await fireEvent.click(screen.getByRole("checkbox", { name: /I control this local/ }));
+  await fireEvent.click(screen.getByRole("button", { name: "Continue with ChatGPT" }));
+  expect(await screen.findByRole("link", { name: /Open ChatGPT sign-in/ })).toHaveAttribute("href", authorizationUrl);
+  const input = screen.getByLabelText("Return address");
+  const finish = screen.getByRole("button", { name: "Finish sign-in" });
+  await fireEvent.input(input, { target: { value: callback + "?state=old&code=one-time" } });
+  expect(finish).toBeDisabled();
+  expect(finishChatGptConnection).not.toHaveBeenCalled();
+  const callbackUrl = callback + "?state=attempt&code=one-time&client_id=issued";
+  await fireEvent.input(input, { target: { value: callbackUrl } });
+  await fireEvent.click(finish);
+  await waitFor(() => expect(finishChatGptConnection).toHaveBeenCalledWith({ callbackUrl }));
+  expect(screen.queryByLabelText("Return address")).toBeNull();
+  expect(location.href).not.toContain("one-time");
 });

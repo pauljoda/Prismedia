@@ -6,5 +6,8 @@
  */
 
 export interface ChatGptFinish {
-  receipt: string;
+  /** @nullable */
+  receipt?: string | null;
+  /** @nullable */
+  callbackUrl?: string | null;
 }
