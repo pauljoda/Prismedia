@@ -15,6 +15,11 @@ public sealed class AcquisitionCompletionService(
     IJobQueueService jobs,
     IJobGraphService? graphs = null,
     ILogger<AcquisitionCompletionService>? logger = null) {
+    // Music imports rescan the entire album and upsert its artist. They need the same
+    // single-writer gate as a library scan, even for two different track acquisitions.
+    internal static string? ImportGate(EntityKind kind) =>
+        kind is EntityKind.AudioTrack or EntityKind.AudioLibrary ? JobResourceKeys.LibraryScan : null;
+
     public async Task ScheduleAsync(
         Guid acquisitionId,
         CancellationToken cancellationToken,
@@ -36,6 +41,7 @@ public sealed class AcquisitionCompletionService(
                 TargetEntityId: acquisitionId.ToString(),
                 TargetLabel: isUpgrade ? "Replace with reviewed release" : "Import completed acquisition",
                 Origin: fallbackOrigin,
+                ResourceKey: ImportGate(detail.Summary.Kind),
                 GraphRootEntityKind: detail.Summary.Kind.ToCode(),
                 GraphRootEntityId: detail.Summary.EntityId?.ToString());
         if (graphs is not null && detail.Summary.JobGraphId is { } graphId) {
@@ -44,9 +50,9 @@ public sealed class AcquisitionCompletionService(
                 request,
                 Importance: JobNodeImportance.Required,
                 ResourceClass: JobDefinitionRegistry.ResourceClass(jobType),
-                ResourceKey: detail.Summary.EntityId is { } entityId
+                ResourceKey: request.ResourceKey ?? (detail.Summary.EntityId is { } entityId
                     ? JobResourceKeys.Entity(entityId.ToString())
-                    : null);
+                    : null));
             var signalKey = AcquisitionGraphSignals.ExternalTransfer(acquisitionId);
             try {
                 var graph = await graphs.GetAsync(graphId, cancellationToken);

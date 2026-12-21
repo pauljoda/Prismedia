@@ -51,7 +51,8 @@ internal sealed class ContentFinder(IServiceScopeFactory scopes, ILogger<Content
 /// <summary>Keep a rolling month of receipts with at most one paid attempt per entity per 24 hours.
 /// Only ordinary, unfulfilled monitored searches are eligible, even on a shared server.</summary>
 internal sealed partial class EfContentFinder(PrismediaDbContext db, TimeProvider clock, ICurrentUserContext user,
-    EfEntityLibraryVisibilityFilter visibility, IAssistantAvailability availability, IAssistantModelResolver models, Application.Entities.IEntityLifecycleMutationLease? lifecycle = null)
+    EfEntityLibraryVisibilityFilter visibility, IAssistantAvailability availability, IAssistantModelResolver models, Application.Entities.IEntityLifecycleMutationLease? lifecycle = null,
+    Application.Jobs.IJobQueueService? jobs = null)
     : IContentFinderSettings {
     private const int DailyLimit = 25;
     private const int PerSeriesLimit = 3;

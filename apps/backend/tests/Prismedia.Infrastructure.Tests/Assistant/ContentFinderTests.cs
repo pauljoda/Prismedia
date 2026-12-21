@@ -185,6 +185,45 @@ public sealed class ContentFinderTests {
     }
 
     [Fact]
+    public async Task RecheckCancelledTrackPlacementOnceWithoutOverridingFailedProbesOrPauses() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var finder = await ReadyAsync(db, TestUserContext.Admin());
+        var dir = Directory.CreateTempSubdirectory();
+        try {
+            var album = Guid.NewGuid();
+            db.LibraryRoots.Add(new() { Id = Guid.NewGuid(), Path = dir.FullName, ScanAudio = true });
+            db.Entities.Add(new() { Id = album, Title = "Album", KindCode = EntityKind.AudioLibrary.ToCode() });
+            db.Monitors.Add(new() { Id = Guid.NewGuid(), Title = "Album", Kind = EntityKind.AudioLibrary, EntityId = album });
+            await db.SaveChangesAsync();
+            await finder.InspectAsync(default);
+            var when = DateTimeOffset.UtcNow.AddMinutes(-10);
+            await db.Set<ContentInspectionRow>().ExecuteUpdateAsync(s => s.SetProperty(c => c.CheckedAt, when.AddMinutes(-5)));
+            db.ChangeTracker.Clear();
+            var id = Guid.NewGuid();
+            for (var i = 0; i < 4; i++) {
+                var track = i == 0 ? id : Guid.NewGuid();
+                var path = Path.Combine(dir.FullName, $"{i}.mp3");
+                await File.WriteAllBytesAsync(path, [1, 2, 3]);
+                db.Entities.Add(new() { Id = track, Title = $"Track {i}", ParentEntityId = album, KindCode = EntityKind.AudioTrack.ToCode() });
+                db.EntityFiles.Add(new() { Id = Guid.NewGuid(), EntityId = track, Path = path, SizeBytes = i == 3 ? 4 : 3, CreatedAt = when });
+                db.Acquisitions.Add(new() { Id = Guid.NewGuid(), Title = $"Track {i}", EntityId = track, Kind = EntityKind.AudioTrack,
+                    Status = AcquisitionStatus.Cancelled, StatusMessage = Infrastructure.Acquisition.AcquisitionReconciliationMessage.FulfilledElsewhere, UpdatedAt = when });
+                if (i == 1) db.EntityTechnical.Add(new() { EntityId = track, ProbeFailedAt = when });
+                if (i == 2) db.Set<ContentScopeRow>().Add(new() { EntityId = track, Enabled = false });
+            }
+            await db.SaveChangesAsync();
+            await finder.InspectAsync(default);
+            await finder.CheckNowAsync(album, default);
+            db.ChangeTracker.Clear();
+            await finder.InspectAsync(default);
+            var queued = await db.JobRuns.SingleAsync();
+            Assert.Equal(JobType.ProbeAudio, queued.Type);
+            Assert.Equal(id.ToString(), queued.TargetEntityId);
+        } finally { dir.Delete(true); }
+    }
+
+    [Fact]
     public async Task OnlyArchiveMissingUnboundAudioAfterVerifyingEveryReplacementAndRespectUndo() {
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using var db = database.CreateContext();
@@ -237,7 +276,8 @@ public sealed class ContentFinderTests {
         db.AssistantModelAssignments.Add(new() { Role = AssistantModelRole.Background, ProviderId = provider, Model = "local" });
         await db.SaveChangesAsync();
         var finder = new EfContentFinder(db, TimeProvider.System, admin, new(db, admin), new EfAssistantAvailability(db, admin),
-            new Model(), new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)));
+            new Model(), new EfEntityLifecycleMutationLease(db, new EfEntityHierarchyReader(db)),
+            new Prismedia.Infrastructure.Queue.JobQueueService(db));
         Assert.True(await finder.ConfigureAsync(new(true), default));
         return finder;
     }

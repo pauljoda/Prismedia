@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Assistant;
 using Prismedia.Application.Files;
+using Prismedia.Application.Jobs;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Acquisition;
@@ -32,10 +33,17 @@ internal sealed partial class EfContentFinder {
         if (!user.IsAdmin || !(await availability.ReadAsync(token)).UpgradeReady) return;
         await visibility.RequiresCurrentUserVisibilityAsync(token);
         var due = Now.AddDays(-1);
+        var settled = Now.AddMinutes(-5);
+        var albums = EntityKind.AudioLibrary.ToCode();
+        var cancelledTracks = db.Acquisitions.Where(a => a.Kind == EntityKind.AudioTrack
+            && a.Status == AcquisitionStatus.Cancelled && a.StatusMessage == AcquisitionReconciliationMessage.FulfilledElsewhere
+            && a.UpdatedAt <= settled);
         var ids = await (from e in MonitoredContainers()
             join row in Checks on e.Id equals row.EntityId into previous
             from check in previous.DefaultIfEmpty()
             where check == null || check.CheckedAt < due
+                || e.KindCode == albums && Visible.Any(t => t.ParentEntityId == e.Id
+                    && cancelledTracks.Any(a => a.EntityId == t.Id && a.UpdatedAt > check.CheckedAt))
             orderby check == null ? DateTimeOffset.MinValue : check.CheckedAt, e.Id
             select e.Id).Take(12).ToArrayAsync(token);
         foreach (var id in ids) {
@@ -79,9 +87,50 @@ internal sealed partial class EfContentFinder {
         var tracks = Visible.Where(t => t.ParentEntityId == id && t.KindCode == EntityKind.AudioTrack.ToCode() && t.IsWanted
             && !db.EntityFiles.Any(f => f.EntityId == t.Id && f.Role == EntityFileRole.Source));
         var missing = await tracks.CountAsync(token);
-        if (missing == 0) return null;
+        var queued = await RecoverInterruptedTracksAsync(id, token);
+        var note = queued == 0 ? null : $"Queued audio checks for {queued} interrupted {(queued == 1 ? "import" : "imports")}";
+        if (missing == 0) return note;
         var active = await tracks.CountAsync(t => db.Monitors.Any(m => m.EntityId == t.Id && m.Status == MonitorStatus.Active), token);
-        return $"{missing} wanted {(missing == 1 ? "track" : "tracks")} · {active} monitored";
+        return $"{missing} wanted {(missing == 1 ? "track" : "tracks")} · {active} monitored" + (note == null ? "" : " · " + note);
+    }
+
+    // A concurrent scan can fulfill a track after placement but before the import schedules
+    // probing. Only repair that exact case. Never re-download or retry known probe failures.
+    private async Task<int> RecoverInterruptedTracksAsync(Guid album, CancellationToken token) {
+        if (jobs == null) return 0;
+        var settled = Now.AddMinutes(-5);
+        var candidates = await (from t in Visible
+            join f in db.EntityFiles on t.Id equals f.EntityId
+            where t.ParentEntityId == album && t.KindCode == EntityKind.AudioTrack.ToCode() && !t.IsWanted
+                && f.Role == EntityFileRole.Source && f.SizeBytes > 0 && f.CreatedAt <= settled
+                && !db.EntityFiles.Any(other => other.Role == EntityFileRole.Source && other.Id != f.Id
+                    && (other.EntityId == t.Id || other.Path == f.Path))
+                && !db.MediaSources.Any(s => s.EntityId == t.Id || s.EntityFileId == f.Id)
+                && !db.EntityTechnical.Any(s => s.EntityId == t.Id && s.ProbeFailedAt != null)
+                && !db.Monitors.Any(m => m.EntityId == t.Id && (m.Status != MonitorStatus.Active || m.UpgradeChildAcquisitionId != null))
+                && db.Acquisitions.Any(a => a.EntityId == t.Id && a.Kind == EntityKind.AudioTrack
+                    && a.Status == AcquisitionStatus.Cancelled && a.StatusMessage == AcquisitionReconciliationMessage.FulfilledElsewhere
+                    && a.UpdatedAt <= settled)
+            orderby f.CreatedAt
+            select new { t.Id, t.Title, f.Path, f.SizeBytes }).Take(25).ToArrayAsync(token);
+        if (candidates.Length == 0) return 0;
+        var roots = await db.LibraryRoots.Where(r => r.Enabled && !r.IsNsfw && r.ScanAudio).Select(r => r.Path).ToArrayAsync(token);
+        var queued = 0;
+        foreach (var track in candidates) {
+            if (!await InScopeAsync(track.Id, token) || await jobs.HasPendingAsync(JobType.ProbeAudio, track.Id.ToString(), token)) continue;
+            try {
+                if (!Path.IsPathFullyQualified(track.Path) || !roots.Any(root =>
+                        FileSystemPathComparison.IsSameOrDescendant(root, track.Path)
+                        && FileSystemPathComparison.IsSameOrDescendant(CompletedPayloadFileSystem.CanonicalPath(root),
+                            CompletedPayloadFileSystem.CanonicalPath(track.Path, rejectLeafLink: true)))
+                    || new FileInfo(track.Path) is not { Exists: true, LinkTarget: null } file || file.Length != track.SizeBytes) continue;
+            } catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
+            if (!await AuthorizedAsync(token)) break;
+            await jobs.EnqueueAsync(EnqueueJobRequest.ForEntity(JobType.ProbeAudio, EntityKind.AudioTrack,
+                track.Id.ToString(), track.Title), token);
+            queued++;
+        }
+        return queued;
     }
 
     private async Task CheckBookAsync(ContentInspectionRow check, CancellationToken token) {

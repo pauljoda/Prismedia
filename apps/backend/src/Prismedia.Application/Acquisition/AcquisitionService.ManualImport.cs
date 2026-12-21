@@ -252,6 +252,7 @@ public sealed partial class AcquisitionService {
                 TargetEntityId: id.ToString(),
                 TargetLabel: import.Title,
                 Origin: JobGraphOrigin.Interactive,
+                ResourceKey: AcquisitionCompletionService.ImportGate(import.Kind),
                 GraphRootEntityKind: import.Kind.ToCode(),
                 GraphRootEntityId: import.EntityId?.ToString()),
             cancellationToken);

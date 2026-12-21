@@ -344,6 +344,7 @@ public sealed class JobScheduler(
                     new EnqueueJobRequest(
                         jobType,
                         PayloadJson: Acquisition.AcquisitionJobPayload.Serialize(completion.AcquisitionId),
+                        ResourceKey: Acquisition.AcquisitionCompletionService.ImportGate(completion.Kind),
                         TargetEntityKind: completion.Kind.ToCode(),
                         TargetEntityId: completion.AcquisitionId.ToString(),
                         TargetLabel: completion.IsUpgrade

@@ -28,6 +28,7 @@ public sealed class AcquisitionCompletionRoutingTests {
 
         var request = Assert.Single(queue.Requests);
         Assert.Equal(JobType.AcquisitionImport, request.Type);
+        Assert.Equal(JobResourceKeys.LibraryScan, request.ResourceKey);
         Assert.Equal(acquisitionId.ToString(), request.TargetEntityId);
         Assert.Equal(entityId.ToString(), request.GraphRootEntityId);
         Assert.Equal(JobGraphOrigin.Background, request.Origin);
