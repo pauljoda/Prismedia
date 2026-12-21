@@ -39,17 +39,20 @@ internal sealed class EfAssistantPreferences(PrismediaDbContext db, ICurrentUser
         return true;
     }
 
-    public Task<AssistantUsageReport> UsageAsync(CancellationToken token) => user.IsAdmin
-        ? AssistantMeter.ReportAsync(db, clock.GetUtcNow(), true, token) : throw new UnauthorizedAccessException();
+    public Task<AssistantUsageReport> UsageAsync(CancellationToken token, AssistantUsagePeriod period = AssistantUsagePeriod.Month, bool showNsfw = false) => user.IsAdmin
+        ? AssistantMeter.ReportAsync(db, clock.GetUtcNow(), Account, showNsfw && user.AllowNsfw, period, token) : throw new UnauthorizedAccessException();
 
     public async Task<bool> SetLimitsAsync(AssistantLimits limits, CancellationToken token) {
         if (!user.IsAdmin) throw new UnauthorizedAccessException();
-        if (limits.DailyCalls < 0 || limits.MonthlyCalls < 0 || limits.DailyAutomationCalls < 0 || limits.DailyUsd < 0 || limits.MonthlyUsd < 0) return false;
+        if (limits.DailyCalls < 0 || limits.MonthlyCalls < 0 || limits.DailyAutomationCalls < 0 || limits.DailyUsd < 0 || limits.MonthlyUsd < 0
+            || limits.DailyAutomationTokens < 0 || limits.WeeklyPlanAutomationCalls < 0) return false;
         var row = await db.Set<AssistantLimitRow>().SingleOrDefaultAsync(token);
         if (row == null) db.Add(row = new AssistantLimitRow());
         row.DailyCalls = limits.DailyCalls;
         row.MonthlyCalls = limits.MonthlyCalls;
         row.DailyAutomationCalls = limits.DailyAutomationCalls;
+        row.DailyAutomationTokens = limits.DailyAutomationTokens;
+        row.WeeklyPlanAutomationCalls = limits.WeeklyPlanAutomationCalls;
         row.DailyUsd = limits.DailyUsd;
         row.MonthlyUsd = limits.MonthlyUsd;
         await db.SaveChangesAsync(token);

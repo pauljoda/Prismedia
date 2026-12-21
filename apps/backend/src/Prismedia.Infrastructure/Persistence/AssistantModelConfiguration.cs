@@ -22,6 +22,8 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.DailyCalls).HasColumnName("daily_calls");
             entity.Property(row => row.MonthlyCalls).HasColumnName("monthly_calls");
             entity.Property(row => row.DailyAutomationCalls).HasColumnName("daily_automation_calls");
+            entity.Property(row => row.DailyAutomationTokens).HasColumnName("daily_automation_tokens");
+            entity.Property(row => row.WeeklyPlanAutomationCalls).HasColumnName("weekly_plan_automation_calls");
             entity.Property(row => row.DailyUsd).HasColumnName("daily_usd");
             entity.Property(row => row.MonthlyUsd).HasColumnName("monthly_usd");
         });
@@ -33,6 +35,9 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.Connection).HasColumnName("connection");
             entity.Property(row => row.Model).HasColumnName("model");
             entity.Property(row => row.Role).HasColumnName("role");
+            entity.Property(row => row.Work).HasColumnName("work");
+            entity.Property(row => row.ConversationId).HasColumnName("conversation_id");
+            entity.HasOne<AssistantConversationRow>().WithMany().HasForeignKey(row => row.ConversationId).OnDelete(DeleteBehavior.SetNull);
             entity.Property(row => row.Automation).HasColumnName("automation");
             entity.Property(row => row.Plan).HasColumnName("plan");
             entity.Property(row => row.InputTokens).HasColumnName("input_tokens");

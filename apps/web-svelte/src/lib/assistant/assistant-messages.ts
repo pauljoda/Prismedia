@@ -31,18 +31,27 @@ export interface ChatSpend {
   inputTokens: number;
   outputTokens: number;
   knownUsd: number;
+  modelCalls?: number | null;
+  planTokens?: number | null;
   usesChatGptPlan?: boolean;
   incomplete: boolean;
 }
 
 /** Each reply carries one cumulative snapshot, including any earlier attempts at that turn. */
 export function chatSpend(messages: readonly AssistantMessage[]): ChatSpend {
-  const total: ChatSpend = { inputTokens: 0, outputTokens: 0, knownUsd: 0, incomplete: false };
+  const total: ChatSpend = { inputTokens: 0, outputTokens: 0, knownUsd: 0, incomplete: false, modelCalls: 0, planTokens: 0 };
   for (const message of messages) {
     const run = runData(message);
     if (!run) continue;
     total.inputTokens += (run.inputTokens ?? 0) + (run.previous?.inputTokens ?? 0);
     total.outputTokens += (run.outputTokens ?? 0) + (run.previous?.outputTokens ?? 0);
+    // Older retry receipts contain totals without a call count or a billing split.
+    const prior = run.previous;
+    total.modelCalls = total.modelCalls == null || (prior && prior.modelCalls == null)
+      ? null : total.modelCalls + (run.modelCalls ?? 0) + (prior?.modelCalls ?? 0);
+    total.planTokens = total.planTokens == null || (prior?.usesChatGptPlan && prior.planTokens == null)
+      ? null : total.planTokens + (prior?.planTokens ?? 0)
+        + (run.usesChatGptPlan ? (run.inputTokens ?? 0) + (run.outputTokens ?? 0) : 0);
     total.knownUsd += (run.estimatedUsd ?? 0) + (run.previous?.knownUsd ?? 0);
     if (run.usesChatGptPlan || run.previous?.usesChatGptPlan) total.usesChatGptPlan = true;
     total.incomplete ||= Boolean(run.previous?.incomplete || run.incomplete || (run.modelCalls && run.estimatedUsd == null && !run.usesChatGptPlan));

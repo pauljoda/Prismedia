@@ -452,7 +452,9 @@
           </div>
         </Panel>
       </section>
-      <AssistantUsage />
+      {#key assistant?.visibility.showNsfw}
+        <AssistantUsage showNsfw={assistant?.visibility.showNsfw ?? false} />
+      {/key}
     {/if}
   {/if}
 </div>

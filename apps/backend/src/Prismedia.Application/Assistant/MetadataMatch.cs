@@ -74,7 +74,7 @@ public static partial class MetadataMatch {
             a filename if independently corroborated. Scene terms alone are never enough. Resolution or encoding cannot establish
             identity. Avoid remakes, conflicting IDs, ambiguous cuts or adjacent episodes. Return only the one-based number
             of a confident match, or 0 for uncertainty. Never invent metadata.
-            """, [new AssistantUserMessage(JsonSerializer.Serialize(data))], [], 128);
+            """, [new AssistantUserMessage(JsonSerializer.Serialize(data))], [], 128) { Work = AssistantWork.MetadataCleanup };
     }
 
     /// <summary>A malformed response, tool call or out-of-range selection is an abstention.</summary>

@@ -667,6 +667,28 @@ export const ASSISTANT_TOOL_RISK = {
 
 export type AssistantToolRiskCode = (typeof ASSISTANT_TOOL_RISK)[keyof typeof ASSISTANT_TOOL_RISK];
 
+// source: enum AssistantUsagePeriod
+export const ASSISTANT_USAGE_PERIOD = {
+  today: "today",
+  week: "week",
+  month: "month",
+} as const;
+
+export type AssistantUsagePeriodCode = (typeof ASSISTANT_USAGE_PERIOD)[keyof typeof ASSISTANT_USAGE_PERIOD];
+
+// source: enum AssistantWork
+export const ASSISTANT_WORK = {
+  conversation: "conversation",
+  contentFinding: "content-finding",
+  metadataCleanup: "metadata-cleanup",
+  seriesUpgrade: "series-upgrade",
+  artworkReview: "artwork-review",
+  frameIdentification: "frame-identification",
+  sceneCheck: "scene-check",
+} as const;
+
+export type AssistantWorkCode = (typeof ASSISTANT_WORK)[keyof typeof ASSISTANT_WORK];
+
 // source: enum AudioPlaybackDiagnosticEvent
 export const AUDIO_PLAYBACK_DIAGNOSTIC_EVENT = {
   playing: "playing",

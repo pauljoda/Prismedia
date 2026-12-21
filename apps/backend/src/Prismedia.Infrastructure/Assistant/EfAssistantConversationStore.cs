@@ -75,7 +75,7 @@ public sealed class EfAssistantConversationStore(PrismediaDbContext db, TimeProv
             .OrderBy(run => run.CreatedAt).FirstOrDefaultAsync(cancellationToken);
         if (await db.AssistantProposals.AnyAsync(card => laterRunIds.Contains(card.RunId), cancellationToken))
             return (null, "This reply has approval cards. Send a follow-up to preserve their history and Undo.");
-        var spend = new AssistantSpend(0, 0, 0, false);
+        var spend = new AssistantSpend(0, 0, 0, false, ModelCalls: 0, PlanTokens: 0);
         foreach (var oldId in laterRunIds) {
             var events = await db.AssistantRunEvents.AsNoTracking().Where(item => item.RunId == oldId &&
                 (item.Kind == AssistantEventKind.Usage || item.Kind == AssistantEventKind.PriorUsage))

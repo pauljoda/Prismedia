@@ -31,8 +31,12 @@ it("sums one snapshot per reply with prior attempts, distinguishing missing pric
   const priced = [reply("a", { estimatedUsd: 0.125, previous: { inputTokens: 22, outputTokens: 7, knownUsd: 0.25, incomplete: false } }),
     reply("b", { estimatedUsd: 0 })];
   const plan = reply("personal", { usesChatGptPlan: true });
-  expect(chatSpend([plan])).toEqual({ inputTokens: 10, outputTokens: 5, knownUsd: 0, incomplete: false, usesChatGptPlan: true });
+  expect(chatSpend([plan])).toEqual({ modelCalls: 1, planTokens: 15, inputTokens: 10, outputTokens: 5, knownUsd: 0, incomplete: false, usesChatGptPlan: true });
   expect(chatSpend([...priced, plan])).toMatchObject({ inputTokens: 52, knownUsd: 0.375, usesChatGptPlan: true, incomplete: false });
-  expect(chatSpend(priced)).toEqual({ inputTokens: 42, outputTokens: 17, knownUsd: 0.375, incomplete: false });
-  expect(chatSpend([...priced, reply("c", {})])).toEqual({ inputTokens: 52, outputTokens: 22, knownUsd: 0.375, incomplete: true });
+  const retried = reply("retry", { estimatedUsd: 0.1, previous: {
+    inputTokens: 10, outputTokens: 5, planTokens: 15, usesChatGptPlan: true, knownUsd: 0, incomplete: false, modelCalls: 2,
+  } });
+  expect(chatSpend([retried, plan])).toMatchObject({ modelCalls: 4, planTokens: 30, knownUsd: 0.1, inputTokens: 30 });
+  expect(chatSpend(priced)).toEqual({ modelCalls: null, planTokens: 0, inputTokens: 42, outputTokens: 17, knownUsd: 0.375, incomplete: false });
+  expect(chatSpend([...priced, reply("c", {})])).toEqual({ modelCalls: null, planTokens: 0, inputTokens: 52, outputTokens: 22, knownUsd: 0.375, incomplete: true });
 });

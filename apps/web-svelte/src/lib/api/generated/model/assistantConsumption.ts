@@ -20,4 +20,10 @@ export interface AssistantConsumption {
   outputTokens: number | string;
   /** @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?$ */
   estimatedUsd: number | string;
+  /** @pattern ^-?(?:0|[1-9]\d*)$ */
+  automationTokens?: number | string;
+  /** @pattern ^-?(?:0|[1-9]\d*)$ */
+  planAutomationCalls?: number | string;
+  /** @pattern ^-?(?:0|[1-9]\d*)$ */
+  missingUsageCalls?: number | string;
 }

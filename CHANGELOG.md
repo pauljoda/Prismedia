@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Review Assistant calls and tokens by day, week, activity and model. See which chats and automations use the most, compare ChatGPT usage with API prices, and set separate limits for background work.
+
 - Open a library item directly from its title in Assistant replies. Links use the catalog results returned for that reply.
 
 - AI cleanup can help find missing content across active monitors. When a normal search finds no eligible release, the Background model can suggest another search using catalog titles and numbering. Recent checks appear in Assistant settings. Quality upgrades remain separate.

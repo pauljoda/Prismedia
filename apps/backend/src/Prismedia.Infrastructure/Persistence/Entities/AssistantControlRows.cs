@@ -14,6 +14,8 @@ internal sealed class AssistantLimitRow {
     public int? DailyCalls { get; set; }
     public int? MonthlyCalls { get; set; }
     public int? DailyAutomationCalls { get; set; }
+    public long? DailyAutomationTokens { get; set; }
+    public int? WeeklyPlanAutomationCalls { get; set; }
     public decimal? DailyUsd { get; set; }
     public decimal? MonthlyUsd { get; set; }
 }
@@ -25,6 +27,8 @@ internal sealed class AssistantCallRow {
     public string Connection { get; set; } = "";
     public string Model { get; set; } = "";
     public string Role { get; set; } = "";
+    public string? Work { get; set; }
+    public Guid? ConversationId { get; set; }
     public bool Automation { get; set; }
     public bool Plan { get; set; }
     public long InputTokens { get; set; }

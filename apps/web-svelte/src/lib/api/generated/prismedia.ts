@@ -176,6 +176,7 @@ import type {
   FileRootsResponse,
   GetAssistantActivityParams,
   GetAssistantConversationParams,
+  GetAssistantUsageParams,
   GetAttentionStorageParams,
   GetAttentionWorkParams,
   GetConsumptionHistoryParams,
@@ -5555,27 +5556,41 @@ export type getAssistantUsageResponse200 = {
   status: 200
 }
 
+export type getAssistantUsageResponse400 = {
+  data: void
+  status: 400
+}
+
 export type getAssistantUsageResponseSuccess = (getAssistantUsageResponse200) & {
   headers: Headers;
 };
-;
+export type getAssistantUsageResponseError = (getAssistantUsageResponse400) & {
+  headers: Headers;
+};
 
-export type getAssistantUsageResponse = (getAssistantUsageResponseSuccess)
+export type getAssistantUsageResponse = (getAssistantUsageResponseSuccess | getAssistantUsageResponseError)
 
-export const getGetAssistantUsageUrl = () => {
+export const getGetAssistantUsageUrl = (params?: GetAssistantUsageParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/assistant/usage`
+  return stringifiedParams.length > 0 ? `/api/assistant/usage?${stringifiedParams}` : `/api/assistant/usage`
 }
 
 /**
- * @summary Review this month's model usage and limits.
+ * @summary Review model usage and limits by UTC calendar period.
  */
-export const getAssistantUsage = async ( options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantUsageResponse> => {
+export const getAssistantUsage = async (params?: GetAssistantUsageParams, options?: Parameters<typeof orvalFetch>[1]): Promise<getAssistantUsageResponse> => {
 
-  return orvalFetch<getAssistantUsageResponse>(getGetAssistantUsageUrl(),
+  return orvalFetch<getAssistantUsageResponse>(getGetAssistantUsageUrl(params),
   {
     ...options,
     method: 'GET'

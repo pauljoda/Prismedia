@@ -40,7 +40,7 @@ public static class ArtworkAssessment {
             Flag other works, remakes or different installments as WrongSubject. Flag overlay logos, retailer stickers,
             channel marks and watermarks as Watermark. Flag cut-off text or major clipping, generic placeholders,
             and uncertainty about the subject or legibility. Do not supply explanations, URLs or additional keys.
-            """, [new AssistantArtworkMessage(JsonSerializer.Serialize(target), thumbnails)], [], 768);
+            """, [new AssistantArtworkMessage(JsonSerializer.Serialize(target), thumbnails)], [], 768) { Work = AssistantWork.ArtworkReview };
         var answer = new StringBuilder();
         await foreach (var update in model.Chat.StreamAsync(prompt, token)) {
             if (update is AssistantToolCallUpdate) return null;

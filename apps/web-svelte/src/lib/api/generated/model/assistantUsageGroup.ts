@@ -11,4 +11,6 @@ export interface AssistantUsageGroup {
   model: string;
   role: string;
   usage: AssistantConsumption;
+  /** @nullable */
+  work: string | null;
 }

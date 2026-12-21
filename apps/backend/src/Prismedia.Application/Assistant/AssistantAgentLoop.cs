@@ -235,7 +235,9 @@ public sealed class AssistantAgentLoop(
             if ((await runs.GetStateAsync(run.RunId, cancellationToken))?.Status == AssistantRunStatus.Pausing)
                 throw new PauseAtCheckpoint();
             meter.StartCall();
-            await foreach (var update in resolved.Chat.StreamAsync(new AssistantModelRequest(system, messages, specs), cancellationToken)) {
+            await foreach (var update in resolved.Chat.StreamAsync(new AssistantModelRequest(system, messages, specs) {
+                Work = AssistantWork.Conversation, ConversationId = run.ConversationId
+            }, cancellationToken)) {
                 switch (update) {
                     case AssistantTextDelta delta:
                         text.Append(delta.Text);

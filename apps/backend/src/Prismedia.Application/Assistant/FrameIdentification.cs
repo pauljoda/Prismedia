@@ -45,7 +45,7 @@ public static class FrameIdentification {
             Credits are up to four full names printed in cast or production credits. Never identify people by appearance.
             Details are up to five short distinctive visible objects or settings. Do not transcribe subtitles.
             Mark Uncertain true for doubtful readings. Use null for absent numbers and [] for absent lists.
-            """ + (scene ? "\nFocus Details on visible actions, expressions, objects and setting. Never infer a diagnosis or name characters. Keep unobserved fields empty." : ""), [new AssistantFrameMessage($"Inspect {samples.Length} stills.", samples.Select(s => s.Jpeg).ToArray())], [], 1100);
+            """ + (scene ? "\nFocus Details on visible actions, expressions, objects and setting. Never infer a diagnosis or name characters. Keep unobserved fields empty." : ""), [new AssistantFrameMessage($"Inspect {samples.Length} stills.", samples.Select(s => s.Jpeg).ToArray())], [], 1100) { Work = scene ? AssistantWork.SceneCheck : AssistantWork.FrameIdentification };
         var answer = new StringBuilder();
         await foreach (var update in model.Chat.StreamAsync(request, token)) {
             if (update is AssistantToolCallUpdate) return null;

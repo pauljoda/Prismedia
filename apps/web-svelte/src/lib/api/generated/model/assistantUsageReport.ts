@@ -4,8 +4,11 @@
  * Prismedia.Api | v1
  * OpenAPI spec version: 1.0.0
  */
+import type { AssistantAutomationUsage } from './assistantAutomationUsage.ts';
+import type { AssistantChatUsage } from './assistantChatUsage.ts';
 import type { AssistantConsumption } from './assistantConsumption.ts';
 import type { AssistantLimits } from './assistantLimits.ts';
+import type { AssistantPlanComparison } from './assistantPlanComparison.ts';
 import type { AssistantUsageGroup } from './assistantUsageGroup.ts';
 
 export interface AssistantUsageReport {
@@ -13,4 +16,8 @@ export interface AssistantUsageReport {
   today: AssistantConsumption;
   month: AssistantConsumption;
   groups: AssistantUsageGroup[];
+  week: AssistantConsumption;
+  chats: AssistantChatUsage[];
+  automation: AssistantAutomationUsage[];
+  plan: AssistantPlanComparison;
 }

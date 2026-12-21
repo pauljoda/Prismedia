@@ -165,12 +165,12 @@ public sealed class AssistantModelCatalog(
         if (info is null) return null;
         // Standard public rates only for OpenAI's own service. A proxy may bill the same id differently.
         // https://developers.openai.com/api/docs/models/gpt-6-luna
-        if (endpoint is { Scheme: "https", Host: "api.openai.com", IsDefaultPort: true } && info.Id == "gpt-6-luna")
+        if (endpoint is { Scheme: "https", Host: "api.openai.com", IsDefaultPort: true } && info.Id == OpenAiReferenceRates.Luna)
             return info with {
                 Name = "OpenAI: GPT-6 Luna", ContextLength = 1_050_000, CapabilitiesKnown = true,
                 Capabilities = [AssistantModelCapability.Tools.ToCode(), AssistantModelCapability.ImageInput.ToCode(), AssistantModelCapability.Reasoning.ToCode()],
                 ReasoningEfforts = Enum.GetValues<AssistantReasoningEffort>().Select(value => value.ToCode()).ToArray(),
-                PromptPricePerMillion = 0.10m, CompletionPricePerMillion = 0.50m
+                PromptPricePerMillion = OpenAiReferenceRates.LunaInput, CompletionPricePerMillion = OpenAiReferenceRates.LunaOutput
             };
         return info;
     }

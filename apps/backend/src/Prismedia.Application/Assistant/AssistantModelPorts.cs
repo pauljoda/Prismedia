@@ -40,7 +40,12 @@ public sealed record AssistantModelRequest(
     string SystemPrompt,
     IReadOnlyList<AssistantModelMessage> Messages,
     IReadOnlyList<AssistantToolSpec> Tools,
-    int MaxOutputTokens = 2048);
+    int MaxOutputTokens = 2048) {
+    /// <summary>Local accounting only. Never included in the provider payload.</summary>
+    public AssistantWork? Work { get; init; }
+    /// <summary>Optional link removed when the conversation is deleted.</summary>
+    public Guid? ConversationId { get; init; }
+}
 
 /// <summary>An incremental update from a streaming model reply.</summary>
 public abstract record AssistantModelUpdate;

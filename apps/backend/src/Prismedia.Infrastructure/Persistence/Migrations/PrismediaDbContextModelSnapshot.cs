@@ -555,6 +555,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("connection");
 
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
                     b.Property<decimal?>("EstimatedUsd")
                         .HasColumnType("numeric")
                         .HasColumnName("estimated_usd");
@@ -581,9 +585,15 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("role");
 
+                    b.Property<string>("Work")
+                        .HasColumnType("text")
+                        .HasColumnName("work");
+
                     b.HasKey("Id");
 
                     b.HasIndex("At");
+
+                    b.HasIndex("ConversationId");
 
                     b.ToTable("assistant_calls", (string)null);
                 });
@@ -669,6 +679,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("daily_automation_calls");
 
+                    b.Property<long?>("DailyAutomationTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("daily_automation_tokens");
+
                     b.Property<int?>("DailyCalls")
                         .HasColumnType("integer")
                         .HasColumnName("daily_calls");
@@ -684,6 +698,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("MonthlyUsd")
                         .HasColumnType("numeric")
                         .HasColumnName("monthly_usd");
+
+                    b.Property<int?>("WeeklyPlanAutomationCalls")
+                        .HasColumnType("integer")
+                        .HasColumnName("weekly_plan_automation_calls");
 
                     b.HasKey("Id");
 
@@ -6986,6 +7004,14 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                     b.HasOne("Prismedia.Infrastructure.Persistence.Entities.AcquisitionRow", null)
                         .WithMany()
                         .HasForeignKey("UpgradeOfAcquisitionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Prismedia.Infrastructure.Persistence.Entities.AssistantCallRow", b =>
+                {
+                    b.HasOne("Prismedia.Infrastructure.Persistence.Entities.AssistantConversationRow", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

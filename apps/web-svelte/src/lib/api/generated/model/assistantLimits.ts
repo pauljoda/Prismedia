@@ -31,4 +31,14 @@ export interface AssistantLimits {
      * @pattern ^-?(?:0|[1-9]\d*)(?:\.\d+)?$
      */
   monthlyUsd: number | string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)$
+     */
+  dailyAutomationTokens?: number | string | null;
+  /**
+     * @nullable
+     * @pattern ^-?(?:0|[1-9]\d*)$
+     */
+  weeklyPlanAutomationCalls?: number | string | null;
 }
