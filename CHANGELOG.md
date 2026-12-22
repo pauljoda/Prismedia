@@ -253,6 +253,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- The YAML reader used for plugin catalogs and Stash scrapers is updated to a release that resolves a published high-severity security advisory.
+
 - AI Upgrade reviews show series and episode thumbnails with compact status icons. Expand a search to see shortlisted releases and the model decision, or an episode to inspect its source and review notes.
 
 - AI Upgrade can follow a prompt without a fixed resolution. Describe what matters and enable it directly on a series. Existing plans keep their limits.
