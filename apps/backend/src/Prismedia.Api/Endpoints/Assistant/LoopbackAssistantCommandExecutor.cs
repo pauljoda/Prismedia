@@ -34,8 +34,13 @@ internal sealed class LoopbackAssistantCommandExecutor(
         }
 
         // A saved card may predate a permission or tool change. Retired commands stay retired.
-        if (!catalog.Catalog.Actions.Any(action => action.Id == command.ActionId && action.Method == command.Method)) {
+        var current = catalog.Catalog.Actions.FirstOrDefault(action => action.Id == command.ActionId && action.Method == command.Method);
+        if (current is null) {
             return new AssistantCommandResult(false, StatusCodes.Status409Conflict, "This command is no longer available. Ask for a new preview.");
+        }
+        // A lookup's answer has nowhere to go from a card, so approving one would do nothing.
+        if (current.ReadOnly) {
+            return new AssistantCommandResult(false, StatusCodes.Status409Conflict, "This only looks something up, so nothing changed. Ask again to continue.");
         }
 
         using var request = new HttpRequestMessage(new HttpMethod(command.Method), command.Path);

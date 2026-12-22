@@ -1,14 +1,17 @@
 using Prismedia.Contracts.Plugins;
 using Prismedia.Domain.Entities;
 
-namespace Prismedia.Infrastructure.Plugins;
+namespace Prismedia.Application.Plugins;
 
-internal static class PluginEntityKindCompatibility {
+/// <summary>Decides which plugin support declarations cover an Entity kind, including the kind's declared fallback.</summary>
+public static class PluginEntityKindCompatibility {
+    /// <summary>True when a support declaration covers the kind directly or through its fallback kind.</summary>
     public static bool SupportsKind(PluginEntitySupport support, string requestedKind) =>
         support.EntityKind.Equals(requestedKind, StringComparison.OrdinalIgnoreCase) ||
         TryGetFallbackKind(requestedKind, out var fallbackKind) &&
         support.EntityKind.Equals(fallbackKind.ToCode(), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The kind to send to a plugin: the requested kind, or the fallback when the plugin declares only that.</summary>
     public static EntityKind RequestKindFor(PluginManifest manifest, string requestedKind) {
         if (manifest.Supports.Any(support => support.EntityKind.Equals(requestedKind, StringComparison.OrdinalIgnoreCase))) {
             return requestedKind.DecodeAs<EntityKind>();
@@ -20,6 +23,7 @@ internal static class PluginEntityKindCompatibility {
                 : requestedKind.DecodeAs<EntityKind>();
     }
 
+    /// <summary>Every action a plugin declares for the kind.</summary>
     public static IEnumerable<string> ActionsFor(PluginManifest manifest, string requestedKind) =>
         manifest.Supports
             .Where(support => SupportsKind(support, requestedKind))

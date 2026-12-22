@@ -22,10 +22,12 @@ public interface IAssistantAppGateway {
     /// <summary>Every command the assistant may look up.</summary>
     Task<IReadOnlyList<AssistantAppAction>> CatalogAsync(CancellationToken cancellationToken);
 
-    /// <summary>Runs a read (GET) command as the run's person.</summary>
+    /// <summary>Runs a read-only command as the run's person.</summary>
+    /// <param name="action">Command from the catalog. It must be read-only.</param>
     /// <param name="pathAndQuery">Resolved path and query string.</param>
+    /// <param name="body">JSON request body, for lookups that take one.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    Task<AssistantAppReadResult> GetAsync(string pathAndQuery, CancellationToken cancellationToken);
+    Task<AssistantAppReadResult> ReadAsync(AssistantAppAction action, string pathAndQuery, JsonElement? body, CancellationToken cancellationToken);
 
     /// <summary>Ends the run's access. Called once the run finishes.</summary>
     Task ReleaseAsync(CancellationToken cancellationToken);
@@ -33,9 +35,6 @@ public interface IAssistantAppGateway {
 
 /// <summary>Search, path building and output shaping for app commands.</summary>
 public static partial class AssistantAppActions {
-    /// <summary>The HTTP method of read commands.</summary>
-    public const string ReadMethod = "GET";
-
     /// <summary>Most characters of a read response the model sees.</summary>
     public const int MaxReadCharacters = 12_000;
 
@@ -58,7 +57,7 @@ public static partial class AssistantAppActions {
             .Select(action => (action, score: Score(action, words)))
             .Where(item => item.score > 0)
             .OrderByDescending(item => item.score)
-            .ThenBy(item => (item.action.Method == ReadMethod) == wantsChange ? 1 : 0)
+            .ThenBy(item => item.action.ReadOnly == wantsChange ? 1 : 0)
             .ThenBy(item => item.action.Id, StringComparer.Ordinal)
             .Take(limit)
             .Select(item => item.action)
@@ -67,7 +66,7 @@ public static partial class AssistantAppActions {
 
     /// <summary>One line describing an action for the model.</summary>
     public static string Line(AssistantAppAction action) =>
-        $"{action.Id}: {action.Method} {action.Route} — {action.Summary}{(action.AdminOnly ? " (admin)" : string.Empty)}";
+        $"{action.Id}: {action.Method} {action.Route} — {action.Summary} [{(action.ReadOnly ? "read" : "change")}]{(action.AdminOnly ? " (admin)" : string.Empty)}";
 
     /// <summary>
     /// Resolves an action's path from the model's values. Route values are required; unknown query
@@ -97,6 +96,20 @@ public static partial class AssistantAppActions {
             pairs.Add($"{Uri.EscapeDataString(parameter.Name)}={Uri.EscapeDataString(value)}");
         }
         return (pairs.Count == 0 ? path : $"{path}?{string.Join('&', pairs)}", null);
+    }
+
+    /// <summary>
+    /// Applies the run's adult-content limit to a lookup body. Lookups that take the limit in their body
+    /// would otherwise accept whatever the model asked for.
+    /// </summary>
+    public static JsonElement? LimitBody(JsonElement? body, bool hideNsfw) {
+        if (!hideNsfw || body is not { ValueKind: JsonValueKind.Object } given) return body;
+        var limited = JsonObject.Create(given)!;
+        foreach (var name in limited.Select(property => property.Key).ToArray()) {
+            if (string.Equals(name, HideNsfwParameter, StringComparison.OrdinalIgnoreCase)) limited[name] = true;
+            if (string.Equals(name, ShowNsfwParameter, StringComparison.OrdinalIgnoreCase)) limited[name] = false;
+        }
+        return JsonSerializer.SerializeToElement(limited);
     }
 
     /// <summary>

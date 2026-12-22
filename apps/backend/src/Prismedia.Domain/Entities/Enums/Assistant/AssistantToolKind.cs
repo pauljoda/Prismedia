@@ -33,6 +33,14 @@ public enum AssistantToolKind {
     [Code("search_provider_episodes")]
     SearchProviderEpisodes,
 
+    /// <summary>Finds a title in metadata providers from a pasted link or a name.</summary>
+    [Code("find_provider_titles")]
+    FindProviderTitles,
+
+    /// <summary>Proposes requesting one provider title that may not be in the library yet.</summary>
+    [Code("request_provider_title")]
+    RequestProviderTitle,
+
     /// <summary>Investigates a series' catalog: numbering, duplicate owners, shared files and stale acquisition state.</summary>
     [Code("investigate_series")]
     InvestigateSeries,

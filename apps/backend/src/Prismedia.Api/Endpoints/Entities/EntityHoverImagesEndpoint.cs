@@ -1,3 +1,4 @@
+using Prismedia.Api.Security;
 using Prismedia.Application.Entities;
 using Prismedia.Contracts.Entities;
 
@@ -15,7 +16,7 @@ internal static class EntityHoverImagesEndpoint {
                 request.Ids,
                 NsfwVisibility.ShouldHide(hideNsfw, httpContext),
                 cancellationToken)))
-            .WithName("GetEntityHoverImages")
+            .WithName("GetEntityHoverImages").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Get sampled child-artwork hover previews for entities.")
             .Produces<EntityHoverImagesResponse>();
 

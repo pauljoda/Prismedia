@@ -1,3 +1,4 @@
+using Prismedia.Api.Security;
 using Prismedia.Application.Entities;
 using Prismedia.Contracts.Entities;
 using Prismedia.Contracts.System;
@@ -24,7 +25,7 @@ internal static class EntityChildrenEndpoint {
                     NsfwVisibility.ShouldHide(hideNsfw, httpContext),
                     cancellationToken));
             })
-            .WithName("GetEntityChildren")
+            .WithName("GetEntityChildren").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Get direct child Entity thumbnails for multiple parents.")
             .Produces<EntityChildrenBatchResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
@@ -46,7 +47,7 @@ internal static class EntityChildrenEndpoint {
                     NsfwVisibility.ShouldHide(hideNsfw, httpContext),
                     cancellationToken));
             })
-            .WithName("GetEntityChildReferences")
+            .WithName("GetEntityChildReferences").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Get compact direct-child identities for multiple parents without thumbnail presentation data.")
             .Produces<EntityChildReferenceBatchResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);

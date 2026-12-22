@@ -15,13 +15,14 @@ public sealed record DescribeAppActionArgs([property: Description("Action id fro
 
 /// <summary>Arguments for <see cref="ReadAppTool"/>.</summary>
 public sealed record ReadAppArgs(
-    [property: Description("Id of a GET action from find_app_actions.")] string ActionId,
+    [property: Description("Id of an action marked [read] in find_app_actions.")] string ActionId,
     [property: Description("Values for the action's route parameters, by name.")] IReadOnlyDictionary<string, JsonElement>? RouteValues = null,
-    [property: Description("Values for the action's query parameters, by name.")] IReadOnlyDictionary<string, JsonElement>? Query = null);
+    [property: Description("Values for the action's query parameters, by name.")] IReadOnlyDictionary<string, JsonElement>? Query = null,
+    [property: Description("The JSON request body, for lookups whose describe_app_action result shows a body schema.")] JsonElement? Body = null);
 
 /// <summary>Arguments for <see cref="ProposeAppActionTool"/>.</summary>
 public sealed record ProposeAppActionArgs(
-    [property: Description("Id of a POST, PUT, PATCH or DELETE action from find_app_actions.")] string ActionId,
+    [property: Description("Id of an action marked [change] in find_app_actions.")] string ActionId,
     [property: Description("One short sentence for the approval card saying exactly what will change, for example \"Turn on automatic subtitle downloads\".")]
     string Summary,
     [property: Description("Values for the action's route parameters, by name.")] IReadOnlyDictionary<string, JsonElement>? RouteValues = null,
@@ -54,8 +55,8 @@ public sealed class FindAppActionsTool(IAssistantAppGateway app) : AppActionTool
     /// <inheritdoc />
     protected override string Description =>
         "Search everything the app can show or do: settings, libraries, collections, jobs, downloads, requests, users, plugins and more. " +
-        "Use it when no other tool covers what the person asks. GET actions can be read with read_app; others become approval cards " +
-        "with propose_app_action.";
+        "Use it when no other tool covers what the person asks. Actions marked [read] run with read_app and need no approval; " +
+        "actions marked [change] become approval cards with propose_app_action.";
 
     /// <inheritdoc />
     protected override AssistantToolRisk Risk => AssistantToolRisk.Read;
@@ -70,7 +71,7 @@ public sealed class FindAppActionsTool(IAssistantAppGateway app) : AppActionTool
         }
         var text = string.Join('\n', found.Select(AssistantAppActions.Line)) +
             "\nCall describe_app_action for parameters before calling read_app or propose_app_action.";
-        return new AssistantToolOutcome(text, Output(found.Select(action => new { action.Id, action.Method, action.Summary }).ToArray()));
+        return new AssistantToolOutcome(text, Output(found.Select(action => new { action.Id, action.Method, action.Summary, action.ReadOnly }).ToArray()));
     }
 }
 
@@ -93,14 +94,15 @@ public sealed class DescribeAppActionTool(IAssistantAppGateway app) : AppActionT
     }
 }
 
-/// <summary>Reads app state through a GET action, as the person.</summary>
+/// <summary>Reads app state through a read-only action, as the person.</summary>
 public sealed class ReadAppTool(IAssistantAppGateway app) : AppActionTool<ReadAppArgs>(app) {
     /// <inheritdoc />
     protected override AssistantToolKind Kind => AssistantToolKind.ReadApp;
 
     /// <inheritdoc />
     protected override string Description =>
-        "Run a GET action from find_app_actions and read its JSON response, with exactly the person's own access. Secrets are blanked.";
+        "Run an action marked [read] in find_app_actions and read its JSON response, with exactly the person's own access. " +
+        "Lookups never need approval. Secrets are blanked.";
 
     /// <inheritdoc />
     protected override AssistantToolRisk Risk => AssistantToolRisk.Read;
@@ -109,12 +111,15 @@ public sealed class ReadAppTool(IAssistantAppGateway app) : AppActionTool<ReadAp
     protected override async Task<AssistantToolOutcome> RunAsync(ReadAppArgs arguments, AssistantToolContext context, CancellationToken cancellationToken) {
         var action = await FindAsync(arguments.ActionId, context, cancellationToken);
         if (action is null) return Unknown(arguments.ActionId);
-        if (action.Method != AssistantAppActions.ReadMethod) {
+        if (!action.ReadOnly) {
             return AssistantToolOutcome.Failed($"{action.Id} changes something. Use propose_app_action so the person can approve it.");
         }
         var (path, error) = AssistantAppActions.BuildPath(action, arguments.RouteValues, arguments.Query, context.HideNsfw);
         if (path is null) return AssistantToolOutcome.Failed(error!);
-        var response = await App.GetAsync(path, cancellationToken);
+        var input = arguments.Body is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } given ? given : (JsonElement?)null;
+        if (action.BodySchema is not null && input is null) return AssistantToolOutcome.Failed("This lookup needs a request body. Call describe_app_action.");
+        if (action.BodySchema is null) input = null;
+        var response = await App.ReadAsync(action, path, AssistantAppActions.LimitBody(input, context.HideNsfw), cancellationToken);
         var body = AssistantAppActions.Shape(response.Body);
         var output = Output(new { action.Id, action.Summary, status = response.StatusCode });
         return response.StatusCode is >= 200 and < 300
@@ -135,7 +140,7 @@ public sealed class ProposeAppActionTool(
 
     /// <inheritdoc />
     protected override string Description =>
-        "Propose running an app action that changes something (POST, PUT, PATCH or DELETE). The person sees an approval card with the " +
+        "Propose running an app action marked [change]. The person sees an approval card with the " +
         "action and its exact request; it runs with their own permissions only if they approve. Read the current state first.";
 
     /// <inheritdoc />
@@ -145,7 +150,7 @@ public sealed class ProposeAppActionTool(
     protected override async Task<AssistantToolOutcome> RunAsync(ProposeAppActionArgs arguments, AssistantToolContext context, CancellationToken cancellationToken) {
         var action = await FindAsync(arguments.ActionId, context, cancellationToken);
         if (action is null) return Unknown(arguments.ActionId);
-        if (action.Method == AssistantAppActions.ReadMethod) return AssistantToolOutcome.Failed($"{action.Id} only reads. Use read_app.");
+        if (action.ReadOnly) return AssistantToolOutcome.Failed($"{action.Id} only looks something up, so there is nothing to approve. Run it now with read_app.");
         if (arguments.Summary?.Trim() is not { Length: > 0 } summary) return AssistantToolOutcome.Failed("Give a one-sentence summary.");
         if (summary.Length > 160) summary = summary[..160];
         var (path, error) = AssistantAppActions.BuildPath(action, arguments.RouteValues, arguments.Query, context.HideNsfw);

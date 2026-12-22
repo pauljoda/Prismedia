@@ -47,13 +47,16 @@ public sealed class EfAssistantProposalStore(PrismediaDbContext db, TimeProvider
         AssistantProposalStatus to,
         string? result,
         CancellationToken cancellationToken,
-        AssistantProposalUndo? undo = null) {
+        AssistantProposalUndo? undo = null,
+        IReadOnlyList<AssistantProposalTarget>? targets = null) {
         var now = clock.GetUtcNow();
         var undoJson = undo is null ? null : JsonSerializer.Serialize(undo, AssistantJson.Options);
+        var targetsJson = targets is null ? null : JsonSerializer.Serialize(targets, AssistantJson.Options);
         return await db.AssistantProposals.Where(item => item.Id == id && item.Status == from).ExecuteUpdateAsync(update => update
             .SetProperty(item => item.Status, to)
             .SetProperty(item => item.Result, result)
             .SetProperty(item => item.UndoJson, item => undoJson ?? item.UndoJson)
+            .SetProperty(item => item.TargetsJson, item => targetsJson ?? item.TargetsJson)
             .SetProperty(item => item.DecidedAt, now), cancellationToken) == 1;
     }
 }

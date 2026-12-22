@@ -6,6 +6,8 @@ using Prismedia.Application.Collections;
 using Prismedia.Application.Entities;
 using Prismedia.Application.Files;
 using Prismedia.Contracts.Requests;
+using Prismedia.Application.Plugins;
+using Prismedia.Application.Requests;
 using Prismedia.Application.Security;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Contracts.Collections;
@@ -105,13 +107,15 @@ public interface IAssistantProposalStore {
     /// <param name="result">Outcome text.</param>
     /// <param name="undo">Undo data to keep; null leaves what is stored.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="targets">Titles the change created, to show on the card; null leaves what is stored.</param>
     Task<bool> TransitionAsync(
         Guid id,
         AssistantProposalStatus from,
         AssistantProposalStatus to,
         string? result,
         CancellationToken cancellationToken,
-        AssistantProposalUndo? undo = null);
+        AssistantProposalUndo? undo = null,
+        IReadOnlyList<AssistantProposalTarget>? targets = null);
 }
 
 /// <summary>Outcome of deciding or undoing a proposal.</summary>
@@ -149,7 +153,8 @@ public sealed class AssistantProposalService(
     IAssistantCommandExecutor commands,
     IConditionalSettingWriter settings,
     AssistantSeriesReview series,
-    ILogger<AssistantProposalService> logger, IAssistantAttachments? uploads = null) {
+    ILogger<AssistantProposalService> logger, IAssistantAttachments? uploads = null,
+    AssistantProviderTitleRequest? requestProviderTitle = null) {
     /// <summary>Approves (applies) or declines proposal <paramref name="id"/> for the current person.</summary>
     public async Task<(AssistantDecisionOutcome Outcome, AssistantProposalView? Proposal)> DecideAsync(
         Guid id, bool approve, CancellationToken cancellationToken) {
@@ -180,11 +185,11 @@ public sealed class AssistantProposalService(
                 applied = Applied.Failed("Something went wrong while applying this.");
             }
             decided = applied.Failure is null
-                ? decided with { Status = AssistantProposalStatus.Applied, Result = applied.Result, Undo = applied.Undo }
+                ? decided with { Status = AssistantProposalStatus.Applied, Result = applied.Result, Undo = applied.Undo, Targets = applied.Targets ?? decided.Targets }
                 : decided with { Status = AssistantProposalStatus.Failed, Result = applied.Failure };
             // The HTTP client can disconnect after a mutation. Persist its outcome even in that case.
             using var finish = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            await proposals.TransitionAsync(id, claimed, decided.Status, decided.Result, finish.Token, decided.Undo);
+            await proposals.TransitionAsync(id, claimed, decided.Status, decided.Result, finish.Token, decided.Undo, applied.Targets);
             return (AssistantDecisionOutcome.Decided, await RecordAsync(decided, finish.Token));
         }
 
@@ -225,7 +230,8 @@ public sealed class AssistantProposalService(
         return view;
     }
 
-    private sealed record Applied(string? Result, string? Failure, AssistantProposalUndo? Undo) {
+    private sealed record Applied(
+        string? Result, string? Failure, AssistantProposalUndo? Undo, IReadOnlyList<AssistantProposalTarget>? Targets = null) {
         public static Applied Failed(string failure) => new(null, failure, null);
     }
 
@@ -249,6 +255,8 @@ public sealed class AssistantProposalService(
                     RequestingSeries.TryRemove(scope.SeriesId, out _);
                 }
             }
+            case AssistantActionKind.Request when values.Provider is { } provider && requestProviderTitle is not null:
+                return await RequestProviderTitleAsync(provider, requestProviderTitle, cancellationToken);
             case AssistantActionKind.Request: {
                 var done = 0;
                 foreach (var id in ids) {
@@ -282,6 +290,38 @@ public sealed class AssistantProposalService(
                 return Applied.Failed("This action is not supported.");
         }
     }
+
+    /// <summary>Requests one provider title and reports what actually started.</summary>
+    private async Task<Applied> RequestProviderTitleAsync(
+        AssistantProviderRequest provider, AssistantProviderTitleRequest request, CancellationToken cancellationToken) {
+        RequestCommitResponse? response;
+        try {
+            response = await request(provider, !user.AllowNsfw, cancellationToken);
+        } catch (Exception exception) when (exception is RequestCommitValidationException or RequestProposalChangedException
+            or ExternalIdentityAmbiguityException or PluginProviderUnavailableException) {
+            return Applied.Failed(exception.Message);
+        }
+        if (response is null) return Applied.Failed($"{provider.Title.ProviderName} no longer lists this title. Nothing was requested.");
+
+        var started = response.Items.Count(item => item.Outcome == RequestCommitOutcome.Requested);
+        var active = response.Items.Count(item => item.Outcome == RequestCommitOutcome.AlreadyRequested);
+        var owned = response.Items.Count(item => item.Outcome == RequestCommitOutcome.AlreadyOwned);
+        var total = response.Items.Count;
+        var result = total switch {
+            0 => "Following for new releases. Nothing was requested now.",
+            _ when started == total => total == 1 ? "Requested. Check Downloads for progress." : $"Requested {total} items. Check Downloads for progress.",
+            _ when owned == total => "Already in your library. Nothing new was requested.",
+            _ when active == total => "Already requested. Check Downloads for progress.",
+            _ => $"Requested {started} of {total}. {active} already requested, {owned} already in your library."
+        };
+        var entityId = response.ContainerEntityId ?? (total == 1 ? response.Items[0].EntityId : null);
+        return new Applied(result, null, null, entityId is { } id && Target(id, provider.Title) is { } target ? [target] : null);
+    }
+
+    private static AssistantProposalTarget? Target(Guid id, AssistantProviderTitle title) =>
+        title.Request.Kind.TryDecodeAs<RequestMediaKind>(out var kind) && RequestKindRegistry.Find(kind) is { } descriptor
+            ? new AssistantProposalTarget(id, descriptor.WantedEntityKind.ToCode(), title.Title, title.Creator)
+            : null;
 
     // Approval is API-only. Reject overlapping batches in this API process and never queue stale approvals.
     private static readonly ConcurrentDictionary<Guid, byte> RequestingSeries = new();

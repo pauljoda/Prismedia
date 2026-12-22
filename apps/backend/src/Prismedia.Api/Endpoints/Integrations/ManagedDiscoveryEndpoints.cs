@@ -1,3 +1,4 @@
+using Prismedia.Api.Security;
 using Prismedia.Application.Integrations;
 using Prismedia.Application.Requests;
 using Prismedia.Contracts.Integrations;
@@ -15,11 +16,11 @@ public static class ManagedDiscoveryEndpoints {
         var group = connections.MapGroup("/{id:guid}/manager/discovery");
         group.MapPost("/search", async (Guid id, ManagedDiscoveryQuery request, ManagedDiscoveryService service, CancellationToken token) =>
             Results.Ok(await service.SearchAsync(id, request, token)))
-            .WithName("SearchManagedDiscovery").Produces<ManagedDiscoverySearchResponse>().Produces<ApiProblem>(400);
+            .WithName("SearchManagedDiscovery").WithMetadata(LookupEndpointMetadata.Instance).Produces<ManagedDiscoverySearchResponse>().Produces<ApiProblem>(400);
         group.MapPost("/review", async (Guid id, ManagedDiscoveryReviewRequest request, ManagedDiscoveryService service,
             CancellationToken token) =>
             Results.Ok(await service.ReviewAsync(id, request, token)))
-            .WithName("ReviewManagedDiscovery").Produces<ManagedDiscoveryReviewResponse>().Produces<ApiProblem>(400);
+            .WithName("ReviewManagedDiscovery").WithMetadata(LookupEndpointMetadata.Instance).Produces<ManagedDiscoveryReviewResponse>().Produces<ApiProblem>(400);
         group.MapPost("/prepare", async (Guid id, PrepareManagedDiscoveryRequest request, ManagedDiscoveryService service,
             CancellationToken token) => {
             try {

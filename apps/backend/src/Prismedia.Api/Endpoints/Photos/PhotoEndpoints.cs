@@ -112,7 +112,7 @@ public static class PhotoEndpoints {
                     PhotoIds = request.PhotoIds ?? []
                 },
                 cancellationToken)))
-            .WithName("ListSelectedPhotoTags")
+            .WithName("ListSelectedPhotoTags").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Lists the tags of individual photos, with the number of those photos for each.")
             .Produces<PhotoTagsResponse>();
 

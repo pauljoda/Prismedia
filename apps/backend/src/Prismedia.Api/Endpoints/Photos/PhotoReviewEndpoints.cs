@@ -29,7 +29,7 @@ internal static class PhotoReviewEndpoints {
             IPhotoReviewReader review,
             CancellationToken cancellationToken) =>
             Results.Ok(await review.CountReviewListsAsync(Query(request.ExcludedPhotoIds, hideNsfw, httpContext), cancellationToken)))
-            .WithName("ListPhotoReviewLists")
+            .WithName("ListPhotoReviewLists").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Counts the photos, or groups of photos, that each review list holds.")
             .Produces<PhotoReviewListsResponse>();
 
@@ -46,7 +46,7 @@ internal static class PhotoReviewEndpoints {
                     0,
                     request.Limit,
                     cancellationToken)))
-            .WithName("ListPhotosToReview")
+            .WithName("ListPhotosToReview").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Lists the next photos of a review list, newest first.")
             .Produces<PhotoPageResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
@@ -61,7 +61,7 @@ internal static class PhotoReviewEndpoints {
                 ? Results.Ok(await review.ListPhotoGroupsAsync(
                     Query(request.ExcludedPhotoIds, hideNsfw, httpContext), request.List, request.Limit, cancellationToken))
                 : Invalid("This list holds single photos."))
-            .WithName("ListPhotoGroupsToReview")
+            .WithName("ListPhotoGroupsToReview").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Lists groups of copies or repeated shots, with the photo most worth keeping first in each.")
             .Produces<PhotoGroupsResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);

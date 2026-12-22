@@ -40,6 +40,17 @@ public static class AssistantRegistration {
             var requests = provider.GetRequiredService<Requests.RequestCommitService>();
             return (id, hideNsfw, token) => requests.RequestEntityAsync(id, hideNsfw, token);
         });
+        services.AddScoped<AssistantProviderTitles>();
+        services.AddScoped<IAssistantTool, FindProviderTitlesTool>();
+        services.AddScoped<IAssistantTool, RequestProviderTitleTool>();
+        services.AddScoped<AssistantProviderTitleRequest>(provider => {
+            var reviews = provider.GetRequiredService<Requests.IPluginRequestReviewSource>();
+            var requests = provider.GetRequiredService<Requests.RequestCommitService>();
+            return async (request, hideNsfw, token) =>
+                AssistantProviderTitles.Parse(request.Title.Request) is { } target && await reviews.ReviewAsync(target, hideNsfw, token) is { } review
+                    ? await requests.CommitReviewedAsync(AssistantProviderTitles.CommitFor(request, review), hideNsfw, token)
+                    : null;
+        });
         services.AddScoped<AssistantProposalService>();
         services.AddScoped<IAssistantTool, ListCollectionsTool>();
         services.AddScoped<IAssistantTool, MarkWatchedTool>();

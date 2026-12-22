@@ -636,6 +636,8 @@ export const ASSISTANT_TOOL_KIND = {
   listChildren: "list_children",
   readTranscript: "read_transcript",
   searchProviderEpisodes: "search_provider_episodes",
+  findProviderTitles: "find_provider_titles",
+  requestProviderTitle: "request_provider_title",
   investigateSeries: "investigate_series",
   requestMissingEpisodes: "request_missing_episodes",
   probeFile: "probe_file",

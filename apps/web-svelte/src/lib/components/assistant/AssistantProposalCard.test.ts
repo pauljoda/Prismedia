@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
-import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS, SETTING_KEYS } from "$lib/api/generated/codes";
+import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS, ENTITY_KIND, REQUEST_MEDIA_KIND, SETTING_KEYS } from "$lib/api/generated/codes";
 import type { AssistantProposalView } from "$lib/api/generated/model";
+import { proposalProvider } from "$lib/assistant/assistant-providers";
 import AssistantProposalCard from "./AssistantProposalCard.svelte";
+
+vi.mock("$lib/assistant/assistant-session.svelte", () => ({ useAssistantSession: () => ({ artwork: { get: () => undefined } }) }));
 
 it("shows both setting values before approval and reflects the stored undo decision", async () => {
   const proposal: AssistantProposalView = {
@@ -67,4 +70,37 @@ it("shows the actual subtitle weight changes on saved cards with old JSON labels
   await fireEvent.click(screen.getByRole("button", { name: "Show 1 unchanged" }));
   expect(screen.getByRole("row", { name: "English +100 +100" })).toBeVisible();
   expect(decide).not.toHaveBeenCalled();
+});
+
+it("shows the provider's logo and record, then links to the title once approval creates it", async () => {
+  const proposal: AssistantProposalView = {
+    id: "album", runId: "run", action: ASSISTANT_ACTION_KIND.request, summary: "Request “Rainlight” by The Paper Lanterns",
+    status: ASSISTANT_PROPOSAL_STATUS.pending, targets: [], result: null,
+    values: { provider: { title: {
+      request: { kind: REQUEST_MEDIA_KIND.album, pluginId: "musicbrainz", namespace: "musicbrainzrelease", value: "a/b" },
+      providerName: "MusicBrainz", title: "Rainlight", creator: "The Paper Lanterns", year: 2019, overview: null, imageUrl: "/cover.jpg",
+    } } },
+  };
+  const decide = vi.fn().mockResolvedValue({
+    ...proposal, status: ASSISTANT_PROPOSAL_STATUS.applied, result: "Requested. Check Downloads for progress.",
+    targets: [{ entityId: "new-album", kind: ENTITY_KIND.audioLibrary, title: "Rainlight", detail: null }],
+  });
+  const { container } = render(AssistantProposalCard, { proposal, decide });
+  expect(container.querySelector('img[src="/api/plugins/musicbrainz/icon"]')).not.toBeNull();
+  expect(screen.getByText("Album · The Paper Lanterns · 2019")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Choose options" }))
+    .toHaveAttribute("href", "/request/album/a%2Fb?plugin=musicbrainz&namespace=musicbrainzrelease");
+  await fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+  expect(await screen.findByText("Requested. Check Downloads for progress.")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Rainlight" }).getAttribute("href")).toContain("new-album");
+});
+
+it("uses the provider's logo on app changes that name a plugin, including older cards", () => {
+  const card = (path: string, body: { pluginId?: string; name?: string } | null): AssistantProposalView => ({
+    id: path, runId: "run", action: ASSISTANT_ACTION_KIND.appCommand, summary: "Change", status: ASSISTANT_PROPOSAL_STATUS.applied,
+    targets: [], result: "Done.", values: { command: { actionId: "Any", method: "POST", path, actionSummary: "Change", body } },
+  });
+  expect(proposalProvider(card("/api/requests/review", { pluginId: "musicbrainz" }))?.id).toBe("musicbrainz");
+  expect(proposalProvider(card("/api/plugins/tmdb/auth", null))?.id).toBe("tmdb");
+  expect(proposalProvider(card("/api/collections", { name: "x" }))).toBeNull();
 });

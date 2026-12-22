@@ -115,6 +115,7 @@ public sealed class AssistantSeriesReviewTests {
 
         public Task<AssistantProposal?> GetAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<bool> TransitionAsync(Guid id, AssistantProposalStatus from, AssistantProposalStatus to, string? result,
-            CancellationToken cancellationToken, AssistantProposalUndo? undo = null) => throw new NotSupportedException();
+            CancellationToken cancellationToken, AssistantProposalUndo? undo = null,
+            IReadOnlyList<AssistantProposalTarget>? targets = null) => throw new NotSupportedException();
     }
 }

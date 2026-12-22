@@ -181,7 +181,7 @@ public static class AcquisitionEndpoints {
                     return Results.BadRequest(new ApiProblem(ex.Code, ex.Message));
                 }
             })
-            .WithName("SearchManualReplacement")
+            .WithName("SearchManualReplacement").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Searches for replacement releases without changing durable acquisition state or auto-selecting a result.")
             .Produces<ManualReplacementSearchResult>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
@@ -789,7 +789,7 @@ public static class AcquisitionEndpoints {
 
                 return Results.Ok(await monitors.GetStatesAsync(request.EntityIds, cancellationToken));
             })
-            .WithName("GetEntityMonitorStates")
+            .WithName("GetEntityMonitorStates").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Returns bounded monitoring eligibility, direct monitor, and latest acquisition state for the requested Entities.")
             .Produces<EntityMonitorStateView[]>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);

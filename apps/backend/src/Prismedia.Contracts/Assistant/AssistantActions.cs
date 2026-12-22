@@ -20,6 +20,7 @@ public sealed record AssistantProposalTarget(Guid EntityId, string Kind, string 
 /// <param name="Command">For <c>app-command</c>: the command to run.</param>
 /// <param name="Series">The catalog scope to recheck before applying an episode request.</param>
 /// <param name="Setting">A validated preference change, including its original value.</param>
+/// <param name="Provider">For <c>request</c>: a provider title that may not be in the library yet.</param>
 public sealed record AssistantProposalValues(
     bool? Watched = null,
     bool? Favorite = null,
@@ -28,7 +29,46 @@ public sealed record AssistantProposalValues(
     string? CollectionTitle = null,
     AssistantAppCommand? Command = null,
     AssistantSettingChange? Setting = null,
-    AssistantSeriesScope? Series = null, AssistantFileImport? Import = null);
+    AssistantSeriesScope? Series = null, AssistantFileImport? Import = null,
+    AssistantProviderRequest? Provider = null);
+
+/// <summary>A title found through a metadata plugin.</summary>
+/// <param name="Request">Exact plugin record, in the form the request review page opens.</param>
+/// <param name="ProviderName">Display name of the plugin.</param>
+/// <param name="Title">Title from the provider.</param>
+/// <param name="Creator">Main credit, such as an artist or author.</param>
+/// <param name="Year">Release year.</param>
+/// <param name="Overview">Description from the provider.</param>
+/// <param name="ImageUrl">Cover from the provider.</param>
+/// <param name="LocalEntityId">Matching library Entity, when there is one.</param>
+/// <param name="Owned">True when that library Entity has a file.</param>
+/// <param name="ItemCount">Seasons, albums, books or tracks listed by the provider. Null when not read.</param>
+/// <param name="ItemNoun">Singular noun for those items.</param>
+/// <param name="Evidence">Provider-record evidence an answer can cite.</param>
+public sealed record AssistantProviderTitle(
+    ProviderRequestTarget Request,
+    string ProviderName,
+    string Title,
+    string? Creator,
+    int? Year,
+    string? Overview,
+    string? ImageUrl,
+    Guid? LocalEntityId = null,
+    bool Owned = false,
+    int? ItemCount = null,
+    string? ItemNoun = null,
+    AssistantEvidenceView? Evidence = null);
+
+/// <summary>Titles found in metadata providers.</summary>
+/// <param name="Titles">Matches, in provider order.</param>
+/// <param name="Problems">Providers that could not answer, with their reasons.</param>
+public sealed record AssistantProviderSearchResult(IReadOnlyList<AssistantProviderTitle> Titles, IReadOnlyList<string> Problems);
+
+/// <summary>One provider title to request, with what to request of it.</summary>
+/// <param name="Title">The title shown on the card.</param>
+/// <param name="Preset">For a series, author or artist: a code from <c>MonitorPreset</c>.</param>
+/// <param name="ItemNumbers">Season or volume numbers to request instead of a preset.</param>
+public sealed record AssistantProviderRequest(AssistantProviderTitle Title, string? Preset = null, IReadOnlyList<int>? ItemNumbers = null);
 
 /// <summary>One existing series and an optional season. Season zero explicitly selects specials.</summary>
 public sealed record AssistantSeriesScope(Guid SeriesId, int? SeasonNumber);
@@ -77,6 +117,7 @@ public sealed record AssistantAppActionParameter(string Name, string Location, s
 /// <param name="NeedsRequestPermission">Only people allowed to request content may run it.</param>
 /// <param name="Parameters">Path and query parameters.</param>
 /// <param name="BodySchema">JSON schema of the request body, if it takes one.</param>
+/// <param name="ReadOnly">True when it only looks something up, whatever its HTTP method.</param>
 public sealed record AssistantAppAction(
     string Id,
     string Method,
@@ -86,7 +127,8 @@ public sealed record AssistantAppAction(
     bool AdminOnly,
     bool NeedsRequestPermission,
     IReadOnlyList<AssistantAppActionParameter> Parameters,
-    JsonElement? BodySchema);
+    JsonElement? BodySchema,
+    bool ReadOnly = false);
 
 /// <summary>Every app command the assistant may look up.</summary>
 public sealed record AssistantAppActionCatalog(IReadOnlyList<AssistantAppAction> Actions);

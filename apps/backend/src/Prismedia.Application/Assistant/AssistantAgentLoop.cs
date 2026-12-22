@@ -194,7 +194,8 @@ public sealed class AssistantAgentLoop(
                 messages.Add(new AssistantUserMessage(turn.UserText));
                 var reply = turn.AssistantText;
                 if (turn.Cards.Count > 0) {
-                    var decisions = turn.Cards.Select((card, index) => $"{index + 1}. {card.Action.ToCode()} ({card.Status.ToCode()})");
+                    var decisions = turn.Cards.Select((card, index) => $"{index + 1}. {card.Action.ToCode()} ({card.Status.ToCode()})"
+                        + (card.Detail is { } detail ? " " + AssistantPrompts.Untrusted("card", detail) : string.Empty));
                     reply += "\nPrismedia card states in order: " + string.Join(", ", decisions);
                 }
                 if (!string.IsNullOrWhiteSpace(reply)) messages.Add(new AssistantReplyMessage(reply, []));

@@ -158,8 +158,9 @@ public sealed class EfAssistantRunStore(PrismediaDbContext db, TimeProvider cloc
         var cards = await db.AssistantProposals.AsNoTracking()
             .Where(card => ids.Contains(card.RunId) && card.UserId == current.UserId)
             .OrderBy(card => card.CreatedAt).ThenBy(card => card.Id)
-            .Select(card => new { card.RunId, card.Action, card.Status }).ToArrayAsync(cancellationToken);
-        var byRun = cards.ToLookup(card => card.RunId, card => new AssistantCardState(card.Action, card.Status));
+            .Select(card => new { card.RunId, card.Action, card.Status, card.Summary, card.Result }).ToArrayAsync(cancellationToken);
+        var byRun = cards.ToLookup(card => card.RunId, card => new AssistantCardState(card.Action, card.Status,
+            card.Action != AssistantActionKind.Request ? null : card.Result is null ? card.Summary : $"{card.Summary}. Result: {card.Result}"));
         previous.Reverse();
         return previous.Select(run => new AssistantHistoryTurn(run.Prompt, run.Text, run.Id, byRun[run.Id].ToArray())).ToArray();
     }

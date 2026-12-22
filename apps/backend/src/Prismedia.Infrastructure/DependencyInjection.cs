@@ -574,6 +574,7 @@ public static class DependencyInjection {
             provider.GetRequiredService<PluginRequestMetadataSource>());
         services.AddScoped<IPluginRequestProposalSource>(provider =>
             provider.GetRequiredService<PluginRequestMetadataSource>());
+        services.AddScoped<IPluginRequestLinkSource, PluginRequestLinkSource>();
         services.AddSingleton<IRequestReviewPreparationService, RequestReviewPreparationService>();
         services.AddScoped<IWantedEntityWriter, WantedEntityWriter>();
         services.AddScoped<IWantedSuppressionStore, EfWantedSuppressionStore>();

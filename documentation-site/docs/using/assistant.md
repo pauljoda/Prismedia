@@ -101,13 +101,23 @@ The assistant can prepare changes for you:
 - Add titles to **favorites**, or remove them.
 - **Rate** titles, or clear a rating.
 - Add titles to one of your **collections**, or create a new one.
-- **Request** titles Prismedia tracks as wanted, if your account may request content.
+- **Request** titles, if your account may request content. They can be new or already tracked as wanted.
 
 Each change appears as a card listing what it will affect. For a longer list, select **Show all titles** to review the full batch. Nothing happens until you select **Approve**, which applies the change with the same permissions as doing it yourself elsewhere in Prismedia. **Decline** drops it. The card keeps its outcome, so reopening the conversation shows what was applied, declined, undone or failed.
 
 Select **Undo** to reverse changes to watched status, favorites and ratings. Prismedia checks for later edits and leaves your playback position alone. Titles that already matched are skipped.
 
 For collections you own, **Undo** removes only the entries added by that card. If the card created a collection, Undo can remove it while it remains private and unchanged. An older card without a record of the exact entries will ask you to review the collection instead.
+
+### Request something new
+
+Paste a provider link, such as a MusicBrainz release or an AniList page, and ask for it. The assistant looks up that exact record with your enabled metadata plugins and shows a card with the provider's logo, artwork and details. You can also ask by name, such as *“Find Blue Lines by Massive Attack.”*
+
+- **Approve** adds the title and starts the usual search. The card says whether it was requested, already requested or already in your library. Check **Downloads** for progress.
+- **Choose options** opens the same record on the request page, where you can pick seasons, volumes or editions.
+- For a series, artist or author, say whether you want everything, only what is missing, only new releases, or particular seasons or volumes. Picking seasons or volumes does not follow new releases.
+
+Lookups never need approval. A link works when an enabled plugin supports its site. If a provider is busy, it can return no results, so ask again before assuming a title is not listed.
 
 ### Check a series and request missing episodes
 

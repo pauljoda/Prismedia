@@ -1,3 +1,4 @@
+using Prismedia.Api.Security;
 using Prismedia.Application.Collections;
 using Prismedia.Contracts.Collections;
 using Prismedia.Contracts.Entities;
@@ -73,7 +74,7 @@ public static class CollectionEndpoints {
                     ? Results.BadRequest(new ApiProblem(ApiProblemCodes.InvalidCollectionRules, "Collection rule tree is invalid."))
                     : Results.Ok(response);
             })
-            .WithName("PreviewCollectionRules")
+            .WithName("PreviewCollectionRules").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Preview Collection Rules.")
             .Produces<CollectionRulePreviewResponse>(StatusCodes.Status200OK)
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);

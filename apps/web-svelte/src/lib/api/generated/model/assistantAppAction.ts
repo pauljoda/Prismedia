@@ -18,4 +18,5 @@ export interface AssistantAppAction {
   needsRequestPermission: boolean;
   parameters: AssistantAppActionParameter[];
   bodySchema: null | JsonElement;
+  readOnly?: boolean;
 }

@@ -82,18 +82,18 @@ public static class ConnectionEndpoints {
         group.MapPost("/{id:guid}/library/search", async (Guid id, ManagedLibraryQuery request, ManagedLibraryService service,
             CancellationToken cancellationToken) =>
             Results.Ok(await service.SearchAsync(id, request, cancellationToken)))
-            .WithName("SearchConnectedLibrary").Produces<ManagedLibraryPage>().Produces<ApiProblem>(400);
+            .WithName("SearchConnectedLibrary").WithMetadata(LookupEndpointMetadata.Instance).Produces<ManagedLibraryPage>().Produces<ApiProblem>(400);
         group.MapPost("/{id:guid}/library/item", async (Guid id, ManagedItemInput request, ManagedLibraryService service,
             CancellationToken cancellationToken) =>
             Results.Ok(await service.GetAsync(id, request, cancellationToken)))
-            .WithName("GetConnectedLibraryItem").Produces<ManagedItemSnapshot>().Produces<ApiProblem>(400);
+            .WithName("GetConnectedLibraryItem").WithMetadata(LookupEndpointMetadata.Instance).Produces<ManagedItemSnapshot>().Produces<ApiProblem>(400);
         group.MapGet("/libraries", async (ProviderLibraryService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.ListAsync(cancellationToken)))
             .WithName("ListProviderLibraries").Produces<IReadOnlyList<ProviderLibraryConnection>>();
         group.MapPost("/{id:guid}/manager/options", async (Guid id, ManagerOptionsInput request, ManagedLibraryService service,
             CancellationToken cancellationToken) =>
             Results.Ok(await service.OptionsAsync(id, request, cancellationToken)))
-            .WithName("GetManagerOptions").Produces<ManagerOptions>().Produces<ApiProblem>(400);
+            .WithName("GetManagerOptions").WithMetadata(LookupEndpointMetadata.Instance).Produces<ManagerOptions>().Produces<ApiProblem>(400);
         group.MapGet("/{id:guid}/library/mounts", async (Guid id, ExternalLibraryService service, CancellationToken cancellationToken) =>
             Results.Ok(await service.ListAsync(id, cancellationToken)))
             .WithName("ListExternalLibraryMounts").Produces<IReadOnlyList<ExternalLibraryMount>>();
@@ -114,7 +114,7 @@ public static class ConnectionEndpoints {
         group.MapPost("/{id:guid}/library/tracking-preview", async (Guid id, ManagedItemInput request, ManagedTrackingService service,
             CancellationToken token) =>
             Results.Ok(await service.PreviewAsync(id, request, token)))
-            .WithName("PreviewManagedTracking").Produces<ManagedTrackingPreview>().Produces<ApiProblem>(400);
+            .WithName("PreviewManagedTracking").WithMetadata(LookupEndpointMetadata.Instance).Produces<ManagedTrackingPreview>().Produces<ApiProblem>(400);
         group.MapGet("/{id:guid}/library/tracking", async (Guid id, ManagedTrackingService service, CancellationToken token) =>
             Results.Ok(await service.ListAsync(id, token)))
             .WithName("ListManagedTracking").Produces<IReadOnlyList<ManagedTrackingResponse>>();

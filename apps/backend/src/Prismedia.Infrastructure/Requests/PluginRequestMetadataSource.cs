@@ -861,12 +861,12 @@ public sealed class PluginRequestMetadataSource(
     private static bool DeclaresLookupIdentity(PluginProvider provider, string kindCode, string identityNamespace) =>
         DeclaredLookupNamespaces(provider, kindCode).Contains(identityNamespace, StringComparer.Ordinal);
 
-    private static bool IsCompatibleTarget(RequestKindDescriptor descriptor, EntityKind proposalKind) {
+    internal static bool IsCompatibleTarget(RequestKindDescriptor descriptor, EntityKind proposalKind) {
         var actualKind = proposalKind;
         return EntityKindRegistry.Describe(descriptor.PluginEntityKind).AcceptsPluginKind(actualKind);
     }
 
-    private static IReadOnlyList<string> DeclaredLookupNamespaces(PluginProvider provider, string kindCode) =>
+    internal static IReadOnlyList<string> DeclaredLookupNamespaces(PluginProvider provider, string kindCode) =>
         provider.Supports
             .Where(support =>
                 PluginEntityKindCompatibility.SupportsKind(support, kindCode)

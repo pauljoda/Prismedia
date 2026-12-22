@@ -1,3 +1,4 @@
+using Prismedia.Contracts.Assistant;
 using System.Text.Json;
 using Prismedia.Application.Assistant;
 using Prismedia.Application.Assistant.Tools;
@@ -97,6 +98,7 @@ public sealed class AssistantSettingTests {
 
         public Task<AssistantProposal?> GetAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<bool> TransitionAsync(Guid id, AssistantProposalStatus from, AssistantProposalStatus to, string? result,
-            CancellationToken cancellationToken, AssistantProposalUndo? undo = null) => throw new NotSupportedException();
+            CancellationToken cancellationToken, AssistantProposalUndo? undo = null,
+            IReadOnlyList<AssistantProposalTarget>? targets = null) => throw new NotSupportedException();
     }
 }

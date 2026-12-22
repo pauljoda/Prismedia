@@ -6,6 +6,7 @@
  */
 import type { AssistantAppCommand } from './assistantAppCommand.ts';
 import type { AssistantFileImport } from './assistantFileImport.ts';
+import type { AssistantProviderRequest } from './assistantProviderRequest.ts';
 import type { AssistantSeriesScope } from './assistantSeriesScope.ts';
 import type { AssistantSettingChange } from './assistantSettingChange.ts';
 
@@ -27,4 +28,5 @@ export interface AssistantProposalValues {
   setting?: null | AssistantSettingChange;
   series?: null | AssistantSeriesScope;
   import?: null | AssistantFileImport;
+  provider?: null | AssistantProviderRequest;
 }

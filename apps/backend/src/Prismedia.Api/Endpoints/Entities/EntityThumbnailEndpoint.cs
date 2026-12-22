@@ -1,3 +1,4 @@
+using Prismedia.Api.Security;
 using Prismedia.Application.Entities;
 using Prismedia.Contracts.Entities;
 
@@ -15,7 +16,7 @@ internal static class EntityThumbnailEndpoint {
                 request.Ids,
                 NsfwVisibility.ShouldHide(hideNsfw, httpContext),
                 cancellationToken)))
-            .WithName("GetEntityThumbnails")
+            .WithName("GetEntityThumbnails").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Get Entity Thumbnails.")
             .Produces<EntityThumbnailBatchResponse>();
 

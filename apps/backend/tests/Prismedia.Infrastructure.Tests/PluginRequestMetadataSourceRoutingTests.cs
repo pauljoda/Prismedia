@@ -43,6 +43,22 @@ public sealed class PluginRequestMetadataSourceRoutingTests : IDisposable {
         Assert.Empty(response.Results); Assert.Empty(response.ProviderErrors);
     }
 
+    [Theory]
+    [InlineData("https://movies.example/title/tt42", "imdb", "tt42")]
+    [InlineData("https://movies.example/film/77-example?tab=cast", "tmdb", "77")]
+    [InlineData("https://movies.example/film/177", null, null)]
+    public async Task LinksResolveOnlyToTheIdentityTheyName(string link, string? identityNamespace, string? value) {
+        await using var db = await CreateInstalledPluginAsync("cinema-metadata");
+        var proposal = MovieProposal("cinema-metadata", new("tmdb", "77"), "Example");
+        proposal = proposal with { Patch = proposal.Patch! with { ExternalIds = new Dictionary<string, string> { ["tmdb"] = "77", ["imdb"] = "tt42" } } };
+        var source = new PluginRequestLinkSource(Catalog(db), new IdentifyRunnerSelector([new FixedResponseRunner(IdentifyPluginResponse.Match(proposal))]),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<PluginRequestLinkSource>.Instance);
+
+        var found = await source.ResolveAsync(new Uri(link), null, hideNsfw: true, default);
+
+        Assert.Equal(identityNamespace is null ? null : new PluginIdentityRoute("cinema-metadata", new(identityNamespace, value!)), found.Matches.SingleOrDefault()?.Route);
+    }
+
     private sealed class FixedResponseRunner(IdentifyPluginResponse response) : IIdentifyRunner {
         public string RuntimeCode => DotnetPluginProcessRunner.Code;
         public Task<IdentifyPluginResponse> IdentifyAsync(PluginDescriptor descriptor, IdentifyPluginRequest request, CancellationToken token) => Task.FromResult(response);
@@ -274,7 +290,7 @@ public sealed class PluginRequestMetadataSourceRoutingTests : IDisposable {
         await File.WriteAllTextAsync(
             manifestPath,
             manifest.Replace(
-                "\"actions\": [\"search\", \"lookup-id\"]",
+                "\"actions\": [\"search\", \"lookup-id\", \"lookup-url\"]",
                 "\"actions\": [\"search\"]",
                 StringComparison.Ordinal));
         var catalog = Catalog(db);
@@ -821,7 +837,7 @@ public sealed class PluginRequestMetadataSourceRoutingTests : IDisposable {
               "auth": [],
               "supports": [{
                 "entityKind": "movie",
-                "actions": ["search", "lookup-id"],
+                "actions": ["search", "lookup-id", "lookup-url"],
                 "identityNamespaces": ["tmdb", "imdb"],
                 "search": { "fields": [
                   { "key": "context", "label": "Context", "type": "text", "required": false },

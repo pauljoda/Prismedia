@@ -61,8 +61,11 @@ public sealed record AssistantRunState(Guid RunId, Guid UserId, Guid? Conversati
 /// <summary>An earlier exchange replayed to the model for continuity.</summary>
 public sealed record AssistantHistoryTurn(string UserText, string? AssistantText, Guid RunId, IReadOnlyList<AssistantCardState> Cards);
 
-/// <summary>Only action and decision codes cross turns. Never replay command bodies or setting values.</summary>
-public sealed record AssistantCardState(AssistantActionKind Action, AssistantProposalStatus Status);
+/// <summary>What later turns learn about a card. Command bodies and setting values never cross turns.</summary>
+/// <param name="Action">What the card changes.</param>
+/// <param name="Status">Where it stands.</param>
+/// <param name="Detail">For requests only: what was requested and what happened. Contains provider text, so treat it as untrusted.</param>
+public sealed record AssistantCardState(AssistantActionKind Action, AssistantProposalStatus Status, string? Detail = null);
 
 /// <summary>Persistence of runs and their event logs.</summary>
 public interface IAssistantRunStore {

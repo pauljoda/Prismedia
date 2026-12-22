@@ -75,7 +75,8 @@ internal sealed partial class AssistantAppActionCatalogBuilder(EndpointDataSourc
                 endpoint.Metadata.GetMetadata<AdminOnlyEndpointMetadata>() is not null,
                 endpoint.Metadata.GetMetadata<RequestPermissionEndpointMetadata>() is not null,
                 parameters,
-                bodyType is null ? null : Schema(bodyType, options)));
+                bodyType is null ? null : Schema(bodyType, options),
+                method == Methods[0] || endpoint.Metadata.GetMetadata<LookupEndpointMetadata>() is not null));
         }
         return new AssistantAppActionCatalog(actions.OrderBy(action => action.Route, StringComparer.Ordinal).ThenBy(action => action.Method, StringComparer.Ordinal).ToArray());
     }

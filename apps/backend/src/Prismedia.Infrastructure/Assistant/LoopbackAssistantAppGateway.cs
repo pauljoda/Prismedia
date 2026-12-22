@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 using Prismedia.Application.Assistant;
 using Prismedia.Application.Security;
@@ -56,8 +57,12 @@ public sealed class LoopbackAssistantAppGateway(
     }
 
     /// <inheritdoc />
-    public async Task<AssistantAppReadResult> GetAsync(string pathAndQuery, CancellationToken cancellationToken) {
+    public async Task<AssistantAppReadResult> ReadAsync(
+        AssistantAppAction action, string pathAndQuery, JsonElement? body, CancellationToken cancellationToken) {
+        if (!action.ReadOnly) throw new ArgumentException("Only read-only commands can run without approval.", nameof(action));
         using var request = await RequestAsync(pathAndQuery, cancellationToken);
+        request.Method = new HttpMethod(action.Method);
+        if (body is { } content) request.Content = JsonContent.Create(content);
         using var response = await Client().SendAsync(request, cancellationToken);
         return new AssistantAppReadResult((int)response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken));
     }

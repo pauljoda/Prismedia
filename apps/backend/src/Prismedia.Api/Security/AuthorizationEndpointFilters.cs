@@ -79,6 +79,15 @@ internal sealed class RequestPermissionEndpointMetadata {
     internal static readonly RequestPermissionEndpointMetadata Instance = new();
 }
 
+/// <summary>
+/// Marks an endpoint that only looks something up although its HTTP method suggests a change, so the
+/// assistant reads it directly instead of asking for approval. Never add it to an endpoint that saves,
+/// starts or removes anything.
+/// </summary>
+internal sealed class LookupEndpointMetadata {
+    internal static readonly LookupEndpointMetadata Instance = new();
+}
+
 /// <summary>These endpoints use dedicated tools or require private input outside chat.</summary>
 internal sealed class ExcludeFromAssistantCatalog {
     internal static readonly ExcludeFromAssistantCatalog Instance = new();

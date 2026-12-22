@@ -28,7 +28,7 @@ public static class RequestEndpoints {
                     return Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, ex.Message));
                 }
             })
-            .WithName("SearchRequestsByPlugin")
+            .WithName("SearchRequestsByPlugin").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Searches one selected metadata plugin using the fields declared by its manifest schema.")
             .Produces<RequestSearchResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest);
@@ -55,7 +55,7 @@ public static class RequestEndpoints {
                     ? Results.NotFound(new ApiProblem(ApiProblemCodes.NotFound, "Request review was not found."))
                     : Results.Ok(review);
             })
-            .WithName("ReviewRequest")
+            .WithName("ReviewRequest").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Gets the core plugin proposal immediately and starts progressive child and relationship identification.")
             .Produces<RequestReviewResponse>()
             .Produces<ApiProblem>(StatusCodes.Status502BadGateway)
@@ -95,7 +95,7 @@ public static class RequestEndpoints {
                         "No installed plugin could review this entity's persistent identities."))
                     : Results.Ok(review);
             })
-            .WithName("ReviewEntityRequest")
+            .WithName("ReviewEntityRequest").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Gets a canonical request proposal for an existing entity by routing its persistent identities through capable plugins.")
             .Produces<RequestReviewResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
@@ -134,7 +134,7 @@ public static class RequestEndpoints {
                     return Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, ex.Message));
                 }
             })
-            .WithName("CommitRequest")
+            .WithName("CommitRequest").WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithSummary("Commits a reviewed request: creates the wanted library entities for the picked items up front and starts one acquisition per requested book.")
             .Produces<RequestCommitResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest)
@@ -165,7 +165,7 @@ public static class RequestEndpoints {
                     return ExternalIdentityConflict(ex);
                 }
             })
-            .WithName("CommitReviewedRequest")
+            .WithName("CommitReviewedRequest").WithMetadata(ExcludeFromAssistantCatalog.Instance)
             .WithSummary("Commits the metadata selection and complete review confirmed by the client; legacy clients retain revision validation.")
             .Produces<RequestCommitResponse>()
             .Produces<ApiProblem>(StatusCodes.Status400BadRequest)

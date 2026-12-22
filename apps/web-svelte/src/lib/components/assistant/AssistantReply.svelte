@@ -6,7 +6,7 @@
 <script lang="ts">
   import { Play } from "@lucide/svelte";
   import { Ai, Button } from "@prismedia/ui-svelte";
-  import type { AssistantEvidenceView, AssistantProposalView } from "$lib/api/generated/model";
+  import type { AssistantEvidenceView, AssistantProposalView, AssistantProviderTitle } from "$lib/api/generated/model";
   import { ASSISTANT_EVIDENCE_KIND, ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, ENTITY_KIND } from "$lib/api/generated/codes";
   import {
     activityPage,
@@ -27,6 +27,7 @@
     type AssistantToolView,
   } from "$lib/assistant/assistant-messages";
   import { renderAssistantMarkdown } from "$lib/assistant/assistant-markdown";
+  import { providerTitles } from "$lib/assistant/assistant-providers";
   import { playEpisode } from "$lib/entities/play-episode";
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import AssistantHistory from "./AssistantHistory.svelte";
@@ -41,6 +42,7 @@
   import AssistantWorking from "./AssistantWorking.svelte";
   import MissingEpisodeCard from "./MissingEpisodeCard.svelte";
   import MomentCandidateCard from "./MomentCandidateCard.svelte";
+  import ProviderTitleCard from "./ProviderTitleCard.svelte";
 
   interface Props {
     message: AssistantMessage;
@@ -136,6 +138,14 @@
     return byStep;
   });
 
+  /** Records a request card in this reply already shows in full. */
+  const requestedRecords = $derived(new Set(message.parts.flatMap((part) =>
+    part.type === "data-proposal" && part.data.values.provider ? [recordKey(part.data.values.provider.title)] : [])));
+
+  function recordKey({ request }: AssistantProviderTitle) {
+    return JSON.stringify([request.kind, request.pluginId, request.namespace, request.value].map((part) => part.toLowerCase()));
+  }
+
   type Segment =
     | { type: "steps"; key: string; steps: AssistantStepView[] }
     | { type: "part"; key: string; part: AssistantPart };
@@ -167,6 +177,7 @@
     ASSISTANT_TOOL_KIND.rateTitles,
     ASSISTANT_TOOL_KIND.addToCollection,
     ASSISTANT_TOOL_KIND.requestTitles,
+    ASSISTANT_TOOL_KIND.requestProviderTitle,
     ASSISTANT_TOOL_KIND.requestMissingEpisodes,
     ASSISTANT_TOOL_KIND.proposeAppAction,
     ASSISTANT_TOOL_KIND.proposeSetting,
@@ -206,6 +217,7 @@
     if (view.state !== "done") return undefined;
     if (view.tool === ASSISTANT_TOOL_KIND.searchMoments) return `${momentCandidates(view).length} found`;
     if (view.tool === ASSISTANT_TOOL_KIND.searchProviderEpisodes) return `${providerCandidates(view).length} missing`;
+    if (view.tool === ASSISTANT_TOOL_KIND.findProviderTitles) return `${providerTitles(view).length} found`;
     if (view.tool === ASSISTANT_TOOL_KIND.findTitles) return `${entityFacts(view).length} found`;
     if (view.tool === ASSISTANT_TOOL_KIND.listChildren) return `${entityFacts(view).length} items`;
     if (view.tool === ASSISTANT_TOOL_KIND.readTranscript) return `${dialogueLines(view).length} lines`;
@@ -260,6 +272,14 @@
           <div class="flex flex-col gap-2">
             {#each missing as candidate, rank (`${candidate.seasonNumber}-${candidate.episodeNumber}`)}
               <MissingEpisodeCard {candidate} rank={rank + 1} {onnavigate} />
+            {/each}
+          </div>
+        {/if}
+        {@const listed = providerTitles(view).filter(item => item.evidence && cited.includes(item.evidence.ref) && !requestedRecords.has(recordKey(item)))}
+        {#if listed.length}
+          <div class="flex flex-col gap-2">
+            {#each listed as title (recordKey(title))}
+              <ProviderTitleCard {title} {onnavigate} />
             {/each}
           </div>
         {/if}

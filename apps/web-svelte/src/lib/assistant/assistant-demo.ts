@@ -2,6 +2,7 @@ import type {
   AssistantEvidenceView,
   AssistantProposalValues,
   AssistantProposalView,
+  AssistantProviderTitle,
   EntityThumbnail,
   MomentCandidate,
   ProviderEpisodeCandidate,
@@ -15,6 +16,7 @@ import {
   ASSISTANT_TOOL_KIND,
   SETTING_KEYS,
   ENTITY_KIND,
+  REQUEST_MEDIA_KIND,
   EXTERNAL_ID_PROVIDER,
   type AssistantRunStatusCode,
 } from "$lib/api/generated/codes";
@@ -94,6 +96,14 @@ function proposal(
   return { type: "data-proposal", id: view.id, data: view };
 }
 
+function providerAlbum(ref: string, value: string, title: string, year: number): AssistantProviderTitle {
+  return {
+    request: { kind: REQUEST_MEDIA_KIND.album, pluginId: EXTERNAL_ID_PROVIDER.musicBrainz, namespace: `${EXTERNAL_ID_PROVIDER.musicBrainz}release`, value },
+    providerName: "MusicBrainz", title, creator: "The Paper Lanterns", year, overview: null, imageUrl: null, itemCount: 12, itemNoun: "track",
+    evidence: evidence(ref, ASSISTANT_EVIDENCE_KIND.providerRecord, null, `MusicBrainz album "${title}" (${year})`),
+  };
+}
+
 /** Finds a gallery proposal by id, for deciding it locally. */
 export function demoProposal(messages: AssistantMessage[], id: string): AssistantProposalView {
   for (const message of messages) {
@@ -109,6 +119,8 @@ export function buildAssistantDemo(library: AssistantDemoLibrary, scene: Assista
   if (scene === "empty") return [];
 
   const series = library.series[0];
+  const album = providerAlbum("e8", "7c3218b7-75e0-4e8c-971f-f097b6c308c5", "Rainlight", 2019);
+  const otherAlbum = providerAlbum("e9", "0a7f1f3e-0000-4000-8000-000000000001", "Rainlight (Demos)", 2016);
   const seriesId = series?.id ?? fake("a", 1);
   const seriesTitle = series?.title ?? "Pocket Critters";
   const NAMES = ["The Valley", "Sick Day", "Rival Trainer", "Cold Snap", "Beach Day", "Volcano Rising", "Snowbound", "Night Lights", "Homeward"];
@@ -223,6 +235,16 @@ export function buildAssistantDemo(library: AssistantDemoLibrary, scene: Assista
       tool(ASSISTANT_TOOL_KIND.requestMissingEpisodes, "draft-episodes", { reportNumber: 1 }, { count: 1 }),
       proposal(9, ASSISTANT_ACTION_KIND.request, "Request S01E03", [ep(2)], { series: { seriesId, seasonNumber: 1 } }),
       { type: "text", text: "Only **S01E03** is marked wanted. I found no existing requests for it. Nothing has started." },
+      run(ASSISTANT_RUN_STATUS.completed),
+    ]),
+
+    user("u-link", "Can you get this one for me? https://musicbrainz.org/release/7c3218b7-75e0-4e8c-971f-f097b6c308c5"),
+    assistant("a-link", [
+      tool(ASSISTANT_TOOL_KIND.findProviderTitles, "t-link", { link: "https://musicbrainz.org/release/7c3218b7-75e0-4e8c-971f-f097b6c308c5" }, { titles: [album, otherAlbum], problems: [] }),
+      ...[album, otherAlbum].map((title) => ({ type: "data-evidence", data: title.evidence })),
+      tool(ASSISTANT_TOOL_KIND.requestProviderTitle, "t-link-card", {}, {}),
+      proposal(10, ASSISTANT_ACTION_KIND.request, `Request “${album.title}” by ${album.creator}`, [], { provider: { title: album } }),
+      { type: "text", text: "That link is **Rainlight** [e8]. There is also an earlier recording [e9]." },
       run(ASSISTANT_RUN_STATUS.completed),
     ]),
 

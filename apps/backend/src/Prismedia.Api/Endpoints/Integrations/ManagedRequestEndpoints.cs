@@ -1,3 +1,4 @@
+using Prismedia.Api.Security;
 using Prismedia.Application.Integrations;
 using Prismedia.Application.Requests;
 using Prismedia.Contracts.Integrations;
@@ -18,7 +19,7 @@ public static class ManagedRequestEndpoints {
         group.MapPost("/comic-run/review", async (Guid id, ReviewManagedComicRunInput request,
             ReviewedManagedComicRunService service, CancellationToken token) =>
             Results.Ok(await service.ReviewAsync(id, request, token)))
-            .WithName("ReviewManagedComicRun").Produces<ReviewedManagedComicRun>().Produces<ApiProblem>(400);
+            .WithName("ReviewManagedComicRun").WithMetadata(LookupEndpointMetadata.Instance).Produces<ReviewedManagedComicRun>().Produces<ApiProblem>(400);
         group.MapPost("/comic-run/commit", async (Guid id, CommitManagedComicRunInput request,
             ReviewedManagedComicRunService service, CancellationToken token) =>
             Results.Ok(await service.CommitAsync(id, request, token)))
@@ -33,7 +34,7 @@ public static class ManagedRequestEndpoints {
             } catch (RequestCommitValidationException error) {
                 return Results.BadRequest(new ApiProblem(ApiProblemCodes.RequestInvalid, error.Message));
             }
-        }).WithName("ReviewManagedRequest").Produces<ReviewedManagedRequest>().Produces<ApiProblem>(400).Produces<ApiProblem>(409);
+        }).WithName("ReviewManagedRequest").WithMetadata(LookupEndpointMetadata.Instance).Produces<ReviewedManagedRequest>().Produces<ApiProblem>(400).Produces<ApiProblem>(409);
         group.MapPost("/commit-reviewed", async (Guid id, CommitReviewedManagedRequestInput request,
             ReviewedManagedRequestService service, CancellationToken token) => {
             try {

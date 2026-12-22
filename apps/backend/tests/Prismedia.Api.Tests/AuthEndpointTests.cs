@@ -314,7 +314,13 @@ public sealed class AuthEndpointTests {
         Assert.Contains(catalog.Actions, action => action.Route == "/api/settings/transcode-cache");
         Assert.Contains(catalog.Actions, action => action.Id == SeriesOptimizationService.ConfigureOperation
             && action.AdminOnly && action.BodySchema is not null);
+        // Lookups run without approval whatever their method. Committing a request has its own reviewed card.
+        Assert.All(catalog.Actions.Where(action => action.Method == HttpMethod.Get.Method), action => Assert.True(action.ReadOnly));
+        Assert.Contains(catalog.Actions, action => action.Route == "/api/requests/review" && action is { ReadOnly: true, NeedsRequestPermission: true });
+        Assert.DoesNotContain(catalog.Actions, action => action.Route is "/api/requests/commit" or "/api/requests/commit-reviewed");
+        Assert.DoesNotContain(catalog.Actions, action => action.ReadOnly && action.Method != HttpMethod.Get.Method && action.Method != HttpMethod.Post.Method);
         await using var scope = factory.Services.CreateAsyncScope();
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<AssistantProviderTitleRequest>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<OptimizeEpisodesSkill>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<IEpisodeRecovery>());
         Assert.DoesNotContain(catalog.Actions, action => action.Route.TrimEnd('/') is "/api/settings" or "/api/settings/{key}"

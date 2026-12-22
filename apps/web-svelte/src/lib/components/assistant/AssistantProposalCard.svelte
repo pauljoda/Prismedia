@@ -3,14 +3,19 @@
   through the same server checks as the equivalent button elsewhere; Decline drops it. The card
   keeps the decision it receives, and a reloaded conversation shows the stored decision. An
   applied change the server can reverse offers Undo. An app command shows the exact request it
-  will send, and a delete is marked as permanent.
+  will send, and a delete is marked as permanent. A change that goes to a metadata provider wears
+  that provider's logo.
 -->
 <script lang="ts">
   import { Check, ChevronRight, CircleAlert, Download, Eye, EyeOff, FolderPlus, Heart, HeartOff, LoaderCircle, Settings2, Star, TerminalSquare, Trash2, Undo2, X } from "@lucide/svelte";
-  import { Button } from "@prismedia/ui-svelte";
+  import { Button, buttonVariants, cn } from "@prismedia/ui-svelte";
   import type { AssistantProposalView } from "$lib/api/generated/model";
   import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
   import { resolveEntityHref } from "$lib/entities/entity-codes";
+  import { getGetPluginIconUrl } from "$lib/api/generated/prismedia";
+  import { proposalProvider, requestReviewHref } from "$lib/assistant/assistant-providers";
+  import PluginIcon from "$lib/components/plugins/PluginIcon.svelte";
+  import AssistantProviderSummary from "./AssistantProviderSummary.svelte";
   import AssistantSettingComparison from "./AssistantSettingComparison.svelte";
   import AssistantArtwork from "./AssistantArtwork.svelte";
 
@@ -43,6 +48,10 @@
   const more = $derived(Math.max(0, targets.length - SHOWN));
   const command = $derived(current.action === ASSISTANT_ACTION_KIND.appCommand ? (current.values.command ?? null) : null);
   const setting = $derived(current.action === ASSISTANT_ACTION_KIND.setSetting ? current.values.setting : null);
+  const provider = $derived(proposalProvider(current));
+  /** The exact provider record a request card asks for. */
+  const requested = $derived(current.values.provider?.title ?? null);
+  const requestedHref = $derived(requested && targets[0] ? resolveEntityHref(targets[0].kind, targets[0].entityId) : undefined);
   const destructive = $derived(command?.method === DELETE_METHOD);
   const body = $derived(command?.body == null ? null : JSON.stringify(command.body, null, 2));
   const canUndo = $derived(Boolean(undo) && status === ASSISTANT_PROPOSAL_STATUS.applied && current.canUndo === true);
@@ -120,10 +129,17 @@
   aria-label={`Proposed: ${current.summary}`}
 >
   <div class="flex items-start gap-3">
-    <span class="assistant-proposal-icon grid size-8 shrink-0 place-items-center rounded-sm bg-surface-2 text-text-secondary">
-      <Icon class="size-4" aria-hidden="true" />
-    </span>
+    {#if provider}
+      <PluginIcon name={provider.name} iconUrl={getGetPluginIconUrl(provider.id)} class="size-8" />
+    {:else}
+      <span class="assistant-proposal-icon grid size-8 shrink-0 place-items-center rounded-sm bg-surface-2 text-text-secondary">
+        <Icon class="size-4" aria-hidden="true" />
+      </span>
+    {/if}
     <div class="min-w-0 flex-1">
+      {#if requested}
+        <p class="mb-0.5 text-mono-sm text-text-muted">{requested.providerName}</p>
+      {/if}
       {#if setting}
         <p class="mb-0.5 text-mono-sm text-text-muted">{setting.group} · Server setting</p>
       {/if}
@@ -177,7 +193,9 @@
     <p class="mt-2 text-sm text-text-secondary">Approval starts searches and monitoring for the listed episodes. Downloads may start automatically. This can’t be undone in chat.</p>
   {/if}
 
-  {#if targets.length}
+  {#if requested}
+    <div class="mt-2.5"><AssistantProviderSummary title={requested} href={requestedHref} {onnavigate} /></div>
+  {:else if targets.length}
     <ul class="mt-2.5 flex max-h-80 flex-col gap-1.5 overflow-y-auto">
       {#each targets.slice(0, showAll ? targets.length : SHOWN) as target (target.entityId)}
         {@const href = resolveEntityHref(target.kind, target.entityId)}
@@ -210,6 +228,10 @@
       <Button size="sm" variant="ghost" disabled={pending !== null} onclick={() => choose(false)}>
         <X class="size-3.5" aria-hidden="true" />Decline
       </Button>
+      {#if requested}
+        <a href={requestReviewHref(requested.request)} class={cn(buttonVariants({ size: "sm", variant: "ghost" }), "ml-auto")}
+          onclick={() => onnavigate?.()}>Choose options</a>
+      {/if}
     {:else}
       <span
         class="flex items-center gap-1.5 text-mono-sm"

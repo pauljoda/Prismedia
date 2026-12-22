@@ -29,7 +29,7 @@ public static class VideoEndpoints {
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
         group.MapPost("/{id:guid}/subtitles/search", SearchSubtitlesAsync)
-            .WithName("SearchVideoSubtitles")
+            .WithName("SearchVideoSubtitles").WithMetadata(LookupEndpointMetadata.Instance)
             .WithSummary("Searches configured subtitle providers for one video.")
             .RequireAdmin()
             .Produces<SearchVideoSubtitlesResponse>()

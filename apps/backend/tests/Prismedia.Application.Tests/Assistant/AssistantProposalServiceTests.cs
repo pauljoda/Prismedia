@@ -1,3 +1,4 @@
+using Prismedia.Application.Requests;
 using System.Text.Json;
 using Prismedia.Application.Settings;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -272,6 +273,50 @@ public sealed class AssistantProposalServiceTests {
         Assert.Null(admin.Settings.Stored);
     }
 
+    private static readonly AssistantProviderTitle Album = new(
+        new ProviderRequestTarget(RequestMediaKind.Album.ToCode(), "musicbrainz", "musicbrainzrelease", "release-1"),
+        "MusicBrainz", "Example Album", "Example Artist", 2001, null, null);
+
+    [Theory]
+    [InlineData(RequestCommitOutcome.Requested, "Requested. Check Downloads for progress.")]
+    [InlineData(RequestCommitOutcome.AlreadyRequested, "Already requested. Check Downloads for progress.")]
+    [InlineData(RequestCommitOutcome.AlreadyOwned, "Already in your library. Nothing new was requested.")]
+    public async Task ApprovingAProviderTitleReportsWhatHappenedAndLinksTheNewEntity(RequestCommitOutcome outcome, string expected) {
+        var entityId = Guid.NewGuid();
+        AssistantProviderRequest? sent = null;
+        var harness = new Harness(requestProvider: (request, hideNsfw, _) => {
+            sent = request;
+            Assert.True(hideNsfw);
+            return Task.FromResult<RequestCommitResponse?>(new(null, [new("musicbrainzrelease:release-1", "Example Album", outcome, entityId, null)]));
+        });
+        var card = harness.Add(AssistantActionKind.Request, new AssistantProposalValues(Provider: new AssistantProviderRequest(Album)));
+
+        var (_, result) = await harness.Service.DecideAsync(card.Id, true, default);
+
+        Assert.Equal(Album, sent!.Title);
+        Assert.Equal(AssistantProposalStatus.Applied.ToCode(), result!.Status);
+        Assert.Equal(expected, result.Result);
+        var target = Assert.Single(harness.Proposals.Items[card.Id].Targets);
+        Assert.Equal((entityId, EntityKind.AudioLibrary.ToCode()), (target.EntityId, target.Kind));
+    }
+
+    [Fact]
+    public async Task ProviderRequestsFailWithTheRealReasonAndNeedRequestPermission() {
+        var values = new AssistantProposalValues(Provider: new AssistantProviderRequest(Album));
+        var gone = new Harness(requestProvider: (_, _, _) => Task.FromResult<RequestCommitResponse?>(null));
+        var (_, missing) = await gone.Service.DecideAsync(gone.Add(AssistantActionKind.Request, values).Id, true, default);
+        Assert.Equal(AssistantProposalStatus.Failed.ToCode(), missing!.Status);
+        Assert.Contains("MusicBrainz no longer lists", missing.Result);
+
+        var rejected = new Harness(requestProvider: (_, _, _) => throw new RequestCommitValidationException("No music library."));
+        var (_, reason) = await rejected.Service.DecideAsync(rejected.Add(AssistantActionKind.Request, values).Id, true, default);
+        Assert.Equal("No music library.", reason!.Result);
+
+        var member = new Harness(canRequest: false, requestProvider: (_, _, _) => throw new InvalidOperationException("Must not run."));
+        Assert.Equal(AssistantDecisionOutcome.Forbidden,
+            (await member.Service.DecideAsync(member.Add(AssistantActionKind.Request, values).Id, true, default)).Outcome);
+    }
+
     private sealed class ConditionalSettings : IConditionalSettingWriter {
         public string? Stored { get; set; }
 
@@ -284,9 +329,10 @@ public sealed class AssistantProposalServiceTests {
 
     private sealed class Harness {
         public Harness(Guid? userId = null, bool canRequest = true, bool isAdmin = false,
-            AssistantSeriesReview? review = null, AssistantTitleRequest? request = null) {
+            AssistantSeriesReview? review = null, AssistantTitleRequest? request = null, AssistantProviderTitleRequest? requestProvider = null) {
             Service = new AssistantProposalService(Proposals, Runs, new NoSignal(), new Person(userId ?? Owner, canRequest, isAdmin),
-                null!, Collections, request!, States, Commands, Settings, review ?? new AssistantSeriesReview(new UnavailableSeries(), TimeProvider.System), NullLogger<AssistantProposalService>.Instance);
+                null!, Collections, request!, States, Commands, Settings, review ?? new AssistantSeriesReview(new UnavailableSeries(), TimeProvider.System), NullLogger<AssistantProposalService>.Instance,
+                requestProviderTitle: requestProvider);
         }
 
         public MemoryProposals Proposals { get; } = new();
@@ -316,9 +362,10 @@ public sealed class AssistantProposalServiceTests {
         public Task<AssistantProposal?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Items.GetValueOrDefault(id));
 
         public Task<bool> TransitionAsync(Guid id, AssistantProposalStatus from, AssistantProposalStatus to, string? result,
-            CancellationToken cancellationToken, AssistantProposalUndo? undo = null) {
+            CancellationToken cancellationToken, AssistantProposalUndo? undo = null,
+            IReadOnlyList<AssistantProposalTarget>? targets = null) {
             if (!Items.TryGetValue(id, out var proposal) || proposal.Status != from) return Task.FromResult(false);
-            Items[id] = proposal with { Status = to, Result = result, Undo = undo ?? proposal.Undo };
+            Items[id] = proposal with { Status = to, Result = result, Undo = undo ?? proposal.Undo, Targets = targets ?? proposal.Targets };
             return Task.FromResult(true);
         }
     }

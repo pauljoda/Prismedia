@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Prismedia.Application.Assistant;
+using Prismedia.Application.Assistant.Tools;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Assistant;
 using Prismedia.Domain.Entities;
@@ -75,6 +76,39 @@ public sealed class AssistantAppActionsTests {
         Assert.Contains("\"outputTokens\":12", shaped);
     }
 
+    [Fact]
+    public async Task LookupsThatPostRunWithoutApprovalAndKeepAdultContentHidden() {
+        var lookup = Action("ReviewRequest", "POST", "/api/requests/review", "Look up one title.", admin: false) with {
+            ReadOnly = true, BodySchema = JsonSerializer.SerializeToElement(new { type = "object" })
+        };
+        var app = new RecordingGateway([lookup]);
+        var context = new AssistantToolContext(Guid.NewGuid(), Guid.NewGuid(), new AssistantRunAuthority(AssistantAutonomyLevel.Investigate, false, true),
+            hideNsfw: true, null, new HashSet<AssistantEgressCategory>());
+        var arguments = JsonSerializer.SerializeToElement(new { actionId = lookup.Id, summary = "Look it up", body = new { value = "x", showNsfw = true } });
+
+        var proposed = await new ProposeAppActionTool(app, null!, null!, null!, TimeProvider.System).InvokeAsync(arguments, context, default);
+        Assert.NotNull(proposed.Error);
+        Assert.Empty(context.Proposals);
+
+        var read = await new ReadAppTool(app).InvokeAsync(arguments, context, default);
+        Assert.Null(read.Error);
+        Assert.Equal("""{"value":"x","showNsfw":false}""", app.Body);
+
+        var change = new RecordingGateway([lookup with { ReadOnly = false }]);
+        Assert.NotNull((await new ReadAppTool(change).InvokeAsync(arguments, context, default)).Error);
+        Assert.Null(change.Body);
+    }
+
+    private sealed class RecordingGateway(IReadOnlyList<AssistantAppAction> actions) : IAssistantAppGateway {
+        public string? Body { get; private set; }
+        public Task<IReadOnlyList<AssistantAppAction>> CatalogAsync(CancellationToken cancellationToken) => Task.FromResult(actions);
+        public Task<AssistantAppReadResult> ReadAsync(AssistantAppAction action, string pathAndQuery, JsonElement? body, CancellationToken cancellationToken) {
+            Body = body?.GetRawText();
+            return Task.FromResult(new AssistantAppReadResult(200, "{}"));
+        }
+        public Task ReleaseAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
     private static AssistantAppAction Action(string id, string method, string route, string summary, bool admin) =>
-        new(id, method, route, summary, "Settings", admin, false, [], null);
+        new(id, method, route, summary, "Settings", admin, false, [], null, method == "GET");
 }

@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Paste a link from MusicBrainz, AniList, Open Library or another provider into the assistant, or ask for a title by name, and approve one card to request it. The card shows the provider's logo, artwork and details, says whether the title was requested, already requested or already in your library, and links to it.
+
 - Ask Assistant what changed across your chats, or open AI activity to filter the full retained list by date and source. Administrators can also review background searches, findings, metadata edits, episode upgrades and reversals.
 
 - Check Now brings forward an enabled series upgrade, metadata check or missing-content search, including searches for a single monitored item or branch. Automatic upgrades now explain how standard-definition copies qualify.
@@ -408,6 +410,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Audio-track detail and saved-queue payloads no longer duplicate embedded artist and album fields outside the Entity's `embedded-audio-metadata` capability.
 
 ### Fixed
+
+- The assistant looks things up by itself instead of asking you to approve a lookup that then did nothing. Older lookup cards now say that nothing changed.
 
 - Assistant replies no longer stop early or come back empty because hidden thinking used up the reply limit. This covers Claude, OpenRouter and compatible servers, in chat and background work. "Longest reply" now leaves separate room for thinking.
 - Assistant replies through ChatGPT keep the model's reasoning and progress notes between steps, so it no longer mistakes a progress note for its final answer.

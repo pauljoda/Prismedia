@@ -7,6 +7,9 @@
   import { Download } from "@lucide/svelte";
   import { Button, buttonVariants } from "@prismedia/ui-svelte";
   import type { ProviderEpisodeCandidate } from "$lib/api/generated/model";
+  import { getGetPluginIconUrl } from "$lib/api/generated/prismedia";
+  import { requestReviewHref } from "$lib/assistant/assistant-providers";
+  import PluginIcon from "$lib/components/plugins/PluginIcon.svelte";
   import { commitEntityRequest } from "$lib/api/requests";
   import { episodeCode } from "$lib/entities/episode-playback";
   import { useSession } from "$lib/stores/session.svelte";
@@ -22,10 +25,7 @@
 
   const session = useSession();
   const code = $derived(episodeCode(Number(candidate.seasonNumber), Number(candidate.episodeNumber)));
-  const reviewHref = $derived.by(() => {
-    const query = new URLSearchParams({ plugin: candidate.request.pluginId, namespace: candidate.request.namespace });
-    return `/request/${encodeURIComponent(candidate.request.kind)}/${encodeURIComponent(candidate.request.value)}?${query.toString()}`;
-  });
+  const reviewHref = $derived(requestReviewHref(candidate.request));
 
   let requestState = $state<"idle" | "sending" | "sent">("idle");
   let requestError = $state<string | null>(null);
@@ -58,6 +58,7 @@
   </div>
 
   <div class="mt-2.5 flex flex-wrap items-center gap-2">
+    <PluginIcon name={candidate.request.pluginId} iconUrl={getGetPluginIconUrl(candidate.request.pluginId)} class="size-6" />
     <span class="text-mono-sm text-text-muted">Not in your library{#if candidate.airDate}<span class="text-text-disabled"> · </span>{candidate.airDate}{/if}</span>
     {#if session.canRequestContent}
       <span class="ml-auto"></span>

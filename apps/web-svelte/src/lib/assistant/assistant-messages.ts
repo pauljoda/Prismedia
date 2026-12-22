@@ -269,6 +269,8 @@ export const TOOL_LABELS: Record<string, string> = {
   [ASSISTANT_TOOL_KIND.investigateSeries]: "Checked series coverage",
   [ASSISTANT_TOOL_KIND.requestMissingEpisodes]: "Prepared episode requests",
   [ASSISTANT_TOOL_KIND.requestTitles]: "Prepared a request",
+  [ASSISTANT_TOOL_KIND.findProviderTitles]: "Looked up provider titles",
+  [ASSISTANT_TOOL_KIND.requestProviderTitle]: "Prepared a request",
   [ASSISTANT_TOOL_KIND.continueWatching]: "Checked what you’re watching",
   [ASSISTANT_TOOL_KIND.recentlyWatched]: "Checked what you watched recently",
   [ASSISTANT_TOOL_KIND.recentlyAdded]: "Checked what’s new",
