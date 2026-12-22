@@ -1,3 +1,4 @@
+using YamlDotNet.Core;
 using YamlDotNet.Serialization;
 
 namespace Prismedia.Infrastructure.StashCompat.Model;
@@ -30,14 +31,21 @@ public sealed class StashYamlNode {
     public string? Scalar => _value as string;
 
     /// <summary>
-    /// Parses raw YAML text into a normalized node graph.
+    /// Parses raw YAML text into a normalized node graph. Scraper definitions and indexes come from
+    /// third parties, so invalid input yields a missing node instead of failing the caller.
     /// </summary>
     /// <param name="yaml">Raw YAML scraper definition.</param>
-    /// <returns>The root node; <see cref="IsMissing"/> when the document is empty or malformed.</returns>
+    /// <returns>
+    /// The root node; <see cref="IsMissing"/> when the document is empty, malformed, nested too deeply,
+    /// or contains a collection that refers to itself.
+    /// </returns>
     public static StashYamlNode Parse(string yaml) {
-        var deserializer = new DeserializerBuilder().Build();
-        var raw = deserializer.Deserialize<object?>(yaml);
-        return new StashYamlNode(Normalize(raw));
+        try {
+            var raw = new DeserializerBuilder().Build().Deserialize<object?>(yaml);
+            return new StashYamlNode(Normalize(raw, new Dictionary<object, object?>(ReferenceEqualityComparer.Instance)));
+        } catch (YamlException) {
+            return new StashYamlNode(null);
+        }
     }
 
     /// <summary>
@@ -82,20 +90,33 @@ public sealed class StashYamlNode {
         return string.IsNullOrWhiteSpace(scalar) ? null : scalar.Trim();
     }
 
-    private static object? Normalize(object? value) {
-        switch (value) {
-            case IDictionary<object, object> dictionary: {
-                var map = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-                foreach (var (key, item) in dictionary) {
-                    map[Convert.ToString(key) ?? string.Empty] = Normalize(item);
-                }
-
-                return map;
-            }
-            case IList<object> list:
-                return list.Select(Normalize).ToList();
-            default:
-                return value;
+    /// <summary>
+    /// Copies a deserialized value into read-only collections. YAML aliases make one collection reachable
+    /// from many places, so each is copied once and reused; a null entry marks one still being copied.
+    /// </summary>
+    private static object? Normalize(object? value, Dictionary<object, object?> normalized) {
+        if (value is not (IDictionary<object, object> or IList<object>)) {
+            return value;
         }
+
+        if (normalized.TryGetValue(value, out var existing)) {
+            return existing ?? throw new YamlException("A YAML collection cannot contain itself.");
+        }
+
+        normalized[value] = null;
+        object result;
+        if (value is IDictionary<object, object> dictionary) {
+            var map = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (key, item) in dictionary) {
+                map[Convert.ToString(key) ?? string.Empty] = Normalize(item, normalized);
+            }
+
+            result = map;
+        } else {
+            result = ((IList<object>)value).Select(item => Normalize(item, normalized)).ToList();
+        }
+
+        normalized[value] = result;
+        return result;
     }
 }
