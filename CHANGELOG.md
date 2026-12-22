@@ -407,6 +407,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Claude now keeps its reasoning between the steps of one assistant request, so it can build on earlier thinking after each lookup. Requests with several steps use somewhat more input tokens.
+
 - Assistant replies from Claude no longer stop early or come back empty because hidden thinking used up the reply limit. If any model reaches its limit, declines or returns nothing, the chat now says so and keeps the text it received.
 - The ChatGPT sign-in button uses a dark logo on its light background.
 - AI Management now has its own tab beside Acquisition on supported items, including artists, albums and tracks. See inherited settings, change them for one item or check for missing content right away.

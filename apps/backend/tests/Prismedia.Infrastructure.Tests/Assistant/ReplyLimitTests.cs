@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Assistant;
@@ -84,37 +81,5 @@ public sealed class ReplyLimitTests {
         }
         yield return $$$"""{"type":"message_delta","delta":{"stop_reason":"{{{(finished ? "end_turn" : "max_tokens")}}}","stop_sequence":null},"usage":{"output_tokens":{{{Math.Min(limit, thinking)}}}}}""";
         yield return """{"type":"message_stop"}""";
-    }
-
-    /// <summary>Answers one streaming request on a loopback port.</summary>
-    private sealed class FakeProvider : IDisposable {
-        private readonly HttpListener _listener = new();
-
-        public FakeProvider(Func<JsonElement, IEnumerable<string>> reply) {
-            using (var probe = new TcpListener(IPAddress.Loopback, 0)) {
-                probe.Start();
-                Endpoint = $"http://127.0.0.1:{((IPEndPoint)probe.LocalEndpoint).Port}/";
-            }
-            _listener.Prefixes.Add(Endpoint);
-            _listener.Start();
-            _ = AnswerAsync(reply);
-        }
-
-        public string Endpoint { get; }
-
-        private async Task AnswerAsync(Func<JsonElement, IEnumerable<string>> reply) {
-            var context = await _listener.GetContextAsync();
-            using var body = await JsonDocument.ParseAsync(context.Request.InputStream);
-            var frames = reply(body.RootElement).Select(data => {
-                using var frame = JsonDocument.Parse(data);
-                var name = frame.RootElement.TryGetProperty("type", out var type) ? $"event: {type.GetString()}\n" : "";
-                return $"{name}data: {data}\n\n";
-            });
-            context.Response.ContentType = "text/event-stream";
-            await context.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(string.Concat(frames)));
-            context.Response.Close();
-        }
-
-        public void Dispose() => _listener.Close();
     }
 }
