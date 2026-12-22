@@ -149,6 +149,32 @@ public sealed class AssistantAgentLoopTrajectoryTests {
     }
 
     [Fact]
+    public async Task AReplyCutOffByTheProviderFailsWithItsTextAndRunsNoTools() {
+        var model = new ScriptedModel([[new AssistantTextDelta("The first three are"), Call("c1", AssistantToolKind.SetFavorite, new { }),
+            new AssistantUsageUpdate(10, 2048), new AssistantEarlyStopUpdate(AssistantEarlyStop.OutputLimit)]]);
+        var harness = new Harness(model);
+
+        await harness.RunAsync(Member);
+
+        Assert.Equal(AssistantRunStatus.Failed, harness.Store.FinalStatus);
+        Assert.Contains("output limit", harness.Store.FinalMessage);
+        Assert.Equal("The first three are", harness.Store.FinalText);
+        Assert.Equal(0, harness.ProposingTool.Invocations);
+        Assert.Equal(2048, harness.Store.Events.Last(item => item.Kind == AssistantEventKind.Usage).Payload.GetProperty("outputTokens").GetInt64());
+    }
+
+    [Fact]
+    public async Task AnEmptyReplyFailsUnlessItLeftAProposal() {
+        var empty = new Harness(new ScriptedModel([[new AssistantUsageUpdate(10, 2)]]));
+        await empty.RunAsync(Member);
+        Assert.Equal(AssistantRunStatus.Failed, empty.Store.FinalStatus);
+
+        var proposed = new Harness(new ScriptedModel([[Call("c1", AssistantToolKind.SetFavorite, new { })], [new AssistantUsageUpdate(10, 2)]]));
+        await proposed.RunAsync(Member);
+        Assert.Equal(AssistantRunStatus.Completed, proposed.Store.FinalStatus);
+    }
+
+    [Fact]
     public async Task ProvidersWithoutMetadataEgressAreNeverCalled() {
         var model = new ScriptedModel([Text("unreachable")]);
         var harness = new Harness(model, egress: new HashSet<AssistantEgressCategory>());
@@ -337,6 +363,7 @@ public sealed class AssistantAgentLoopTrajectoryTests {
         public IReadOnlyList<AssistantHistoryTurn> History { get; set; } = [];
         public List<AssistantRunEvent> Events { get; } = [];
         public AssistantRunStatus? FinalStatus { get; private set; }
+        public string? FinalMessage { get; private set; }
         public string? FinalText { get; private set; }
 
         public Task AppendAsync(Guid runId, IReadOnlyList<AssistantRunEventDraft> events, CancellationToken cancellationToken) {
@@ -345,6 +372,7 @@ public sealed class AssistantAgentLoopTrajectoryTests {
                 if (draft.Kind == AssistantEventKind.Status &&
                     draft.Payload.GetProperty("status").GetString()!.TryDecodeAs<AssistantRunStatus>(out var status)) {
                     FinalStatus = status;
+                    FinalMessage = draft.Payload.Deserialize<AssistantStatusEvent>(AssistantJson.Options)!.Message;
                 }
             }
             return Task.CompletedTask;

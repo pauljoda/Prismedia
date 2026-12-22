@@ -35,7 +35,7 @@ public sealed record AssistantToolCallRequest(string CallId, string Name, JsonEl
 /// <param name="SystemPrompt">Instructions from Prismedia.</param>
 /// <param name="Messages">Conversation so far.</param>
 /// <param name="Tools">Tools the run may call.</param>
-/// <param name="MaxOutputTokens">Upper bound on the reply.</param>
+/// <param name="MaxOutputTokens">Upper bound on the visible reply. Adapters add room for thinking when the provider counts it.</param>
 public sealed record AssistantModelRequest(
     string SystemPrompt,
     IReadOnlyList<AssistantModelMessage> Messages,
@@ -58,6 +58,18 @@ public sealed record AssistantToolCallUpdate(AssistantToolCallRequest Call) : As
 
 /// <summary>Token usage reported for the request.</summary>
 public sealed record AssistantUsageUpdate(long InputTokens, long OutputTokens) : AssistantModelUpdate;
+
+/// <summary>Why a provider ended a reply before the model finished it.</summary>
+public enum AssistantEarlyStop {
+    /// <summary>The reply, including any thinking, reached the output limit.</summary>
+    OutputLimit,
+
+    /// <summary>The model or the provider's safety filter declined to answer.</summary>
+    Declined
+}
+
+/// <summary>The reply is incomplete. Sent last, so its text, tool calls and usage have already arrived.</summary>
+public sealed record AssistantEarlyStopUpdate(AssistantEarlyStop Reason) : AssistantModelUpdate;
 
 /// <summary>A configured chat model, behind Prismedia's own interface so any provider can serve it.</summary>
 public interface IAssistantChatModel {

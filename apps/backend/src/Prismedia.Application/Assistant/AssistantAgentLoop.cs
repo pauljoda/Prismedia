@@ -232,6 +232,7 @@ public sealed class AssistantAgentLoop(
 
             var text = new StringBuilder();
             var calls = new List<AssistantToolCallRequest>();
+            AssistantEarlyStop? stopped = null;
             if ((await runs.GetStateAsync(run.RunId, cancellationToken))?.Status == AssistantRunStatus.Pausing)
                 throw new PauseAtCheckpoint();
             meter.StartCall();
@@ -249,10 +250,15 @@ public sealed class AssistantAgentLoop(
                     case AssistantUsageUpdate reported:
                         meter.Record(reported);
                         break;
+                    case AssistantEarlyStopUpdate early:
+                        stopped = early.Reason;
+                        break;
                 }
             }
             await writer.FlushTextAsync(cancellationToken);
             answer.Append(text);
+            // Tool calls in an unfinished reply may have incomplete arguments, so none of them run.
+            if (stopped is { } reason) throw new AssistantRunException(EarlyStopMessage(reason));
             if (calls.Count == 0) break;
 
             await writer.UsageAsync(meter.Snapshot(resolved.Profile, egressSent), cancellationToken);
@@ -272,8 +278,16 @@ public sealed class AssistantAgentLoop(
             }
             await runs.HeartbeatAsync(run.RunId, cancellationToken);
         }
+        if (string.IsNullOrWhiteSpace(writer.Text) && context.Proposals.Count == 0 && run.Checkpoint?.HasProposals != true)
+            throw new AssistantRunException("The model returned an empty reply. Try again.");
         return answer.ToString().Trim();
     }
+
+    private static string EarlyStopMessage(AssistantEarlyStop reason) => reason switch {
+        AssistantEarlyStop.OutputLimit =>
+            "The model reached its output limit before finishing this reply. An administrator can raise “Longest reply” in Assistant settings.",
+        _ => "The model declined to answer this request."
+    };
 
     /// <summary>Checks policy and runs one model-requested call, returning the observation text for the model.</summary>
     private async Task<string> DispatchAsync(

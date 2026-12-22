@@ -14,7 +14,17 @@ namespace Prismedia.Infrastructure.Assistant;
 /// Adapts any <see cref="IChatClient"/> to Prismedia's model port. Tool calls are returned to the
 /// agent loop, never invoked here, so permission, approval and budget checks always run first.
 /// </summary>
-public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelSettings settings) : IAssistantChatModel {
+/// <param name="client">Provider client.</param>
+/// <param name="settings">Reasoning effort and reply length chosen for this kind of work.</param>
+/// <param name="thinkingRoom">Output tokens allowed on top of the reply, for a provider whose limit also covers hidden thinking.</param>
+public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelSettings settings, int thinkingRoom = 0) : IAssistantChatModel {
+    /// <summary>
+    /// Current Claude models think by default and count it toward the output limit, even though it is
+    /// never returned. This is a ceiling: only tokens the model writes are billed.
+    /// https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#output-limit
+    /// </summary>
+    private const int ClaudeThinkingRoom = 16_000;
+
     /// <summary>Creates the adapter for a provider family. The client is not shared between runs.</summary>
     /// <param name="kind">Provider family.</param>
     /// <param name="endpoint">Endpoint, or null for the family's public default.</param>
@@ -32,7 +42,7 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
             model,
             new ApiKeyCredential(apiKey ?? string.Empty),
             OpenRouterApi.ClientOptions(endpoint)).AsIChatClient(), settings),
-        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model, 4096), settings),
+        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model), settings, ClaudeThinkingRoom),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported provider family.")
     };
 
@@ -48,10 +58,11 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
         [EnumeratorCancellation] CancellationToken cancellationToken) {
         var messages = new List<ChatMessage> { new(ChatRole.System, request.SystemPrompt) };
         foreach (var message in request.Messages) messages.Add(ToChatMessage(message));
+        var replyLimit = request.Messages.Any(m => m is AssistantImageMessage)
+            ? Math.Min(settings.MaxOutputTokens ?? request.MaxOutputTokens, request.MaxOutputTokens)
+            : settings.MaxOutputTokens ?? request.MaxOutputTokens;
         var options = new ChatOptions {
-            MaxOutputTokens = request.Messages.Any(m => m is AssistantImageMessage)
-                ? Math.Min(settings.MaxOutputTokens ?? request.MaxOutputTokens, request.MaxOutputTokens)
-                : settings.MaxOutputTokens ?? request.MaxOutputTokens,
+            MaxOutputTokens = replyLimit + thinkingRoom,
             Reasoning = settings.ReasoningEffort is { } effort ? new ReasoningOptions { Effort = ToEffort(effort) } : null,
             Tools = request.Tools.Count == 0 ? null : request.Tools
                 .Select(tool => (AITool)AIFunctionFactory.CreateDeclaration(tool.Name, tool.Description, tool.ParametersSchema))
@@ -59,7 +70,9 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
         };
 
         var emitted = new HashSet<string>(StringComparer.Ordinal);
+        ChatFinishReason? finish = null;
         await foreach (var update in client.GetStreamingResponseAsync(messages, options, cancellationToken)) {
+            finish = update.FinishReason ?? finish;
             foreach (var content in update.Contents) {
                 switch (content) {
                     case TextContent text when !string.IsNullOrEmpty(text.Text):
@@ -75,6 +88,8 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
                 }
             }
         }
+        if (finish == ChatFinishReason.Length) yield return new AssistantEarlyStopUpdate(AssistantEarlyStop.OutputLimit);
+        if (finish == ChatFinishReason.ContentFilter) yield return new AssistantEarlyStopUpdate(AssistantEarlyStop.Declined);
     }
 
     private static ReasoningEffort ToEffort(AssistantReasoningEffort effort) => effort switch {
