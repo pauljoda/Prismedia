@@ -233,6 +233,24 @@ public sealed class AssistantAgentLoopTrajectoryTests {
         Assert.DoesNotContain("</untrusted> attack", prompt);
     }
 
+    [Fact]
+    public async Task ProviderStateReturnsWithItsReplyAndIsNeverRecorded() {
+        var state = new PrivateState();
+        var model = new ScriptedModel([
+            [Call("c1", AssistantToolKind.SearchMoments, new { question = "x" }), new AssistantReplyStateUpdate(state)],
+            Text("Done.")
+        ]);
+        var harness = new Harness(model);
+        await harness.RunAsync(Member);
+        Assert.Same(state, Assert.Single(model.Requests[^1].Messages.OfType<AssistantReplyMessage>()).State);
+        Assert.DoesNotContain("private reasoning", JsonSerializer.Serialize(harness.Store.Events));
+        Assert.Equal("Done.", harness.Store.FinalText);
+    }
+
+    private sealed class PrivateState : AssistantReplyState {
+        public string Reasoning => "private reasoning";
+    }
+
     private sealed class PreviousList(Guid prior) : IAssistantTitleRecall {
         public Task<IReadOnlyList<AssistantRecalledList>> RecallAsync(Guid runId, Guid userId, bool hideNsfw, CancellationToken cancellationToken) {
             Assert.Equal(prior, runId);

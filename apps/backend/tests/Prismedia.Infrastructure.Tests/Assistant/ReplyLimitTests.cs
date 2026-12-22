@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
-using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Assistant;
@@ -36,21 +33,59 @@ public sealed class ReplyLimitTests {
     }
 
     [Theory]
-    [InlineData(AssistantProviderKind.OpenAiCompatible, AssistantModelRole.Chat, null, 2048, 2048)]
-    [InlineData(AssistantProviderKind.OpenRouter, AssistantModelRole.Chat, 4000, 2048, 4000)]
-    [InlineData(AssistantProviderKind.OpenRouter, AssistantModelRole.Background, 4000, 128, 256)]
-    [InlineData(AssistantProviderKind.OpenAiCompatible, AssistantModelRole.Vision, 4000, 768, 768)]
-    public async Task OtherProvidersKeepTheirLimits(AssistantProviderKind kind, AssistantModelRole role, int? saved, int requested, int expected) {
-        var sent = 0;
-        // prism-vocab: external OpenAI-compatible wire fixture
-        using var provider = new FakeProvider(body => {
-            sent = (body.TryGetProperty("max_completion_tokens", out var limit) ? limit : body.GetProperty("max_tokens")).GetInt32();
-            return ["""{"id":"c","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"content":"part"},"finish_reason":"length"}]}"""];
-        });
+    [InlineData(AssistantProviderKind.OpenRouter, AssistantModelRole.Chat, null, 2048)]
+    [InlineData(AssistantProviderKind.OpenRouter, AssistantModelRole.Background, 4000, 128)]
+    [InlineData(AssistantProviderKind.OpenAiCompatible, AssistantModelRole.Chat, 1000, 2048)]
+    [InlineData(AssistantProviderKind.OpenAiCompatible, AssistantModelRole.Vision, null, 768)]
+    public async Task OtherThinkingModelsCanFinishTheirReplyToo(AssistantProviderKind kind, AssistantModelRole role, int? saved, int requested) {
+        using var provider = new FakeProvider(body => Limit(body) > ThinkingTokens
+            ? [Chunk("""{"content":"answer"}"""), Chunk("{}", "stop")] : [Chunk("{}", "length")]);
         var updates = await AskAsync(kind, provider, role, saved, requested);
-        Assert.Equal(expected, sent);
-        Assert.IsType<AssistantEarlyStopUpdate>(updates[^1]);
+        Assert.Equal(new AssistantTextDelta("answer"), Assert.Single(updates));
     }
+
+    [Theory]
+    [InlineData(AssistantProviderKind.Anthropic)]
+    [InlineData(AssistantProviderKind.OpenRouter)]
+    [InlineData(AssistantProviderKind.OpenAiCompatible)]
+    public async Task AModelThatRefusesTheRoomIsAskedWithTheReplyLimitAlone(AssistantProviderKind kind) {
+        var limits = new List<int>();
+        using var provider = new FakeProvider(body => {
+            limits.Add(Limit(body));
+            if (limits[^1] > 4096) throw new InvalidOperationException("The limit is too large.");
+            return kind == AssistantProviderKind.Anthropic ? Claude(limits[^1], 0) : [Chunk("""{"content":"answer"}"""), Chunk("{}", "stop")];
+        });
+        var updates = await AskAsync(kind, provider, AssistantModelRole.Chat, null, 2048);
+        Assert.Equal([18_048, 2048], limits);
+        Assert.Equal("answer", Assert.Single(updates.OfType<AssistantTextDelta>()).Text);
+    }
+
+    [Theory]
+    [InlineData("""{"content":"part"}""", "length", AssistantEarlyStop.OutputLimit)]
+    [InlineData("""{"content":"part"}""", "content_filter", AssistantEarlyStop.Declined)]
+    [InlineData("""{"refusal":"No."}""", "stop", AssistantEarlyStop.Declined)]
+    [InlineData("""{"content":"part"}""", null, AssistantEarlyStop.Interrupted)]
+    public async Task AnUnfinishedReplySaysWhy(string delta, string? finish, AssistantEarlyStop expected) {
+        using var provider = new FakeProvider(_ => finish is null ? [Chunk(delta)] : [Chunk(delta), Chunk("{}", finish)]);
+        var updates = await AskAsync(AssistantProviderKind.OpenRouter, provider, AssistantModelRole.Chat, null, 2048);
+        Assert.Equal(new AssistantEarlyStopUpdate(expected), updates[^1]);
+        Assert.Single(updates.OfType<AssistantTextDelta>());
+    }
+
+    [Fact]
+    public async Task AProviderErrorPartwayThroughAReplyIsNotTakenAsTheEnd() {
+        // OpenRouter reports a failure after streaming began inside a normal chunk.
+        using var provider = new FakeProvider(_ => [Chunk("""{"content":"part"}"""),
+            """{"id":"c","object":"chat.completion.chunk","created":1,"model":"m","error":{"code":"server_error","message":"Provider disconnected"},"choices":[{"index":0,"delta":{"content":""},"finish_reason":"error"}]}"""]);
+        await Assert.ThrowsAnyAsync<Exception>(() => AskAsync(AssistantProviderKind.OpenRouter, provider, AssistantModelRole.Chat, null, 2048));
+    }
+
+    // prism-vocab: external OpenAI-compatible wire fixture
+    private static int Limit(JsonElement body) =>
+        (body.TryGetProperty("max_completion_tokens", out var limit) ? limit : body.GetProperty("max_tokens")).GetInt32();
+
+    private static string Chunk(string delta, string? finish = null) =>
+        $$$"""{"id":"c","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{{{delta}}},"finish_reason":{{{JsonSerializer.Serialize(finish)}}}}]}""";
 
     private static async Task<List<AssistantModelUpdate>> AskAsync(AssistantProviderKind kind, FakeProvider provider, AssistantModelRole role,
         int? saved, int requested) {
@@ -84,37 +119,5 @@ public sealed class ReplyLimitTests {
         }
         yield return $$$"""{"type":"message_delta","delta":{"stop_reason":"{{{(finished ? "end_turn" : "max_tokens")}}}","stop_sequence":null},"usage":{"output_tokens":{{{Math.Min(limit, thinking)}}}}}""";
         yield return """{"type":"message_stop"}""";
-    }
-
-    /// <summary>Answers one streaming request on a loopback port.</summary>
-    private sealed class FakeProvider : IDisposable {
-        private readonly HttpListener _listener = new();
-
-        public FakeProvider(Func<JsonElement, IEnumerable<string>> reply) {
-            using (var probe = new TcpListener(IPAddress.Loopback, 0)) {
-                probe.Start();
-                Endpoint = $"http://127.0.0.1:{((IPEndPoint)probe.LocalEndpoint).Port}/";
-            }
-            _listener.Prefixes.Add(Endpoint);
-            _listener.Start();
-            _ = AnswerAsync(reply);
-        }
-
-        public string Endpoint { get; }
-
-        private async Task AnswerAsync(Func<JsonElement, IEnumerable<string>> reply) {
-            var context = await _listener.GetContextAsync();
-            using var body = await JsonDocument.ParseAsync(context.Request.InputStream);
-            var frames = reply(body.RootElement).Select(data => {
-                using var frame = JsonDocument.Parse(data);
-                var name = frame.RootElement.TryGetProperty("type", out var type) ? $"event: {type.GetString()}\n" : "";
-                return $"{name}data: {data}\n\n";
-            });
-            context.Response.ContentType = "text/event-stream";
-            await context.Response.OutputStream.WriteAsync(Encoding.UTF8.GetBytes(string.Concat(frames)));
-            context.Response.Close();
-        }
-
-        public void Dispose() => _listener.Close();
     }
 }

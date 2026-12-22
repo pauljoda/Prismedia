@@ -232,6 +232,7 @@ public sealed class AssistantAgentLoop(
 
             var text = new StringBuilder();
             var calls = new List<AssistantToolCallRequest>();
+            AssistantReplyState? state = null;
             AssistantEarlyStop? stopped = null;
             if ((await runs.GetStateAsync(run.RunId, cancellationToken))?.Status == AssistantRunStatus.Pausing)
                 throw new PauseAtCheckpoint();
@@ -246,6 +247,9 @@ public sealed class AssistantAgentLoop(
                         break;
                     case AssistantToolCallUpdate call:
                         calls.Add(call.Call);
+                        break;
+                    case AssistantReplyStateUpdate kept:
+                        state = kept.State;
                         break;
                     case AssistantUsageUpdate reported:
                         meter.Record(reported);
@@ -264,7 +268,7 @@ public sealed class AssistantAgentLoop(
             await writer.UsageAsync(meter.Snapshot(resolved.Profile, egressSent), cancellationToken);
             writer.NewSegment();
             if (text.Length > 0) answer.Append("\n\n");
-            messages.Add(new AssistantReplyMessage(text.ToString(), calls));
+            messages.Add(new AssistantReplyMessage(text.ToString(), calls) { State = state });
             foreach (var call in calls) {
                 if (run.Budget.Exceeded(meter.Usage) is { } limit) throw new AssistantRunException(limit);
                 meter.StartTool();
@@ -286,6 +290,7 @@ public sealed class AssistantAgentLoop(
     private static string EarlyStopMessage(AssistantEarlyStop reason) => reason switch {
         AssistantEarlyStop.OutputLimit =>
             "The model reached its output limit before finishing this reply. An administrator can raise “Longest reply” in Assistant settings.",
+        AssistantEarlyStop.Interrupted => "The connection to the model ended before this reply was finished. Try again.",
         _ => "The model declined to answer this request."
     };
 

@@ -64,8 +64,14 @@ internal sealed class ChatGptModel(ChatGptConnection account, AssistantProviderC
                     foreach (var bytes in images.Thumbnails) parts.Add(new { type = Image, image_url = "data:image/jpeg;base64," + Convert.ToBase64String(bytes) });
                     input.Add(new { role = User, content = parts });
                     break;
+                case AssistantReplyMessage { State: ChatGptReply reply }:
+                    input.AddRange(reply.Items.Cast<object>());
+                    break;
                 case AssistantReplyMessage reply:
-                    if (reply.Text.Length > 0) input.Add(new { role = Assistant, content = reply.Text });
+                    // Without a phase, a model can take its own progress note for a final answer and stop early.
+                    // https://developers.openai.com/api/docs/guides/reasoning
+                    if (reply.Text.Length > 0) input.Add(new { role = Assistant, content = reply.Text,
+                        phase = reply.ToolCalls.Count > 0 ? Commentary : FinalAnswer });
                     foreach (var call in reply.ToolCalls) input.Add(new { type = FunctionCall, @namespace = ToolNamespace,
                         call_id = call.CallId, name = call.Name, arguments = call.Arguments.GetRawText() });
                     break;
@@ -97,6 +103,7 @@ internal sealed class ChatGptModel(ChatGptConnection account, AssistantProviderC
 
     internal static async IAsyncEnumerable<AssistantModelUpdate> ReadAsync(Stream stream, Func<string?, Task<AssistantRunException>> failure,
         [EnumeratorCancellation] CancellationToken token) {
+        var items = new List<JsonElement>();
         await foreach (var frame in SseParser.Create(stream).EnumerateAsync(token)) {
             if (string.IsNullOrWhiteSpace(frame.Data)) continue;
             using var doc = JsonDocument.Parse(frame.Data);
@@ -105,26 +112,59 @@ internal sealed class ChatGptModel(ChatGptConnection account, AssistantProviderC
                 case TextDelta:
                     yield return new AssistantTextDelta(item.GetProperty("delta").GetString()!);
                     break;
+                case RefusalDelta:
+                    yield return new AssistantTextDelta(item.GetProperty("delta").GetString()!);
+                    break;
+                case ItemDone:
+                    items.Add(item.GetProperty("item").Clone());
+                    break;
                 case Completed:
                     var response = item.GetProperty("response");
-                    if (response.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
-                        yield return new AssistantUsageUpdate(usage.GetProperty("input_tokens").GetInt64(), usage.GetProperty("output_tokens").GetInt64());
-                    foreach (var call in response.GetProperty("output").EnumerateArray()) {
-                        if (Field(call, "type") != FunctionCall) continue;
+                    if (Usage(response) is { } usage) yield return usage;
+                    // The final list can be empty even though every item was streamed.
+                    if (response.TryGetProperty("output", out var output) && output.ValueKind == JsonValueKind.Array && output.GetArrayLength() > 0)
+                        items = output.EnumerateArray().Select(value => value.Clone()).ToList();
+                    var calls = items.Where(value => Field(value, "type") == FunctionCall).ToArray();
+                    foreach (var call in calls) {
                         if (Field(call, "namespace") != ToolNamespace || Field(call, "call_id") is not { Length: > 0 } id ||
                             Field(call, "name") is not { Length: > 0 } name || Field(call, "arguments") is not { } args)
                             throw new AssistantRunException("ChatGPT returned an invalid tool request.");
                         yield return new AssistantToolCallUpdate(new(id, name, JsonSerializer.Deserialize<JsonElement>(args)));
                     }
+                    if (calls.Length > 0 && items.All(Replayable)) yield return new AssistantReplyStateUpdate(new ChatGptReply(items));
+                    if (items.Any(Refused)) yield return new AssistantEarlyStopUpdate(AssistantEarlyStop.Declined);
                     yield break;
                 case Failed:
                 case Error:
                     var source = item.TryGetProperty("response", out var failed) ? failed : item;
                     throw await failure(Field(source.TryGetProperty("error", out var error) ? error : source, "code"));
                 case Incomplete:
-                    throw new AssistantRunException("ChatGPT stopped before finishing the reply.");
+                    var partial = item.TryGetProperty("response", out var stopped) ? stopped : item;
+                    if (Usage(partial) is { } spent) yield return spent;
+                    throw new AssistantRunException(
+                        partial.TryGetProperty("incomplete_details", out var details) && Field(details, "reason") == OutputLimit
+                            ? "ChatGPT reached its output limit before finishing this reply. Try a smaller request."
+                            : "ChatGPT stopped before finishing the reply.");
             }
         }
         throw new AssistantRunException("The ChatGPT stream ended before completion. Try again.");
+    }
+
+    private static AssistantUsageUpdate? Usage(JsonElement response) =>
+        response.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object
+            ? new(usage.GetProperty("input_tokens").GetInt64(), usage.GetProperty("output_tokens").GetInt64()) : null;
+
+    /// <summary>Nothing is stored with OpenAI, so reasoning can only be sent back in its sealed form.</summary>
+    private static bool Replayable(JsonElement item) => Field(item, "type") != Reasoning || Field(item, SealedReasoning) is { Length: > 0 };
+
+    private static bool Refused(JsonElement item) => Field(item, "type") == Message && item.TryGetProperty("content", out var parts) &&
+        parts.ValueKind == JsonValueKind.Array && parts.EnumerateArray().Any(part => Field(part, "type") == Refusal);
+
+    /// <summary>
+    /// Every item of a reply that called tools, unchanged and in order. OpenAI expects its reasoning and message phases
+    /// back with the tool results. https://developers.openai.com/api/docs/guides/function-calling
+    /// </summary>
+    private sealed class ChatGptReply(IReadOnlyList<JsonElement> items) : AssistantReplyState {
+        public IReadOnlyList<JsonElement> Items => items;
     }
 }

@@ -23,7 +23,16 @@ public sealed record AssistantArtworkMessage(string Text, IReadOnlyList<byte[]> 
 public sealed record AssistantFrameMessage(string Text, IReadOnlyList<byte[]> Thumbnails) : AssistantImageMessage(Text, Thumbnails);
 
 /// <summary>A model reply, with any tool calls it made.</summary>
-public sealed record AssistantReplyMessage(string Text, IReadOnlyList<AssistantToolCallRequest> ToolCalls) : AssistantModelMessage;
+public sealed record AssistantReplyMessage(string Text, IReadOnlyList<AssistantToolCallRequest> ToolCalls) : AssistantModelMessage {
+    /// <summary>State the provider sent with this reply, or null when it sent none.</summary>
+    public AssistantReplyState? State { get; init; }
+}
+
+/// <summary>
+/// Provider state behind one reply, returned with it for the rest of the turn. Only the adapter that made it
+/// can read it. It can hold a model's private reasoning, so never store, show or log it.
+/// </summary>
+public abstract class AssistantReplyState;
 
 /// <summary>A tool's observation returned to the model.</summary>
 public sealed record AssistantToolResultMessage(string CallId, string ToolName, string Content) : AssistantModelMessage;
@@ -56,6 +65,9 @@ public sealed record AssistantTextDelta(string Text) : AssistantModelUpdate;
 /// <summary>A complete tool call.</summary>
 public sealed record AssistantToolCallUpdate(AssistantToolCallRequest Call) : AssistantModelUpdate;
 
+/// <summary>State to keep on this reply's <see cref="AssistantReplyMessage"/>. Sent only when the reply calls tools.</summary>
+public sealed record AssistantReplyStateUpdate(AssistantReplyState State) : AssistantModelUpdate;
+
 /// <summary>Token usage reported for the request.</summary>
 public sealed record AssistantUsageUpdate(long InputTokens, long OutputTokens) : AssistantModelUpdate;
 
@@ -65,7 +77,10 @@ public enum AssistantEarlyStop {
     OutputLimit,
 
     /// <summary>The model or the provider's safety filter declined to answer.</summary>
-    Declined
+    Declined,
+
+    /// <summary>The stream ended without the provider saying the reply was finished.</summary>
+    Interrupted
 }
 
 /// <summary>The reply is incomplete. Sent last, so its text, tool calls and usage have already arrived.</summary>

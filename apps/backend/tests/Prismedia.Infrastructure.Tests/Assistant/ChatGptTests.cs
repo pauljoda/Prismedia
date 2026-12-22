@@ -181,7 +181,7 @@ public sealed class ChatGptTests {
         });
         Assert.Equal("limit", error.Message);
         var complete = partial + "data: {\"type\":\"response.completed\",\"response\":{\"output\":[" + call + "]}}\n\n";
-        var tool = Assert.IsType<AssistantToolCallUpdate>(Assert.Single(await ChatGptModel.ReadAsync(Stream(complete), Fail, default).ToListAsync()));
+        var tool = Assert.Single((await ChatGptModel.ReadAsync(Stream(complete), Fail, default).ToListAsync()).OfType<AssistantToolCallUpdate>());
         using var content = ChatGptModel.Body(new("system", [new AssistantFrameMessage("look", [[1, 2]]),
             new AssistantReplyMessage("", [tool.Call]), new AssistantToolResultMessage("abc", "lookup", "found")],
             [new AssistantToolSpec("lookup", "Search", JsonSerializer.SerializeToElement(new { type = "object" }))]), "model", null);

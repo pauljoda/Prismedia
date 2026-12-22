@@ -23,7 +23,16 @@ internal static class ChatGptProtocol {
     internal const string ToolNamespace = "prismedia";
     internal const string FunctionCall = "function_call";
     internal const string FunctionResult = "function_call_output";
+    internal const string Message = "message";
+    internal const string Reasoning = "reasoning";
+    internal const string Refusal = "refusal";
+    internal const string SealedReasoning = "encrypted_content";
+    internal const string Commentary = "commentary";
+    internal const string FinalAnswer = "final_answer";
+    internal const string OutputLimit = "max_output_tokens";
     internal const string TextDelta = "response.output_text.delta";
+    internal const string RefusalDelta = "response.refusal.delta";
+    internal const string ItemDone = "response.output_item.done";
     internal const string Completed = "response.completed";
     internal const string Failed = "response.failed";
     internal const string Incomplete = "response.incomplete";

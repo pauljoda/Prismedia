@@ -1,7 +1,9 @@
 using System.ClientModel;
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Anthropic;
+using Anthropic.Exceptions;
 using Microsoft.Extensions.AI;
 using OpenAI;
 using Prismedia.Application.Assistant;
@@ -16,14 +18,17 @@ namespace Prismedia.Infrastructure.Assistant;
 /// </summary>
 /// <param name="client">Provider client.</param>
 /// <param name="settings">Reasoning effort and reply length chosen for this kind of work.</param>
-/// <param name="thinkingRoom">Output tokens allowed on top of the reply, for a provider whose limit also covers hidden thinking.</param>
-public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelSettings settings, int thinkingRoom = 0) : IAssistantChatModel {
+public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelSettings settings) : IAssistantChatModel {
     /// <summary>
-    /// Current Claude models think by default and count it toward the output limit, even though it is
-    /// never returned. This is a ceiling: only tokens the model writes are billed.
+    /// Output tokens allowed on top of the reply. Providers count a model's hidden thinking toward the same limit,
+    /// and many models think without being asked. This is a ceiling: only tokens the model writes are billed.
     /// https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#output-limit
+    /// https://openrouter.ai/docs/guides/best-practices/reasoning-tokens
     /// </summary>
-    private const int ClaudeThinkingRoom = 16_000;
+    private const int ThinkingRoom = 16_000;
+
+    /// <summary>OpenRouter can give extra high effort 95% of the limit, so the reply needs a larger total to fit in the rest.</summary>
+    private const int ExtraHighThinkingRoom = 40_000;
 
     /// <summary>Creates the adapter for a provider family. The client is not shared between runs.</summary>
     /// <param name="kind">Provider family.</param>
@@ -42,7 +47,7 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
             model,
             new ApiKeyCredential(apiKey ?? string.Empty),
             OpenRouterApi.ClientOptions(endpoint)).AsIChatClient(), settings),
-        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model), settings, ClaudeThinkingRoom),
+        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model), settings),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported provider family.")
     };
 
@@ -62,7 +67,7 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
             ? Math.Min(settings.MaxOutputTokens ?? request.MaxOutputTokens, request.MaxOutputTokens)
             : settings.MaxOutputTokens ?? request.MaxOutputTokens;
         var options = new ChatOptions {
-            MaxOutputTokens = replyLimit + thinkingRoom,
+            MaxOutputTokens = replyLimit + (settings.ReasoningEffort == AssistantReasoningEffort.ExtraHigh ? ExtraHighThinkingRoom : ThinkingRoom),
             Reasoning = settings.ReasoningEffort is { } effort ? new ReasoningOptions { Effort = ToEffort(effort) } : null,
             Tools = request.Tools.Count == 0 ? null : request.Tools
                 .Select(tool => (AITool)AIFunctionFactory.CreateDeclaration(tool.Name, tool.Description, tool.ParametersSchema))
@@ -71,8 +76,14 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
 
         var emitted = new HashSet<string>(StringComparer.Ordinal);
         ChatFinishReason? finish = null;
-        await foreach (var update in client.GetStreamingResponseAsync(messages, options, cancellationToken)) {
+        var refused = false;
+        await foreach (var update in ReplyAsync(messages, options, replyLimit, cancellationToken)) {
             finish = update.FinishReason ?? finish;
+            // Refusals are left out of Contents.
+            if (update.RawRepresentation is OpenAI.Chat.StreamingChatCompletionUpdate { RefusalUpdate: { Length: > 0 } refusal }) {
+                refused = true;
+                yield return new AssistantTextDelta(refusal);
+            }
             foreach (var content in update.Contents) {
                 switch (content) {
                     case TextContent text when !string.IsNullOrEmpty(text.Text):
@@ -88,9 +99,44 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
                 }
             }
         }
-        if (finish == ChatFinishReason.Length) yield return new AssistantEarlyStopUpdate(AssistantEarlyStop.OutputLimit);
-        if (finish == ChatFinishReason.ContentFilter) yield return new AssistantEarlyStopUpdate(AssistantEarlyStop.Declined);
+        AssistantEarlyStop? stopped = refused || finish == ChatFinishReason.ContentFilter ? AssistantEarlyStop.Declined
+            : finish == ChatFinishReason.Length ? AssistantEarlyStop.OutputLimit
+            : finish is null ? AssistantEarlyStop.Interrupted : null;
+        if (stopped is { } reason) yield return new AssistantEarlyStopUpdate(reason);
     }
+
+    /// <summary>
+    /// Streams one reply. A model whose own maximum, context or remaining credit is too small for the thinking room
+    /// refuses the request before writing anything, so it is asked once more for the reply alone.
+    /// </summary>
+    private async IAsyncEnumerable<ChatResponseUpdate> ReplyAsync(List<ChatMessage> messages, ChatOptions options, int replyLimit,
+        [EnumeratorCancellation] CancellationToken cancellationToken) {
+        var reply = client.GetStreamingResponseAsync(messages, options, cancellationToken).GetAsyncEnumerator(cancellationToken);
+        try {
+            bool more;
+            try {
+                more = await reply.MoveNextAsync();
+            } catch (Exception exception) when (RefusedRequest(exception)) {
+                await reply.DisposeAsync();
+                options.MaxOutputTokens = replyLimit;
+                reply = client.GetStreamingResponseAsync(messages, options, cancellationToken).GetAsyncEnumerator(cancellationToken);
+                more = await reply.MoveNextAsync();
+            }
+            while (more) {
+                yield return reply.Current;
+                more = await reply.MoveNextAsync();
+            }
+        } finally {
+            await reply.DisposeAsync();
+        }
+    }
+
+    private static bool RefusedRequest(Exception exception) => exception switch {
+        AnthropicBadRequestException => true,
+        ClientResultException refused => (HttpStatusCode)refused.Status is HttpStatusCode.BadRequest or HttpStatusCode.PaymentRequired
+            or HttpStatusCode.NotFound or HttpStatusCode.UnprocessableEntity,
+        _ => false
+    };
 
     private static ReasoningEffort ToEffort(AssistantReasoningEffort effort) => effort switch {
         AssistantReasoningEffort.None => ReasoningEffort.None,
