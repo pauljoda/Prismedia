@@ -17,6 +17,7 @@ public sealed class AssistantRunExecutor(
     ISecurityPersistence security,
     IAssistantRunStore runs,
     IServiceProvider services,
+    IServiceScopeFactory scopes,
     ILogger<AssistantRunExecutor> logger) {
     private static readonly TimeSpan CancelPollInterval = TimeSpan.FromSeconds(1);
 
@@ -40,7 +41,7 @@ public sealed class AssistantRunExecutor(
             user.Role == UserRole.Admin || user.CanRequestContent);
 
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        var watcher = WatchForCancelAsync(run.RunId, cancellation, cancellation.Token);
+        var watcher = WatchForCancelAsync(scopes, run.RunId, CancelPollInterval, cancellation, logger, cancellation.Token);
         try {
             await services.GetRequiredService<AssistantAgentLoop>().ExecuteAsync(run, authority, cancellation.Token);
         } finally {
@@ -55,18 +56,27 @@ public sealed class AssistantRunExecutor(
         }
     }
 
-    private async Task WatchForCancelAsync(Guid runId, CancellationTokenSource cancellation, CancellationToken token) {
-        try {
-            while (!token.IsCancellationRequested) {
-                await Task.Delay(CancelPollInterval, token);
-                if (await runs.IsCancelRequestedAsync(runId, token)) {
-                    logger.LogInformation("Assistant run {RunId} was cancelled.", runId);
-                    await cancellation.CancelAsync();
-                    return;
-                }
+    /// <summary>
+    /// Cancels a run once its person asks. Each check uses its own scope: the run's tools use the run's
+    /// database connection at the same time, and one connection cannot serve both.
+    /// </summary>
+    internal static async Task WatchForCancelAsync(
+        IServiceScopeFactory scopes, Guid runId, TimeSpan interval, CancellationTokenSource cancellation, ILogger logger, CancellationToken token) {
+        while (!token.IsCancellationRequested) {
+            try {
+                await Task.Delay(interval, token);
+                await using var scope = scopes.CreateAsyncScope();
+                if (!await scope.ServiceProvider.GetRequiredService<IAssistantRunStore>().IsCancelRequestedAsync(runId, token)) continue;
+                logger.LogInformation("Assistant run {RunId} was cancelled.", runId);
+                await cancellation.CancelAsync();
+                return;
+            } catch (OperationCanceledException) {
+                // The run finished or the worker is stopping.
+                return;
+            } catch (Exception exception) {
+                // A missed check must not end a run that is still working. The next one follows shortly.
+                logger.LogWarning(exception, "Could not check whether assistant run {RunId} was cancelled.", runId);
             }
-        } catch (OperationCanceledException) {
-            // The run finished or the worker is stopping.
         }
     }
 }
@@ -136,9 +146,23 @@ public sealed class AssistantRunWorker(
             await scope.ServiceProvider.GetRequiredService<AssistantRunExecutor>().ExecuteAsync(run, stoppingToken);
         } catch (Exception exception) when (exception is not OperationCanceledException) {
             logger.LogError(exception, "Assistant run {RunId} crashed.", run.RunId);
+            await FailCrashedAsync(run.RunId);
         } finally {
             await heartbeat.CancelAsync();
             await beating;
+        }
+    }
+
+    /// <summary>Ends a crashed run at once, unless it had already finished, so its reply does not wait for the recovery check.</summary>
+    private async Task FailCrashedAsync(Guid runId) {
+        try {
+            await using var scope = scopes.CreateAsyncScope();
+            var runs = scope.ServiceProvider.GetRequiredService<IAssistantRunStore>();
+            if (await runs.GetStateAsync(runId, CancellationToken.None) is not { Status: AssistantRunStatus.Running or AssistantRunStatus.Pausing }) return;
+            await runs.RecordStatusAsync(runId, AssistantRunStatus.Failed, "Something went wrong while answering. Try again.", CancellationToken.None);
+            await signal.NotifyChangedAsync(runId, CancellationToken.None);
+        } catch (Exception exception) {
+            logger.LogError(exception, "Could not mark assistant run {RunId} as failed.", runId);
         }
     }
 

@@ -413,6 +413,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - The assistant looks things up by itself instead of asking you to approve a lookup that then did nothing. Older lookup cards now say that nothing changed.
 
+- Assistant replies no longer stall when a lookup takes more than a second or two.
+
 - Assistant replies no longer stop early or come back empty because hidden thinking used up the reply limit. This covers Claude, OpenRouter and compatible servers, in chat and background work. "Longest reply" now leaves separate room for thinking.
 - Assistant replies through ChatGPT keep the model's reasoning and progress notes between steps, so it no longer mistakes a progress note for its final answer.
 - If any model reaches its limit, declines, disconnects or returns nothing, the chat now says so and keeps the text it received.

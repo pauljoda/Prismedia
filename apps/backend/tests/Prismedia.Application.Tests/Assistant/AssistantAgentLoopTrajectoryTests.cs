@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -267,6 +268,35 @@ public sealed class AssistantAgentLoopTrajectoryTests {
     private static AssistantModelUpdate Call(string id, AssistantToolKind tool, object arguments) =>
         new AssistantToolCallUpdate(new AssistantToolCallRequest(id, tool.ToCode(), JsonSerializer.SerializeToElement(arguments)));
 
+    [Fact]
+    public async Task CancelChecksNeverShareTheRunsScopeAndSurviveAFailedCheck() {
+        var scopes = new CancelCheckScopes();
+        using var cancellation = new CancellationTokenSource();
+
+        await AssistantRunExecutor.WatchForCancelAsync(scopes, Guid.NewGuid(), TimeSpan.FromMilliseconds(1),
+            cancellation, NullLogger.Instance, cancellation.Token).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(cancellation.IsCancellationRequested);
+        Assert.Equal(3, scopes.Created);
+    }
+
+    private sealed class CancelCheckScopes : IServiceScopeFactory {
+        public int Created { get; private set; }
+        public IServiceScope CreateScope() => new Scope(new CancelCheckStore(Created++));
+
+        private sealed class Scope(IAssistantRunStore store) : IServiceScope, IServiceProvider {
+            public IServiceProvider ServiceProvider => this;
+            public object? GetService(Type serviceType) => serviceType == typeof(IAssistantRunStore) ? store : null;
+            public void Dispose() { }
+        }
+    }
+
+    /// <summary>Fails the first check, finds nothing on the second and a cancel request on the third.</summary>
+    private sealed class CancelCheckStore(int check) : MemoryRunStore {
+        public override Task<bool> IsCancelRequestedAsync(Guid runId, CancellationToken cancellationToken) =>
+            check == 0 ? throw new InvalidOperationException("The connection dropped.") : Task.FromResult(check == 2);
+    }
+
     private sealed class Harness {
         private readonly AssistantAgentLoop _loop;
         private readonly AssistantRunSnapshot _run;
@@ -379,7 +409,7 @@ public sealed class AssistantAgentLoopTrajectoryTests {
         public Task<IReadOnlyList<AssistantEntityFacts>> FindTitlesAsync(string query, bool hideNsfw, int limit, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<AssistantEntityFacts>>([]);
     }
 
-    private sealed class MemoryRunStore : IAssistantRunStore {
+    private class MemoryRunStore : IAssistantRunStore {
         public IReadOnlyList<AssistantHistoryTurn> History { get; set; } = [];
         public List<AssistantRunEvent> Events { get; } = [];
         public AssistantRunStatus? FinalStatus { get; private set; }
@@ -407,7 +437,7 @@ public sealed class AssistantAgentLoopTrajectoryTests {
         public Task<int> FailAbandonedAsync(TimeSpan heartbeatTimeout, CancellationToken cancellationToken) => Task.FromResult(0);
         public Task HeartbeatAsync(Guid runId, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task SetStatusAsync(Guid runId, AssistantRunStatus status, string? error, CancellationToken cancellationToken) => Task.CompletedTask;
-        public Task<bool> IsCancelRequestedAsync(Guid runId, CancellationToken cancellationToken) => Task.FromResult(false);
+        public virtual Task<bool> IsCancelRequestedAsync(Guid runId, CancellationToken cancellationToken) => Task.FromResult(false);
         public Task<IReadOnlyList<AssistantHistoryTurn>> LoadHistoryAsync(Guid conversationId, Guid beforeRunId, int maxTurns, CancellationToken cancellationToken) => Task.FromResult(History);
         public bool PauseAfterTool { get; set; }
         public Task<AssistantRunState?> GetStateAsync(Guid runId, CancellationToken cancellationToken) =>
