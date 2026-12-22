@@ -18,7 +18,8 @@ namespace Prismedia.Infrastructure.Assistant;
 /// </summary>
 /// <param name="client">Provider client.</param>
 /// <param name="settings">Reasoning effort and reply length chosen for this kind of work.</param>
-public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelSettings settings) : IAssistantChatModel {
+/// <param name="returnsThinking">Whether the provider expects its thinking back with tool results.</param>
+public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelSettings settings, bool returnsThinking = false) : IAssistantChatModel {
     /// <summary>
     /// Output tokens allowed on top of the reply. Providers count a model's hidden thinking toward the same limit,
     /// and many models think without being asked. This is a ceiling: only tokens the model writes are billed.
@@ -47,7 +48,7 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
             model,
             new ApiKeyCredential(apiKey ?? string.Empty),
             OpenRouterApi.ClientOptions(endpoint)).AsIChatClient(), settings),
-        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model), settings),
+        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model), settings, returnsThinking: true),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported provider family.")
     };
 
@@ -75,10 +76,12 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
         };
 
         var emitted = new HashSet<string>(StringComparer.Ordinal);
+        var received = new List<ChatResponseUpdate>();
         ChatFinishReason? finish = null;
         var refused = false;
         await foreach (var update in ReplyAsync(messages, options, replyLimit, cancellationToken)) {
             finish = update.FinishReason ?? finish;
+            if (returnsThinking) received.Add(update);
             // Refusals are left out of Contents.
             if (update.RawRepresentation is OpenAI.Chat.StreamingChatCompletionUpdate { RefusalUpdate: { Length: > 0 } refusal }) {
                 refused = true;
@@ -98,6 +101,10 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
                         break;
                 }
             }
+        }
+        if (emitted.Count > 0) {
+            var contents = received.ToChatResponse().Messages.SelectMany(message => message.Contents).ToList();
+            if (contents.Any(content => content is TextReasoningContent)) yield return new AssistantReplyStateUpdate(new ClaudeReply(contents));
         }
         AssistantEarlyStop? stopped = refused || finish == ChatFinishReason.ContentFilter ? AssistantEarlyStop.Declined
             : finish == ChatFinishReason.Length ? AssistantEarlyStop.OutputLimit
@@ -152,6 +159,7 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
             new TextContent(images.Text),
             .. images.Thumbnails.Select(bytes => (AIContent)new DataContent(bytes, MediaContentTypes.ImageJpeg))
         ]),
+        AssistantReplyMessage { State: ClaudeReply claude } => new ChatMessage(ChatRole.Assistant, claude.Contents),
         AssistantReplyMessage reply => new ChatMessage(ChatRole.Assistant, [
             .. string.IsNullOrEmpty(reply.Text) ? Array.Empty<AIContent>() : [new TextContent(reply.Text)],
             .. reply.ToolCalls.Select(call => (AIContent)new FunctionCallContent(call.CallId, call.Name,
@@ -160,4 +168,12 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
         AssistantToolResultMessage result => new ChatMessage(ChatRole.Tool, [new FunctionResultContent(result.CallId, result.Content)]),
         _ => throw new ArgumentOutOfRangeException(nameof(message), message.GetType().Name, "Unknown message type.")
     };
+
+    /// <summary>
+    /// A whole Claude reply in its original order. Claude rejects thinking that was edited, reordered or partly dropped.
+    /// https://platform.claude.com/docs/en/build-with-claude/thinking/reference/tool-use#blocks-to-send-back
+    /// </summary>
+    private sealed class ClaudeReply(IList<AIContent> contents) : AssistantReplyState {
+        public IList<AIContent> Contents => contents;
+    }
 }
