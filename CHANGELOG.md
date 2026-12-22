@@ -253,6 +253,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- The YAML reader used for plugin catalogs and Stash scrapers is updated to a release that resolves a published high-severity security advisory.
+
 - AI Upgrade reviews show series and episode thumbnails with compact status icons. Expand a search to see shortlisted releases and the model decision, or an episode to inspect its source and review notes.
 
 - AI Upgrade can follow a prompt without a fixed resolution. Describe what matters and enable it directly on a series. Existing plans keep their limits.
@@ -411,6 +413,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Assistant replies through ChatGPT keep the model's reasoning and progress notes between steps, so it no longer mistakes a progress note for its final answer.
 - If any model reaches its limit, declines, disconnects or returns nothing, the chat now says so and keeps the text it received.
 - Claude now keeps its reasoning between the steps of one assistant request, so it can build on earlier thinking after each lookup. Requests with several steps use somewhat more input tokens.
+- A damaged or malicious Stash scraper file can no longer crash Prismedia or hide your other identify providers. Invalid scrapers are skipped.
 - The ChatGPT sign-in button uses a dark logo on its light background.
 - AI Management now has its own tab beside Acquisition on supported items, including artists, albums and tracks. See inherited settings, change them for one item or check for missing content right away.
 - Series and season picture settings open on a still frame. Scrub through scenes and adjust the picture without waiting for video playback to start.

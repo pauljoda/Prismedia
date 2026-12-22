@@ -741,6 +741,55 @@ public sealed class StashCompatTests {
         Assert.Equal(["py_common", "AyloAPI"], algolia.Requires);
     }
 
+    [Theory]
+    [InlineData("name: Loop\nloop: &a [*a]")]
+    [InlineData("name: Loop\nloop: &a\n  inner: [*a]")]
+    [InlineData("name: Broken\nloop: [unclosed")]
+    public void InvalidOrSelfReferencingYamlIsRejected(string yaml) {
+        Assert.True(StashYamlNode.Parse(yaml).IsMissing);
+        Assert.Null(StashScraperDefinition.TryParse(yaml));
+        Assert.Empty(StashScraperInstaller.ParseIndex(yaml));
+    }
+
+    [Fact]
+    public void YamlAliasesMayReuseACollection() {
+        var root = StashYamlNode.Parse("""
+            first: &shared
+              Title: //h1
+            second: *shared
+            both: [*shared, *shared]
+            """);
+
+        Assert.Equal("//h1", root["first"].StringAt("Title"));
+        Assert.Equal("//h1", root["second"].StringAt("Title"));
+        Assert.All(root["both"].Items(), item => Assert.Equal("//h1", item.StringAt("Title")));
+    }
+
+    [Fact]
+    public async Task CatalogSkipsUnreadableScrapersAndKeepsTheRest() {
+        var cacheRoot = Path.Combine(Path.GetTempPath(), $"stash-invalid-{Guid.NewGuid():N}");
+        try {
+            foreach (var (name, yaml) in new[] {
+                ("Broken", "name: Broken\nloop: [unclosed"),
+                ("Loop", "name: Loop\nloop: &a [*a]"),
+                ("TestSite", SampleYaml)
+            }) {
+                var directory = Directory.CreateDirectory(Path.Combine(cacheRoot, "scrapers", name)).FullName;
+                await File.WriteAllTextAsync(Path.Combine(directory, $"{name}.yml"), yaml);
+            }
+
+            await using var db = CreateContext();
+            var options = new PluginCatalogOptions([], cacheRoot, "1.0.0", null, null);
+            var catalog = new PluginCatalogService(ProviderCredentialTestStore.Create(db), db, options, new HttpClient());
+
+            var providers = await catalog.ListProvidersAsync(CancellationToken.None);
+
+            Assert.Equal("stash-testsite", Assert.Single(providers).Id);
+        } finally {
+            Directory.Delete(cacheRoot, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task CatalogInstallsScraperFromRemoteIndexWithDependency() {
         var indexUrl = "https://index.example/stable/index.yml";
