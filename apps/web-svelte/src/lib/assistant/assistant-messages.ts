@@ -1,6 +1,7 @@
 import type { UIMessage } from "ai";
 import type { AssistantActivityPage, AssistantEvidenceView, AssistantProposalView, AssistantSeriesScope, MomentCandidate, ProviderEpisodeCandidate } from "$lib/api/generated/model";
-import { ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, type AssistantRunStatusCode } from "$lib/api/generated/codes";
+import { ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, ENTITY_KIND, type AssistantRunStatusCode } from "$lib/api/generated/codes";
+import { resolveEntityHref } from "$lib/entities/entity-codes";
 
 /** Message metadata sent with the stream's first chunk. */
 export interface AssistantMessageMetadata {
@@ -139,11 +140,36 @@ export interface AssistantEntityFacts {
   isWanted: boolean;
   childCount: number;
   alternativeTitles?: string[];
+  details?: { year?: number | null; minutes?: number | null; pages?: number | null } | null;
+}
+
+/** Totals for one stretch of days, as the statistics step returns them. */
+interface AssistantStatsPeriod {
+  viewingSeconds: number;
+  listeningSeconds: number;
+  readingSeconds: number;
+  top: { id: string; kind: string; title: string; seconds: number }[];
+}
+
+/** What the person watched, listened to and read. Mirrors the server's statistics tool output. */
+export interface AssistantStatsView {
+  from: string;
+  to: string;
+  current: AssistantStatsPeriod;
+  before?: AssistantStatsPeriod | null;
+}
+
+/** Totals from a statistics step. */
+export function libraryStats(view: AssistantToolView): AssistantStatsView | null {
+  if (view.tool !== ASSISTANT_TOOL_KIND.readStats || view.state !== "done") return null;
+  const output = view.output as AssistantStatsView | null | undefined;
+  return Array.isArray(output?.current?.top) ? output : null;
 }
 
 /** Catalog steps whose output is a list of Entities. */
 const ENTITY_LIST_TOOLS: ReadonlySet<string> = new Set([
   ASSISTANT_TOOL_KIND.findTitles,
+  ASSISTANT_TOOL_KIND.browseLibrary,
   ASSISTANT_TOOL_KIND.listChildren,
   ASSISTANT_TOOL_KIND.continueWatching,
   ASSISTANT_TOOL_KIND.recentlyWatched,
@@ -162,6 +188,27 @@ export function entityFacts(view: AssistantToolView): AssistantEntityFacts[] {
   }
   if (!ENTITY_LIST_TOOLS.has(view.tool)) return [];
   return Array.isArray(view.output) ? (view.output as AssistantEntityFacts[]) : [];
+}
+
+/**
+ * Titles and pages of everything a reply's steps and cards named, by lowercase id. Only these may
+ * become links, so a made-up id in the text stays plain text.
+ */
+export function namedEntities(message: AssistantMessage): Map<string, { title: string; href: string | undefined }> {
+  const found = new Map<string, { title: string; href: string | undefined }>();
+  const add = (id: string, kind: string, title: string) => found.set(id.toLowerCase(), { title, href: resolveEntityHref(kind, id) });
+  for (const part of message.parts) {
+    if (part.type === "data-proposal") for (const target of part.data.targets) add(target.entityId, target.kind, target.title);
+    const view = toolView(part);
+    if (!view) continue;
+    const report = seriesReport(view);
+    if (report) add(report.scope.seriesId, ENTITY_KIND.videoSeries, report.title);
+    for (const item of activityPage(view)?.items ?? []) if (item.entityId && item.kind) add(item.entityId, item.kind, item.title);
+    for (const item of libraryStats(view)?.current.top ?? []) add(item.id, item.kind, item.title);
+    for (const item of entityFacts(view)) add(item.id, item.kind, item.title);
+    for (const candidate of momentCandidates(view)) add(candidate.entityId, candidate.kind, candidate.title);
+  }
+  return found;
 }
 
 /** Dialogue lines a transcript read returned, in order. */
@@ -257,8 +304,10 @@ export const TOOL_LABELS: Record<string, string> = {
   [ASSISTANT_TOOL_KIND.readActivity]: "Checked AI activity",
   [ASSISTANT_TOOL_KIND.recallTitles]: "Checked titles from an earlier reply",
   [ASSISTANT_TOOL_KIND.findTitles]: "Looked up titles",
+  [ASSISTANT_TOOL_KIND.browseLibrary]: "Browsed your library",
+  [ASSISTANT_TOOL_KIND.readStats]: "Added up your activity",
   [ASSISTANT_TOOL_KIND.getEntity]: "Read details",
-  [ASSISTANT_TOOL_KIND.listChildren]: "Listed episodes",
+  [ASSISTANT_TOOL_KIND.listChildren]: "Listed contents",
   [ASSISTANT_TOOL_KIND.readTranscript]: "Read dialogue",
   [ASSISTANT_TOOL_KIND.searchProviderEpisodes]: "Checked the provider for missing episodes",
   [ASSISTANT_TOOL_KIND.listCollections]: "Listed your collections",
@@ -266,6 +315,8 @@ export const TOOL_LABELS: Record<string, string> = {
   [ASSISTANT_TOOL_KIND.setFavorite]: "Prepared a favorites change",
   [ASSISTANT_TOOL_KIND.rateTitles]: "Prepared a rating",
   [ASSISTANT_TOOL_KIND.addToCollection]: "Prepared a collection change",
+  [ASSISTANT_TOOL_KIND.removeFromCollection]: "Prepared a collection change",
+  [ASSISTANT_TOOL_KIND.editDetails]: "Prepared a correction",
   [ASSISTANT_TOOL_KIND.investigateSeries]: "Checked series coverage",
   [ASSISTANT_TOOL_KIND.requestMissingEpisodes]: "Prepared episode requests",
   [ASSISTANT_TOOL_KIND.requestTitles]: "Prepared a request",

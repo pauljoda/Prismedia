@@ -456,6 +456,8 @@ export const ASSISTANT_ACTION_KIND = {
   appCommand: "app-command",
   setSetting: "set-setting",
   importAttachment: "import-attachment",
+  removeFromCollection: "remove-from-collection",
+  editDetails: "edit-details",
 } as const;
 
 export type AssistantActionKindCode = (typeof ASSISTANT_ACTION_KIND)[keyof typeof ASSISTANT_ACTION_KIND];
@@ -627,6 +629,15 @@ export const ASSISTANT_RUN_STATUS = {
 
 export type AssistantRunStatusCode = (typeof ASSISTANT_RUN_STATUS)[keyof typeof ASSISTANT_RUN_STATUS];
 
+// source: enum AssistantStatsGroup
+export const ASSISTANT_STATS_GROUP = {
+  title: "title",
+  item: "item",
+  genre: "genre",
+} as const;
+
+export type AssistantStatsGroupCode = (typeof ASSISTANT_STATS_GROUP)[keyof typeof ASSISTANT_STATS_GROUP];
+
 // source: enum AssistantToolKind
 export const ASSISTANT_TOOL_KIND = {
   searchMoments: "search_moments",
@@ -663,6 +674,10 @@ export const ASSISTANT_TOOL_KIND = {
   proposeSetting: "propose_setting",
   importAttachment: "propose_import_attachment",
   readActivity: "read_activity",
+  browseLibrary: "browse_library",
+  readStats: "read_stats",
+  removeFromCollection: "remove_from_collection",
+  editDetails: "edit_details",
 } as const;
 
 export type AssistantToolKindCode = (typeof ASSISTANT_TOOL_KIND)[keyof typeof ASSISTANT_TOOL_KIND];

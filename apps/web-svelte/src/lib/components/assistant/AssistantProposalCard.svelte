@@ -7,10 +7,10 @@
   that provider's logo.
 -->
 <script lang="ts">
-  import { Check, ChevronRight, CircleAlert, Download, Eye, EyeOff, FolderPlus, Heart, HeartOff, LoaderCircle, Settings2, Star, TerminalSquare, Trash2, Undo2, X } from "@lucide/svelte";
-  import { Button, buttonVariants, cn } from "@prismedia/ui-svelte";
+  import { Check, ChevronRight, CircleAlert, Download, Eye, EyeOff, FolderMinus, FolderPlus, Heart, HeartOff, LoaderCircle, Minus, PencilLine, Plus, Settings2, Star, TerminalSquare, Trash2, Undo2, X } from "@lucide/svelte";
+  import { Badge, Button, buttonVariants, cn } from "@prismedia/ui-svelte";
   import type { AssistantProposalView } from "$lib/api/generated/model";
-  import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS } from "$lib/api/generated/codes";
+  import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS, METADATA_PATCH_FIELD } from "$lib/api/generated/codes";
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import { getGetPluginIconUrl } from "$lib/api/generated/prismedia";
   import { proposalProvider, requestReviewHref } from "$lib/assistant/assistant-providers";
@@ -35,6 +35,12 @@
 
   const SHOWN = 4;
 
+  const DETAIL_LABELS: Record<string, string> = {
+    [METADATA_PATCH_FIELD.title]: "Title",
+    [METADATA_PATCH_FIELD.description]: "Description",
+    [METADATA_PATCH_FIELD.dates]: "Release date",
+  };
+
   let decided = $state<AssistantProposalView | null>(null);
   let pending = $state<"approve" | "decline" | "undo" | null>(null);
   let bodyOpen = $state(false);
@@ -48,6 +54,7 @@
   const more = $derived(Math.max(0, targets.length - SHOWN));
   const command = $derived(current.action === ASSISTANT_ACTION_KIND.appCommand ? (current.values.command ?? null) : null);
   const setting = $derived(current.action === ASSISTANT_ACTION_KIND.setSetting ? current.values.setting : null);
+  const details = $derived(current.action === ASSISTANT_ACTION_KIND.editDetails ? (current.values.details ?? null) : null);
   const provider = $derived(proposalProvider(current));
   /** The exact provider record a request card asks for. */
   const requested = $derived(current.values.provider?.title ?? null);
@@ -63,6 +70,8 @@
       case ASSISTANT_ACTION_KIND.setFavorite: return values.favorite === false ? HeartOff : Heart;
       case ASSISTANT_ACTION_KIND.rate: return Star;
       case ASSISTANT_ACTION_KIND.addToCollection: return FolderPlus;
+      case ASSISTANT_ACTION_KIND.removeFromCollection: return FolderMinus;
+      case ASSISTANT_ACTION_KIND.editDetails: return PencilLine;
       case ASSISTANT_ACTION_KIND.request: return Download;
       case ASSISTANT_ACTION_KIND.setSetting: return Settings2;
       case ASSISTANT_ACTION_KIND.appCommand: return destructive ? Trash2 : TerminalSquare;
@@ -75,7 +84,8 @@
       case ASSISTANT_ACTION_KIND.setWatched: return "var(--color-paper-green)";
       case ASSISTANT_ACTION_KIND.setFavorite: return "var(--color-paper-pink)";
       case ASSISTANT_ACTION_KIND.rate: return "var(--color-paper-butter)";
-      case ASSISTANT_ACTION_KIND.addToCollection: return "var(--color-paper-violet)";
+      case ASSISTANT_ACTION_KIND.addToCollection:
+      case ASSISTANT_ACTION_KIND.removeFromCollection: return "var(--color-paper-violet)";
       case ASSISTANT_ACTION_KIND.appCommand: return destructive ? "var(--color-paper-coral)" : "var(--color-paper-blue)";
       default: return "var(--color-paper-sky)";
     }
@@ -165,6 +175,30 @@
       approved={status === ASSISTANT_PROPOSAL_STATUS.applied || status === ASSISTANT_PROPOSAL_STATUS.undone} />
     {#if setting.applyHint}
       <p class="mt-2 text-mono-sm text-text-muted">{setting.applyHint}</p>
+    {/if}
+  {/if}
+
+  {#if details}
+    {#if details.changes.length}
+      <dl class="mt-2.5 flex flex-col divide-y divide-border-subtle rounded-sm border border-border-subtle bg-surface-2/60">
+        {#each details.changes as change (change.field)}
+          <div class="px-3 py-2 text-sm [overflow-wrap:anywhere]">
+            <dt class="text-mono-sm text-text-muted">{DETAIL_LABELS[change.field] ?? change.field}</dt>
+            {#if change.before}<dd class="mt-0.5 text-text-muted line-through">{change.before}</dd>{/if}
+            <dd class="mt-0.5 font-semibold text-text-primary">{change.after}</dd>
+          </div>
+        {/each}
+      </dl>
+    {/if}
+    {#if details.addTags.length || details.removeTags.length}
+      <ul class="mt-2.5 flex flex-wrap gap-1.5" aria-label="Tags">
+        {#each details.addTags as tag (tag)}
+          <li><Badge class="gap-1"><Plus class="size-3" aria-label="Add" />{tag}</Badge></li>
+        {/each}
+        {#each details.removeTags as tag (tag)}
+          <li><Badge class="gap-1 text-text-muted"><Minus class="size-3" aria-label="Remove" /><span class="line-through">{tag}</span></Badge></li>
+        {/each}
+      </ul>
     {/if}
   {/if}
 

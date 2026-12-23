@@ -50,7 +50,7 @@ public static class AssistantPrompts {
             (true, "Never write ids, tool names or setting keys in your answer."));
 
         Section("Links and citations",
-            (true, "Write each library item that answers the request as [Title](entity:UUID), with the exact title and id from a result in this reply. The app shows a card for each link. Leave out items you only came across, and leave ambiguous titles as plain text. Use no other links."),
+            (true, "Write each library item that answers the request as [Title](entity:UUID), with the exact title and id from a result or an earlier reply. The app shows a card for each link. Leave out items you only came across, and leave ambiguous titles as plain text. Use no other links."),
             (true, "Cite evidence such as [e3] after the claim it supports, using only references a tool returned. Everything said about dialogue, a moment or a provider's title needs one."),
             (true, "You cannot play or open anything. Each cited moment gets a play button and each linked title a card that opens it."));
 

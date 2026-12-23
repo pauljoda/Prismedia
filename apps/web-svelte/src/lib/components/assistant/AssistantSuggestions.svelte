@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ArrowUpRight, BookOpen, Clapperboard, Clock3, FolderPlus, ListChecks, Play, Search, Shuffle, Subtitles, Telescope, Tv } from "@lucide/svelte";
+  import { ArrowUpRight, BookOpen, ChartNoAxesColumn, Clapperboard, Clock3, FolderPlus, ListChecks, Play, Search, Shuffle, Star, Subtitles, Telescope, Tv, Users } from "@lucide/svelte";
   import { Button } from "@prismedia/ui-svelte";
   import { useSession } from "$lib/stores/session.svelte";
   import { ENTITY_KIND } from "$lib/api/generated/codes";
@@ -9,26 +9,27 @@
   let { entity, playing = false, path = "", onpick }: { playing?: boolean; path?: string; entity: AssistantContextEntity | null; onpick: (prompt: string) => void } = $props();
 
   const session = useSession();
+  // Each prompt is something the assistant can look up in any library, whatever it holds.
   const decks = [
     [
-      { icon: Subtitles, title: "Find a scene", prompt: "Find the episode where Pikachu gets sick. Show the lines and timestamps that match." },
-      { icon: Clock3, title: "Pick up a show", prompt: "Which shows did I leave unfinished? Help me pick one to resume tonight." },
-      { icon: FolderPlus, title: "Build a watchlist", prompt: "Pick three recent additions for a weekend marathon and draft a collection for me to review." },
+      { icon: Clapperboard, title: "Movie night", prompt: "Pick a film I haven’t seen that’s under two hours. Give me two alternatives in different moods." },
+      { icon: ChartNoAxesColumn, title: "My month", prompt: "How much did I watch, listen to and read this month, and what took the most time?" },
+      { icon: Subtitles, title: "Find a scene", prompt: "Find the episode where someone gets sick. Show the lines and timestamps that match." },
     ],
     [
-      { icon: Search, title: "Trace a quote", prompt: "Which movie has the line “Here’s looking at you, kid”? Take me to the scene." },
+      { icon: Clock3, title: "Pick up a show", prompt: "Which shows did I leave unfinished? Pick one to resume tonight." },
+      { icon: FolderPlus, title: "Build a watchlist", prompt: "Pick three recent additions I haven’t seen and put them in a collection called Weekend." },
+      { icon: BookOpen, title: "Next book", prompt: "What should I read next? Use what I’ve finished and rated." },
+    ],
+    [
+      { icon: Play, title: "A short break", prompt: "I have 30 minutes. What can I finish in that time?" },
       { icon: Telescope, title: "Check a series", prompt: "Check the last series I watched for missing episodes. Flag anything already requested." },
-      { icon: Clapperboard, title: "Movie night", prompt: "Find two unwatched movies under 100 minutes. Compare them without spoilers." },
+      { icon: Star, title: "Forgotten favorites", prompt: "Which of my favorites haven’t I touched in the longest time?" },
     ],
     [
-      { icon: Tv, title: "Catch up", prompt: "Look at my recent shows. Which have new episodes in my library that I haven’t watched?" },
-      { icon: BookOpen, title: "Browse the shelves", prompt: "What books and comics have arrived lately? Group them by series." },
-      { icon: ListChecks, title: "Review requests", prompt: "Check my requests and tell me which are still waiting and which are ready to watch." },
-    ],
-    [
-      { icon: Play, title: "Choose a short break", prompt: "I have 30 minutes. What could I finish from my Continue Watching list?" },
+      { icon: Users, title: "Watch together", prompt: "Find family films under 100 minutes for tonight." },
       { icon: Subtitles, title: "Search dialogue", prompt: "Find scenes that mention a time machine. Show me a few lines around each match." },
-      { icon: FolderPlus, title: "Organize favorites", prompt: "Find my favorite films from the 1990s and suggest a collection I can approve." },
+      { icon: Tv, title: "Most watched", prompt: "Which series did I spend the most time with this year?" },
     ],
   ];
   // Advance once per new empty chat. No timer moves a card out from under a reader.

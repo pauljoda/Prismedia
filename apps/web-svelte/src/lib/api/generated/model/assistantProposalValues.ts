@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AssistantAppCommand } from './assistantAppCommand.ts';
+import type { AssistantDetailsEdit } from './assistantDetailsEdit.ts';
 import type { AssistantFileImport } from './assistantFileImport.ts';
 import type { AssistantProviderRequest } from './assistantProviderRequest.ts';
 import type { AssistantSeriesScope } from './assistantSeriesScope.ts';
@@ -29,4 +30,5 @@ export interface AssistantProposalValues {
   series?: null | AssistantSeriesScope;
   import?: null | AssistantFileImport;
   provider?: null | AssistantProviderRequest;
+  details?: null | AssistantDetailsEdit;
 }

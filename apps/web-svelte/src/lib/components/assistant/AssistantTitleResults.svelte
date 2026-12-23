@@ -22,7 +22,8 @@
     return [
       item.seriesTitle && code ? `${item.seriesTitle} · ${code}` : getEntityKindLabel(item.kind),
       item.childCount > 0 ? `${item.childCount} items` : null,
-      item.airDate ? item.airDate.slice(0, 4) : null,
+      item.details?.year ?? item.airDate?.slice(0, 4),
+      item.details?.minutes ? `${item.details.minutes} min` : null,
     ].filter(Boolean).join(" · ");
   }
 

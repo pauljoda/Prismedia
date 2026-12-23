@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
 import { ASSISTANT_ACTIVITY_SOURCE, ASSISTANT_RUN_STATUS, ASSISTANT_TOOL_KIND, ENTITY_KIND } from "$lib/api/generated/codes";
-import type { AssistantMessage, AssistantPart } from "$lib/assistant/assistant-messages";
+import { namedEntities, type AssistantMessage, type AssistantPart } from "$lib/assistant/assistant-messages";
 import AssistantReply from "./AssistantReply.svelte";
 
 vi.mock("$lib/assistant/assistant-session.svelte", () => ({
@@ -33,6 +33,25 @@ it("keeps exploratory results out of chat during streaming and shows only the li
   expect(screen.queryByText("Season 1")).toBeNull();
   expect(screen.getAllByRole("link")).toHaveLength(2);
   expect(screen.getAllByText(show.title)).toHaveLength(2);
+});
+
+it("links what an earlier reply looked up and leaves an unknown id as text", () => {
+  const text = `Try [Night Watch](entity:${show.id}) or [Made up](entity:${other.id}).`;
+  const message: AssistantMessage = { id: "follow-up", role: "assistant", parts: [{ type: "text", text }] };
+  const earlier = namedEntities({ id: "first", role: "assistant", parts: [step(ASSISTANT_TOOL_KIND.browseLibrary, [show])] });
+  render(AssistantReply, { message, earlier, streaming: false, decide: vi.fn() });
+  expect(screen.getByRole("link")).toHaveTextContent("Night Watch");
+  expect(screen.getByText(/Made up/)).toBeVisible();
+});
+
+it("draws activity totals only when the reply is about them", async () => {
+  const period = { viewingSeconds: 7200, listeningSeconds: 0, readingSeconds: 0, top: [{ ...show, seconds: 7200 }] };
+  const parts = [step(ASSISTANT_TOOL_KIND.readStats, { from: "2026-01-01", to: "2026-01-31", current: period, before: null }), step(ASSISTANT_TOOL_KIND.browseLibrary, [other])];
+  const reply = (text: string): AssistantMessage => ({ id: "stats", role: "assistant", parts: [...parts, { type: "text", text }] });
+  const { rerender } = render(AssistantReply, { message: reply("You watched for two hours."), streaming: false, decide: vi.fn() });
+  expect(screen.getByRole("region", { name: "Activity" })).toHaveTextContent("Night Watch");
+  await rerender({ message: reply(`Watch [Unrelated series](entity:${other.id}) tonight.`) });
+  expect(screen.queryByRole("region", { name: "Activity" })).toBeNull();
 });
 
 it("preserves direct dialogue results when no model is configured", () => {

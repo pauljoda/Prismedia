@@ -12,10 +12,12 @@ import {
   ASSISTANT_EVIDENCE_CONFIDENCE,
   ASSISTANT_EVIDENCE_KIND,
   ASSISTANT_PROPOSAL_STATUS,
+  ASSISTANT_STATS_GROUP,
   ASSISTANT_RUN_STATUS,
   ASSISTANT_TOOL_KIND,
   SETTING_KEYS,
   ENTITY_KIND,
+  METADATA_PATCH_FIELD,
   REQUEST_MEDIA_KIND,
   EXTERNAL_ID_PROVIDER,
   type AssistantRunStatusCode,
@@ -286,6 +288,39 @@ export function buildAssistantDemo(library: AssistantDemoLibrary, scene: Assista
         "Nothing could be requested. The titles may be gone or have no provider to search."),
       { type: "text", text: "Each card applies when you approve it." },
       run(ASSISTANT_RUN_STATUS.completed, { inputTokens: 2410, outputTokens: 96 }),
+    ]),
+
+    user("u-stats", "How much did I watch this month?"),
+    assistant("a-stats", [
+      tool(ASSISTANT_TOOL_KIND.readStats, "t30", { groupBy: ASSISTANT_STATS_GROUP.title }, {
+        from: "2026-11-24", to: "2026-12-23",
+        current: {
+          viewingSeconds: 59_800, listeningSeconds: 3_840, readingSeconds: 10_800,
+          top: titles.slice(0, 4).map((item, index) => ({ id: item.id, kind: item.kind, title: item.title, seconds: 28_000 / (index + 1) })),
+        },
+        before: { viewingSeconds: 19_400, listeningSeconds: 3_840, readingSeconds: 0, top: [] },
+      }),
+      { type: "text", text: `You watched for 16 h 37 min, about three times as much as the month before. Most of it was **${titles[0]?.title ?? seriesTitle}**.` },
+      run(ASSISTANT_RUN_STATUS.completed, { inputTokens: 1240, outputTokens: 52 }),
+    ]),
+
+    user("u-edit", "Fix the film’s title and year, and tag it Cozy instead of Drama"),
+    assistant("a-edit", [
+      tool(ASSISTANT_TOOL_KIND.editDetails, "t31", { entityIds: [film.id] }, {}),
+      proposal(9, ASSISTANT_ACTION_KIND.editDetails, `Correct the details of \u201C${film.title}\u201D`, [film], {
+        details: {
+          title: `${film.title} (restored)`, description: null, releaseDate: "2002-04", addTags: ["Cozy"], removeTags: ["Drama"],
+          changes: [
+            { field: METADATA_PATCH_FIELD.title, before: film.title, after: `${film.title} (restored)` },
+            { field: METADATA_PATCH_FIELD.dates, before: "2001-09-09", after: "2002-04" },
+          ],
+        },
+      }),
+      tool(ASSISTANT_TOOL_KIND.removeFromCollection, "t32", { entityIds: [ep(3).id], collection: "Rainy day" }, {}),
+      proposal(10, ASSISTANT_ACTION_KIND.removeFromCollection, `Take \u201C${ep(3).title}\u201D out of \u201CRainy day\u201D`, [ep(3)], { collectionTitle: "Rainy day" },
+        ASSISTANT_PROPOSAL_STATUS.applied, "Removed.", true),
+      { type: "text", text: "The first card changes the title, date and tags. The second takes the episode out of the collection." },
+      run(ASSISTANT_RUN_STATUS.completed, { inputTokens: 1900, outputTokens: 61 }),
     ]),
 
     user("u-shelf", "What am I in the middle of?"),

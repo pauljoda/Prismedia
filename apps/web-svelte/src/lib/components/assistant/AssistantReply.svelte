@@ -16,6 +16,8 @@
     evidenceByRef,
     isRunActive,
     momentCandidates,
+    libraryStats,
+    namedEntities,
     providerCandidates,
     runData,
     seriesReport,
@@ -37,6 +39,7 @@
   import AssistantEpisodeList from "./AssistantEpisodeList.svelte";
   import AssistantProposalCard from "./AssistantProposalCard.svelte";
   import AssistantSeriesCheck from "./AssistantSeriesCheck.svelte";
+  import AssistantStatsCard from "./AssistantStatsCard.svelte";
   import AssistantSteps, { type AssistantStepView } from "./AssistantSteps.svelte";
   import AssistantTitleResults from "./AssistantTitleResults.svelte";
   import AssistantWorking from "./AssistantWorking.svelte";
@@ -51,11 +54,13 @@
     decide: (id: string, approve: boolean) => Promise<AssistantProposalView>;
     /** Reverses an applied proposal. */
     undo?: (id: string) => Promise<AssistantProposalView>;
+    /** What earlier replies in this chat looked up, so a follow-up can link it without another lookup. */
+    earlier?: ReturnType<typeof namedEntities>;
     onnavigate?: () => void;
     onfollowup?: (draft: string) => void;
   }
 
-  let { message, streaming, decide, undo, onnavigate, onfollowup }: Props = $props();
+  let { message, streaming, decide, undo, earlier, onnavigate, onfollowup }: Props = $props();
 
   const evidence = $derived(evidenceByRef(message));
   const run = $derived(runData(message));
@@ -72,30 +77,8 @@
   const hasText = $derived(message.parts.some((part) => part.type === "text" && part.text.trim().length > 0));
   const toolRunning = $derived(message.parts.some((part) => toolView(part)?.state === "running"));
   const working = $derived(streaming && !hasText && !toolRunning && (run === null || isRunActive(run.status)));
-  /** Titles and routes of Entities found by search, for labelling cited sources. */
-  const entities = $derived.by(() => {
-    const found = new Map<string, { title: string; href: string | undefined }>();
-    for (const part of message.parts) {
-      const view = toolView(part);
-      if (!view) continue;
-      const report = seriesReport(view);
-      if (report) found.set(report.scope.seriesId.toLowerCase(), {
-        title: report.title, href: resolveEntityHref(ENTITY_KIND.videoSeries, report.scope.seriesId),
-      });
-      for (const item of activityPage(view)?.items ?? []) {
-        if (item.entityId && item.kind) found.set(item.entityId.toLowerCase(), {
-          title: item.title, href: resolveEntityHref(item.kind, item.entityId),
-        });
-      }
-      for (const item of entityFacts(view)) {
-        found.set(item.id.toLowerCase(), { title: item.title, href: resolveEntityHref(item.kind, item.id) });
-      }
-      for (const candidate of momentCandidates(view)) {
-        found.set(candidate.entityId.toLowerCase(), { title: candidate.title, href: resolveEntityHref(candidate.kind, candidate.entityId) });
-      }
-    }
-    return found;
-  });
+  /** Titles and routes a link in this reply may point to, including what earlier replies looked up. */
+  const entities = $derived(new Map([...(earlier ?? []), ...namedEntities(message)]));
 
   // Tool results supply trusted routes, not a list of everything to display. Apply
   // the same selection to streaming replies and conversations loaded from history.
@@ -138,6 +121,14 @@
     return byStep;
   });
 
+  /** The statistics step to draw: the last one, when the reply is about it rather than using it to choose titles. */
+  const statsStep = $derived.by(() => {
+    const view = message.parts.map(toolView).findLast((step) => step !== null && libraryStats(step) !== null) ?? null;
+    if (!view || !hasText) return null;
+    const about = libraryStats(view)!.current.top.some((item) => relevant.has(item.id.toLowerCase()));
+    return about || relevant.size === 0 ? view.id : null;
+  });
+
   /** Records a request card in this reply already shows in full. */
   const requestedRecords = $derived(new Set(message.parts.flatMap((part) =>
     part.type === "data-proposal" && part.data.values.provider ? [recordKey(part.data.values.provider.title)] : [])));
@@ -176,6 +167,8 @@
     ASSISTANT_TOOL_KIND.setFavorite,
     ASSISTANT_TOOL_KIND.rateTitles,
     ASSISTANT_TOOL_KIND.addToCollection,
+    ASSISTANT_TOOL_KIND.removeFromCollection,
+    ASSISTANT_TOOL_KIND.editDetails,
     ASSISTANT_TOOL_KIND.requestTitles,
     ASSISTANT_TOOL_KIND.requestProviderTitle,
     ASSISTANT_TOOL_KIND.requestMissingEpisodes,
@@ -185,6 +178,7 @@
 
   /** Shelf reads that return titles. */
   const SHELF_TOOLS: ReadonlySet<string> = new Set([
+    ASSISTANT_TOOL_KIND.browseLibrary,
     ASSISTANT_TOOL_KIND.continueWatching,
     ASSISTANT_TOOL_KIND.recentlyWatched,
     ASSISTANT_TOOL_KIND.recentlyAdded,
@@ -288,7 +282,11 @@
           <AssistantSeriesCheck {report} {onnavigate} {onfollowup} />
         {/if}
         {@const facts = cards.get(view.id) ?? []}
-        {#if facts.length && view.tool === ASSISTANT_TOOL_KIND.listChildren}
+        {@const stats = view.id === statsStep ? libraryStats(view) : null}
+        {#if stats}
+          <AssistantStatsCard {stats} {onnavigate} />
+        {/if}
+        {#if facts.length && view.tool === ASSISTANT_TOOL_KIND.listChildren && facts.every(item => item.parentId)}
           <AssistantEpisodeList items={facts} {onnavigate} />
         {:else if facts.length}
           <AssistantTitleResults items={facts} {onnavigate} />

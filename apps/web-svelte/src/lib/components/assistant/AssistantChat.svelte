@@ -10,7 +10,7 @@
   import { page as route } from "$app/state";
   import { goto } from "$app/navigation";
   import { Ai, Button, DropdownMenu, Textarea, buttonVariants, cn } from "@prismedia/ui-svelte";
-  import { runData, seriesReport, toolView, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
+  import { namedEntities, runData, seriesReport, toolView, type AssistantMessage, type AssistantRunData } from "$lib/assistant/assistant-messages";
   import { demoProposal } from "$lib/assistant/assistant-demo";
   import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS, ASSISTANT_RUN_STATUS } from "$lib/api/generated/codes";
   import type { AssistantProposalView } from "$lib/api/generated/model";
@@ -83,6 +83,8 @@
   });
   const lastUserId = $derived(messages.findLast((message) => message.role === "user")?.id ?? null);
   const lastId = $derived(messages.at(-1)?.id ?? null);
+  /** Everything finished replies looked up. The reply being written adds its own. */
+  const named = $derived(new Map(messages.slice(0, streaming ? -1 : undefined).flatMap((message) => [...namedEntities(message)])));
   /** A failed reply already shows its own error; this covers failures before any reply exists. */
   const orphanError = $derived.by(() => {
     if (demo || !assistant.loadError) return null;
@@ -393,7 +395,7 @@
           <div class="assistant-turn flex gap-3">
             <span class="mt-0.5 hidden sm:block"><AssistantMark size={22} working={live} /></span>
             <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-              <AssistantReply {message} streaming={live} {decide} {undo} {onnavigate}
+              <AssistantReply {message} streaming={live} {decide} {undo} {onnavigate} earlier={named}
                 onfollowup={message.id === lastId && canDraftRequest ? useSuggestion : undefined} />
               {#if !live}
                 <div class="flex flex-wrap items-center gap-0.5">

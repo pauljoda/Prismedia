@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
-import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS, ENTITY_KIND, REQUEST_MEDIA_KIND, SETTING_KEYS } from "$lib/api/generated/codes";
+import { ASSISTANT_ACTION_KIND, ASSISTANT_PROPOSAL_STATUS, ENTITY_KIND, METADATA_PATCH_FIELD, REQUEST_MEDIA_KIND, SETTING_KEYS } from "$lib/api/generated/codes";
 import type { AssistantProposalView } from "$lib/api/generated/model";
 import { proposalProvider } from "$lib/assistant/assistant-providers";
 import AssistantProposalCard from "./AssistantProposalCard.svelte";
@@ -31,6 +31,18 @@ it("shows both setting values before approval and reflects the stored undo decis
   expect(undo).toHaveBeenCalledWith(proposal.id);
   expect(await screen.findByText("Undone")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+});
+
+it("shows the old and new details and the tags a correction changes", () => {
+  const proposal: AssistantProposalView = {
+    id: "edit", runId: "run", action: ASSISTANT_ACTION_KIND.editDetails, summary: "Correct the details of “Coper Sky”",
+    status: ASSISTANT_PROPOSAL_STATUS.pending, targets: [], result: null,
+    values: { details: { title: "Copper Sky", description: null, releaseDate: null, addTags: ["Adventure"], removeTags: ["Western"],
+      changes: [{ field: METADATA_PATCH_FIELD.title, before: "Coper Sky", after: "Copper Sky" }] } },
+  };
+  render(AssistantProposalCard, { props: { proposal, decide: vi.fn() } });
+  for (const text of ["Title", "Coper Sky", "Copper Sky", "Adventure", "Western"]) expect(screen.getByText(text)).toBeVisible();
+  expect(screen.getByLabelText("Remove").parentElement).toHaveTextContent("Western");
 });
 
 it("warns before requesting episodes and does not present an in-flight approval as completed", async () => {

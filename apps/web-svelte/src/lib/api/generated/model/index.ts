@@ -73,6 +73,8 @@ export * from './assistantConsumption.ts';
 export * from './assistantContextRef.ts';
 export * from './assistantConversationDetail.ts';
 export * from './assistantConversationSummary.ts';
+export * from './assistantDetailChange.ts';
+export * from './assistantDetailsEdit.ts';
 export * from './assistantEvidenceView.ts';
 export * from './assistantFileImport.ts';
 export * from './assistantLimits.ts';
