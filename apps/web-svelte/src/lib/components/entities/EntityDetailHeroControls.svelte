@@ -114,9 +114,9 @@
     {@render rating()}
     <div class="action-badges">
       {#if showFlagActions}
-        <ToggleButton variant="outline" size="detail-icon" class="data-[state=on]:text-error-text" bind:pressed={() => isFavorite, () => onFavoriteToggle?.()} disabled={!onFavoriteToggle} aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+        <ToggleButton variant="outline" size="detail-icon" class="data-[state=on]:bg-surface-3 data-[state=on]:text-error-text hover:data-[state=on]:bg-surface-4" bind:pressed={() => isFavorite, () => onFavoriteToggle?.()} disabled={!onFavoriteToggle} aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
         >
-          <Heart class="size-detail-icon" />
+          <Heart class="size-detail-icon group-data-[state=on]/toggle:fill-current" />
         </ToggleButton>
 
         {#if isNsfw}
@@ -125,9 +125,9 @@
           </Badge>
         {/if}
 
-        <ToggleButton variant="outline" size="detail-icon" class="data-[state=on]:text-success-text" bind:pressed={() => isOrganized, () => onOrganizedToggle?.()} disabled={!onOrganizedToggle} aria-label={isOrganized ? "Mark as unorganized" : "Mark as organized"}
+        <ToggleButton variant="outline" size="detail-icon" class="data-[state=on]:bg-surface-3 data-[state=on]:text-success-text hover:data-[state=on]:bg-surface-4" bind:pressed={() => isOrganized, () => onOrganizedToggle?.()} disabled={!onOrganizedToggle} aria-label={isOrganized ? "Mark as unorganized" : "Mark as organized"}
         >
-          <CheckCircle class="size-detail-icon" />
+          <CheckCircle class="size-detail-icon group-data-[state=on]/toggle:fill-success/30" />
         </ToggleButton>
       {/if}
     </div>

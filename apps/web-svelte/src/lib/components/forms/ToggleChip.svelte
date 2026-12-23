@@ -28,7 +28,7 @@
   variant="outline"
   bind:pressed={() => value, next => onChange(next)}
   {disabled}
-  class={variant === "warning" ? "data-[state=on]:text-destructive" : undefined}
+  class={variant === "warning" ? "data-[state=on]:bg-surface-3 data-[state=on]:text-destructive hover:data-[state=on]:bg-surface-4" : undefined}
 >
   {#if Icon}<Icon class="h-3.5 w-3.5" />{/if}
   {value ? onLabel : (offLabel ?? onLabel)}
