@@ -1,12 +1,12 @@
 ---
 sidebar_position: 2
 title: Assistant
-description: Find moments by dialogue, connect a model, and control what the assistant may share.
+description: Ask what to watch, find moments by dialogue, connect a model, and control what the assistant may share.
 ---
 
 # Assistant
 
-The assistant answers questions about your library, such as *"Find me the episode where Pikachu is sick"*. Every answer is built from evidence that Prismedia found in your own library: subtitle lines with timestamps, episode overviews and titles. Each result shows that evidence, how strongly it supports the answer, and a button that plays from the matching moment.
+The assistant answers questions about your library, such as *"What should I watch tonight?"* or *"Find me the episode where Pikachu is sick"*. Answers are built from what Prismedia finds in your own library: titles and their details, your progress and ratings, and subtitle lines with timestamps.
 
 The assistant is a preview in 4.0. Changes require approval. When you approve a recurring AI Upgrade plan, the worker can download and replace episodes within that plan without asking again.
 
@@ -34,13 +34,15 @@ Administrators see a settings button in the assistant's header that opens **Sett
 
 Your conversations are private to your account. Use the history button in the panel, or the list on the full page, to reopen one. On the full page, each conversation's **⋯** menu renames or deletes it.
 
-An empty chat offers three starter prompts. Select one to edit it before sending, or choose **Shuffle** for another set. Suggestions rotate when you start a new chat.
+An empty chat offers three starter prompts that work with any library. Select one to edit it before sending, or choose **Shuffle** for another set. Suggestions rotate when you start a new chat.
 
 ### Follow longer tasks
 
 Select **Tasks** above the conversation to keep an eye on work across your chats. The list stays open in this tab as you switch conversations. It shows up to 50 tasks, with active and paused work first, then pending reviews and recent history. Expand a task for tool steps, timing and limits. **Open chat** takes you to its evidence and approval cards.
 
 Each message normally has five active minutes, 12 model calls and 24 tool calls. Choose **Extended** before sending to allow 20 active minutes, 32 model calls and 64 tool calls for that message. This may cost more. Prismedia checks reported token usage between steps against a 200,000 token threshold, or 500,000 for Extended. A single call can cross that threshold.
+
+When a question needs more lookups than its limit allows, the assistant answers with what it found and says what it could not check. Ask for the rest in your next message, or start again with **Extended**.
 
 - **Pause** waits for the current response and its tools to finish. A final answer may complete first.
 - **Resume** uses the remaining limits and checks your access again. The assistant may reread evidence. If the original model changed or became unavailable, start a new task.
@@ -62,14 +64,15 @@ Switching chats or closing the page leaves the worker running. If a worker is in
 The steps the assistant took fold into one line above the reply. Open it to see each step and the words it searched for. What the steps found appears with artwork:
 
 - **Moments** with the matching lines and a button that plays from each one.
-- **Titles** it looked up, or that you are partway through, watched recently or recently added, as posters you can open.
+- **Titles** it found, with their year and length, as posters you can open.
+- **Activity**: time spent watching, listening and reading, with what took the most time.
 - **Episodes** it listed, with which ones are in your library.
 - **Dialogue** it read, line by line with timestamps.
 - **Missing episodes** from the series' metadata provider, with **Request**.
 
 ### Follow up on a list
 
-Ask *“Show me the latest movies”*, then *“Add the second and fourth to a collection called Weekend.”* The assistant can look back up to six replies in this conversation. It uses the original result order and checks whether each title is still visible. A title that became unavailable keeps its position. Older conversations created before list recall may need a fresh search.
+Ask *“Show me the latest movies”*, then *“Add the second and fourth to a collection called Weekend.”* The assistant reads back up to 30 earlier messages, or about 32,000 characters, so it remembers what you said at the start of most chats. In a longer chat, the oldest messages drop out first. It can also read the original lists again in their order. A title that became unavailable keeps its position.
 
 The assistant can see whether earlier cards are pending, applied, declined, failed or undone. You still approve changes on the card.
 
@@ -93,6 +96,24 @@ When you send a message, the model receives file names and sizes. To let it see 
 
 Administrators can ask for a move in the message that includes the file. For example, *“Move this video into the Incoming folder in Movies.”* Review the file name and destination before approving. Prismedia uses the normal library upload and scan process and never overwrites an existing file. Allow space for both copies until the move finishes.
 
+## Ask about your library
+
+Describe what you want in your own words. Combine as many details as you like:
+
+- **Something to watch, read or play:** *“A funny film from before 2010 that I haven’t seen, under 100 minutes.”*
+- **A person, studio, artist or author:** *“What else do we have with her in it?”*
+- **Your own history:** *“Which comedies have I rated four stars or more?”* or *“What am I in the middle of?”*
+- **One title:** *“When did it come out, who made it, and how far am I?”*
+- **A collection:** *“What’s in Rainy Sundays, and how long would it take to watch?”*
+
+Results cover films, series, videos, books, comics, albums, songs, people and studios. They use the genres, dates and credits stored in your library, so a title with missing details can be left out. [Fill missing library metadata](#fill-missing-library-metadata) first if answers look incomplete.
+
+### Ask about your activity
+
+Ask *“How much did I watch this month compared with last month?”* or *“Which artist did I listen to most this year?”* Totals come from the time Prismedia recorded while you watched, listened and read. Episodes count toward their series and songs toward their artist. You can also ask by genre. A title with several genres counts toward each of them. Marking something watched by hand counts it as finished and adds no time.
+
+You see only your own activity.
+
 ## Ask for changes
 
 The assistant can prepare changes for you:
@@ -100,14 +121,17 @@ The assistant can prepare changes for you:
 - Mark titles **watched** or **unwatched**. A series or season covers the episodes you have.
 - Add titles to **favorites**, or remove them.
 - **Rate** titles, or clear a rating.
-- Add titles to one of your **collections**, or create a new one.
+- Add titles to one of your **collections**, take them out, or create a new collection.
+- Correct a **title**, **description** or **release date**, or add and remove **tags** and genres on several titles at once. Only administrators can do this.
 - **Request** titles, if your account may request content. They can be new or already tracked as wanted.
 
 Each change appears as a card listing what it will affect. For a longer list, select **Show all titles** to review the full batch. Nothing happens until you select **Approve**, which applies the change with the same permissions as doing it yourself elsewhere in Prismedia. **Decline** drops it. The card keeps its outcome, so reopening the conversation shows what was applied, declined, undone or failed.
 
 Select **Undo** to reverse changes to watched status, favorites and ratings. Prismedia checks for later edits and leaves your playback position alone. Titles that already matched are skipped.
 
-For collections you own, **Undo** removes only the entries added by that card. If the card created a collection, Undo can remove it while it remains private and unchanged. An older card without a record of the exact entries will ask you to review the collection instead.
+For collections you own, **Undo** removes only the entries added by that card. If the card created a collection, Undo can remove it while it remains private and unchanged. An older card without a record of the exact entries will ask you to review the collection instead. Titles you took out return to their earlier places. A title that a collection's rules include cannot be taken out from chat; change the rules on the collection's page.
+
+A correction shows the old and new values before you approve it. **Undo** restores the earlier details. If someone changed them after you approved, Undo keeps the newer details and changes nothing. A tag created by a correction stays in your library after Undo, without any titles.
 
 ### Request something new
 
@@ -350,7 +374,7 @@ For an administrator’s series check, the chat model can receive episode titles
 
 Each provider receives only the data categories ticked for it:
 
-- **Titles and descriptions** — required for the provider to answer at all.
+- **Titles and descriptions** — required for the provider to answer at all. This includes stored details such as cast and genres, and the asking person's own progress, ratings, favorites and activity totals when a question needs them.
 - **Dialogue excerpts** — the short subtitle lines that a search found. When this is off, the model sees where a match is but not the words.
 - **Chat attachments** allows you to share a resized image or text excerpt. Each file starts with sharing off. Switching models clears your selection.
 - **Artwork thumbnails** permits the Vision model to receive small plugin posters and covers when you approve artwork checks.
