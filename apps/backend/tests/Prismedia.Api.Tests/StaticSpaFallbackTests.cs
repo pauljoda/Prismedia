@@ -30,6 +30,33 @@ public sealed class StaticSpaFallbackTests : IDisposable {
         Assert.Equal([(byte)0xff, (byte)0xd8, (byte)0xff, (byte)0xd9], bytes);
     }
 
+    /// <summary>
+    /// Asset URLs need no sign-in, so only published artwork may answer there. The same cache also
+    /// holds converted video and private working files.
+    /// </summary>
+    [Theory]
+    [InlineData("grid-thumbs/example.jpg", true)]
+    [InlineData("plugins/artwork/example/poster.jpg", true)]
+    [InlineData("hlsv/example/seg_00000.ts", false)]
+    [InlineData("hlsv/example/init.mp4", false)]
+    [InlineData("trickplay/example/320/0.jpg", false)]
+    [InlineData("book-pages/example/0.jpg", false)]
+    [InlineData("keyframes/example.json", false)]
+    [InlineData("plugins/requests/example.json", false)]
+    public async Task ServesOnlyPublishedCacheFoldersWithoutSignIn(string relativePath, bool published) {
+        using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder => builder.UseSetting("Prismedia:CacheDir", _cacheRoot))
+            .WithTestAuth();
+        using var client = factory.CreateClient();
+        var file = Path.Combine(_cacheRoot, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        await File.WriteAllTextAsync(file, "cached");
+
+        using var response = await client.GetAsync($"/assets/{relativePath}");
+
+        Assert.Equal(published ? HttpStatusCode.OK : HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     [Fact]
     public async Task StaticWebRootDoesNotTurnUnknownJsonRoutesIntoSuccessfulSpaResponses() {
         var staticRoot = Path.Combine(_cacheRoot, "static-web");

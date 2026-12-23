@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Prismedia.Application.Entities;
 using Prismedia.Contracts.Media;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Media.Processing;
@@ -47,7 +48,8 @@ public sealed class VideoSubtitleAssetServiceTests : IDisposable {
             db,
             process,
             new MediaToolOptions("/usr/local/bin/ffmpeg"),
-            paths);
+            paths,
+            new Visibility(true));
 
         var asset = await service.GetSubtitleSourceAsync(videoId, subtitleId, CancellationToken.None);
 
@@ -92,7 +94,8 @@ public sealed class VideoSubtitleAssetServiceTests : IDisposable {
             db,
             new SubtitleWritingProcessExecutor("unused"),
             new MediaToolOptions(),
-            paths);
+            paths,
+            new Visibility(true));
 
         var asset = await service.GetSubtitleSourceAsync(videoId, subtitleId, CancellationToken.None);
 
@@ -132,7 +135,8 @@ public sealed class VideoSubtitleAssetServiceTests : IDisposable {
             db,
             new SubtitleWritingProcessExecutor("unused"),
             new MediaToolOptions(),
-            paths);
+            paths,
+            new Visibility(true));
 
         var asset = await service.GetSubtitleSourceAsync(videoId, subtitleId, CancellationToken.None);
 
@@ -172,7 +176,8 @@ public sealed class VideoSubtitleAssetServiceTests : IDisposable {
             db,
             new SubtitleWritingProcessExecutor("unused"),
             new MediaToolOptions(),
-            paths);
+            paths,
+            new Visibility(true));
 
         var asset = await service.GetSubtitleSourceAsync(videoId, subtitleId, CancellationToken.None);
 
@@ -216,7 +221,8 @@ public sealed class VideoSubtitleAssetServiceTests : IDisposable {
             db,
             new SubtitleWritingProcessExecutor("unused"),
             new MediaToolOptions(),
-            paths);
+            paths,
+            new Visibility(true));
 
         Assert.Null(await service.GetSubtitleAsync(videoId, subtitleId, CancellationToken.None));
         Assert.Null(await service.GetSubtitleSourceAsync(videoId, subtitleId, CancellationToken.None));
@@ -255,6 +261,39 @@ public sealed class VideoSubtitleAssetServiceTests : IDisposable {
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
         });
+    }
+
+    [Fact]
+    public async Task SubtitlesOfHiddenVideosAnswerLikeMissingTracks() {
+        await using var db = CreateContext();
+        var videoId = Guid.NewGuid();
+        var subtitleId = Guid.NewGuid();
+        var paths = CreatePaths();
+        var directory = paths.SubtitleDir(videoId);
+        Directory.CreateDirectory(directory);
+        var vttPath = Path.Combine(directory, "track.vtt");
+        var assPath = Path.ChangeExtension(vttPath, SubtitleFileExtensions.Ass);
+        await File.WriteAllTextAsync(vttPath, "WEBVTT");
+        await File.WriteAllTextAsync(assPath, "[Script Info]");
+        SeedVideo(db, videoId, Path.Combine(directory, "video.mkv"));
+        db.EntitySubtitles.Add(new EntitySubtitleRow {
+            Id = subtitleId, EntityId = videoId, Language = "eng", Format = "vtt",
+            Source = EntitySubtitleSource.Sidecar, StoragePath = vttPath,
+            SourceFormat = "ass", SourcePath = assPath, CreatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        VideoSubtitleAssetService Service(bool visible) => new(
+            db, new SubtitleWritingProcessExecutor(""), new MediaToolOptions(), paths, new Visibility(visible));
+
+        Assert.NotNull(await Service(true).GetSubtitleAsync(videoId, subtitleId, CancellationToken.None));
+        Assert.Null(await Service(false).GetSubtitleAsync(videoId, subtitleId, CancellationToken.None));
+        Assert.Null(await Service(false).GetSubtitleSourceAsync(videoId, subtitleId, CancellationToken.None));
+    }
+
+    private sealed class Visibility(bool visible) : IEntityVisibilityChecker {
+        public Task<bool> IsVisibleAsync(Guid entityId, CancellationToken cancellationToken) =>
+            Task.FromResult(visible);
     }
 
     private sealed class SubtitleWritingProcessExecutor(string content) : ProcessExecutor {

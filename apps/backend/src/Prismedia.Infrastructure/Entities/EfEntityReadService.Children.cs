@@ -112,7 +112,7 @@ public sealed partial class EfEntityReadService {
         if (enforceLibraryVisibility) {
             parentQuery = ApplyEnabledLibraryVisibility(parentQuery);
         }
-        parentQuery = ApplyNsfwVisibility(parentQuery, hideNsfw);
+        parentQuery = _libraryVisibility.ApplyCatalogNsfwVisibility(parentQuery, hideNsfw);
         var visibleParentIds = await parentQuery
             .Select(entity => entity.Id)
             .ToHashSetAsync(cancellationToken);

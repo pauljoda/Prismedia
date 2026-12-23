@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Entities;
+using Prismedia.Infrastructure.Entities.Mappers;
+using Prismedia.Infrastructure.Entities.Thumbnails;
 using Prismedia.Infrastructure.Persistence;
 using Prismedia.Infrastructure.Persistence.Entities;
 
@@ -82,6 +84,40 @@ public sealed class UserLibraryVisibilityPostgresTests {
         Assert.Contains(mixedSeasonId, visibleIds);
         Assert.Contains(mixedGrantedEpisodeId, visibleIds);
         Assert.DoesNotContain(mixedRestrictedEpisodeId, visibleIds);
+    }
+
+    /// <summary>The checker reads NSFW inheritance from the trigger-maintained rollups on PostgreSQL.</summary>
+    [Fact]
+    public async Task CheckerHidesFlaggedItemsAndDescendantsFromAccountsWithoutNsfw() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var now = DateTimeOffset.UtcNow;
+        var rootId = Guid.NewGuid();
+        var (plain, series, season, episode) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        db.LibraryRoots.Add(new LibraryRootRow { Id = rootId, Path = "/media/granted", Label = "Granted" });
+        var flagged = Entity(series, EntityKind.VideoSeries, "Flagged series", null, now);
+        flagged.IsNsfw = true;
+        db.Entities.AddRange(
+            Entity(plain, EntityKind.Video, "Plain video", null, now),
+            flagged,
+            Entity(season, EntityKind.VideoSeason, "Season", series, now),
+            Entity(episode, EntityKind.VideoEpisode, "Episode", season, now));
+        db.EntityLibraryRoots.AddRange(
+            new EntityLibraryRootRow { EntityId = plain, LibraryRootId = rootId },
+            new EntityLibraryRootRow { EntityId = episode, LibraryRootId = rootId });
+        await db.SaveChangesAsync();
+
+        var user = TestUserContext.MemberWithoutNsfw(rootId);
+        var repository = new EfEntityRepository(
+            db, user, EntityMappers.Kinds(db, user), EntityMappers.Capabilities(db, user));
+        var reads = new EfEntityReadService(
+            db, user, repository, ThumbnailContributors.For(db), new EfEntityProgressTopologyResolver(db));
+        var checker = new EfEntityVisibilityChecker(reads);
+
+        Assert.True(await checker.IsVisibleAsync(plain, CancellationToken.None));
+        Assert.False(await checker.IsVisibleAsync(series, CancellationToken.None));
+        Assert.False(await checker.IsVisibleAsync(episode, CancellationToken.None));
+        Assert.Null(await reads.GetAsync(episode, hideNsfw: true, CancellationToken.None));
     }
 
     private static EntityRow Entity(

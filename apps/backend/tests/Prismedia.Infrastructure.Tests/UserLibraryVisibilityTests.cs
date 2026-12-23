@@ -40,6 +40,46 @@ public sealed class UserLibraryVisibilityTests {
         Assert.False(await checker.IsVisibleAsync(RestrictedVideoId, CancellationToken.None));
     }
 
+    /// <summary>
+    /// Files, pages, streams and mutations are guarded by the checker alone, so an account that may
+    /// not see NSFW items must be refused there even when the library itself is granted.
+    /// </summary>
+    [Fact]
+    public async Task NsfwCeilingHidesFlaggedItemsAndTheirDescendantsInsideGrantedLibraries() {
+        await using var db = CreateContext();
+        await SeedTwoRootedVideosAsync(db);
+        var (series, episode) = await SeedFlaggedSeriesAsync(db, GrantedRootId);
+        var service = CreateService(db, TestUserContext.MemberWithoutNsfw(GrantedRootId));
+        var checker = new EfEntityVisibilityChecker(service);
+
+        Assert.True(await checker.IsVisibleAsync(GrantedVideoId, CancellationToken.None));
+        Assert.False(await checker.IsVisibleAsync(series, CancellationToken.None));
+        Assert.False(await checker.IsVisibleAsync(episode, CancellationToken.None));
+
+        // Direct reads by id answer like the catalog, which already hides everything beneath a flag.
+        Assert.Null(await service.GetAsync(series, hideNsfw: true, CancellationToken.None));
+        Assert.Null(await service.GetAsync(episode, hideNsfw: true, CancellationToken.None));
+        Assert.Equal(GrantedVideoId, Assert.Single((await service.GetThumbnailsAsync(
+            [GrantedVideoId, series, episode], hideNsfw: true, CancellationToken.None)).Items).Id);
+
+        var allowed = new EfEntityVisibilityChecker(CreateService(db, TestUserContext.Member(GrantedRootId)));
+        Assert.True(await allowed.IsVisibleAsync(series, CancellationToken.None));
+        Assert.True(await allowed.IsVisibleAsync(episode, CancellationToken.None));
+    }
+
+    /// <summary>Background work has no account, so the ceiling must not stop it.</summary>
+    [Fact]
+    public async Task SystemWorkStillReachesFlaggedItems() {
+        await using var db = CreateContext();
+        await SeedTwoRootedVideosAsync(db);
+        var (_, episode) = await SeedFlaggedSeriesAsync(db, GrantedRootId);
+        var system = new CurrentUserContextHolder();
+        system.SetSystem();
+
+        Assert.True(await new EfEntityVisibilityChecker(CreateService(db, system))
+            .IsVisibleAsync(episode, CancellationToken.None));
+    }
+
     [Fact]
     public async Task ResolvedMemberScopeKeepsPhysicalOwnershipFilteringInTheDatabaseQuery() {
         await using var db = CreateContext();
@@ -393,6 +433,10 @@ public sealed class UserLibraryVisibilityTests {
         Assert.Null(await service.GetAsync(
             otherPrivateId, hideNsfw: false,
             CancellationToken.None));
+        var checker = new EfEntityVisibilityChecker(service);
+        Assert.True(await checker.IsVisibleAsync(ownedPrivateId, CancellationToken.None));
+        Assert.True(await checker.IsVisibleAsync(sharedId, CancellationToken.None));
+        Assert.False(await checker.IsVisibleAsync(otherPrivateId, CancellationToken.None));
         var shared = Assert.IsType<EntityCard>(
             await service.GetAsync(
                 sharedId, hideNsfw: false,
@@ -406,6 +450,28 @@ public sealed class UserLibraryVisibilityTests {
         var kindMappers = EntityMappers.Kinds(db, user);
         var repository = new EfEntityRepository(db, user, kindMappers, EntityMappers.Capabilities(db, user));
         return new EfEntityReadService(db, user, repository, ThumbnailContributors.For(db), new EfEntityProgressTopologyResolver(db));
+    }
+
+    /// <summary>Seeds a flagged series whose unflagged episode lives in an ordinary library.</summary>
+    private static async Task<(Guid Series, Guid Episode)> SeedFlaggedSeriesAsync(PrismediaDbContext db, Guid rootId) {
+        var (series, season, episode) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var now = DateTimeOffset.UtcNow;
+        db.Entities.AddRange(
+            new EntityRow {
+                Id = series, KindCode = EntityKind.VideoSeries.ToCode(), Title = "Flagged series",
+                IsNsfw = true, CreatedAt = now, UpdatedAt = now
+            },
+            new EntityRow {
+                Id = season, KindCode = EntityKind.VideoSeason.ToCode(), Title = "Season",
+                ParentEntityId = series, CreatedAt = now, UpdatedAt = now
+            },
+            new EntityRow {
+                Id = episode, KindCode = EntityKind.VideoEpisode.ToCode(), Title = "Episode",
+                ParentEntityId = season, CreatedAt = now, UpdatedAt = now
+            });
+        db.EntityLibraryRoots.Add(new EntityLibraryRootRow { EntityId = episode, LibraryRootId = rootId });
+        await db.SaveChangesAsync();
+        return (series, episode);
     }
 
     private static Guid SeedCollection(

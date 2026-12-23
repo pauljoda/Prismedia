@@ -29,7 +29,7 @@ public sealed partial class EfEntityReadService {
         if (await RequiresLibraryVisibilityAsync(cancellationToken)) {
             query = ApplyEnabledLibraryVisibility(query);
         }
-        query = ApplyNsfwVisibility(query, hideNsfw);
+        query = _libraryVisibility.ApplyCatalogNsfwVisibility(query, hideNsfw);
 
         var waveformRole = EntityFileRole.Waveform;
         var rows = await (

@@ -8,7 +8,7 @@ namespace Prismedia.Infrastructure.Media.Processing;
 /// silently orphans or misses cache files.
 /// </summary>
 public static class AssetPaths {
-    /// <summary>Public URL prefix the API serves the cache root under.</summary>
+    /// <summary>Public URL prefix the API serves <see cref="PublicRoots"/> under.</summary>
     public const string AssetsUrlPrefix = "/assets/";
 
     // ── Cache directory segments ────────────────────────────────────────
@@ -73,6 +73,21 @@ public static class AssetPaths {
     // ── Groupings ───────────────────────────────────────────────────────
     /// <summary>HLS/transcode cache roots eligible for size reporting and eviction.</summary>
     public static readonly string[] TranscodeCacheRoots = [Hlsv, Hls, Hls2];
+
+    /// <summary>
+    /// Cache folders the API publishes under <see cref="AssetsUrlPrefix"/>. Those URLs need no
+    /// sign-in, so everything else in the cache (converted video, working files) stays private and
+    /// is reached only through authorized API routes.
+    /// </summary>
+    public static readonly string[] PublicRoots = [
+        Videos,
+        Images,
+        AudioTracks,
+        BookCovers,
+        GridThumbs,
+        $"{Custom}/{Artwork}",
+        $"{Plugins}/{Artwork}"
+    ];
 
     /// <summary>Every cache root that holds per-entity generated output, for id-keyed cleanup.</summary>
     public static readonly string[] GeneratedDirectoryRoots = [

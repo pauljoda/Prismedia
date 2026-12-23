@@ -33,10 +33,11 @@ public sealed class AudioStreamAuthorizationTests : IDisposable {
     public static IEnumerable<object[]> HiddenAudioRequests() {
         foreach (var (method, range) in new[] { ("GET", false), ("HEAD", false), ("GET", true) }) {
             foreach (var codec in new[] { MediaCodecs.Mp3, MediaCodecs.Ac3 }) {
-                foreach (var (enabled, granted, nsfw) in new[] {
-                    (true, false, false), (false, true, false), (true, true, true)
+                foreach (var (enabled, granted, nsfw, flagged) in new[] {
+                    (true, false, false, false), (false, true, false, false),
+                    (true, true, true, false), (true, true, false, true)
                 }) {
-                    yield return [method, range, codec, enabled, granted, nsfw];
+                    yield return [method, range, codec, enabled, granted, nsfw, flagged];
                 }
             }
         }
@@ -45,9 +46,9 @@ public sealed class AudioStreamAuthorizationTests : IDisposable {
     [Theory]
     [MemberData(nameof(HiddenAudioRequests))]
     public async Task HiddenAudioIsIndistinguishableFromMissingAudio(
-        string method, bool range, string codec, bool enabled, bool granted, bool nsfw) {
+        string method, bool range, string codec, bool enabled, bool granted, bool nsfw, bool flagged) {
         using var factory = CreateFactory();
-        await SeedAsync(factory, codec, enabled, granted, nsfw);
+        await SeedAsync(factory, codec, enabled, granted, nsfw, flagged);
         using var client = factory.CreateAuthenticatedClient();
 
         using var response = await client.SendAsync(Request(method, range, _trackId));
@@ -140,7 +141,8 @@ public sealed class AudioStreamAuthorizationTests : IDisposable {
     }
 
     private async Task<Guid> SeedAsync(WebApplicationFactory<Program> factory,
-        string codec = MediaCodecs.Mp3, bool enabled = true, bool granted = true, bool nsfw = false) {
+        string codec = MediaCodecs.Mp3, bool enabled = true, bool granted = true, bool nsfw = false,
+        bool flagged = false) {
         var path = Path.Combine(_tempDir, "source.mp3");
         await File.WriteAllTextAsync(path, AudioBytes);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -151,7 +153,7 @@ public sealed class AudioStreamAuthorizationTests : IDisposable {
         var db = scope.ServiceProvider.GetRequiredService<PrismediaDbContext>();
         db.Users.Add(new UserRow { Id = account.Id, Role = UserRole.Member, AllowNsfw = false });
         db.Entities.Add(new EntityRow {
-            Id = _trackId, KindCode = EntityKind.AudioTrack.ToCode(), Title = "Test audio"
+            Id = _trackId, KindCode = EntityKind.AudioTrack.ToCode(), Title = "Test audio", IsNsfw = flagged
         });
         db.AudioTrackDetails.Add(new AudioTrackDetailRow { EntityId = _trackId });
         db.EntityFiles.Add(new EntityFileRow {

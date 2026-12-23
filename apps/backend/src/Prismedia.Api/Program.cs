@@ -17,6 +17,7 @@ using Prismedia.Infrastructure.Database;
 using Prismedia.Infrastructure.Persistence;
 using Prismedia.Infrastructure.Security;
 using Prismedia.Infrastructure.Updates;
+using Prismedia.Infrastructure.Media.Processing;
 using Prismedia.Infrastructure.Serialization;
 using Prismedia.Infrastructure.Videos;
 using Microsoft.Extensions.FileProviders;
@@ -148,7 +149,7 @@ if (staticFileProvider is not null) {
 }
 
 Directory.CreateDirectory(cacheDir);
-app.UseStaticFiles(new StaticFileOptions {
+var publishedAssets = new StaticFileOptions {
     FileProvider = new PhysicalFileProvider(cacheDir),
     RequestPath = "/assets",
     ServeUnknownFileTypes = false,
@@ -164,7 +165,11 @@ app.UseStaticFiles(new StaticFileOptions {
             ? "public, max-age=31536000, immutable"
             : "public, max-age=86400";
     },
-});
+};
+app.UseWhen(
+    context => AssetPaths.PublicRoots.Any(root =>
+        context.Request.Path.StartsWithSegments(AssetPaths.AssetsUrlPrefix + root)),
+    assets => assets.UseStaticFiles(publishedAssets));
 
 app.UsePrismediaApiAuthentication();
 

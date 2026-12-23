@@ -437,6 +437,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Accounts without NSFW access can no longer open files, pages, audio or subtitles of NSFW items inside libraries they can use, including episodes and chapters of an NSFW series. Subtitles now follow library access, and other people's private collections stay closed everywhere.
+
+- Converted video and other working files in the cache are no longer reachable without signing in. Artwork, thumbnails and preview clips still load as before.
+
 - Files and folders with an emoji or another rare character in their name are recognized on every scan. They could be added again as duplicates, or treated as new after a move. Imports and connected sources recognize them too.
 
 - Scanning two libraries at the same time, or identifying and editing titles during a scan, no longer creates the same person, studio or tag twice. Names that contain accented capitals, such as "Ángel", are recognized instead of being added again on every scan.

@@ -843,7 +843,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         if (enforceLibraryVisibility) {
             query = ApplyEnabledLibraryVisibility(query);
         }
-        query = ApplyNsfwVisibility(query, hideNsfw);
+        query = _libraryVisibility.ApplyCatalogNsfwVisibility(query, hideNsfw);
         var rows = await query
             .ToArrayAsync(cancellationToken);
         var thumbnails = await ProjectThumbnailsAsync(rows, hideNsfw, enforceLibraryVisibility, cancellationToken);
@@ -867,7 +867,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         if (enforceLibraryVisibility) {
             query = ApplyEnabledLibraryVisibility(query);
         }
-        query = ApplyNsfwVisibility(query, hideNsfw);
+        query = _libraryVisibility.ApplyCatalogNsfwVisibility(query, hideNsfw);
         var rows = await query.ToArrayAsync(cancellationToken);
         if (rows.Length == 0) {
             return new EntityHoverImagesResponse([]);
@@ -1022,20 +1022,27 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         _libraryVisibility.ApplyCurrentUserVisibility(query, knownKindCode);
 
     /// <summary>
-    /// Library-visibility check for mutation/streaming guards: true when the entity
-    /// exists and no hidden-root rule (disabled or not granted to this user) hides it.
+    /// Visibility check for mutation, file and streaming guards: true when the entity exists and
+    /// nothing hides it from this account. Another person's private collection, a library that is
+    /// disabled or not granted, and NSFW items for an account without NSFW access all hide it.
     /// </summary>
     internal async Task<bool> IsEntityVisibleToCurrentUserAsync(Guid id, CancellationToken cancellationToken) {
-        if (!await RequiresLibraryVisibilityAsync(cancellationToken)) {
-            return await _db.Entities.AsNoTracking().AnyAsync(entity => entity.Id == id, cancellationToken);
+        var query = ApplyCollectionVisibility(_db.Entities.AsNoTracking().Where(entity => entity.Id == id));
+        if (await RequiresLibraryVisibilityAsync(cancellationToken)) {
+            query = ApplyEnabledLibraryVisibility(query);
         }
 
-        return await IsEntityVisibleInEnabledLibraryAsync(id, cancellationToken);
+        // These routes carry no show/hide preference, so only the account's own ceiling applies.
+        return await _libraryVisibility
+            .ApplyCatalogNsfwVisibility(query, hideNsfw: _currentUser is { IsSystem: false, AllowNsfw: false })
+            .AnyAsync(cancellationToken);
     }
 
+    /// <summary>True when the entity, or anything that contains it, is NSFW; the catalog hides the same set.</summary>
     private async Task<bool> IsEntityHiddenAsync(Guid id, CancellationToken cancellationToken) =>
-        await _db.Entities.AsNoTracking()
-            .AnyAsync(entity => entity.Id == id && entity.IsNsfw, cancellationToken);
+        !await _libraryVisibility
+            .ApplyCatalogNsfwVisibility(_db.Entities.AsNoTracking().Where(entity => entity.Id == id), hideNsfw: true)
+            .AnyAsync(cancellationToken);
 
     private async Task<bool> IsEntityVisibleInEnabledLibraryAsync(Guid id, CancellationToken cancellationToken) =>
         await ApplyEnabledLibraryVisibility(_db.Entities.AsNoTracking())

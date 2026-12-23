@@ -3759,7 +3759,7 @@ public sealed class EfEntityReadServiceTests {
     }
 
     [Fact]
-    public async Task GetThumbnailsAsyncDoesNotExposeHiddenSeasonParentTitleOrArtwork() {
+    public async Task GetThumbnailsAsyncHidesEpisodesInsideHiddenSeason() {
         await using var db = CreateContext();
         var now = DateTimeOffset.UtcNow;
         var seasonId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000061");
@@ -3787,12 +3787,8 @@ public sealed class EfEntityReadServiceTests {
 
         var response = await CreateService(db).GetThumbnailsAsync([episodeId], hideNsfw: true, CancellationToken.None);
 
-        var episode = Assert.Single(response.Items);
-        Assert.Null(episode.Subtitle);
-        Assert.Null(episode.ParentKind);
-        Assert.Null(episode.CoverUrl);
-        Assert.Null(episode.CoverThumbUrl);
-        Assert.Null(episode.CoverThumb2xUrl);
+        // The catalog hides everything beneath a flag, so asking for the episode by id must too.
+        Assert.Empty(response.Items);
     }
 
     [Fact]

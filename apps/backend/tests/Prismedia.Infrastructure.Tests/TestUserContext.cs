@@ -21,6 +21,10 @@ internal static class TestUserContext {
     internal static ICurrentUserContext Member(params Guid[] allowedRootIds) =>
         Context(UserRole.Member, allowedRootIds.ToHashSet());
 
+    /// <summary>Member context restricted to the given library roots, whose account may not see NSFW items.</summary>
+    internal static ICurrentUserContext MemberWithoutNsfw(params Guid[] allowedRootIds) =>
+        Context(UserRole.Member, allowedRootIds.ToHashSet(), allowNsfw: false);
+
     /// <summary>Member context with an explicit user id and unrestricted test-library access.</summary>
     internal static ICurrentUserContext MemberAs(Guid userId) => Context(UserRole.Member, userId: userId);
 
@@ -30,7 +34,8 @@ internal static class TestUserContext {
     private static ICurrentUserContext Context(
         UserRole role,
         IReadOnlySet<Guid>? allowedRootIds = null,
-        Guid? userId = null) {
+        Guid? userId = null,
+        bool allowNsfw = true) {
         var holder = new CurrentUserContextHolder(
             allowedRootIds is null ? null : new FixedAccess(allowedRootIds));
         var now = DateTimeOffset.UtcNow;
@@ -40,7 +45,7 @@ internal static class TestUserContext {
                 "test-user",
                 "Test User",
                 role,
-                AllowNsfw: true,
+                AllowNsfw: allowNsfw,
                 CanCreateLibraries: role == UserRole.Admin,
                 CanRequestContent: role == UserRole.Admin,
                 Enabled: true,

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Prismedia.Application.Entities;
 using Prismedia.Application.Videos;
 using Prismedia.Contracts.Media;
 using Prismedia.Domain.Entities;
@@ -16,6 +17,7 @@ public sealed class VideoSubtitleAssetService : IVideoSubtitleAssetService {
     private readonly ProcessExecutor _processExecutor;
     private readonly MediaToolOptions _mediaTools;
     private readonly AssetPathService _assetPaths;
+    private readonly IEntityVisibilityChecker _visibility;
 
     /// <summary>
     /// Creates a subtitle asset resolver over the database context.
@@ -24,15 +26,18 @@ public sealed class VideoSubtitleAssetService : IVideoSubtitleAssetService {
     /// <param name="processExecutor">Process runner used to extract embedded styled subtitles on demand.</param>
     /// <param name="mediaTools">Configured ffmpeg and ffprobe executable paths.</param>
     /// <param name="assetPaths">Generated-asset paths used to contain sidecar reads to app-owned cache.</param>
+    /// <param name="visibility">Guard that keeps hidden videos' subtitles indistinguishable from missing ones.</param>
     public VideoSubtitleAssetService(
         PrismediaDbContext db,
         ProcessExecutor processExecutor,
         MediaToolOptions mediaTools,
-        AssetPathService assetPaths) {
+        AssetPathService assetPaths,
+        IEntityVisibilityChecker visibility) {
         _db = db;
         _processExecutor = processExecutor;
         _mediaTools = mediaTools;
         _assetPaths = assetPaths;
+        _visibility = visibility;
     }
 
     /// <summary>
@@ -46,6 +51,10 @@ public sealed class VideoSubtitleAssetService : IVideoSubtitleAssetService {
         Guid videoId,
         Guid trackId,
         CancellationToken cancellationToken) {
+        if (!await _visibility.IsVisibleAsync(videoId, cancellationToken)) {
+            return null;
+        }
+
         var row = await _db.EntitySubtitles
             .AsNoTracking()
             .Where(row => row.EntityId == videoId && row.Id == trackId)
@@ -72,6 +81,10 @@ public sealed class VideoSubtitleAssetService : IVideoSubtitleAssetService {
         Guid videoId,
         Guid trackId,
         CancellationToken cancellationToken) {
+        if (!await _visibility.IsVisibleAsync(videoId, cancellationToken)) {
+            return null;
+        }
+
         var row = await _db.EntitySubtitles
             .AsNoTracking()
             .Where(subtitle => subtitle.EntityId == videoId && subtitle.Id == trackId)

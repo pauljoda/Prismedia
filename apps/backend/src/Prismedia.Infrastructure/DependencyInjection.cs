@@ -495,7 +495,8 @@ public static class DependencyInjection {
                 provider.GetRequiredService<PrismediaDbContext>(),
                 provider.GetRequiredService<ProcessExecutor>(),
                 provider.GetRequiredService<MediaToolOptions>(),
-                provider.GetRequiredService<AssetPathService>()));
+                provider.GetRequiredService<AssetPathService>(),
+                provider.GetRequiredService<IEntityVisibilityChecker>()));
         services.AddSingleton(_ => new OpenSubtitlesClient(new HttpClient(new SocketsHttpHandler {
             AllowAutoRedirect = true,
             MaxAutomaticRedirections = 3,
