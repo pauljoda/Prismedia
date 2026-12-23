@@ -723,7 +723,7 @@
       />
     {/if}
     <div class="title-sheet">
-      <PaperCut at="var(--cut-at)" sheets={heroMode === "image" ? 2 : 4} />
+      <PaperCut at="var(--cut-at)" sheets={4} />
       {@render heroContent()}
     </div>
   </div>
@@ -851,8 +851,8 @@
   .entity-detail > * { min-width: 0; }
 
   /* ── Header ──────────────────────────────────────────────
-     The title sheet carries the artwork, name and actions. With a wide picture the picture shows past
-     its cut; without one the kind's own papers fan out at the far side. */
+     The title sheet carries the artwork, name and actions. A wide picture is always shown whole and
+     uncut above it; the kind's own papers fan out at the sheet's far side. */
 
   .hero {
     position: relative;
@@ -875,7 +875,7 @@
   .title-sheet > :global(.paper-cut) { z-index: -1; }
   .leads .hero[data-hero-mode="paper"] .title-sheet { padding-top: calc(var(--bar) + 0.75rem); }
 
-  .backdrop { display: block; width: 100%; height: clamp(12rem, 48cqi, 22rem); object-fit: cover; animation: fade-in var(--duration-slow) linear; }
+  .backdrop { display: block; width: 100%; height: clamp(12rem, 48cqi, 24rem); object-fit: cover; object-position: 50% 30%; animation: fade-in var(--duration-normal) linear; }
   /* Shades only the strip under the see-through top bar, so its text stays readable over any picture. */
   .leads .hero[data-hero-mode="image"]::before { content: ""; position: absolute; z-index: 0; inset: 0 0 auto; height: 7rem; background: linear-gradient(rgb(0 0 0 / 0.55), transparent); }
 
@@ -888,7 +888,7 @@
   .hero-content { display: grid; gap: 0.35rem 1rem; align-content: start; }
   .hero-content.has-poster { grid-template-columns: var(--poster-width) minmax(0, 1fr); }
   .hero-text { display: contents; }
-  .hero-text > :global(*) { grid-column: 1 / -1; min-width: 0; animation: reveal var(--duration-slow) var(--ease-enter) 100ms backwards; }
+  .hero-text > :global(*) { grid-column: 1 / -1; min-width: 0; }
   .has-poster .hero-text > :is(.hero-heading, .meta-row) { grid-column: 2; }
   .has-poster .hero-heading { align-self: end; }
 
@@ -898,7 +898,6 @@
     width: 100%;
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-elevated);
-    animation: sheet-land var(--duration-slow) var(--ease-enter) backwards;
   }
   /* The cover lies across the edge of the picture, which ties the two sheets together and saves a phone its height. */
   .hero[data-hero-mode="image"] .poster-frame:not(.portrait) { margin-top: -3.5rem; }
@@ -930,8 +929,7 @@
   [data-asset-dropzone="backdrop"] { outline: 1px dashed var(--color-border-strong); outline-offset: -0.35rem; }
 
   @container (min-width: 44rem) {
-    .hero[data-hero-mode="paper"] .title-sheet { --cut-at: calc(100% - 19rem); }
-    .title-sheet { padding: 2rem var(--spacing-gutter); }
+    .title-sheet { --cut-at: calc(100% - 19rem); padding: 2rem var(--spacing-gutter); }
     .leads .hero[data-hero-mode="paper"] .title-sheet { padding-top: calc(var(--bar) + 1.5rem); }
 
     .hero-content { display: flex; align-items: flex-end; gap: clamp(1.5rem, 2.6cqi, 2.25rem); }
@@ -939,7 +937,8 @@
     .hero-content.has-poster .hero-text > :global(*) { grid-column: 1; }
     .hero-content:not(.has-poster) .hero-text { max-width: calc(100% - 13rem); }
     .poster-frame { flex: none; width: var(--poster-width); }
-    .hero[data-hero-mode="image"] .poster-frame:not(.portrait) { margin-top: -5rem; }
+    .backdrop { height: clamp(18rem, 31cqi, 28rem); }
+    .hero[data-hero-mode="image"] .poster-frame:not(.portrait) { margin-top: -6rem; }
     .poster-frame.portrait { width: 11rem; }
     .hero-primary { margin-top: 0.35rem; }
 
@@ -947,16 +946,6 @@
     [data-poster-size="medium"] .hero-content { --poster-width: 11rem; }
     [data-poster-size="large"] .hero-content { --poster-width: clamp(11rem, 17cqi, 14rem); }
     .compact-hero .hero-content { align-items: center; }
-  }
-
-  @container (min-width: 62rem) {
-    .hero[data-hero-mode="image"] .title-sheet { --cut-at: 52%; display: flex; align-items: flex-end; min-height: clamp(26rem, 38cqi, 34rem); background: none; box-shadow: none; }
-    .leads .hero[data-hero-mode="image"] .title-sheet { padding-top: calc(var(--bar) + 1rem); }
-    .hero[data-hero-mode="image"] .hero-content { width: calc(52% - var(--spacing-gutter)); }
-    .hero[data-hero-mode="image"] .hero-text { max-width: none; }
-    .hero[data-hero-mode="image"] .poster-frame:not(.portrait) { margin-top: 0; }
-    .backdrop { position: absolute; top: 0; right: 0; z-index: -2; width: 54%; height: 100%; }
-    .hero[data-hero-mode="image"] .hero-title { font-size: clamp(2rem, 3.4cqi, 3.2rem); }
   }
 
   /* While editing, the header steps back but keeps its drop targets. */

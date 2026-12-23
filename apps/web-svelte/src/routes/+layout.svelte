@@ -5,7 +5,7 @@
   import { page } from "$app/state";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import type { Snapshot } from "@sveltejs/kit";
-  import { cn, dur, ease, prefersReducedMotion } from "@prismedia/ui-svelte";
+  import { cn } from "@prismedia/ui-svelte";
   import { EntityArtworkTransition, provideEntityArtworkTransition } from "$lib/motion/entity-artwork-transition";
   import Sidebar from "$lib/components/Sidebar.svelte";
   import BulkEditDialog from "$lib/components/entities/BulkEditDialog.svelte";
@@ -86,12 +86,13 @@
   onNavigate((navigation) => artworkTransition.navigate(navigation));
   onDestroy(() => artworkTransition.dispose());
 
-  let pageSheet: HTMLElement | null = $state(null);
-  // A new page settles into place, unless its artwork is already carrying the eye across.
-  afterNavigate(({ from, to, type }) => {
-    if (type === "enter" || from?.url.pathname === to?.url.pathname || prefersReducedMotion()) return;
-    if ("entityArtworkTransition" in document.documentElement.dataset) return;
-    pageSheet?.animate([{ opacity: 0, translate: "0 12px" }, {}], { duration: dur.moderate, easing: ease.enter });
+  // Pages are complete on their first frame. One reached through history also skips its cards' arrival.
+  let returned = $state(false);
+  // Folds and tabs move only once someone has worked the page, never because it was drawn with them open.
+  let untouched = $state(true);
+  beforeNavigate(({ type }) => {
+    returned = type === "popstate";
+    untouched = true;
   });
 
   // Defense-in-depth for client-side navigations after boot: the root load guard only
@@ -384,6 +385,8 @@
   });
 </script>
 
+<svelte:window onpointerdowncapture={() => untouched = false} onkeydowncapture={() => untouched = false} />
+
 {#if bareShell}
   {@render pageContent()}
 {:else if embeddedShell}
@@ -399,6 +402,7 @@
 {:else}
   <div
     class="flex min-h-dvh"
+    data-untouched={untouched || undefined}
     style:--prismedia-canvas-header-height="3.5rem"
     style:--prismedia-bottom-dock-padding={bottomDockPadding}
     style:--prismedia-mobile-nav-height="calc(3.65rem + max(1.25rem, env(safe-area-inset-bottom, 0px)))"
@@ -426,7 +430,7 @@
       style:padding-bottom="var(--prismedia-bottom-dock-padding)"
     >
       <CanvasHeader />
-      <div bind:this={pageSheet} class={cn("flex-1 p-gutter", downloadsWorkspace && "min-h-0 overflow-hidden")}>
+      <div data-returned={returned || undefined} class={cn("flex-1 p-gutter", downloadsWorkspace && "min-h-0 overflow-hidden")}>
         {#if assistantPage && !session.ai?.enabled}
           <div class="mx-auto max-w-lg py-16 text-center text-sm text-text-secondary" role="status">
             {#if session.aiError}Couldn’t load AI availability.

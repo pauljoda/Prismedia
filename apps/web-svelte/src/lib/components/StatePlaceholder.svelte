@@ -19,7 +19,7 @@
 </script>
 
 <Empty.Root
-  class="min-h-36 p-6"
+  class={["min-h-36 p-6", busy && "late-placeholder"]}
   role={busy ? undefined : "status"}
   aria-busy={busy || undefined}
 >

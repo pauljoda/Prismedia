@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { beginFetchingEntity } from "$lib/api/entities";
   import { entityPaper } from "$lib/entities/entity-paper";
   import { resolveEntityThumbnailHref, toAspectRatioValue } from "$lib/entities/entity-thumbnail";
   import EntityThumbnailArtwork from "./EntityThumbnailArtwork.svelte";
@@ -74,6 +75,10 @@
     toggleSurfaceSelection();
     if (effectiveHref && layout === "grid") artworkTransition?.arm(event, card.entity.id);
   }
+  /** A mouse press nearly always becomes a click; a touch may be the start of a scroll, so it waits. */
+  function handleSurfacePointerDown(event: PointerEvent) {
+    if (effectiveHref && event.button === 0 && event.pointerType === "mouse") beginFetchingEntity(card.entity.id);
+  }
   function handleSurfaceKeydown(event: KeyboardEvent) {
     if (!interactive || (event.key !== "Enter" && event.key !== " ")) return;
     if (onActivate && !effectiveHref) {
@@ -112,6 +117,7 @@
   onclick={handleSurfaceClick}
   onfocus={() => (focusActive = true)}
   onkeydown={handleSurfaceKeydown}
+  onpointerdown={handleSurfacePointerDown}
 >
   <EntityThumbnailArtwork
     {card}

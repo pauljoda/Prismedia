@@ -211,7 +211,10 @@
   }
 </script>
 
-{#if frames && frames.length > 0 && !error}
+{#if !frames && !error}
+  <!-- The strip keeps its place while its frames load, so the page below never moves. -->
+  <div style:height="{STRIP_HEIGHT}px"></div>
+{:else if frames && frames.length > 0 && !error}
   <div class="relative flex items-center" style:height="{STRIP_HEIGHT}px">
     <Button variant="ghost" size="sm"
       type="button"
@@ -237,7 +240,7 @@
 
       <div class="pointer-events-none absolute inset-y-0 left-1/2 z-20 -translate-x-1/2">
         <div class="absolute -top-px left-1/2 -translate-x-1/2 border-x-[5px] border-t-[5px] border-x-transparent border-t-accent-500"></div>
-        <div class="h-full w-[2px] bg-accent-500 shadow-[0_0_8px_rgba(var(--accent-500-rgb,59,130,246),0.6)]"></div>
+        <div class="h-full w-[2px] bg-accent-500"></div>
         <div class="absolute -bottom-px left-1/2 -translate-x-1/2 border-x-[5px] border-b-[5px] border-x-transparent border-b-accent-500"></div>
       </div>
 

@@ -53,22 +53,23 @@
   .empty-sheets::before { --fan: -13deg; }
   .empty-sheets::after { --fan: 13deg; }
 
-  /* Placeholder sheets land one after another, then wait. */
+  /* Placeholders hold their space from the start but only show once a load turns out to be slow. */
   .skeleton-sheet {
     box-shadow: var(--shadow-card);
-    animation: sheet-land var(--duration-slow) var(--ease-enter) backwards;
+    animation: fade-in var(--duration-normal) linear 180ms backwards;
   }
 
-  .skeleton-sheet:nth-child(2) { animation-delay: 50ms; }
-  .skeleton-sheet:nth-child(3) { animation-delay: 100ms; }
-  .skeleton-sheet:nth-child(4) { animation-delay: 150ms; }
-  .skeleton-sheet:nth-child(n + 5) { animation-delay: 200ms; }
-
-  /* Dealt from the top of the deck; set --deal to the card's place in the row. */
+  /* New cards arrive together, a breath apart; set --deal to the card's place in the row. */
   .deal {
-    animation: sheet-land var(--duration-slow) var(--ease-enter) backwards;
-    animation-delay: calc(min(var(--deal, 0), 14) * 24ms);
+    animation: reveal var(--duration-normal) var(--ease-enter) backwards;
+    animation-delay: calc(min(var(--deal, 0), 10) * 10ms);
   }
+
+  /* Most waits end before anyone could read about them. */
+  .late-placeholder { animation: fade-in var(--duration-normal) linear 180ms backwards; }
+
+  /* A page returned to through history was already seen, so it is simply there. */
+  [data-returned] :is(.deal, .reveal) { animation: none; }
 
   /* The mark's own sheets, stacked one at a time while something loads. */
   .prism-sheet[data-stacking] {
@@ -140,6 +141,12 @@
 
   :is([data-slot="checkbox-indicator"], [data-slot="radio-group-indicator"]) > svg {
     animation: stamp var(--duration-normal) var(--ease-settle);
+  }
+
+  /* A fold, tab or tick drawn open with its page was not just worked by anyone. The time is cut rather than
+     the animation, so nothing replays when the first press ends this state. */
+  [data-untouched] :is([data-slot="collapsible-content"], [data-slot="tabs-content"], [data-slot="checkbox-indicator"] > svg, [data-slot="radio-group-indicator"] > svg) {
+    animation-duration: 0s;
   }
 }
 

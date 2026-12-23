@@ -41,11 +41,10 @@
 
 <style>
   .progress-meter { position: absolute; inset: auto 0 0; z-index: 4; height: 4px; background: rgb(20 20 22 / 0.62); }
-  .progress-meter-fill { display: block; height: 100%; background: var(--entity-accent); transform-origin: 0 50%; animation: fill-meter 600ms var(--ease-enter) 200ms backwards; transition: width var(--duration-slow) var(--ease-enter); }
+  .progress-meter-fill { display: block; height: 100%; background: var(--entity-accent); transition: width var(--duration-slow) var(--ease-enter); }
   .progress-meter.is-separate { display: grid; gap: 1px; height: auto; background: transparent; }
   .progress-meter-track { display: block; height: 3px; background: rgb(20 20 22 / 0.62); }
   .progress-meter-track.listening .progress-meter-fill { background: var(--color-text-primary); }
-  @keyframes fill-meter { from { transform: scaleX(0); } }
 
   .selection {
     position: absolute;

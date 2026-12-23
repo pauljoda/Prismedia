@@ -55,8 +55,6 @@
     transform-origin: 0 100%;
     transform: rotate(calc(-60deg + var(--sheet) * 8.2deg));
     filter: drop-shadow(-2px -3px 5px rgb(0 0 0 / 0.42));
-    animation: open-hand 900ms var(--ease-enter) backwards;
-    animation-delay: calc(var(--sheet) * 26ms);
   }
 
   .fan i {
@@ -65,8 +63,4 @@
     background: var(--paper-grain) 0 0 / 256px var(--tone);
     clip-path: polygon(0 100%, 100% 72%, 100% 100%);
   }
-
-  .auth-shell :global(.panel) { animation: sheet-land 420ms var(--ease-enter) 260ms backwards; }
-
-  @keyframes open-hand { from { transform: rotate(48deg); } }
 </style>

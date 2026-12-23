@@ -37,7 +37,7 @@
 <span class={cn("paper-fan", className)} aria-hidden="true">
   <svg viewBox="0 0 100 100" preserveAspectRatio="xMinYMax slice">
     {#each sheets as sheet, index (index)}
-      <path d={sheet.path} fill={sheet.tone} style:--sheet={index} />
+      <path d={sheet.path} fill={sheet.tone} />
     {/each}
   </svg>
   <span class="grain"></span>
@@ -68,13 +68,6 @@
 
   path {
     filter: drop-shadow(1px 1.4px 1.6px rgb(0 0 0 / 0.42));
-    transform-origin: 0 110%;
-    animation: open-fan var(--duration-slow) var(--ease-enter) backwards;
-    animation-delay: calc(120ms - var(--sheet) * 30ms);
-  }
-
-  @keyframes open-fan {
-    from { transform: rotate(-9deg); }
   }
 
   .title {

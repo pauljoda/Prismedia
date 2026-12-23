@@ -422,6 +422,8 @@
 
   .media img { position: relative; z-index: 1; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; transition: opacity var(--duration-moderate) var(--ease-default); }
   .media.is-image-loading img { opacity: 0; }
+  /* Going back, the pictures are already in the browser. */
+  :global([data-returned]) .media img { opacity: 1; transition: none; }
   .media.is-list img { position: absolute; inset: 0; }
   .media.has-logo-art img { padding: clamp(0.85rem, 12%, 1.5rem); object-fit: contain !important; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.42)); }
   .sprite-overlay { position: absolute; inset: 0; z-index: 1; }

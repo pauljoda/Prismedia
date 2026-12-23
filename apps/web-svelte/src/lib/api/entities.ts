@@ -23,6 +23,7 @@ import type {
   ListEntityShelfParams,
 } from "$lib/api/generated/model";
 import { requestInit, unwrapGenerated, type RequestOptions } from "$lib/api/generated-response";
+import { EntityHeadStart } from "$lib/api/entity-head-start";
 
 export type EntityCard = GeneratedEntityThumbnail;
 export type EntityDetailCard = GeneratedEntityCard;
@@ -143,7 +144,24 @@ export async function fetchEntityChildReferences(
  * Loads an Entity detail document. Large containers arrive with only the first page of each child
  * kind; callers that list, count, or sequence children use {@link fetchEntityWithChildren}.
  */
-export function fetchEntity(id: string, options?: EntityVisibilityRequestOptions): Promise<EntityCardFull> {
+export async function fetchEntity(id: string, options?: EntityVisibilityRequestOptions): Promise<EntityCardFull> {
+  const started = options?.hideNsfw === undefined ? headStart.claim(id) : null;
+  if (started) {
+    const entity = await started.catch(() => null);
+    options?.signal?.throwIfAborted();
+    if (entity) return entity;
+  }
+  return requestEntity(id, options);
+}
+
+const headStart = new EntityHeadStart<EntityCardFull>();
+
+/** Starts loading a detail document as its card is pressed; the page it opens then reads it with {@link fetchEntity}. */
+export function beginFetchingEntity(id: string): void {
+  headStart.begin(id, () => requestEntity(id));
+}
+
+function requestEntity(id: string, options?: EntityVisibilityRequestOptions): Promise<EntityCardFull> {
   return getEntity(id, { hideNsfw: options?.hideNsfw }, requestInit(options)).then((r) =>
     unwrapGenerated(r, `Failed to fetch entity ${id}`),
   );

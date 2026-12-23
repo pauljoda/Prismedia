@@ -57,6 +57,7 @@
   import VideoPlayer, {
     type VideoPlayerHandle,
   } from "$lib/components/VideoPlayer.svelte";
+  import PlayerStage from "$lib/components/PlayerStage.svelte";
   import VideoDetailSectionContent from "../../videos/[id]/VideoDetailSectionContent.svelte";
   import VideoTranscriptPanel from "$lib/components/VideoTranscriptPanel.svelte";
   import {
@@ -75,15 +76,12 @@
       const nextMovie = await fetchEntity(page.params.id ?? "", { signal });
       const nextVideo = await moviePlaybackSource(nextMovie, signal);
       const sameSource = nextVideo?.id === video?.id;
-      const [nextPlaybackPlan, relationships] = await Promise.all([
-        nextVideo
-          ? loadPlaybackPlan(nextVideo.id, sameSource ? playbackPlan?.sessionId : null, sameSource ? selectedAudioStreamIndex : null)
-          : null,
-        hydrateMovieRelationships(nextMovie, signal),
-      ]);
+      const relationships = await hydrateMovieRelationships(nextMovie, signal);
       signal.throwIfAborted();
       if (!sameSource) {
         resetPlayer();
+        playbackPlan = null;
+        planReady = false;
         if (nextVideo && resumeId === nextMovie.id) {
           const saved = getConsumptionState(nextVideo.capabilities);
           const at = intent?.id === nextVideo.id ? requestedStartSeconds(page.url) : null;
@@ -92,7 +90,7 @@
         }
       }
       video = nextVideo;
-      playbackPlan = nextPlaybackPlan;
+      void preparePlayback(nextVideo, signal);
       relationshipCredits = relationships.credits;
       relationshipStudio = relationships.studio;
       relationshipTags = relationships.relationshipTags;
@@ -108,6 +106,8 @@
   // The acquisition backing this movie (a wanted placeholder still searching/downloading, or the
   // import that produced it), so its state is managed right here instead of only under /request.
   let playbackPlan = $state.raw<VideoPlaybackPlanResponse | null>(null);
+  /** The player waits for the plan; the page does not, because planning can take a look through the whole file. */
+  let planReady = $state(false);
   let librarySettings = $state<LibrarySettings | null>(null);
   let relationshipCredits = $state<EntityDetailCredit[]>([]);
   let relationshipStudio = $state<EntityDetailCredit | null>(null);
@@ -490,6 +490,15 @@
     return hydrateStandardRelationshipCards(nextMovie, { signal });
   }
 
+  async function preparePlayback(source: EntityCardFull | null, signal: AbortSignal) {
+    const plan = source
+      ? await loadPlaybackPlan(source.id, playbackPlan?.sessionId, selectedAudioStreamIndex)
+      : null;
+    if (signal.aborted) return;
+    playbackPlan = plan;
+    planReady = true;
+  }
+
   async function loadPlaybackPlan(
     videoId: string,
     sessionId?: string | null,
@@ -695,6 +704,7 @@
             class={cn("player-surface", isTranscriptDocked && "lg:min-w-0")}
             style={isTranscriptDocked ? `flex: 0 0 ${dockVideoPercent}%` : undefined}
           >
+            {#if planReady}
             <VideoPlayer
               filterEntityId={card.entity.id}
               hideNsfw={nsfw.mode === "off"}
@@ -737,6 +747,9 @@
               {showCastControls}
               onEnded={handleVideoEnded}
             />
+            {:else}
+              <PlayerStage poster={playerProps.poster} filmStrip={Boolean(playerProps.trickplayPlaylist)} />
+            {/if}
             {#if isTranscriptInlineDocked}
               <div class="mt-2 lg:hidden">
                 <VideoTranscriptPanel

@@ -185,6 +185,10 @@
       background: var(--color-surface-1) !important;
       color: var(--color-text-primary);
     }
+    /* Long names are split in two to shorten the middle; keep a space that falls on the split. */
+    [data-truncate-content] {
+      white-space: pre;
+    }
     input[data-file-tree-search-input] {
       border: 1px solid var(--color-border-default);
       border-radius: var(--radius-xs);

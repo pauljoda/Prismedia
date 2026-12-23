@@ -20,7 +20,8 @@ export function useIdentifyDetailAction(
 ): { readonly action: EntityDetailActionButton | null } {
   let queuedItem: IdentifyQueueItemStatus | null = $state(null);
   let hasReadyProvider = $state(false);
-  let loading = $state(false);
+  let checking = $state(false);
+  let status: Promise<void> = Promise.resolve();
   let lastLoadKey = "";
   let loadVersion = 0;
 
@@ -42,7 +43,7 @@ export function useIdentifyDetailAction(
     if (!current?.id || !eligible) {
       queuedItem = null;
       hasReadyProvider = false;
-      loading = false;
+      checking = false;
       lastLoadKey = "";
       loadVersion += 1;
       return;
@@ -51,7 +52,7 @@ export function useIdentifyDetailAction(
     const loadKey = `${current.id}:${current.kind}`;
     if (loadKey === lastLoadKey) return;
     lastLoadKey = loadKey;
-    void loadStatus(current.id, current.kind, true);
+    status = loadStatus(current.id, current.kind, true);
 
     return () => undefined;
   });
@@ -63,7 +64,7 @@ export function useIdentifyDetailAction(
     const refresh = () => {
       const latest = entity();
       if (!latest?.id || !eligible) return;
-      void loadStatus(latest.id, latest.kind, false);
+      status = loadStatus(latest.id, latest.kind, false);
     };
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") refresh();
@@ -81,20 +82,8 @@ export function useIdentifyDetailAction(
     const current = entity();
     if (!current?.id || !eligible) return null;
 
-    // The button always renders so the hero action row never reflows.
-    if (loading) {
-      return {
-        id: "identify",
-        label: "Identify",
-        icon: ScanSearch,
-        iconClass: "h-3.5 w-3.5",
-        title: "Checking identify providers…",
-        ariaLabel: "Identify (checking providers)",
-        disabled: true,
-      };
-    }
-
-    if (!isQueued && !hasReadyProvider) {
+    // Until the providers answer, this is the ordinary Identify action: pressing it waits for them.
+    if (!checking && !isQueued && !hasReadyProvider) {
       return {
         id: "identify",
         label: "Identify",
@@ -118,16 +107,16 @@ export function useIdentifyDetailAction(
     };
   });
 
-  async function loadStatus(id: string, kind: string | null | undefined, showLoading: boolean) {
+  async function loadStatus(id: string, kind: string | null | undefined, first: boolean) {
     const currentVersion = ++loadVersion;
-    if (showLoading) loading = true;
+    if (first) checking = true;
 
     const [queueItem, providers] = await Promise.all([
       fetchOptionalIdentifyQueueItemStatus(id).catch(() => null),
       kind ? fetchIdentifyProviders(kind).catch(() => []) : Promise.resolve(null),
     ]);
     if (currentVersion !== loadVersion) {
-      if (showLoading) loading = false;
+      if (first) checking = false;
       return;
     }
 
@@ -135,11 +124,12 @@ export function useIdentifyDetailAction(
     hasReadyProvider = kind
       ? (providers ?? []).some((provider) => providerCanIdentifyKind(provider, kind))
       : false;
-    if (showLoading) loading = false;
+    if (first) checking = false;
   }
 
   async function navigate(id: string) {
     if (!eligible) return;
+    await status;
     // A fresh identify requests the search up front (the server walks enabled providers);
     // the review page then just renders the item's queued → searching → result states.
     if (!isQueued && hasReadyProvider) {

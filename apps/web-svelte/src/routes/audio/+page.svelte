@@ -14,7 +14,7 @@
   emptyMessage="No albums in your collection yet. Add a library root and scan to get started."
   errorMessage="Failed to load albums."
 >
-  {#snippet pageActions(cards)}
-    <MusicPageActions {cards} />
+  {#snippet pageActions(cards, loading)}
+    <MusicPageActions {cards} {loading} />
   {/snippet}
 </EntityIndexPage>

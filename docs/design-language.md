@@ -70,7 +70,7 @@ Rays lean 18.1°, 26.6°, 35.0° and 43.3° from vertical. `PaperCut` draws them
 
 | Where | Sheets |
 | --- | --- |
-| Hero over a wide picture | 2: the title sheet covers the left side and the picture shows past the cut |
+| Detail or Home hero with a wide picture | 4, on the title sheet below. The picture runs full width and is never cut or covered by paper |
 | Library header | 3 |
 | Detail or hero without a wide picture | 4, opening at the far right |
 | Pages for no single kind (Settings, Request, Stats) | `spectrum`: a neutral sheet over the mark's own papers |
@@ -123,13 +123,16 @@ Use sentence case, without letter-spaced capitals. Interface text is 12, 13, 14 
 | --- | --- | --- |
 | `--duration-press` | 70 ms | A press |
 | `--duration-fast` | 140 ms | Colour, hover, closing |
-| `--duration-normal` | 180 ms | Lifting, menus opening |
-| `--duration-moderate` | 260 ms | Tabs, folds, pages |
-| `--duration-slow` | 320 ms | Dialogs, cuts, dealing cards |
+| `--duration-normal` | 180 ms | Lifting, menus opening, cards arriving |
+| `--duration-moderate` | 260 ms | Tabs, folds |
+| `--duration-slow` | 320 ms | Dialogs, artwork travelling to its page |
 
-- **Deal:** cards land one after another (`.deal` with `--deal`).
+- **Pages:** a page is complete on its first frame. Headers, papers, titles and actions never fade, slide or fan in, and going back shows the page exactly as it was.
+- **Deal:** new cards arrive together, 10 ms apart (`.deal` with `--deal`).
 - **Lift:** a card rises 4 px and grows 3% under the pointer, and presses back down.
-- **Cut:** header sheets slide out from under the title sheet.
+- **Wait:** a loading mark or placeholder appears only after 180 ms, so a quick load never flashes one.
+- **Hold:** anything that arrives after the first frame has its space kept, so nothing on the page moves to make room.
+- **Fold:** folds, tabs and ticks move only when someone works them, never because a page was drawn with them open.
 - **Glide:** the raised sheet slides between choices.
 - **Grow:** menus open from the control that opened them.
 - **Stack:** the mark's slices stack while something loads. This is the only loop.

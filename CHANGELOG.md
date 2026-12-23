@@ -255,6 +255,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Pages load faster and stay still. Nothing jumps to make room as details arrive, going back shows the page exactly as you left it, and movies and videos open without waiting for playback to be prepared.
+
 - Text, controls and spacing follow one scale on every screen. Buttons, tabs and fields are larger on touch screens, small labels are easier to read, and lists and grids use the full width of the page.
 
 - Detail pages put rating, favourite and organized in one row. Editing, protection, Identify and other upkeep are in the menu beside them.
@@ -416,6 +418,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Audio-track detail and saved-queue payloads no longer duplicate embedded artist and album fields outside the Entity's `embedded-audio-metadata` capability.
 
 ### Fixed
+
+- File names in Files keep their spaces when they are too long to fit.
 
 - Hovering a video card keeps its cover on screen until the preview is ready.
 - EPUB books without their own fonts open in Literata, with more comfortable line spacing.
@@ -945,8 +949,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Everything personal is now per user: watch progress, played state, favorites, ratings, Continue Watching, and NSFW visibility belong to the signed-in account, and administrators control which libraries each member can see.
 - Prismedia is now a complete self-hosted media library for videos, movies, shows, images, galleries, comics, ebooks, audio, people, studios, tags, collections, files, plugins, and background jobs.
 - **A new look.** Prismedia is now dark cut paper: soft, flat sheets with a slight grain, stacked with real shadows. Each kind of media has its own colour, from coral movies to peach tags, and the new prism mark fans them all out from one point.
-- Library, detail and Home headers are cut from the colour of what they show, with the picture beyond the cut when there is one. Titles without artwork get a paper cover of their own, and the app has new icons, fonts and sign-in page.
-- Everything moves like paper. Cards are dealt in, lift under the pointer and press back down, choices slide between tabs, and menus grow from the button that opened them. Reduce Motion turns the travel off.
+- Library, detail and Home headers are cut from the colour of what they show, and pictures run whole across the top of Home and title pages. Titles without artwork get a paper cover of their own, and the app has new icons, fonts and sign-in page.
+- Everything moves like paper. Cards lift under the pointer and press back down, choices slide between tabs, and menus grow from the button that opened them. Reduce Motion turns the travel off.
 - Playback is much more capable: videos remember progress, direct-play or stream-copy when possible, transcode more efficiently when needed, expose clearer quality/status controls, and report consistent watched state to first-party clients.
 - Audio is now first-class, with album and artist libraries, a persistent player, queues, shuffle/repeat, waveform scrubbing, media-session controls, artwork, play counts, and restore-on-refresh behavior.
 - Books and comics now include EPUB, PDF, CBZ, ZIP, and CBR reading plus first-class M4B, M4A, and MP3 audiobooks. One Book can be read, queued for listening, or opened in both formats with one shared progress position.

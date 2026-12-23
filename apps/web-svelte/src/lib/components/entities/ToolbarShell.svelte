@@ -58,6 +58,9 @@
     animation: slide-under var(--duration-moderate) var(--ease-enter);
   }
 
+  /* A bar drawn open with its page is simply there. */
+  :global([data-untouched]) .toolbar-stack :global(.toolbar-bar) { animation-duration: 0s; }
+
   /* Bars come out from under the toolbar they belong to. */
   @keyframes slide-under { from { translate: 0 -70%; opacity: 0; } }
 </style>

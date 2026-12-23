@@ -14,7 +14,7 @@
   emptyMessage="No artists in your collection yet. Organize music as Artist/Album/Songs and scan to group albums under an artist."
   errorMessage="Failed to load artists."
 >
-  {#snippet pageActions(cards)}
-    <MusicPageActions {cards} />
+  {#snippet pageActions(cards, loading)}
+    <MusicPageActions {cards} {loading} />
   {/snippet}
 </EntityIndexPage>

@@ -36,7 +36,8 @@
   import { entityPaper } from "$lib/entities/entity-paper";
 
   interface Props {
-    pageActions?: Snippet<[EntityThumbnailCard[]]>;
+    /** Header actions for the visible cards; `loading` is true until the first page of them arrives. */
+    pageActions?: Snippet<[cards: EntityThumbnailCard[], loading: boolean]>;
     actionHref?: string;
     actionIcon?: Component;
     actionLabel?: string;
@@ -225,8 +226,8 @@
   style={pageAccent.style}
 >
   <PageHeader icon={Icon} {title} count={page.loadState === "ready" ? remoteTotalCount : undefined}>
-    {#if pageActions && grid}
-      {@render pageActions(grid.getPageCards())}
+    {#if pageActions}
+      {@render pageActions(grid?.getPageCards() ?? [], page.loadState === "loading")}
     {:else if actionHref && actionLabel}
       <a
         href={actionHref}

@@ -4,7 +4,12 @@
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import MusicPlaybackActions from "./MusicPlaybackActions.svelte";
 
-  let { cards, quickPlayTitle }: { cards: EntityThumbnailCard[]; quickPlayTitle?: string } = $props();
+  let { cards, loading = false, quickPlayTitle }: {
+    cards: EntityThumbnailCard[];
+    /** Holds the buttons' place while the page's cards are on their way. */
+    loading?: boolean;
+    quickPlayTitle?: string;
+  } = $props();
   const nsfw = useNsfw();
   const hideNsfw = $derived(nsfw.mode === "off");
   const roots = $derived(cards.map(({ entity, cover }) => ({
@@ -17,8 +22,8 @@
   })));
 </script>
 
-{#if roots.length}
+{#if loading || roots.length}
   {#key [hideNsfw, ...roots.map((root) => root.id)].join(",")}
-    <MusicPlaybackActions {quickPlayTitle} loadQueue={(signal) => collectMusicPageTracks(roots, { signal, hideNsfw })} />
+    <MusicPlaybackActions {quickPlayTitle} waiting={loading} loadQueue={(signal) => collectMusicPageTracks(roots, { signal, hideNsfw })} />
   {/key}
 {/if}

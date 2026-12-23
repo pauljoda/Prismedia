@@ -21,8 +21,22 @@ function isReadingItem(item: EntityCard) {
     || item.kind === ENTITY_KIND.comicVolume || item.kind === ENTITY_KIND.comicSeries;
 }
 
+/** What Home knows about its featured entries beyond their cards. */
+export interface ActivityContext {
+  details: Map<string, EntityCardFull>;
+  parents: Map<string, EntityCard>;
+}
+
+let remembered: { key: string; context: ActivityContext } | undefined;
+const contextKey = (entries: HomeActivity[], hideNsfw: boolean) => [hideNsfw, ...entries.map(entry => entry.item.id)].join();
+
+/** The context last fetched for exactly these entries, so returning to Home draws it whole at once. */
+export function rememberedContext(entries: HomeActivity[], hideNsfw: boolean): ActivityContext | undefined {
+  return remembered?.key === contextKey(entries, hideNsfw) ? remembered.context : undefined;
+}
+
 /** Retrieve visible context only. Failure to enrich an item must never prevent opening it. */
-export async function activityContext(entries: HomeActivity[], hideNsfw: boolean, signal: AbortSignal) {
+export async function activityContext(entries: HomeActivity[], hideNsfw: boolean, signal: AbortSignal): Promise<ActivityContext> {
   const options = { hideNsfw, signal };
   const details = new Map<string, EntityCardFull>();
   const parents = new Map<string, EntityCard>();
@@ -43,7 +57,9 @@ export async function activityContext(entries: HomeActivity[], hideNsfw: boolean
       }
     })(),
   ]);
-  return { details, parents };
+  const context = { details, parents };
+  if (!signal.aborted) remembered = { key: contextKey(entries, hideNsfw), context };
+  return context;
 }
 
 function timeLeft(item: EntityCard, progress: number) {
@@ -58,7 +74,7 @@ function timeLeft(item: EntityCard, progress: number) {
     : `${minutes}m left`;
 }
 
-export function describeActivity(entry: HomeActivity, context?: Awaited<ReturnType<typeof activityContext>>) {
+export function describeActivity(entry: HomeActivity, context?: ActivityContext) {
   const { item } = entry;
   const detail = context?.details.get(item.id);
   const capabilities = detail?.capabilities ?? [];

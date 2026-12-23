@@ -57,6 +57,7 @@
   import VideoPlayer, {
     type VideoPlayerHandle,
   } from "$lib/components/VideoPlayer.svelte";
+  import PlayerStage from "$lib/components/PlayerStage.svelte";
   import VideoDetailSectionContent from "./VideoDetailSectionContent.svelte";
   import VideoTranscriptPanel from "$lib/components/VideoTranscriptPanel.svelte";
   import {
@@ -69,6 +70,8 @@
   } from "./video-page-state";
 
   let playbackPlan = $state.raw<VideoPlaybackPlanResponse | null>(null);
+  /** The player waits for the plan; the page does not, because planning can take a look through the whole file. */
+  let planReady = $state(false);
   let librarySettings = $state<LibrarySettings | null>(null);
   let relationshipCredits = $state<EntityDetailCredit[]>([]);
   let relationshipStudio = $state<EntityDetailCredit | null>(null);
@@ -83,22 +86,10 @@
     loadKey: () => page.params.id ?? "",
     load: async ({ signal }) => {
       const nextVideo = await fetchEntity(page.params.id ?? "", { signal });
-
-      const relationshipsPromise = hydrateVideoRelationships(nextVideo, signal);
-      const playbackPlanPromise = isPlayableVideo(nextVideo.capabilities)
-        ? loadPlaybackPlan(
-            nextVideo.id,
-            playbackPlan?.sessionId,
-            selectedAudioStreamIndex,
-          )
-        : null;
-      const [relationships, nextPlaybackPlan] = await Promise.all([
-        relationshipsPromise,
-        playbackPlanPromise,
-      ]);
+      void preparePlayback(nextVideo, signal);
+      const relationships = await hydrateVideoRelationships(nextVideo, signal);
       signal.throwIfAborted();
 
-      playbackPlan = nextPlaybackPlan;
       relationshipCredits = relationships.credits;
       relationshipStudio = relationships.studio;
       relationshipTags = relationships.relationshipTags;
@@ -491,6 +482,16 @@
     return { ...relationships, ...series };
   }
 
+  async function preparePlayback(source: EntityCardFull, signal: AbortSignal) {
+    if (source.id !== video?.id) planReady = false;
+    const plan = isPlayableVideo(source.capabilities)
+      ? await loadPlaybackPlan(source.id, playbackPlan?.sessionId, selectedAudioStreamIndex)
+      : null;
+    if (signal.aborted) return;
+    playbackPlan = plan;
+    planReady = true;
+  }
+
   async function loadPlaybackPlan(
     videoId: string,
     sessionId?: string | null,
@@ -707,7 +708,7 @@
 
 <div class="detail-page">
   {#if detail.loadState === "loading"}
-    <div class="player-skeleton" aria-hidden="true"></div>
+    <PlayerStage />
   {/if}
   <EntityDetailPageState
     loadState={detail.loadState}
@@ -725,6 +726,7 @@
           class={cn("player-surface", isTranscriptDocked && "lg:min-w-0")}
           style={isTranscriptDocked ? `flex: 0 0 ${dockVideoPercent}%` : undefined}
         >
+          {#if planReady}
           <VideoPlayer
             filterEntityId={video.id}
             hideNsfw={nsfw.mode === "off"}
@@ -767,6 +769,9 @@
             {showCastControls}
             onEnded={handleVideoEnded}
           />
+          {:else}
+            <PlayerStage poster={playerProps.poster} filmStrip={Boolean(playerProps.trickplayPlaylist)} />
+          {/if}
           {#if isTranscriptInlineDocked}
             <div class="mt-2 lg:hidden">
               <VideoTranscriptPanel
@@ -934,23 +939,8 @@
     margin: 0;
   }
 
-  .player-skeleton {
-    aspect-ratio: 16 / 9;
-    background: var(--color-surface-1);
-    animation: pulse 1.2s ease-in-out infinite;
-  }
-
   .player-surface {
     scroll-margin-top: var(--prismedia-canvas-header-height, 3.5rem);
     background: var(--color-surface-1);
-  }
-
-
-
-
-
-  @keyframes pulse {
-    0%, 100% { opacity: 0.45; }
-    50% { opacity: 0.85; }
   }
 </style>

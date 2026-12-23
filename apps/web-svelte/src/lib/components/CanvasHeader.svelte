@@ -242,7 +242,7 @@
     {/if}
     <!-- One sheet under the icons keeps them readable over any cut that reaches the corner. -->
     <div class="paper flex items-center rounded-sm bg-surface-2 shadow-card empty:hidden">
-      {#if session.ai?.enabled && !assistantPage}
+      {#if session.showsAssistant && !assistantPage}
         <Button variant="ghost" size="icon-sm" onclick={openAssistant}
           class={cn(assistant.open && "md:bg-surface-3 md:text-text-primary")}
           aria-label="Assistant" aria-pressed={assistant.open} title={`Assistant (${assistantShortcutKbd})`}>

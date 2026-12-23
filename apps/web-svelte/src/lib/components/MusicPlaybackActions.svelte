@@ -8,7 +8,9 @@
   import type { AudioTrackListItemDto } from "$lib/entities/media-view-models";
   import { useAudioPlayback, type PlaybackContext } from "$lib/stores/audio-playback.svelte";
 
-  let { tracks = [], context = {}, startTrackId, loadQueue, quickPlayTitle }: {
+  let { tracks = [], context = {}, startTrackId, loadQueue, quickPlayTitle, waiting = false }: {
+    /** The queue is not known yet: the controls hold their place and take no presses. */
+    waiting?: boolean;
     /** Compact play/pause action when the queue belongs to a single grid item. */
     quickPlayTitle?: string;
     tracks?: AudioTrackListItemDto[];
@@ -82,7 +84,7 @@
   </Button>
   {#if message}<span class="text-caption text-error-text" role="alert">{message}</span>{/if}
 {:else if loadQueue || tracks.length > 0}
-  <div class="music-controls" class:can-queue={playback.canEditQueue}>
+  <div class="music-controls" inert={waiting} class:can-queue={playback.canEditQueue}>
     <EntityActionButton
       disabled={loading}
       title={loadQueue && !playing ? "Play tracks on this page" : undefined}

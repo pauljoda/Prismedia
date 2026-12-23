@@ -5,19 +5,20 @@
   import { resolve } from "$app/paths";
   import { BookOpen, Headphones, Info, Play } from "@lucide/svelte";
   import { Button, PaperCut, PaperFan, Progress } from "@prismedia/ui-svelte";
-  import { activityContext, describeActivity, type HomeActivity } from "$lib/entities/home-activity";
+  import { describeActivity, type ActivityContext, type HomeActivity } from "$lib/entities/home-activity";
   import { resumeFromHome } from "$lib/entities/home-resume";
   import { entityPaper } from "$lib/entities/entity-paper";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
 
-  let { entries, hideNsfw, onChange, shortcuts }: {
+  let { entries, context, hideNsfw, onChange, shortcuts }: {
     entries: HomeActivity[];
+    /** Details behind the entries; absent only while a slow server is still answering. */
+    context: ActivityContext | undefined;
     hideNsfw: boolean;
     onChange: () => void;
     shortcuts: Snippet;
   } = $props();
   type Activity = ReturnType<typeof describeActivity>;
-  let context = $state.raw<Awaited<ReturnType<typeof activityContext>>>();
   const unavailableCovers = new SvelteSet<string>();
   let failedBackdrop = $state<string>();
   let error = $state("");
@@ -25,16 +26,6 @@
   const cards = $derived(entries.map(entry => describeActivity(entry, context)));
   const lead = $derived(cards[0]);
   const wide = $derived(lead.backdrop && failedBackdrop !== lead.backdrop ? lead.backdrop : null);
-
-  $effect(() => {
-    const controller = new AbortController();
-    context = undefined;
-    unavailableCovers.clear();
-    void activityContext(entries, hideNsfw, controller.signal).then(result => {
-      if (!controller.signal.aborted) context = result;
-    });
-    return () => controller.abort();
-  });
 
   async function resume(activity: Activity) {
     if (opening) return;
@@ -92,7 +83,7 @@
         <img class="backdrop" src={url} fetchpriority="high" alt="" onerror={() => failedBackdrop = url} />
       {/if}
       <div class="title-sheet">
-        <PaperCut at="var(--cut-at)" sheets={wide ? 2 : 4} />
+        <PaperCut at="var(--cut-at)" sheets={4} />
         {#if !wide}
           <a class="portrait" href={resolve(lead.href as "/")} aria-label={`Details for ${lead.title}`}>
             {@render artwork(lead, true)}
@@ -119,8 +110,8 @@
     </div>
   {/key}
   <div class="companions">
-    {#each cards.slice(1) as card, index (card.item.id)}
-      <div class="companion-row deal" style={`${entityPaper(card.item.kind).style}--deal:${index + 4}`}>
+    {#each cards.slice(1) as card (card.item.id)}
+      <div class="companion-row" style={entityPaper(card.item.kind).style}>
         <Button variant="ghost" class="companion" disabled={!!opening} onclick={() => resume(card)}
           aria-label={[card.action, card.title, card.subtitle, card.position].filter(Boolean).join(", ")}>
           {@render artwork(card)}
@@ -158,11 +149,11 @@
   .feature:not(.cinema) { --cut-at: calc(100% - 9rem); }
   .feature:not(.cinema) .title-sheet { padding-top: calc(var(--prismedia-canvas-header-height, 0px) + 1.5rem); }
 
-  .backdrop { display: block; width: 100%; height: clamp(13rem, 54cqi, 24rem); object-fit: cover; object-position: 50% 30%; animation: fade-in var(--duration-slow) linear; }
+  .backdrop { display: block; width: 100%; height: clamp(13rem, 54cqi, 24rem); object-fit: cover; object-position: 50% 30%; animation: fade-in var(--duration-normal) linear; }
   .cinema::before { content: ""; position: absolute; inset: 0 0 auto; height: 7rem; background: linear-gradient(rgb(0 0 0 / 0.55), transparent); }
   .cinema .title-sheet { --cut-at: calc(100% - 5.5rem); box-shadow: 0 -3px 6px rgb(0 0 0 / 0.3), 0 -10px 24px rgb(0 0 0 / 0.26); background: var(--paper-grain) 0 0 / 256px var(--entity-mid); }
 
-  .focus-copy { min-width: 0; animation: reveal var(--duration-slow) var(--ease-enter) 120ms backwards; }
+  .focus-copy { min-width: 0; }
   h1 { font-size: clamp(2rem, 4.6cqi, 3.5rem); overflow-wrap: anywhere; }
   .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; margin-top: 0.75rem; font-weight: 500; color: var(--color-text-secondary); font-size: 1rem; overflow-wrap: anywhere; }
   .actions { display: flex; gap: var(--spacing-detail-gap); align-items: center; margin-top: 1.25rem; }
@@ -170,7 +161,7 @@
   .progress-stack { max-width: 24rem; }
   .progress-stack:not(:empty) { margin-top: 1.25rem; }
 
-  .portrait { display: block; width: 8.5rem; margin-bottom: 1.25rem; animation: sheet-land var(--duration-slow) var(--ease-enter) backwards; }
+  .portrait { display: block; width: 8.5rem; margin-bottom: 1.25rem; }
   .art { position: relative; display: block; width: 3.5rem; height: 5rem; flex: none; overflow: hidden; border-radius: var(--radius-sm); }
   .art.large { width: 100%; height: auto; border-radius: var(--radius-lg); box-shadow: var(--shadow-elevated); }
   .art.large.unavailable { aspect-ratio: 2/3; }
@@ -210,15 +201,16 @@
     .portrait { width: clamp(11rem, 18cqi, 15rem); flex: none; margin: 0; }
   }
 
-  /* With room beside it, the title sheet lies over the picture's left side and is cut along the first ray. */
+  /* The picture is always shown whole; with room, the name and what to press share one row under it. */
   @container (min-width: 50rem) {
     .feature:not(.cinema) { --cut-at: calc(100% - 21rem); }
     .feature:not(.cinema) .focus-copy { max-width: calc(100% - 21rem); padding-right: 0; }
-    .cinema { display: grid; min-height: clamp(24rem, 40cqi, 34rem); }
-    .cinema > * { grid-area: 1 / 1; }
-    .cinema .backdrop { justify-self: end; width: 62%; height: 100%; min-height: 0; position: absolute; }
-    .cinema::before { content: ""; position: absolute; inset: 0 0 auto; height: 7rem; background: linear-gradient(rgb(0 0 0 / 0.55), transparent); }
-    .cinema .title-sheet { --cut-at: 40%; display: flex; align-items: flex-end; padding-bottom: 2.25rem; background: none; box-shadow: none; }
-    .cinema .focus-copy { width: calc(40% - 1rem); }
+    .backdrop { height: clamp(22rem, 36cqi, 32rem); }
+    .cinema .title-sheet { --cut-at: calc(100% - 16rem); padding-block: 1.5rem; }
+    .cinema .focus-copy { display: grid; grid-template-columns: minmax(0, 1fr) 16rem; align-items: center; gap: 0 2.5rem; padding-right: 17rem; }
+    .cinema .focus-copy > * { grid-column: 1; }
+    .cinema .focus-copy > :is(.actions, .progress-stack) { grid-column: 2; margin-top: 0; }
+    .cinema .focus-copy > .actions { grid-row: 1; }
+    .cinema .focus-copy > .progress-stack { grid-row: 2; margin-top: 0.75rem; }
   }
 </style>

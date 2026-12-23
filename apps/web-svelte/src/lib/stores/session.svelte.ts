@@ -10,6 +10,7 @@ import type { AssistantAvailability } from "$lib/api/generated/model";
 import { USER_ROLE } from "$lib/api/generated/codes";
 import { logout as logoutApi, fetchCurrentUser, type AuthUser } from "$lib/api/auth";
 import { createContext } from "$lib/utils/context";
+import { AccountMemory } from "./account-memory";
 
 const ctx = createContext<SessionStore>("Session");
 
@@ -21,6 +22,13 @@ export class SessionStore {
   assistantActivityRevision = $state(0);
   aiError = $state(false);
   private aiRevision = 0;
+  private readonly assistantMemory: AccountMemory<boolean>;
+  private readonly assistantWasShown: boolean;
+
+  /** Whether to offer the assistant. Until the server answers, this is what it answered last time. */
+  get showsAssistant(): boolean {
+    return this.ai?.enabled ?? this.assistantWasShown;
+  }
 
   /** Reload the server switch without resolving credentials or contacting a provider. */
   async refreshAi() {
@@ -30,6 +38,7 @@ export class SessionStore {
       if (ticket === this.aiRevision) {
         this.ai = result;
         this.aiError = false;
+        this.assistantMemory.write(result.enabled);
       }
     } catch {
       if (ticket === this.aiRevision) this.aiError = true;
@@ -40,11 +49,14 @@ export class SessionStore {
   disableAi() {
     this.aiRevision++;
     this.ai = { enabled: false, upgradeReady: false };
+    this.assistantMemory.write(false);
   }
   status = $state<SessionStatus>("anonymous");
 
   constructor(initial: { user: AuthUser | null; needsSetup: boolean }) {
     this.user = initial.user;
+    this.assistantMemory = new AccountMemory("assistant", initial.user?.id, value => value === true);
+    this.assistantWasShown = this.assistantMemory.read() ?? false;
     this.status = initial.needsSetup ? "needs-setup" : initial.user ? "authed" : "anonymous";
   }
 

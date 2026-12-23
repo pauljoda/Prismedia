@@ -64,9 +64,9 @@
 
 <section class="library-index space-y-3" style={accent.style}>
   <PageHeader icon={ListMusic} title="Playlists" count={loading ? undefined : cards.length}>
-    {#if !loading && pageIds.length}
+    {#if loading || pageIds.length}
       {#key [reload, hideNsfw, ...pageIds].join(",")}
-        <MusicPlaybackActions loadQueue={signal =>
+        <MusicPlaybackActions waiting={loading} loadQueue={signal =>
           collectCollectionAudioTracks(pageIds.flatMap(id => byId.get(id) ?? []), { signal, hideNsfw })} />
       {/key}
     {/if}

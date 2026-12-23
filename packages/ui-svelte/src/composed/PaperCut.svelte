@@ -39,7 +39,7 @@
 
 <div class={cn("paper-cut", className)} style:--at={at} aria-hidden="true">
   {#each stack as sheet (sheet)}
-    <div class="sheet" style:--ray={RAYS[sheet]} style:--sheet={sheet} style:--tone={tones[sheet]}>
+    <div class="sheet" style:--ray={RAYS[sheet]} style:--tone={tones[sheet]}>
       <div class="face"></div>
     </div>
   {/each}
@@ -57,8 +57,6 @@
     position: absolute;
     inset: 0;
     filter: var(--shadow-cut);
-    animation: slide-sheet var(--duration-slow) var(--ease-enter) backwards;
-    animation-delay: calc(var(--sheet) * 60ms);
   }
 
   .face {
@@ -68,13 +66,5 @@
     inset: 0;
     background: var(--paper-grain) 0 0 / 256px var(--tone);
     clip-path: polygon(0 0, calc(var(--foot) + 100cqh * var(--ray)) 0, var(--foot) 100%, 0 100%);
-  }
-
-  /* Each sheet starts tucked under the one above it, so only its edge appears to slide out. */
-  @keyframes slide-sheet {
-    from {
-      translate: calc(-40px - var(--sheet) * 26px) 0;
-      opacity: 0;
-    }
   }
 </style>

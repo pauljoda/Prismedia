@@ -440,7 +440,7 @@
   {/if}
 
   {#if loading && !stats}
-    <div class="surface-panel flex min-h-72 items-center justify-center">
+    <div class="late-placeholder surface-panel flex min-h-72 items-center justify-center">
       <Loader2 class="h-5 w-5 animate-spin text-accent-300" aria-hidden="true" />
       <span class="sr-only">Loading consumption statistics</span>
     </div>
@@ -637,7 +637,8 @@
 
 <style>
   .stats-head { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
-  .stats-subtitle { font-size: 0.75rem; color: var(--color-text-muted); }
+  .stats-subtitle { min-height: 1.5em; font-size: 0.75rem; color: var(--color-text-muted); }
+  @media (max-width: 640px) { .stats-subtitle { flex-basis: 100%; } }
   .stats-controls {
     display: flex;
     flex-wrap: wrap;

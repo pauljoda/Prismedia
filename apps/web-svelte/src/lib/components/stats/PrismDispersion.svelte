@@ -91,8 +91,6 @@
     inset: 0;
     filter: var(--shadow-cut);
     transition: filter var(--duration-normal) var(--ease-default);
-    animation: slide-out 520ms var(--ease-enter) backwards;
-    animation-delay: calc(var(--sheet) * 45ms);
   }
 
   .sheet.is-quiet { filter: var(--shadow-cut) brightness(0.45) saturate(0.7); }
@@ -106,8 +104,6 @@
     clip-path: polygon(0 0, calc(var(--edge) + 1.3rem) 0, calc(var(--edge) - 1.3rem) 100%, 0 100%);
   }
   .face.is-last { clip-path: none; }
-
-  @keyframes slide-out { from { translate: calc(-6rem - var(--sheet) * 2rem) 0; opacity: 0; } }
 
   .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr)); gap: 0.35rem; min-width: 0; margin: 0; padding: 0; list-style: none; }
   .legend :global(.legend-row) { justify-content: flex-start; gap: 0.75rem; width: 100%; height: auto; padding: 0.55rem 0.75rem; text-align: left; }

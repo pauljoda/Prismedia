@@ -24,7 +24,7 @@
   import { fetchEntityShelfCached } from "$lib/entities/shelf-cache";
   import { entityCardToThumbnailCard } from "$lib/entities/entity-grid";
   import HomeActivity from "$lib/components/HomeActivity.svelte";
-  import { featuredLimit, type HomeActivity as Activity } from "$lib/entities/home-activity";
+  import { activityContext, featuredLimit, rememberedContext, type ActivityContext, type HomeActivity as Activity } from "$lib/entities/home-activity";
   import { resolveEntityHref } from "$lib/entities/entity-routes";
   import { resolveShelfHrefs } from "$lib/entities/entity-route-resolver";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
@@ -81,6 +81,7 @@
   let recentCards: EntityThumbnailCard[] = $state([]);
 
   let featured = $state.raw<Activity[]>([]);
+  let featuredContext = $state.raw<ActivityContext>();
   const remainingActivity = $derived(continueCards.slice(featuredLimit));
 
   const allSectionsSettled = $derived(sections.every((s) => s.status === "ready"));
@@ -99,6 +100,7 @@
   });
 
   onDestroy(() => {
+    leaving.abort();
     sectionObserver?.disconnect();
     sectionObserver = null;
   });
@@ -124,6 +126,9 @@
     });
   }
 
+  /** How long Home waits for its lead picture before drawing without it. */
+  const CONTEXT_WAIT_MS = 1_500;
+  const leaving = new AbortController();
   let activityRequest = 0;
   async function loadActivity() {
     const request = ++activityRequest;
@@ -148,13 +153,24 @@
     let refreshed = false;
     async function publish(playing: EntityCard[], recent: EntityCard[], stale = false) {
       const hrefs = await resolveShelfHrefs([...playing, ...recent], hideNsfw);
-      if (request !== activityRequest || (stale && refreshed)) return;
-      refreshed = !stale;
-      continueCards = toCards(playing, hrefs);
-      featured = playing.flatMap(item => {
+      const entries = playing.flatMap(item => {
         const href = hrefs.get(item.id);
         return href ? [{ item, href }] : [];
       }).slice(0, featuredLimit);
+      // The lead's picture decides the hero's shape, so its details arrive with it rather than after.
+      let context = rememberedContext(entries, hideNsfw);
+      if (stale && entries.length && !context) return;
+      if (!stale && entries.length) {
+        const reading = activityContext(entries, hideNsfw, leaving.signal);
+        const inTime = await Promise.race([reading, new Promise<undefined>(done => setTimeout(done, CONTEXT_WAIT_MS))]);
+        context = inTime ?? context;
+        if (!inTime) void reading.then(late => { if (request === activityRequest) featuredContext = late; });
+      }
+      if (request !== activityRequest || (stale && refreshed)) return;
+      refreshed = !stale;
+      continueCards = toCards(playing, hrefs);
+      featured = entries;
+      featuredContext = context;
       recentCards = toCards(recent, hrefs);
       activityReady = true;
     }
@@ -291,7 +307,7 @@
     {/snippet}
     {#if featured.length}
       {#key nsfw.mode}
-        <HomeActivity entries={featured} hideNsfw={nsfw.mode === "off"} onChange={loadActivity} {shortcuts} />
+        <HomeActivity entries={featured} context={featuredContext} hideNsfw={nsfw.mode === "off"} onChange={loadActivity} {shortcuts} />
       {/key}
     {:else if !showEmptySplash}
       <div class="px-3">{@render shortcuts()}</div>

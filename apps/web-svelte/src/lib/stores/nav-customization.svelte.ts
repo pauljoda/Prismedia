@@ -3,6 +3,7 @@ import { createContext } from "$lib/utils/context";
 import {
   buildNavCatalog,
   defaultNavPrefs,
+  normalizeNavPrefs,
   resolveFavorites,
   resolveNav,
   MAX_MOBILE_FAVORITES,
@@ -11,6 +12,7 @@ import {
   type ResolvedNavItem,
   type ResolvedNavSection,
 } from "$lib/nav/nav-catalog";
+import { AccountMemory } from "./account-memory";
 import { useSession } from "./session.svelte";
 import { navItemVisible } from "$lib/nav/nav-visibility";
 import { fetchNavLayout, saveNavLayout } from "$lib/api/nav-layout";
@@ -63,7 +65,13 @@ export class NavCustomizationStore {
     if (group) this.lastLibraryTabs.set(group.id, path);
   }
 
-  constructor(private readonly canUse: (href: string) => boolean = () => true) {}
+  constructor(
+    private readonly canUse: (href: string) => boolean = () => true,
+    private readonly memory?: AccountMemory<NavPrefs>,
+  ) {
+    const last = memory?.read();
+    if (last) this.prefs = last;
+  }
 
   /** Apply permissions before editing, rendering or backfilling mobile favorites. */
   resolvedSections = $derived<ResolvedNavSection[]>(
@@ -98,13 +106,15 @@ export class NavCustomizationStore {
       return;
     }
     if (!loaded || this.#dirty) return;
-    this.prefs = loaded;
+    this.memory?.write(loaded);
+    if (JSON.stringify(loaded) !== JSON.stringify(this.prefs)) this.prefs = loaded;
   }
 
   /** Replace prefs and schedule a debounced save to the server. */
   private commit(next: NavPrefs) {
     this.prefs = next;
     this.#dirty = true;
+    this.memory?.write(next);
     if (!browser) return;
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
     this.#saveTimer = setTimeout(() => {
@@ -299,7 +309,10 @@ export class NavCustomizationStore {
 
 export function provideNavCustomization() {
   const session = useSession();
-  const store = ctx.provide(new NavCustomizationStore(href => navItemVisible(href, session)));
+  const store = ctx.provide(new NavCustomizationStore(
+    href => navItemVisible(href, session),
+    new AccountMemory("nav-layout", session.user?.id, normalizeNavPrefs),
+  ));
   if (browser) void store.hydrateFromServer();
   return store;
 }
