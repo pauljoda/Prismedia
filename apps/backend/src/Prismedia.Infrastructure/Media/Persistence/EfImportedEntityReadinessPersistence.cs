@@ -26,13 +26,9 @@ public sealed class EfImportedEntityReadinessPersistence(
         }
 
         if (entityId is not { } linkedEntityId) {
-            // Database collations do not describe the host filesystem. In particular PostgreSQL remains
-            // case-sensitive when Prismedia runs against a Windows media mount, so path equality must be
-            // decided in memory. Length is a safe, case-neutral bound for this otherwise-global lookup.
-            var expectedPathLengths = expectedPaths.Select(path => path.Length).Distinct().ToArray();
-            var globallyOwnedPaths = await db.EntityFiles.AsNoTracking()
-                .Where(file => file.Role == EntityFileRole.Source
-                    && expectedPathLengths.Contains(file.Path.Length))
+            var globallyOwnedPaths = await new StoredPathLookup(expectedPaths)
+                .Candidates(db.EntityFiles.AsNoTracking(), file => file.Path)
+                .Where(file => file.Role == EntityFileRole.Source)
                 .Select(file => file.Path)
                 .ToListAsync(cancellationToken);
             return expectedPaths.SetEquals(
@@ -65,9 +61,9 @@ public sealed class EfImportedEntityReadinessPersistence(
             .ToHashSet(FileSystemPathComparison.Comparer);
         if (expectedPaths.Count == 0) return new ImportedEntityReadyScope([], []);
 
-        var lengths = expectedPaths.Select(path => path.Length).Distinct().ToArray();
-        var candidates = await db.EntityFiles.AsNoTracking()
-            .Where(file => file.Role == EntityFileRole.Source && lengths.Contains(file.Path.Length))
+        var candidates = await new StoredPathLookup(expectedPaths)
+            .Candidates(db.EntityFiles.AsNoTracking(), file => file.Path)
+            .Where(file => file.Role == EntityFileRole.Source)
             .Join(
                 db.Entities.AsNoTracking(),
                 file => file.EntityId,

@@ -292,6 +292,13 @@ public sealed class PrismediaDbContext : DbContext {
                 && EntityExternalIds.Any(identity => identity.EntityId == title.EntityId
                     && identity.Provider == title.IdentityNamespace && identity.Value == title.IdentityValue));
 
+    /// <summary>
+    /// Characters as PostgreSQL counts them. <see cref="string.Length"/> counts an emoji or a rare ideograph
+    /// twice, so never compare it with a length measured in the database.
+    /// </summary>
+    [DbFunction("char_length", IsBuiltIn = true)]
+    internal static int CharacterCount(string text) => text.EnumerateRunes().Count();
+
     /// <summary>UTF-8 storage length, used to recognize titles that may need accent folding.</summary>
     [DbFunction("octet_length", IsBuiltIn = true)]
     internal static int Utf8Length(string text) => System.Text.Encoding.UTF8.GetByteCount(text);

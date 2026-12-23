@@ -31,15 +31,13 @@ public sealed partial class LibraryScanPersistenceService {
             return [];
         }
 
-        var paths = filePaths.Distinct(FileSystemPathComparison.Comparer).ToArray();
-        var pathLengths = paths.Select(path => path.Length).Distinct().ToArray();
+        var requested = new StoredPathLookup(filePaths);
         var playableCodes = EntityKindRegistry.All
             .OfType<IPlayableVideoKindDefinition>()
             .Select(definition => definition.Kind.ToCode())
             .ToArray();
-        var candidates = await _db.EntityFiles.AsNoTracking()
-            .Where(file => file.Role == EntityFileRole.Source &&
-                pathLengths.Contains(file.Path.Length))
+        var candidates = await requested.Candidates(_db.EntityFiles.AsNoTracking(), file => file.Path)
+            .Where(file => file.Role == EntityFileRole.Source)
             .Join(
                 _db.Entities.AsNoTracking()
                     .Where(entity => playableCodes.Contains(entity.KindCode)),
@@ -48,7 +46,7 @@ public sealed partial class LibraryScanPersistenceService {
                 (file, entity) => new { file.EntityId, file.Path, entity.KindCode })
             .ToArrayAsync(cancellationToken);
         return candidates
-            .Where(owner => paths.Contains(owner.Path, FileSystemPathComparison.Comparer))
+            .Where(owner => requested.Contains(owner.Path))
             .Select(owner => new PlayableVideoSourceOwner(
                 owner.EntityId,
                 owner.Path,
@@ -85,9 +83,9 @@ public sealed partial class LibraryScanPersistenceService {
         string replacementPath,
         string[] sourceKindCodes,
         CancellationToken cancellationToken) {
-        var previousOwnerCandidates = await _db.EntityFiles
-            .Where(file => file.Role == EntityFileRole.Source
-                && file.Path.Length == previousPath.Length)
+        var previousOwnerCandidates = await new StoredPathLookup(previousPath)
+            .Candidates(_db.EntityFiles, file => file.Path)
+            .Where(file => file.Role == EntityFileRole.Source)
             .Join(
                 _db.Entities.Where(entity => sourceKindCodes.Contains(entity.KindCode)),
                 file => file.EntityId,
@@ -103,9 +101,9 @@ public sealed partial class LibraryScanPersistenceService {
 
         var ownerIds = previousOwners.Select(file => file.EntityId).Distinct().ToArray();
         if (!FileSystemPathComparison.Equals(previousPath, replacementPath)) {
-            var replacementCandidates = await _db.EntityFiles.AsNoTracking()
+            var replacementCandidates = await new StoredPathLookup(replacementPath)
+                .Candidates(_db.EntityFiles.AsNoTracking(), file => file.Path)
                 .Where(file => file.Role == EntityFileRole.Source
-                    && file.Path.Length == replacementPath.Length
                     && !ownerIds.Contains(file.EntityId))
                 .Join(
                     _db.Entities.AsNoTracking().Where(entity => sourceKindCodes.Contains(entity.KindCode)),
@@ -217,10 +215,7 @@ public sealed partial class LibraryScanPersistenceService {
         IReadOnlyList<VideoUpsertItem> items, CancellationToken cancellationToken) {
         if (items.Count == 0) return [];
 
-        var filePaths = items.Select(i => i.FilePath)
-            .Distinct(FileSystemPathComparison.Comparer)
-            .ToArray();
-        var filePathLengths = filePaths.Select(path => path.Length).Distinct().ToArray();
+        var scanned = new StoredPathLookup(items.Select(item => item.FilePath));
         var itemCountsByPath = items
             .GroupBy(item => item.FilePath, FileSystemPathComparison.Comparer)
             .ToDictionary(group => group.Key, group => group.Count(), FileSystemPathComparison.Comparer);
@@ -233,13 +228,12 @@ public sealed partial class LibraryScanPersistenceService {
         // (S01E05-E06) is bound to each episode it covers, so this lookup must group rather than
         // key a dictionary on the path — a unique-key dictionary here crashed every scan of a
         // library containing such a file.
-        var existingEntities = (await _db.EntityFiles.AsNoTracking()
-            .Where(f => (f.Role == EntityFileRole.Source || f.Role == EntityFileRole.UnavailableSource)
-                && filePathLengths.Contains(f.Path.Length))
+        var existingEntities = (await scanned.Candidates(_db.EntityFiles.AsNoTracking(), f => f.Path)
+            .Where(f => f.Role == EntityFileRole.Source || f.Role == EntityFileRole.UnavailableSource)
             .Join(_db.Entities, f => f.EntityId, e => e.Id,
                 (f, e) => new ExistingPlayableSourceOwner(f.Path, e.Id, e.KindCode, e.CreatedAt, e.SortOrder))
             .ToListAsync(cancellationToken))
-            .Where(row => filePaths.Contains(row.Path, FileSystemPathComparison.Comparer))
+            .Where(row => scanned.Contains(row.Path))
             .GroupBy(x => x.Path, FileSystemPathComparison.Comparer)
             .ToDictionary(
                 g => g.Key,
@@ -501,10 +495,9 @@ public sealed partial class LibraryScanPersistenceService {
             return new Dictionary<string, EntityRow>(FileSystemPathComparison.Comparer);
         }
 
-        var folderPathLengths = folderPaths.Select(path => path.Length).Distinct().ToArray();
-        var candidates = await _db.EntitySources
-            .Where(source => source.Code == EntitySourceCode.Folder.ToCode()
-                && folderPathLengths.Contains(source.Value.Length))
+        var requested = new StoredPathLookup(folderPaths);
+        var candidates = await requested.Candidates(_db.EntitySources, source => source.Value)
+            .Where(source => source.Code == EntitySourceCode.Folder.ToCode())
             .Join(
                 _db.Entities.Where(entity => entity.KindCode == EntityKind.Movie.ToCode()),
                 source => source.EntityId,
@@ -513,7 +506,7 @@ public sealed partial class LibraryScanPersistenceService {
             .ToArrayAsync(cancellationToken);
 
         return candidates
-            .Where(candidate => folderPaths.Contains(candidate.Value, FileSystemPathComparison.Comparer))
+            .Where(candidate => requested.Contains(candidate.Value))
             .GroupBy(candidate => candidate.Value, FileSystemPathComparison.Comparer)
             .ToDictionary(
                 group => group.Key,

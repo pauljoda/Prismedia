@@ -141,8 +141,7 @@ public sealed partial class LibraryScanPersistenceService {
             if (file is null) {
                 var unavailableCandidates = await _db.EntityFiles
                     .Where(row => row.EntityId == entityId
-                        && row.Role == EntityFileRole.UnavailableSource
-                        && row.Path.Length == path.Length)
+                        && row.Role == EntityFileRole.UnavailableSource)
                     .ToArrayAsync(cancellationToken);
                 file = unavailableCandidates.SingleOrDefault(row =>
                     FileSystemPathComparison.Equals(row.Path, path));

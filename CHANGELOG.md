@@ -421,6 +421,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Files and folders with an emoji or another rare character in their name are recognized on every scan. They could be added again as duplicates, or treated as new after a move. Imports and connected sources recognize them too.
+
 - Scanning two libraries at the same time, or identifying and editing titles during a scan, no longer creates the same person, studio or tag twice. Names that contain accented capitals, such as "Ángel", are recognized instead of being added again on every scan.
 
 - File names in Files keep their spaces when they are too long to fit.

@@ -3,6 +3,7 @@ using Prismedia.Application.Files;
 using Prismedia.Contracts.Entities;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Persistence.Entities;
+using Prismedia.Infrastructure.Persistence;
 
 namespace Prismedia.Infrastructure.Integrations;
 
@@ -13,9 +14,9 @@ public sealed partial class EfManagedRequestStore {
     private async Task<ScannedBookSource?> AdoptScannedBookSourceAsync(EntityRow book, string path,
         long sizeBytes, BookRendition rendition, Guid libraryRootId, string localRoot,
         IReadOnlyList<string> expectedPaths, DateTimeOffset now, CancellationToken token) {
-        var candidates = await db.EntityFiles
+        var candidates = await new StoredPathLookup(path)
+            .Candidates(db.EntityFiles, source => source.Path)
             .Where(source => source.Role == EntityFileRole.Source || source.Role == EntityFileRole.UnavailableSource)
-            .Where(source => source.Path.Length == path.Length)
             .ToArrayAsync(token);
         var matches = candidates.Where(source => FileSystemPathComparison.Equals(source.Path, path)).ToArray();
         if (matches.Length == 0) {

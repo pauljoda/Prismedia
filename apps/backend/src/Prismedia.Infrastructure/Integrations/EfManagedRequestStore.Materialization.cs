@@ -8,6 +8,7 @@ using Prismedia.Contracts.Integrations;
 using Prismedia.Domain.Entities;
 using Prismedia.Domain.Integrations;
 using Prismedia.Infrastructure.Persistence.Entities;
+using Prismedia.Infrastructure.Persistence;
 
 namespace Prismedia.Infrastructure.Integrations;
 
@@ -221,8 +222,9 @@ public sealed partial class EfManagedRequestStore {
                 throw new ArgumentException("The accepted wanted target changed before file materialization.");
             }
 
-            var paths = await db.EntityFiles.AsNoTracking().Where(source => source.Role == EntityFileRole.Source
-                || source.Role == EntityFileRole.UnavailableSource).Where(source => source.Path.Length == path.Length)
+            var paths = await new StoredPathLookup(path)
+                .Candidates(db.EntityFiles.AsNoTracking(), source => source.Path)
+                .Where(source => source.Role == EntityFileRole.Source || source.Role == EntityFileRole.UnavailableSource)
                 .Select(source => source.Path).ToArrayAsync(ct);
             if (paths.Any(other => FileSystemPathComparison.Equals(path, other))) {
                 throw new ArgumentException(
@@ -418,10 +420,9 @@ public sealed partial class EfManagedRequestStore {
                 .ToArrayAsync(ct);
             var storedTargetIds = storedBindings.Select(binding => binding.RemoteTargetId)
                 .ToHashSet(StringComparer.Ordinal);
-            var candidatePaths = candidates.Select(candidate => candidate.Path).Distinct(FileSystemPathComparison.Comparer).ToArray();
-            var possiblePathOwners = await db.EntityFiles.AsNoTracking()
+            var possiblePathOwners = await new StoredPathLookup(candidates.Select(candidate => candidate.Path))
+                .Candidates(db.EntityFiles.AsNoTracking(), source => source.Path)
                 .Where(source => source.Role == EntityFileRole.Source || source.Role == EntityFileRole.UnavailableSource)
-                .Where(source => candidatePaths.Select(path => path.Length).Contains(source.Path.Length))
                 .Select(source => source.Path)
                 .ToArrayAsync(ct);
             if (possiblePathOwners.Any(existingPath => candidates.Any(candidate =>
