@@ -113,7 +113,7 @@ public sealed partial class EntityMetadataApplyService {
 
     /// <summary>
     /// Matches an existing entity by kind and case-insensitive title (optionally parent-scoped). The
-    /// change-tracked (Local) lookup and the database lookup use the SAME ToLower comparison, so an
+    /// change-tracked (Local) lookup and the database lookup ignore case the same way, so an
     /// entity created earlier in this apply matches the same way a persisted row does — closing the gap
     /// where a Local Ordinal compare and a DB ToLower compare could disagree and create a duplicate.
     /// </summary>
@@ -127,10 +127,8 @@ public sealed partial class EntityMetadataApplyService {
                 row.KindCode == kindCode &&
                 (parentEntityId == null || row.ParentEntityId == parentEntityId) &&
                 row.Title.ToLower() == lowered)
-            ?? await _db.Entities.FirstOrDefaultAsync(row =>
-                row.KindCode == kindCode &&
-                (parentEntityId == null || row.ParentEntityId == parentEntityId) &&
-                row.Title.ToLower() == lowered,
+            ?? await _db.EntitiesTitled(kindCode, title).FirstOrDefaultAsync(row =>
+                parentEntityId == null || row.ParentEntityId == parentEntityId,
                 cancellationToken);
     }
 

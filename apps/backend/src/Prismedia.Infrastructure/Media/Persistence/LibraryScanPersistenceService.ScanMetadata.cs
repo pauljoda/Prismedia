@@ -248,9 +248,7 @@ public sealed partial class LibraryScanPersistenceService {
         foreach (var kindGroup in wanted.GroupBy(pair => pair.Key.KindCode)) {
             var kindCode = kindGroup.Key;
             var lowerTitles = kindGroup.Select(pair => pair.Key.TitleLower).ToArray();
-            var found = await _db.Entities
-                .Where(row => row.KindCode == kindCode && lowerTitles.Contains(row.Title.ToLower()))
-                .ToArrayAsync(cancellationToken);
+            var found = await _db.EntitiesTitled(kindCode, lowerTitles).ToArrayAsync(cancellationToken);
             var foundByLower = found
                 .GroupBy(row => row.Title.ToLowerInvariant())
                 .ToDictionary(group => group.Key, group => group.First());
@@ -623,9 +621,7 @@ public sealed partial class LibraryScanPersistenceService {
         var entity = _db.Entities.Local.FirstOrDefault(row =>
                 row.KindCode == kindCode &&
                 row.Title.Equals(title, StringComparison.OrdinalIgnoreCase))
-            ?? await _db.Entities.FirstOrDefaultAsync(row =>
-                row.KindCode == kindCode &&
-                row.Title.ToLower() == title.ToLower(), cancellationToken);
+            ?? await _db.EntitiesTitled(kindCode, title).FirstOrDefaultAsync(cancellationToken);
 
         if (entity is null) {
             entity = new EntityRow {

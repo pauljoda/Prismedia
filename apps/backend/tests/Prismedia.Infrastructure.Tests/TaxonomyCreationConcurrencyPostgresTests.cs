@@ -59,6 +59,30 @@ public sealed class TaxonomyCreationConcurrencyPostgresTests {
         }
     }
 
+    [Theory]
+    [Trait("Category", "PostgreSQL")]
+    [InlineData(Writer.Sidecar)]
+    [InlineData(Writer.Comic)]
+    [InlineData(Writer.Identify)]
+    [InlineData(Writer.Edit)]
+    public async Task ALaterWriterReusesNamesWithAccentedCapitals(Writer writer) {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var firstItem = await SeedAsync(database, writer);
+        var secondItem = await SeedAsync(database, writer);
+
+        await using (var db = database.CreateContext()) {
+            await WriteAsync(db, writer, firstItem, "Ángel Åström", "Élan", "Übersicht");
+        }
+        await using (var db = database.CreateContext()) {
+            await WriteAsync(db, writer, secondItem, "ángel åström", "Élan", "ÜBERSICHT");
+        }
+
+        await using var check = database.CreateContext();
+        await AssertSharedAsync(check, EntityKind.Person, RelationshipKind.Cast, firstItem, secondItem);
+        await AssertSharedAsync(check, EntityKind.Studio, RelationshipKind.Studio, firstItem, secondItem);
+        await AssertSharedAsync(check, EntityKind.Tag, RelationshipKind.Tags, firstItem, secondItem);
+    }
+
     private static async Task AssertSharedAsync(
         PrismediaDbContext db, EntityKind kind, RelationshipKind relationship, Item first, Item second) {
         var kindCode = kind.ToCode();

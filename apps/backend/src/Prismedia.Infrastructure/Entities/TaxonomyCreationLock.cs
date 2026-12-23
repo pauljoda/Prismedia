@@ -46,8 +46,7 @@ internal static class TaxonomyCreationLock {
             .GroupBy(name => name.KindCode, name => name.Title!.Trim().ToLowerInvariant())) {
             var kindCode = group.Key;
             var titles = group.Distinct().ToArray();
-            var existing = await db.Entities.AsNoTracking()
-                .Where(row => row.KindCode == kindCode && titles.Contains(row.Title.ToLower()))
+            var existing = await db.EntitiesTitled(kindCode, titles).AsNoTracking()
                 .Select(row => row.Title)
                 .ToArrayAsync(cancellationToken);
             missing.AddRange(titles

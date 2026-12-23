@@ -127,7 +127,8 @@ internal sealed class PostgresTestDatabase(
 
     private static async Task<PostgresTestDatabase> CreateEmptyAsync(string adminConnectionString, string? template) {
         var name = $"{TestDatabasePrefix}{Guid.NewGuid():N}";
-        var templateClause = template is null ? string.Empty : $" TEMPLATE \"{template}\"";
+        // The shipped database is created in the C locale, whose text functions differ from other locales.
+        var templateClause = template is null ? " TEMPLATE template0 LOCALE 'C'" : $" TEMPLATE \"{template}\"";
         await CloneGate.WaitAsync();
         try {
             await using var admin = new NpgsqlConnection(adminConnectionString);

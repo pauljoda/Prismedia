@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 using Prismedia.Infrastructure.Persistence.Entities;
 
 namespace Prismedia.Infrastructure.Persistence;
@@ -7,6 +8,13 @@ namespace Prismedia.Infrastructure.Persistence;
 /// Entity Framework context for the Prismedia persistence model.
 /// </summary>
 public sealed class PrismediaDbContext : DbContext {
+    #region Static Variables
+
+    /// <summary>ICU's language-neutral collation, present in every PostgreSQL build Prismedia supports.</summary>
+    private const string AnyScriptCollation = "und-x-icu";
+
+    #endregion
+
     #region Variables
 
     public DbSet<EntityKindRow> EntityKinds => Set<EntityKindRow>();
@@ -255,6 +263,26 @@ public sealed class PrismediaDbContext : DbContext {
 
     #region Actions - Title matching
 
+    /// <summary>
+    /// Entities of one kind whose title is one of these names, ignoring case in every script. The shipped
+    /// database runs in the C locale, where PostgreSQL's own <c>lower</c> leaves letters such as "Á" as they
+    /// are, so only plain names can use it and the title index.
+    /// </summary>
+    /// <param name="kindCode">Kind to look in.</param>
+    /// <param name="titles">Names to match. Surrounding spaces are ignored.</param>
+    internal IQueryable<EntityRow> EntitiesTitled(string kindCode, params IEnumerable<string> titles) {
+        var names = titles.Select(title => title.Trim().ToLowerInvariant()).Distinct().ToLookup(name => System.Text.Ascii.IsValid(name));
+        var plain = names[true].ToArray();
+        var accented = names[false].ToArray();
+        var rows = Entities.Where(row => row.KindCode == kindCode);
+        return accented.Length == 0
+            ? rows.Where(row => plain.Contains(row.Title.ToLower()))
+            : rows.Where(row => plain.Contains(row.Title.ToLower()) || accented.Contains(LowerInAnyScript(row.Title)));
+    }
+
+    /// <summary>Lowercases letters outside A to Z as well, whatever locale the database was created in.</summary>
+    internal static string LowerInAnyScript(string text) => text.ToLowerInvariant();
+
     /// <summary>Only accepted names whose provider binding and external identity still belong to the same work.</summary>
     internal IQueryable<EntityAlternativeTitleRow> CurrentAlternativeTitles() =>
         EntityAlternativeTitles.AsNoTracking()
@@ -289,6 +317,13 @@ public sealed class PrismediaDbContext : DbContext {
         modelBuilder.ConfigureEntityRelationshipModel();
         modelBuilder.ConfigureEntityAttachmentModel();
         modelBuilder.ConfigurePrismediaModel();
+        modelBuilder.HasDbFunction(() => LowerInAnyScript(default!)).HasTranslation(arguments => new SqlFunctionExpression(
+            "lower",
+            [new CollateExpression(arguments[0], AnyScriptCollation)],
+            nullable: true,
+            argumentsPropagateNullability: [true],
+            typeof(string),
+            arguments[0].TypeMapping));
 
         // job_runs is mutated concurrently by background worker tasks (claim/progress/complete/fail)
         // and by API endpoints (cancel), so it uses the PostgreSQL xmin system column as an optimistic

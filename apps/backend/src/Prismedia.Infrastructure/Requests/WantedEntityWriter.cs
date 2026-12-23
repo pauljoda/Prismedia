@@ -749,11 +749,8 @@ public sealed partial class WantedEntityWriter(
             return null;
         }
 
-        var lowered = title.Trim().ToLower();
-        return await db.Entities.FirstOrDefaultAsync(row =>
-            row.KindCode == kindCode &&
-            (matchTitleKindWide || row.ParentEntityId == parentEntityId) &&
-            row.Title.ToLower() == lowered,
+        return await db.EntitiesTitled(kindCode, title).FirstOrDefaultAsync(row =>
+            matchTitleKindWide || row.ParentEntityId == parentEntityId,
             cancellationToken);
     }
 
