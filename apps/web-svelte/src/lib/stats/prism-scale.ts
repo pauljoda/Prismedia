@@ -2,7 +2,7 @@
  * Magnitude in neutral paper: a dark sheet for quiet, cream for busy. Colour stays free to name
  * kinds of media, which is all it means anywhere in the app.
  */
-const HEAT_STOPS = ["#38383e", "#8b8880", "#f7f2e7"] as const;
+const HEAT_STOPS = ["#313137", "#8b8880", "#f7f2e7"] as const;
 
 interface Rgb {
   r: number;

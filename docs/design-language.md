@@ -31,11 +31,11 @@ The mark is a prism on its side, which is also a play button, cut into slices of
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--color-bg` | `#18181b` | The room, and sunken wells |
-| `--color-surface-1` | `#212125` | Panels, sidebar, dialogs |
-| `--color-surface-2` | `#27272c` | Rows and cards on a panel |
-| `--color-surface-3` | `#2e2e34` | Raised controls and the chosen item |
-| `--color-surface-4` | `#38383e` | The highest sheet |
+| `--color-bg` | `#121214` | The room, and sunken wells |
+| `--color-surface-1` | `#19191c` | Panels, sidebar, dialogs |
+| `--color-surface-2` | `#1f1f23` | Rows and cards on a panel |
+| `--color-surface-3` | `#27272c` | Raised controls and the chosen item |
+| `--color-surface-4` | `#313137` | The highest sheet |
 | `--color-text-primary` | `#f7f2e7` | Cream ink, and the main action's paper |
 
 Pure black is only for the stage behind a playing video, a photo or a comic page.

@@ -27,7 +27,7 @@ describe("prismHeatColor", () => {
 
 describe("PRISM_HEAT_STOPS", () => {
   it("spans the full gradient range in quiet-to-busy order", () => {
-    expect(PRISM_HEAT_STOPS[0]).toMatchObject({ offset: 0, color: "#38383e" });
+    expect(PRISM_HEAT_STOPS[0]).toMatchObject({ offset: 0, color: "#313137" });
     expect(PRISM_HEAT_STOPS.at(-1)).toMatchObject({ offset: 1, color: "#f7f2e7" });
     expect(PRISM_HEAT_STOPS.map((stop) => stop.offset)).toEqual(
       [...PRISM_HEAT_STOPS.map((stop) => stop.offset)].sort((a, b) => a - b),

@@ -3,11 +3,11 @@
 :root {
   --paper-grain: url('../../../apps/web-svelte/src/styles/grain.webp');
 
-  --prismedia-bg: #18181b;
-  --prismedia-surface-1: #212125;
-  --prismedia-surface-2: #27272c;
-  --prismedia-surface-3: #2e2e34;
-  --prismedia-surface-4: #38383e;
+  --prismedia-bg: #121214;
+  --prismedia-surface-1: #19191c;
+  --prismedia-surface-2: #1f1f23;
+  --prismedia-surface-3: #27272c;
+  --prismedia-surface-4: #313137;
   --prismedia-text-primary: #f7f2e7;
   --prismedia-text-secondary: #d3cfc5;
   --prismedia-text-muted: #b3afa6;

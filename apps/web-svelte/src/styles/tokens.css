@@ -42,11 +42,11 @@
   --text-sm: 0.875rem;
 
   /* ── Neutral sheets, from the room up ── */
-  --color-bg: #18181b;
-  --color-surface-1: #212125;
-  --color-surface-2: #27272c;
-  --color-surface-3: #2e2e34;
-  --color-surface-4: #38383e;
+  --color-bg: #121214;
+  --color-surface-1: #19191c;
+  --color-surface-2: #1f1f23;
+  --color-surface-3: #27272c;
+  --color-surface-4: #313137;
 
   /* ── Ink on dark ── */
   --color-text-primary: #f7f2e7;
@@ -118,7 +118,7 @@
   --color-error-muted: #512e29;
   --color-error-text: #f59a8d;
   --color-info: #c4bfb3;
-  --color-info-muted: #2e2e34;
+  --color-info-muted: #27272c;
   --color-info-text: #e6e1d5;
 
   /* ── Edges ── */
