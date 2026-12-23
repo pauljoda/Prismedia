@@ -83,7 +83,7 @@
         <img class="backdrop" src={url} fetchpriority="high" alt="" onerror={() => failedBackdrop = url} />
       {/if}
       <div class="title-sheet">
-        <PaperCut at="var(--cut-at)" sheets={4} />
+        <PaperCut at="var(--cut-at)" />
         {#if !wide}
           <a class="portrait" href={resolve(lead.href as "/")} aria-label={`Details for ${lead.title}`}>
             {@render artwork(lead, true)}

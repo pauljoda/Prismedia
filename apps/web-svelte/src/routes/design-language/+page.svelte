@@ -50,9 +50,9 @@
         {/each}
       </ul>
       <div class="cuts">
-        {#each kinds.slice(0, 3) as kind, index (kind)}
+        {#each kinds.slice(0, 3) as kind (kind)}
           <div class="cut" style={entityPaper(kind).style}>
-            <PaperCut at="38%" sheets={index === 0 ? 2 : index === 1 ? 3 : 4} />
+            <PaperCut at="38%" />
             <h3 class="text-xl">{labelForEntityKind(kind)}</h3>
           </div>
         {/each}

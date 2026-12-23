@@ -729,7 +729,7 @@
           <img src={displayHero!.src} alt="" decoding="async" referrerpolicy="no-referrer" />
         </div>
       {:else}
-        <PaperCut at="var(--cut-at)" sheets={4} />
+        <PaperCut at="var(--cut-at)" />
       {/if}
       {@render heroContent()}
     </div>

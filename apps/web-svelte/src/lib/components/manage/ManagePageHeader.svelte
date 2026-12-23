@@ -53,6 +53,11 @@
   h1 { display: inline-flex; align-items: center; gap: 0.6rem; font-size: clamp(1.75rem, 2.6vw, 2.35rem); line-height: 1.15; }
   h1 :global(.title-icon) { flex: none; width: 0.78em; height: 0.78em; color: var(--color-text-secondary); }
 
+  /* The papers run behind the controls, so they lie on a tray of their own. */
+  @media (min-width: 641px) {
+    .actions { padding: 0.3rem; border-radius: var(--radius-md); background: var(--paper-grain) 0 0 / 256px var(--color-surface-1); box-shadow: var(--shadow-card); }
+  }
+
   /* On phones the sheet holds only the title; the controls sit on the page below it. */
   @media (max-width: 640px) {
     .manage-head { --cut-at: 62%; gap: 1.75rem; margin-bottom: 1.25rem; }

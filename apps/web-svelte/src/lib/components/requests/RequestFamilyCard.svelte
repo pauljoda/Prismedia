@@ -41,7 +41,7 @@
   style={family.paper.style}
   aria-label={family.label}
 >
-  <div class="cut" aria-hidden="true"><PaperCut at="calc(100% - 6.5rem)" sheets={4} /></div>
+  <div class="cut" aria-hidden="true"><PaperCut at="calc(100% - 6.5rem)" /></div>
   <header class="flex items-center gap-3 px-4 pt-4 pb-3">
     <Icon class="size-6 shrink-0" color="var(--entity-accent)" aria-hidden="true" />
     <h3 class="min-w-0 max-w-[calc(100%-7rem)] flex-1 break-words text-lg">{family.label}</h3>

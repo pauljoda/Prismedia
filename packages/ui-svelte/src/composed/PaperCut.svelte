@@ -1,45 +1,35 @@
 <script lang="ts">
   import { cn } from "../lib/utils";
+  import { paperRays, paperTone } from "./paper-rays";
 
   /**
-   * Sheets of one kind's paper, cut along the mark's rays. Fills its positioned parent and sits behind
-   * the content laid over it. The papers come from `--entity-accent`, `--entity-mid` and `--entity-deep`.
+   * Sheets of one kind's paper, opening from a title sheet to the far edge. Fills its positioned parent and
+   * sits behind the content laid over it. The papers come from `--entity-accent`, `--entity-mid` and `--entity-deep`.
    */
   interface Props {
     /** Where the title sheet's edge meets the bottom, as a CSS length from the left. */
     at?: string;
-    /** How many sheets show, the title sheet included. */
-    sheets?: 2 | 3 | 4;
     /** For pages that belong to no single kind: a neutral title sheet over the mark's own papers. */
     spectrum?: boolean;
     class?: string;
   }
 
-  let { at = "50%", sheets = 3, spectrum = false, class: className }: Props = $props();
+  let { at = "50%", spectrum = false, class: className }: Props = $props();
 
-  /** Slope of each ray off vertical: 18.1, 26.6, 35 and 43.3 degrees, then on in the same steps. */
-  const RAYS = [0.3268, 0.5008, 0.7002, 0.9424, 1.26, 1.72];
-  const TONES = [
-    "var(--entity-deep)",
-    "var(--entity-accent)",
-    "var(--entity-mid)",
-    "color-mix(in srgb, var(--entity-mid) 55%, var(--entity-deep))",
-  ];
-  const SPECTRUM = [
-    "var(--color-surface-2)",
-    "var(--color-paper-coral)",
-    "var(--color-paper-butter)",
-    "var(--color-paper-green)",
-    "var(--color-paper-sky)",
-    "var(--color-paper-violet)",
-  ];
-  const tones = $derived(spectrum ? SPECTRUM : TONES.slice(0, sheets));
-  const stack = $derived(tones.map((_, index) => tones.length - 1 - index));
+  const KIND = paperRays(8);
+  const SPECTRUM = ["coral", "butter", "green", "sky", "violet"].map((paper) => `var(--color-paper-${paper})`);
+  const tones = $derived(
+    spectrum
+      ? ["var(--color-surface-2)", ...SPECTRUM]
+      : ["var(--entity-deep)", ...KIND.map((ray) => paperTone(ray.brightness))],
+  );
+  /** The last tone lies under every sheet and reaches the far edge. */
+  const sheets = $derived(paperRays(tones.length - 1).map((ray, index) => ({ ...ray, tone: tones[index] })).reverse());
 </script>
 
-<div class={cn("paper-cut", className)} style:--at={at} aria-hidden="true">
-  {#each stack as sheet (sheet)}
-    <div class="sheet" style:--ray={RAYS[sheet]} style:--tone={tones[sheet]}>
+<div class={cn("paper-cut", className)} style:--at={at} style:--steps={sheets.length} style:--rest={tones.at(-1)} aria-hidden="true">
+  {#each sheets as sheet (sheet.foot)}
+    <div class="sheet" style:--ray={sheet.slope} style:--foot-at={sheet.foot} style:--tone={sheet.tone}>
       <div class="face"></div>
     </div>
   {/each}
@@ -49,7 +39,9 @@
   .paper-cut {
     position: absolute;
     inset: 0;
+    overflow: hidden;
     container-type: size;
+    background: var(--paper-grain) 0 0 / 256px var(--rest);
     pointer-events: none;
   }
 
@@ -60,8 +52,8 @@
   }
 
   .face {
-    --start: calc(var(--at) - 15px);
-    --foot: calc(var(--start) + 46px * var(--ray));
+    --spread: max(100cqw - var(--at), 1.5rem * var(--steps));
+    --foot: calc(var(--at) + var(--spread) * var(--foot-at) * 0.92);
     position: absolute;
     inset: 0;
     background: var(--paper-grain) 0 0 / 256px var(--tone);

@@ -1,9 +1,10 @@
 <script lang="ts">
   import { cn } from "../lib/utils";
+  import { paperRays, paperTone } from "./paper-rays";
 
   /**
-   * Stands in for missing artwork: the mark's fan in the kind's own papers, rising from behind a title
-   * sheet. The same title always gets the same fan.
+   * Stands in for missing artwork: sheets of the kind's own paper fanned across the whole cover, rising
+   * from behind a title sheet. The same title always gets the same fan.
    */
   interface Props {
     title?: string;
@@ -12,25 +13,21 @@
 
   let { title = "", class: className }: Props = $props();
 
-  const RAYS = [0.3268, 0.5008, 0.7002, 0.9424];
-  const DEEP = "var(--entity-deep)";
-  const BRIGHT = "var(--entity-accent)";
-  const MID = "var(--entity-mid)";
-  const BETWEEN = "color-mix(in srgb, var(--entity-accent) 62%, var(--entity-deep))";
-  /** Where the fan's pivot sits below the frame, and the order its papers show in. */
-  const FANS = [
-    { x: -6, y: 108, tones: [DEEP, MID, BRIGHT, BETWEEN] },
-    { x: 8, y: 112, tones: [DEEP, BRIGHT, BETWEEN, MID] },
-    { x: -20, y: 116, tones: [DEEP, MID, BRIGHT, BETWEEN] },
-    { x: -2, y: 124, tones: [DEEP, BRIGHT, BETWEEN, MID] },
-  ];
+  const RAYS = paperRays(8);
+  /** Where the first edge meets the bottom, left of the frame, in hundredths of its width. */
+  const STARTS = [-24, -18, -12, -6];
+  const END = 92;
 
-  const fan = $derived(FANS[[...title].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % FANS.length]);
+  const start = $derived(STARTS[[...title].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % STARTS.length]);
+  /** Each sheet lies left of its edge and shows the tone of the gap before it; the first is the deep one. */
   const sheets = $derived(
-    RAYS.map((ray, index) => ({
-      tone: fan.tones[index],
-      path: `M-60 -60H${fan.x + (fan.y + 60) * ray}L${fan.x - 60 * ray} ${fan.y + 60}H-60Z`,
-    })).reverse(),
+    RAYS.map(({ foot, slope }, index) => {
+      const x = start + (END - start) * foot;
+      return {
+        tone: index === 0 ? "var(--entity-deep)" : paperTone(RAYS[index - 1].brightness),
+        path: `M-60 -60H${x + 160 * slope}L${x - 60 * slope} 160H-60Z`,
+      };
+    }).reverse(),
   );
 </script>
 

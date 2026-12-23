@@ -97,7 +97,7 @@ docs/                  Architecture and design language docs.
 - Radii come from the 4–12 px scale. Only play buttons and portraits are round.
 - Colour names a kind. App state is cream or neutral plus a shape; do not introduce route-local palettes or sample colours from artwork.
 - Get a kind's paper from `entityPaper(kind)`, which reads the backend definition, and pass it down with `paper.style`.
-- Diagonals follow the mark's four rays. Use `PaperCut` for headers and heroes and `PaperFan` for missing artwork.
+- Diagonals open from the mark's steepest ray and turn in equal steps across the whole surface, never from one point (`paperRays`). Use `PaperCut` for headers and heroes and `PaperFan` for missing artwork.
 - Mobile first. Desktop expands the mobile layout.
 - Fonts: Geologica for headings, Hanken Grotesk for text, Literata for reading, system monospace for real code only.
 - Things arrive, lift, press and leave with the shared motion tokens. Nothing loops while it rests, and Reduce Motion is always honoured.

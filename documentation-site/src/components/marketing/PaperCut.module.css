@@ -7,6 +7,7 @@
   overflow: hidden;
   border-radius: inherit;
   container-type: size;
+  background: var(--paper-grain) 0 0 / 256px var(--rest);
   pointer-events: none;
 }
 
@@ -17,7 +18,8 @@
 }
 
 .face {
-  --foot: calc(var(--at) + 46px * var(--ray));
+  --spread: max(100cqw - var(--at), 1.5rem * var(--steps));
+  --foot: calc(var(--at) + var(--spread) * var(--foot-at) * 0.92);
   position: absolute;
   inset: 0;
   background: var(--paper-grain) 0 0 / 256px var(--tone);
