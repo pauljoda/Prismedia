@@ -19,8 +19,7 @@ public sealed class ComicInstallmentEntityKindDefinition() : EntityKindDefinitio
         EntityKindIcon.Book,
         2,
         3,
-        EntityAccentHue.Cyan,
-        EntityAccentHue.Blue,
+        EntityPaper.Sky,
         EntityArtworkFit.Cover,
         borrowArtworkFromParentKinds: [EntityKind.ComicSeries, EntityKind.ComicVolume]),
     new EntityKindNavigation(

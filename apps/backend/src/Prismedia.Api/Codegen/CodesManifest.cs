@@ -89,8 +89,7 @@ public sealed record AcquisitionProfileManifestEntry(
 /// <param name="ReferenceIcon">Broader icon used to aggregate reference counts.</param>
 /// <param name="ThumbnailWidth">Canonical thumbnail aspect-ratio width component.</param>
 /// <param name="ThumbnailHeight">Canonical thumbnail aspect-ratio height component.</param>
-/// <param name="PrimaryAccent">Primary shared spectrum hue code.</param>
-/// <param name="SecondaryAccent">Secondary shared spectrum hue code.</param>
+/// <param name="Paper">Code of the coloured paper that names the kind.</param>
 /// <param name="ArtworkFit">Default artwork scaling behavior.</param>
 /// <param name="ArtworkSurface">Client-rendered surface surrounding the original artwork.</param>
 /// <param name="Navigation">Cross-client navigation contract, when reachable.</param>
@@ -118,8 +117,7 @@ public sealed record EntityKindManifestEntry(
     string ReferenceIcon,
     int ThumbnailWidth,
     int ThumbnailHeight,
-    string PrimaryAccent,
-    string SecondaryAccent,
+    string Paper,
     string ArtworkFit,
     string ArtworkSurface,
     EntityKindNavigationManifestEntry? Navigation,
@@ -351,8 +349,7 @@ public sealed record CodesManifest(
                 descriptor.Presentation.ReferenceIcon.ToCode(),
                 descriptor.Presentation.ThumbnailWidth,
                 descriptor.Presentation.ThumbnailHeight,
-                descriptor.Presentation.PrimaryAccent.ToCode(),
-                descriptor.Presentation.SecondaryAccent.ToCode(),
+                descriptor.Presentation.Paper.ToCode(),
                 descriptor.Presentation.ArtworkFit.ToCode(),
                 descriptor.Presentation.ArtworkSurface.ToCode(),
                 descriptor.Navigation is { } navigation

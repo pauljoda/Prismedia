@@ -122,8 +122,7 @@ public sealed class CodesManifestContractTests {
         Assert.Equal(EntityKindIcon.Video.ToCode(), video.ReferenceIcon);
         Assert.Equal(16, video.ThumbnailWidth);
         Assert.Equal(9, video.ThumbnailHeight);
-        Assert.Equal(EntityAccentHue.Red.ToCode(), video.PrimaryAccent);
-        Assert.Equal(EntityAccentHue.Orange.ToCode(), video.SecondaryAccent);
+        Assert.Equal(EntityPaper.Butter.ToCode(), video.Paper);
         Assert.Equal(EntityArtworkFit.Cover.ToCode(), video.ArtworkFit);
         Assert.Equal(EntityArtworkSurface.Plain.ToCode(), video.ArtworkSurface);
 

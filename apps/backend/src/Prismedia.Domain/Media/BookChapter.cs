@@ -16,8 +16,7 @@ public sealed class BookChapterEntityKindDefinition() : EntityKindDefinition<Boo
         EntityKindIcon.Book,
         2,
         3,
-        EntityAccentHue.Cyan,
-        EntityAccentHue.Blue,
+        EntityPaper.Teal,
         EntityArtworkFit.Cover,
         usesRepresentativeChildArtwork: true),
     new EntityKindNavigation(

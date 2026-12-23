@@ -64,31 +64,49 @@ public enum EntityKindIcon {
     Volume
 }
 
-/// <summary>Named hue in Prismedia's shared entity spectrum.</summary>
-public enum EntityAccentHue {
-    [Code("red")]
-    Red,
+/// <summary>
+/// Named sheet of coloured paper that identifies an Entity kind. Clients own the bright, middle, and
+/// deep tones each sheet is cut from.
+/// </summary>
+public enum EntityPaper {
+    [Code("coral")]
+    Coral,
 
-    [Code("orange")]
-    Orange,
+    [Code("amber")]
+    Amber,
 
-    [Code("yellow")]
-    Yellow,
+    [Code("butter")]
+    Butter,
+
+    [Code("moss")]
+    Moss,
 
     [Code("green")]
     Green,
 
-    [Code("cyan")]
-    Cyan,
+    [Code("teal")]
+    Teal,
+
+    [Code("sky")]
+    Sky,
 
     [Code("blue")]
     Blue,
 
+    [Code("periwinkle")]
+    Periwinkle,
+
     [Code("violet")]
     Violet,
 
-    [Code("magenta")]
-    Magenta
+    [Code("pink")]
+    Pink,
+
+    [Code("rose")]
+    Rose,
+
+    [Code("peach")]
+    Peach
 }
 
 /// <summary>Default artwork scaling behavior inside an Entity thumbnail frame.</summary>
@@ -111,7 +129,7 @@ public enum EntityArtworkSurface {
 
 /// <summary>
 /// Platform-neutral presentation facts every Entity kind must define. Exact aspect-ratio values
-/// avoid parallel client shape registries, while semantic icons and hues let each UI retain its
+/// avoid parallel client shape registries, while semantic icons and papers let each UI retain its
 /// native rendering implementation.
 /// </summary>
 public sealed record EntityKindPresentation {
@@ -121,8 +139,7 @@ public sealed record EntityKindPresentation {
         EntityKindIcon referenceIcon,
         int thumbnailWidth,
         int thumbnailHeight,
-        EntityAccentHue primaryAccent,
-        EntityAccentHue secondaryAccent,
+        EntityPaper paper,
         EntityArtworkFit artworkFit,
         EntityArtworkSurface artworkSurface = EntityArtworkSurface.Plain,
         bool usesRepresentativeChildArtwork = false,
@@ -144,8 +161,7 @@ public sealed record EntityKindPresentation {
         ReferenceIcon = referenceIcon;
         ThumbnailWidth = thumbnailWidth;
         ThumbnailHeight = thumbnailHeight;
-        PrimaryAccent = primaryAccent;
-        SecondaryAccent = secondaryAccent;
+        Paper = paper;
         ArtworkFit = artworkFit;
         ArtworkSurface = artworkSurface;
         UsesRepresentativeChildArtwork = usesRepresentativeChildArtwork;
@@ -167,11 +183,8 @@ public sealed record EntityKindPresentation {
     /// <summary>Canonical thumbnail height component.</summary>
     public int ThumbnailHeight { get; }
 
-    /// <summary>Primary muted spectrum hue.</summary>
-    public EntityAccentHue PrimaryAccent { get; }
-
-    /// <summary>Secondary muted spectrum hue.</summary>
-    public EntityAccentHue SecondaryAccent { get; }
+    /// <summary>Paper that names this kind wherever it appears.</summary>
+    public EntityPaper Paper { get; }
 
     /// <summary>Default scaling behavior for artwork within the thumbnail frame.</summary>
     public EntityArtworkFit ArtworkFit { get; }

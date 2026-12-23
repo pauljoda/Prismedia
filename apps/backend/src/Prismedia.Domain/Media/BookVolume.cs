@@ -17,8 +17,7 @@ public sealed class BookVolumeEntityKindDefinition() : RootEntityKindDefinition<
         EntityKindIcon.Book,
         2,
         3,
-        EntityAccentHue.Cyan,
-        EntityAccentHue.Blue,
+        EntityPaper.Teal,
         EntityArtworkFit.Cover,
         usesRepresentativeChildArtwork: true),
     new EntityKindNavigation(

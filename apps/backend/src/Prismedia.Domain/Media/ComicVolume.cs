@@ -17,8 +17,7 @@ public sealed class ComicVolumeEntityKindDefinition() : RootEntityKindDefinition
         EntityKindIcon.Book,
         2,
         3,
-        EntityAccentHue.Cyan,
-        EntityAccentHue.Blue,
+        EntityPaper.Sky,
         EntityArtworkFit.Cover,
         usesRepresentativeChildArtwork: true),
     new EntityKindNavigation(
