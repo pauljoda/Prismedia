@@ -421,7 +421,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
-- Scanning two libraries at the same time no longer creates the same person, studio or tag twice.
+- Scanning two libraries at the same time, or identifying and editing titles during a scan, no longer creates the same person, studio or tag twice.
 
 - File names in Files keep their spaces when they are too long to fit.
 

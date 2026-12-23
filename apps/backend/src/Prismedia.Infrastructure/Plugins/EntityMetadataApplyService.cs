@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Prismedia.Application.Acquisition;
 using Prismedia.Application.Entities;
 using Prismedia.Application.Integrations;
@@ -146,6 +147,8 @@ public sealed partial class EntityMetadataApplyService : IEntityMetadataPatchSer
         var result = EntityMetadataPatchResult.NotFound;
         bool accepted;
         try {
+            await using var taxonomyCreation = await LockNewTaxonomyAsync(
+                request.Patch, fields, [.. request.Children ?? [], .. request.Relationships ?? []], cancellationToken);
             accepted = await _lifecycle.ExecuteAsync(
                 entityId,
                 async leaseCancellationToken => result = await ApplyPatchWithinLifecycleAsync(
@@ -155,6 +158,9 @@ public sealed partial class EntityMetadataApplyService : IEntityMetadataPatchSer
                     fields,
                     leaseCancellationToken),
                 cancellationToken);
+            if (accepted && taxonomyCreation is not null) {
+                await taxonomyCreation.CommitAsync(cancellationToken);
+            }
         } catch {
             _artwork.RollbackStagedWrites();
             throw;
@@ -391,6 +397,8 @@ public sealed partial class EntityMetadataApplyService : IEntityMetadataPatchSer
         var result = ExternalPeopleCreditsApplyResult.NotFound;
         bool accepted;
         try {
+            await using var taxonomyCreation = await LockNewTaxonomyAsync(
+                proposal.Patch, selectedFields, ProposalDescendants(proposal), cancellationToken);
             accepted = await _lifecycle.ExecuteAsync(
                 entityId,
                 async leaseCancellationToken => {
@@ -430,6 +438,9 @@ public sealed partial class EntityMetadataApplyService : IEntityMetadataPatchSer
                         : ExternalPeopleCreditsApplyResult.NotFound;
                 },
                 cancellationToken);
+            if (accepted && taxonomyCreation is not null) {
+                await taxonomyCreation.CommitAsync(cancellationToken);
+            }
         } catch {
             _artwork.RollbackStagedWrites();
             throw;
@@ -469,6 +480,8 @@ public sealed partial class EntityMetadataApplyService : IEntityMetadataPatchSer
         var applied = false;
         bool accepted;
         try {
+            await using var taxonomyCreation = await LockNewTaxonomyAsync(
+                proposal.Patch, selectedFields, ProposalDescendants(proposal), cancellationToken);
             accepted = await _lifecycle.ExecuteAsync(
                 entityId,
                 async leaseCancellationToken => applied = await ApplyWithinLifecycleAsync(
@@ -480,6 +493,9 @@ public sealed partial class EntityMetadataApplyService : IEntityMetadataPatchSer
                     identifyEligibility,
                     leaseCancellationToken),
                 cancellationToken);
+            if (accepted && taxonomyCreation is not null) {
+                await taxonomyCreation.CommitAsync(cancellationToken);
+            }
         } catch {
             _artwork.RollbackStagedWrites();
             throw;
@@ -606,13 +622,59 @@ public sealed partial class EntityMetadataApplyService : IEntityMetadataPatchSer
         return true;
     }
 
-    private static IEnumerable<string?> ProposalArtworkUrls(
-        IEnumerable<EntityMetadataProposal> proposals) {
+    /// <summary>
+    /// Keeps other jobs from creating the same new tags, studios, and people until this apply commits.
+    /// Taken after artwork downloads and before the lifecycle lease, so no name stays locked during network
+    /// work and scans and applies lock in the same order.
+    /// </summary>
+    /// <param name="rootPatch">Patch for the root entity, limited to <paramref name="rootFields"/>.</param>
+    /// <param name="rootFields">Field codes accepted for the root entity.</param>
+    /// <param name="descendants">Nested proposals, which apply every field they carry.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    private Task<IDbContextTransaction?> LockNewTaxonomyAsync(
+        EntityMetadataPatch rootPatch,
+        IEnumerable<string> rootFields,
+        IEnumerable<EntityMetadataProposal> descendants,
+        CancellationToken cancellationToken) {
+        var selected = rootFields.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return TaxonomyCreationLock.AcquireForMissingAsync(
+            _db,
+            TaxonomyNames(rootPatch, field => selected.Contains(field.ToCode()))
+                .Concat(ProposalTree(descendants).SelectMany(node => TaxonomyNames(node.Patch, _ => true))),
+            cancellationToken);
+    }
+
+    private static IEnumerable<(string KindCode, string? Title)> TaxonomyNames(
+        EntityMetadataPatch patch,
+        Func<MetadataPatchField, bool> applies) {
+        if (applies(MetadataPatchField.Tags)) {
+            foreach (var tag in patch.Tags ?? []) {
+                yield return (EntityKind.Tag.ToCode(), tag);
+            }
+        }
+        if (applies(MetadataPatchField.Studio)) {
+            yield return (EntityKind.Studio.ToCode(), patch.Studio);
+        }
+        if (applies(MetadataPatchField.Credits)) {
+            foreach (var credit in patch.Credits ?? []) {
+                yield return (EntityKind.Person.ToCode(), credit.Name);
+            }
+        }
+    }
+
+    private static IEnumerable<EntityMetadataProposal> ProposalDescendants(EntityMetadataProposal proposal) => [
+        .. EntityMetadataProposalTraversal.StructuralChildren(proposal),
+        .. EntityMetadataProposalTraversal.Relationships(proposal)
+    ];
+
+    private static IEnumerable<string?> ProposalArtworkUrls(IEnumerable<EntityMetadataProposal> proposals) =>
+        ProposalTree(proposals).SelectMany(proposal => proposal.Images).Select(image => image.Url);
+
+    /// <summary>Every proposal and its nested children and relationships, parents first.</summary>
+    private static IEnumerable<EntityMetadataProposal> ProposalTree(IEnumerable<EntityMetadataProposal> proposals) {
         var pending = new Stack<EntityMetadataProposal>(proposals.Reverse());
         while (pending.TryPop(out var proposal)) {
-            foreach (var image in proposal.Images) {
-                yield return image.Url;
-            }
+            yield return proposal;
             foreach (var child in EntityMetadataProposalTraversal.StructuralChildren(proposal).Reverse()) {
                 pending.Push(child);
             }

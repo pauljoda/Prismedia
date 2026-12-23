@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
@@ -26,9 +27,10 @@ internal sealed class PostgresTestDatabase(
     internal string Name => databaseName;
 
     /// <summary>Creates a DbContext connected to this isolated test database.</summary>
-    internal PrismediaDbContext CreateContext() =>
+    internal PrismediaDbContext CreateContext(params IInterceptor[] interceptors) =>
         new(new DbContextOptionsBuilder<PrismediaDbContext>()
             .UseNpgsql(connectionString)
+            .AddInterceptors(interceptors)
             .Options);
 
     /// <summary>Opens a direct connection for target-migration fixtures and schema assertions.</summary>

@@ -196,11 +196,11 @@ public sealed partial class LibraryScanPersistenceService {
         IEnumerable<string?> studios,
         IEnumerable<string?> people,
         CancellationToken cancellationToken) {
-        IEnumerable<(string KindCode, string Title)> Unresolved(EntityKind kind, IEnumerable<string?> titles) {
+        IEnumerable<(string KindCode, string? Title)> Unresolved(EntityKind kind, IEnumerable<string?> titles) {
             var kindCode = kind.ToCode();
             return Unique(titles)
                 .Where(title => !_taxonomyByTitle.ContainsKey((kindCode, title.ToLowerInvariant())))
-                .Select(title => (kindCode, title));
+                .Select(title => (kindCode, (string?)title));
         }
 
         return TaxonomyCreationLock.AcquireForMissingAsync(
