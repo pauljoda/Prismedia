@@ -10,7 +10,8 @@ concurrency:
 jobs:
   build:
     name: Build documentation site
-    runs-on: ubuntu-latest
+    # The pinned Playwright release has no Chromium for Ubuntu 26.04, which ubuntu-latest now is.
+    runs-on: ubuntu-24.04
 
     permissions:
       contents: read
