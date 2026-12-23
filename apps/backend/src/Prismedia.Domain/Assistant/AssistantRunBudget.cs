@@ -1,7 +1,7 @@
 namespace Prismedia.Domain.Assistant;
 
 /// <summary>
-/// Hard limits for one run. The run stops with a budget error rather than exceed any of them.
+/// Hard limits for one run. Near a limit the run must answer with what it has; it stops with an error rather than exceed one.
 /// </summary>
 /// <param name="MaxModelCalls">Most model requests the run may make.</param>
 /// <param name="MaxToolCalls">Most tool calls the run may make.</param>
@@ -13,6 +13,17 @@ public sealed record AssistantRunBudget(int MaxModelCalls, int MaxToolCalls, lon
 
     /// <summary>Explicit opt-in for a longer investigation. The same limits apply across pauses.</summary>
     public static AssistantRunBudget Investigation { get; } = new(32, 64, 500_000, TimeSpan.FromMinutes(20));
+
+    /// <summary>
+    /// Whether the next model call has to be the answer because the run has no room for another round of lookups.
+    /// The last call is kept back for this, so a run that looks up too much still tells the person what it found.
+    /// </summary>
+    /// <param name="usage">Usage so far.</param>
+    public bool MustAnswer(AssistantRunUsage usage) =>
+        usage.ModelCalls >= MaxModelCalls - 1
+        || usage.ToolCalls >= MaxToolCalls
+        || usage.InputTokens + usage.OutputTokens >= MaxTotalTokens * 0.85
+        || usage.Elapsed >= MaxDuration * 0.85;
 
     /// <summary>Returns the first exhausted limit's description, or null while within budget.</summary>
     /// <param name="usage">Usage so far.</param>

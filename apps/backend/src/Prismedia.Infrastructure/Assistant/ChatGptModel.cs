@@ -84,6 +84,7 @@ internal sealed class ChatGptModel(ChatGptConnection account, AssistantProviderC
         return JsonContent.Create(new {
             model = slug, store = false, stream = true, instructions = request.SystemPrompt, input,
             reasoning = effort.HasValue ? new { effort = effort.Value.ToCode() } : null,
+            tool_choice = request.FinalAnswer && request.Tools.Count > 0 ? "none" : null,
             tools = request.Tools.Count == 0 ? null : new[] { new {
                 type = Namespace, name = ToolNamespace, description = "Prismedia library and app actions",
                 tools = request.Tools.Select(t => new { type = Function, name = t.Name, description = t.Description,

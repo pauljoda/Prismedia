@@ -61,6 +61,25 @@ public sealed class ReplyLimitTests {
     }
 
     [Theory]
+    [InlineData(AssistantProviderKind.Anthropic)]
+    [InlineData(AssistantProviderKind.OpenAiCompatible)]
+    public async Task TheLastCallKeepsItsToolsButMayNotUseThem(AssistantProviderKind kind) {
+        JsonElement sent = default;
+        using var provider = new FakeProvider(body => {
+            sent = body.Clone();
+            return kind == AssistantProviderKind.Anthropic ? Claude(4096, 0) : [Chunk("""{"content":"answer"}"""), Chunk("{}", "stop")];
+        });
+        var tool = new AssistantToolSpec("look_up", "Looks things up.", JsonSerializer.SerializeToElement(new { type = "object", properties = new { } }));
+        await AskAsync(kind, provider, AssistantModelRole.Chat, null, 2048, new("system", [new AssistantUserMessage("question")], [tool]) { FinalAnswer = true });
+
+        Assert.Equal(1, sent.GetProperty("tools").GetArrayLength());
+        var choice = sent.GetProperty("tool_choice");
+        Assert.Equal("none", choice.ValueKind == JsonValueKind.Object ? choice.GetProperty("type").GetString() : choice.GetString());
+        // Claude reuses only what a request marks. Other providers must not receive the marks.
+        Assert.Equal(kind == AssistantProviderKind.Anthropic ? 2 : 0, sent.GetRawText().Split("\"cache_control\"").Length - 1);
+    }
+
+    [Theory]
     [InlineData("""{"content":"part"}""", "length", AssistantEarlyStop.OutputLimit)]
     [InlineData("""{"content":"part"}""", "content_filter", AssistantEarlyStop.Declined)]
     [InlineData("""{"refusal":"No."}""", "stop", AssistantEarlyStop.Declined)]
@@ -88,7 +107,7 @@ public sealed class ReplyLimitTests {
         $$$"""{"id":"c","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{{{delta}}},"finish_reason":{{{JsonSerializer.Serialize(finish)}}}}]}""";
 
     private static async Task<List<AssistantModelUpdate>> AskAsync(AssistantProviderKind kind, FakeProvider provider, AssistantModelRole role,
-        int? saved, int requested) {
+        int? saved, int requested, AssistantModelRequest? request = null) {
         await using var db = new PrismediaDbContext(new DbContextOptionsBuilder<PrismediaDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         var folder = Directory.CreateTempSubdirectory();
@@ -101,7 +120,7 @@ public sealed class ReplyLimitTests {
             var model = await store.ResolveAsync(role, default);
             AssistantModelMessage question = role == AssistantModelRole.Vision
                 ? new AssistantFrameMessage("question", [[255, 216, 255, 217]]) : new AssistantUserMessage("question");
-            return await model!.Chat.StreamAsync(new("system", [question], [], requested), default).ToListAsync();
+            return await model!.Chat.StreamAsync(request ?? new("system", [question], [], requested), default).ToListAsync();
         } finally { folder.Delete(true); }
     }
 

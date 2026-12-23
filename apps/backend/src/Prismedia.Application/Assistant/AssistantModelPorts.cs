@@ -50,6 +50,11 @@ public sealed record AssistantModelRequest(
     IReadOnlyList<AssistantModelMessage> Messages,
     IReadOnlyList<AssistantToolSpec> Tools,
     int MaxOutputTokens = 2048) {
+    /// <summary>
+    /// The model must write its answer now. Tools stay listed, because replies that used them are part of the
+    /// messages, but the provider is told not to call any.
+    /// </summary>
+    public bool FinalAnswer { get; init; }
     /// <summary>Local accounting only. Never included in the provider payload.</summary>
     public AssistantWork? Work { get; init; }
     /// <summary>Optional link removed when the conversation is deleted.</summary>

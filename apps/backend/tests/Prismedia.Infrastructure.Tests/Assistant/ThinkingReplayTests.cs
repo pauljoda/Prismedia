@@ -22,7 +22,8 @@ public sealed class ThinkingReplayTests {
     public async Task ClaudeGetsItsWholeReplyBackWithTheToolResults() {
         var bodies = new List<JsonNode>();
         using var claude = new FakeProvider(body => {
-            bodies.Add(JsonNode.Parse(body.GetRawText())!);
+            // The cache marks move along with each request. They are not part of what Claude compares.
+            bodies.Add(JsonNode.Parse(System.Text.RegularExpressions.Regex.Replace(body.GetRawText(), ""","cache_control":\{[^}]*\}""", ""))!);
             return Claude(ClaudeReply);
         });
 

@@ -84,6 +84,19 @@ public sealed class AssistantPolicyTests {
         Assert.Contains("(401)", AssistantAgentLoop.ProviderMessage(rejected));
         Assert.Contains("unexpected error", AssistantAgentLoop.ProviderMessage(new InvalidOperationException("boom")));
     }
+
+    [Theory]
+    [InlineData(400, "This model's maximum context length is 8192 tokens.", "too long")]
+    [InlineData(400, "Unknown parameter.", "refused the request")]
+    [InlineData(402, "Insufficient credits", "out of credit")]
+    [InlineData(404, "No such model", "another model")]
+    [InlineData(429, "Slow down", "limiting requests")]
+    [InlineData(503, "Overloaded", "having problems")]
+    public void ProviderFailuresSayWhatToDo(int status, string detail, string expected) {
+        var message = AssistantAgentLoop.ProviderMessage(new HttpRequestException(detail, null, (System.Net.HttpStatusCode)status));
+        Assert.Contains(expected, message);
+        Assert.Equal(status is 401 or 403, message.Contains("API key"));
+    }
 }
 
 /// <summary>Arguments from smaller models that send values as JSON text still parse.</summary>

@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Anthropic;
 using Anthropic.Exceptions;
+using Anthropic.Models.Messages;
 using Microsoft.Extensions.AI;
 using OpenAI;
 using Prismedia.Application.Assistant;
@@ -19,7 +20,8 @@ namespace Prismedia.Infrastructure.Assistant;
 /// <param name="client">Provider client.</param>
 /// <param name="settings">Reasoning effort and reply length chosen for this kind of work.</param>
 /// <param name="returnsThinking">Whether the provider expects its thinking back with tool results.</param>
-public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelSettings settings, bool returnsThinking = false) : IAssistantChatModel {
+/// <param name="caches">Whether the provider caches a prompt only where the request marks it.</param>
+public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelSettings settings, bool returnsThinking = false, bool caches = false) : IAssistantChatModel {
     /// <summary>
     /// Output tokens allowed on top of the reply. Providers count a model's hidden thinking toward the same limit,
     /// and many models think without being asked. This is a ceiling: only tokens the model writes are billed.
@@ -48,7 +50,7 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
             model,
             new ApiKeyCredential(apiKey ?? string.Empty),
             OpenRouterApi.ClientOptions(endpoint)).AsIChatClient(), settings),
-        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model), settings, returnsThinking: true),
+        AssistantProviderKind.Anthropic => new(CreateAnthropic(endpoint, apiKey).AsIChatClient(model), settings, returnsThinking: true, caches: true),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported provider family.")
     };
 
@@ -64,6 +66,12 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
         [EnumeratorCancellation] CancellationToken cancellationToken) {
         var messages = new List<ChatMessage> { new(ChatRole.System, request.SystemPrompt) };
         foreach (var message in request.Messages) messages.Add(ToChatMessage(message));
+        if (caches) {
+            // Marks the instructions with their tools, and everything so far. Each further step of a run then rereads
+            // both at a tenth of the price. https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+            messages[0].Contents[0].WithCacheControl(Ttl.Ttl5m);
+            if (messages.Count > 1 && messages[^1].Contents is [.., TextContent or FunctionResultContent] last) last[^1].WithCacheControl(Ttl.Ttl5m);
+        }
         var replyLimit = request.Messages.Any(m => m is AssistantImageMessage)
             ? Math.Min(settings.MaxOutputTokens ?? request.MaxOutputTokens, request.MaxOutputTokens)
             : settings.MaxOutputTokens ?? request.MaxOutputTokens;
@@ -72,7 +80,8 @@ public sealed class ChatClientAssistantModel(IChatClient client, AssistantModelS
             Reasoning = settings.ReasoningEffort is { } effort ? new ReasoningOptions { Effort = ToEffort(effort) } : null,
             Tools = request.Tools.Count == 0 ? null : request.Tools
                 .Select(tool => (AITool)AIFunctionFactory.CreateDeclaration(tool.Name, tool.Description, tool.ParametersSchema))
-                .ToList()
+                .ToList(),
+            ToolMode = request.FinalAnswer && request.Tools.Count > 0 ? ChatToolMode.None : null
         };
 
         var emitted = new HashSet<string>(StringComparer.Ordinal);
