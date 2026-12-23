@@ -2,7 +2,7 @@
 
 ## The idea
 
-Prismedia is a dark room full of coloured paper. Every kind of media owns one sheet of paper, and the prism fans all of them out from a single point. The interface is flat paper with a slight grain. Depth comes from shadow, never from glass, glow or gradients. The one soft picture is the mirror image behind the text of a detail header.
+Prismedia is a dark room full of coloured paper. Every kind of media owns one sheet of paper, and the prism fans all of them out. The interface is flat paper with a slight grain. Depth comes from shadow, never from glass, glow or gradients. The one soft picture is the mirror image behind the text of a detail header.
 
 `/design-language` in a running app shows every paper, cut and control live.
 
