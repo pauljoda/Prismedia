@@ -78,6 +78,7 @@ public sealed class EfAssistantStatsReader(PrismediaDbContext db, IAssistantCata
         return items.Keys.SelectMany(id => targets[id].Select(target => (Target: target, Seconds: seconds.GetValueOrDefault(id), Finished: finished.GetValueOrDefault(id))))
             .GroupBy(entry => entry.Target)
             .Select(entries => new AssistantStatsEntry(entries.Key, known[entries.Key].Kind, known[entries.Key].Title, entries.Sum(entry => entry.Seconds), entries.Sum(entry => entry.Finished)))
+            .Where(entry => entry.Seconds > 0 || entry.Finished > 0)
             .OrderByDescending(entry => entry.Seconds).ThenByDescending(entry => entry.Finished).ThenBy(entry => entry.Title, StringComparer.OrdinalIgnoreCase)
             .Take(limit).ToArray();
     }

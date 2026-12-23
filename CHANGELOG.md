@@ -43,7 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Review Assistant calls and tokens by day, week, activity and model. See which chats and automations use the most, compare ChatGPT usage with API prices, and set separate limits for background work.
 
-- Open a library item directly from its title in Assistant replies. Links use the catalog results returned for that reply.
+- Open a library item directly from its title in Assistant replies. Links use the catalog results returned in that chat.
 
 - AI cleanup can help find missing content across active monitors. When a normal search finds no eligible release, the Background model can suggest another search using catalog titles and numbering. Recent checks appear in Assistant settings. Quality upgrades remain separate.
 
@@ -263,7 +263,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
-- The assistant remembers more of a long chat, and answers with what it found when a question needs more lookups than one reply allows. Follow-up steps cost less with Claude, which can now reuse what it already read.
+- The assistant remembers more of a long chat, and answers with what it found when a question needs more lookups than one reply allows. With Claude, follow-up steps can reuse what it already read.
 
 - When a model provider fails, the assistant says why: an invalid key, no credit, an unknown model, a chat that is too long, or a temporary limit.
 

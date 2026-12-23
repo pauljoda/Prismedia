@@ -43,7 +43,7 @@ public sealed record AssistantEntityFacts(
 /// <param name="Year">Earliest release year.</param>
 /// <param name="Released">Earliest release date as stored: a year, year and month, or full date.</param>
 /// <param name="ContentRating">Age rating, such as PG-13.</param>
-/// <param name="Minutes">Running time in minutes.</param>
+/// <param name="Minutes">Running time in minutes. For a series or season, how long one episode usually runs.</param>
 /// <param name="Pages">Page count.</param>
 /// <param name="Genres">Tag titles, in stored order.</param>
 /// <param name="Studio">Studio, network, label or publisher.</param>

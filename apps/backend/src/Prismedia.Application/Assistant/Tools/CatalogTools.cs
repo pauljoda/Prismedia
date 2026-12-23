@@ -113,7 +113,7 @@ public sealed class GetEntityTool(IAssistantCatalogReader catalog) : AssistantTo
         if (facts.AbsoluteNumber is not null) Add($"absolute {facts.AbsoluteNumber}");
         if (facts.AirDate is not null) Add($"aired {facts.AirDate}");
         else if (details?.Year is { } year) Add($"{year}");
-        if (details?.Minutes is { } minutes) Add($"{minutes} min");
+        if (details?.Minutes is { } minutes) Add(details.EpisodesOwned is null ? (FormattableString)$"{minutes} min" : $"episodes about {minutes} min");
         if (details?.Pages is { } pages) Add($"{pages} pages");
         if (details?.Genres is { Count: > 0 } genres) parts.Add(string.Join("/", genres.Take(6)));
         if (details?.ContentRating is { } rating) Add($"rated {rating}");
@@ -123,7 +123,8 @@ public sealed class GetEntityTool(IAssistantCatalogReader catalog) : AssistantTo
         if (facts.Owned) parts.Add("in library");
         else if (facts.IsWanted) parts.Add("wanted (no file yet)");
         else if (details?.EpisodesOwned is 0 || facts.ChildCount == 0 && details?.Status is not null) parts.Add("no file");
-        if (facts.ChildCount > 0) Add($"{facts.ChildCount} children");
+        // A series already says how many episodes it has, and a bare count of seasons reads like a second answer.
+        if (facts.ChildCount > 0 && details?.EpisodesOwned is null) Add($"contains {facts.ChildCount} {(facts.ChildCount == 1 ? "item" : "items")}");
         if (facts.AlternativeTitles.Count > 0) parts.Add($"also titled {string.Join("; ", facts.AlternativeTitles.Take(3))}");
         return string.Join(", ", parts);
     }

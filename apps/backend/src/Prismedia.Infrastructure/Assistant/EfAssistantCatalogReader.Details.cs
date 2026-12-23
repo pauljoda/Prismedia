@@ -45,8 +45,8 @@ public sealed partial class EfAssistantCatalogReader {
         return ids.ToDictionary(id => id, id => {
             var own = links[id].ToArray();
             var state = states.GetValueOrDefault(id);
-            var length = lengths.TryGetValue(id, out var seconds) ? seconds : (double?)null;
             var counted = episodes.TryGetValue(id, out var count);
+            var length = lengths.TryGetValue(id, out var seconds) ? seconds : counted ? count.TypicalSeconds : null;
             var finished = counted ? count.Owned > 0 && count.Watched >= count.Owned
                 : state is not null && (state.CompletedAt ?? state.ProgressCompletedAt) is not null;
             var started = counted ? count.Watched > 0
@@ -111,11 +111,11 @@ public sealed partial class EfAssistantCatalogReader {
         }
     }
 
-    /// <summary>Counts the owned and finished episodes below each series and season in the set.</summary>
-    private async Task<IReadOnlyDictionary<Guid, (int Owned, int Watched)>> CountEpisodesAsync(
+    /// <summary>Counts the owned and finished episodes below each series and season in the set, with how long one usually runs.</summary>
+    private async Task<IReadOnlyDictionary<Guid, (int Owned, int Watched, double? TypicalSeconds)>> CountEpisodesAsync(
         IReadOnlyDictionary<Guid, string> kinds, Guid userId, CancellationToken cancellationToken) {
         var containers = kinds.Where(pair => pair.Value == SeriesCode || pair.Value == SeasonCode).Select(pair => pair.Key).ToArray();
-        if (containers.Length == 0) return new Dictionary<Guid, (int, int)>();
+        if (containers.Length == 0) return new Dictionary<Guid, (int, int, double?)>();
         var episodes = await (
             from episode in db.Entities.AsNoTracking()
             where episode.KindCode == EpisodeCode && !episode.IsLibraryArchived
@@ -125,11 +125,14 @@ public sealed partial class EfAssistantCatalogReader {
             select new {
                 Parent = parent.Id,
                 Grandparent = parent.ParentEntityId,
-                Watched = db.UserEntityStates.Any(state => state.UserId == userId && state.EntityId == episode.Id && state.CompletedAt != null)
+                Watched = db.UserEntityStates.Any(state => state.UserId == userId && state.EntityId == episode.Id && state.CompletedAt != null),
+                Seconds = db.EntityTechnical.Where(row => row.EntityId == episode.Id && row.DurationSeconds > 0).Select(row => row.DurationSeconds).FirstOrDefault()
             }).ToArrayAsync(cancellationToken);
         return containers.ToDictionary(id => id, id => {
             var own = episodes.Where(episode => episode.Parent == id || episode.Grandparent == id).ToArray();
-            return (own.Length, own.Count(episode => episode.Watched));
+            // The middle length, so a double-length finale does not stretch it.
+            var lengths = own.Select(episode => episode.Seconds).OfType<double>().Order().ToArray();
+            return (own.Length, own.Count(episode => episode.Watched), lengths.Length == 0 ? (double?)null : lengths[lengths.Length / 2]);
         });
     }
 }

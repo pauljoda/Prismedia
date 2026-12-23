@@ -72,14 +72,15 @@ public abstract class ProposalTool<TArgs>(IAssistantCatalogReader catalog, IAssi
         IReadOnlyList<AssistantEntityFacts> titles,
         AssistantProposalValues values,
         AssistantToolContext context,
-        CancellationToken cancellationToken) {
+        CancellationToken cancellationToken,
+        string? shown = null) {
         var proposal = new AssistantProposal(Guid.CreateVersion7(clock.GetUtcNow()), context.RunId, context.UserId, action, summary,
             titles.Select(Target).ToArray(), values, AssistantProposalStatus.Pending, null);
         await proposals.AddAsync(proposal, cancellationToken);
         var view = proposal.ToView();
         context.Proposed(view);
         return new AssistantToolOutcome(
-            $"Proposal shown to the person for approval: {summary}. Nothing has changed yet; it applies only if they approve.",
+            $"Proposal shown to the person for approval: {summary}{(shown is null ? null : $" ({shown})")}. Nothing has changed yet; it applies only if they approve.",
             Output(view));
     }
 
@@ -354,8 +355,11 @@ public sealed class EditDetailsTool(
         if (title?.Length > 300 || description?.Length > MaxText) return AssistantToolOutcome.Failed("That text is too long.");
         if (date is not null && !IsDate(date)) return AssistantToolOutcome.Failed("releaseDate must look like 2012, 2012-05 or 2012-05-20.");
 
-        var edit = new AssistantDetailsEdit(title, description, date, add, remove, []);
         var stored = await details.ReadAsync(titles.Select(item => item.Id).ToArray(), cancellationToken);
+        // The card lists only what changes for at least one item.
+        add = add.Where(tag => stored.Any(item => !item.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))).ToArray();
+        remove = remove.Where(tag => stored.Any(item => item.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))).ToArray();
+        var edit = new AssistantDetailsEdit(title, description, date, add, remove, []);
         var changing = stored.Where(item => !AssistantDetails.Same(item, AssistantDetails.After(item, edit))).ToArray();
         if (changing.Length == 0) return AssistantToolOutcome.Failed("Those details already are as asked. No card was created.");
         if (date is not null && AssistantDetails.Releases(AssistantDetails.After(changing[0], edit)) is var releases && releases[0].Value != date) {
@@ -372,8 +376,14 @@ public sealed class EditDetailsTool(
             (null, null, null, _) => $"Change the tags of {Names(kept)}",
             _ => $"Correct the details of {Names(kept)}"
         };
-        return await ProposeAsync(AssistantActionKind.EditDetails, what, kept, new AssistantProposalValues(Details: edit), context, cancellationToken);
+        return await ProposeAsync(AssistantActionKind.EditDetails, what, kept, new AssistantProposalValues(Details: edit), context, cancellationToken, Shown(edit));
     }
+
+    /// <summary>What the card shows, so the reply can repeat it without guessing the earlier values.</summary>
+    private static string Shown(AssistantDetailsEdit edit) => string.Join("; ", edit.Changes
+        .Where(change => change.Field != MetadataPatchField.Description.ToCode())
+        .Select(change => $"{change.Field} from {change.Before ?? "nothing"} to {change.After}")
+        .Concat(edit.AddTags.Select(tag => $"adds tag {tag}")).Concat(edit.RemoveTags.Select(tag => $"removes tag {tag}")));
 
     private static IReadOnlyList<AssistantDetailChange> Changes(AssistantStoredDetails stored, AssistantDetailsEdit edit) {
         var changes = new List<AssistantDetailChange>();

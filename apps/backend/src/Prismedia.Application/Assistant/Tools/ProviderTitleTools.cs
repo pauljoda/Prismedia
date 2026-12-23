@@ -67,7 +67,9 @@ public sealed class FindProviderTitlesTool(AssistantProviderTitles titles) : Ass
             Evidence = context.Record(new AssistantEvidenceView(string.Empty, AssistantEvidenceKind.ProviderRecord.ToCode(), title.LocalEntityId,
                 Summary(title), null, null, null, title.ProviderName, title.ImageUrl))
         }).ToArray();
-        var text = new StringBuilder(cited.Length == 0 ? "No provider title matched. A busy provider can also answer with nothing, so try once more before saying it does not exist." : "Provider titles:");
+        // With a stated problem, "try once more" would contradict it.
+        var text = new StringBuilder(cited.Length > 0 ? "Provider titles:" : found.Problems.Count > 0 ? "No provider title was found."
+            : "No provider title matched. A busy provider can also answer with nothing, so try once more before saying it does not exist.");
         for (var index = 0; index < cited.Length; index++) {
             var title = cited[index];
             var state = title switch {
