@@ -929,7 +929,8 @@
   [data-asset-dropzone="backdrop"] { outline: 1px dashed var(--color-border-strong); outline-offset: -0.35rem; }
 
   @container (min-width: 44rem) {
-    .title-sheet { --cut-at: calc(100% - 19rem); padding: 2rem var(--spacing-gutter); }
+    /* The cut stays past the poster and the widest action row. */
+    .title-sheet { --cut-at: min(100% - 4.5rem, max(100% - 19rem, 48rem)); padding: 2rem var(--spacing-gutter); }
     .leads .hero[data-hero-mode="paper"] .title-sheet { padding-top: calc(var(--bar) + 1.5rem); }
 
     .hero-content { display: flex; align-items: flex-end; gap: clamp(1.5rem, 2.6cqi, 2.25rem); }
