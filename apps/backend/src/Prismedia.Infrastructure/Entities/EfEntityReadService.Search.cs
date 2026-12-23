@@ -16,6 +16,11 @@ public sealed partial class EfEntityReadService {
     private const string FoldFrom = "àáâãäåāçćčèéêëēìíîïīñòóôõöøōšùúûüūýÿž" + Separators + "'’";
     private static readonly string FoldTo = "aaaaaaaccceeeeeiiiiinooooooosuuuuuyyz" + new string(' ', Separators.Length);
 
+    /// <summary>Dates that say when a work came out. Announcements and final episodes do not.</summary>
+    internal static readonly string[] ReleaseDateCodes = ReleaseCalendarDateTypes.All
+        .Where(type => type is not (EntityDateType.Announcement or EntityDateType.LastAir))
+        .Select(type => type.ToCode()).ToArray();
+
     /// <summary>
     /// Rank titles and current aliases together, taking one best match per visible work before paging.
     /// The title and ID provide deterministic ordering between remakes or equal-ranked matches.
@@ -76,6 +81,20 @@ public sealed partial class EfEntityReadService {
             where links.Distinct().Count() == ids.Length
             select links.Key;
         return query.Where(entity => matchingIds.Contains(entity.Id));
+    }
+
+    /// <summary>
+    /// Keeps items whose earliest release falls within the given years, the same year search results show.
+    /// </summary>
+    private IQueryable<EntityRow> ApplyReleaseYears(IQueryable<EntityRow> query, int? from, int? to) {
+        if (from is null && to is null) return query;
+        var first = new DateOnly(Math.Clamp(from ?? 1, 1, 9999), 1, 1);
+        var last = new DateOnly(Math.Clamp(to ?? 9999, 1, 9999), 12, 31);
+        return query.Where(entity =>
+            _db.EntityDates.Where(date => date.EntityId == entity.Id && ReleaseDateCodes.Contains(date.Code))
+                .Min(date => date.SortableValue) >= first &&
+            _db.EntityDates.Where(date => date.EntityId == entity.Id && ReleaseDateCodes.Contains(date.Code))
+                .Min(date => date.SortableValue) <= last);
     }
 
     /// <summary>Resolve release years for just the visible page, preserving structural subtitles on children.</summary>

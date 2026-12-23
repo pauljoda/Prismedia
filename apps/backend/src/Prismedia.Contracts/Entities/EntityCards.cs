@@ -107,6 +107,21 @@ public sealed record EntityListQuery {
     /// <summary>Every selected person and tag must be visible and directly linked to the result.</summary>
     public IReadOnlyCollection<Guid>? RelationIds { get; init; }
 
+    /// <summary>
+    /// People, authors, artists and studios an item must be by or with. Each group holds every Entity that carries
+    /// one requested name; an item must be linked to, or filed under, at least one Entity of every group.
+    /// </summary>
+    public IReadOnlyCollection<IReadOnlyCollection<Guid>>? CreatorIds { get; init; }
+
+    /// <summary>Items linked to any of these people or tags are left out.</summary>
+    public IReadOnlyCollection<Guid>? ExcludedRelationIds { get; init; }
+
+    /// <summary>Earliest release year to include. Items with no release date are left out.</summary>
+    public int? ReleasedFrom { get; init; }
+
+    /// <summary>Latest release year to include. Items with no release date are left out.</summary>
+    public int? ReleasedTo { get; init; }
+
     /// <summary>Optional comma-separated source kinds. Only targets linked from visible items with media match.</summary>
     public string? LinkedSourceKinds { get; init; }
 

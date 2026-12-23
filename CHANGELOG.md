@@ -28,6 +28,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- Ask the assistant for something to watch, read or play by genre, length, year, people, rating or what you have not seen. It also finds books, comics, music and people by name, and knows release dates, running times, cast and your progress.
+
+- Ask the assistant how much you watched, listened to or read over any dates, and which series, artists, books or genres you spent the most time with.
+
+- Ask the assistant to correct a title, description, release date or tags, or to take titles out of a collection. The card shows what changes, and Undo restores the earlier details or places. Corrections need an administrator.
+
 - Paste a link from MusicBrainz, AniList, Open Library or another provider into the assistant, or ask for a title by name, and approve one card to request it. The card shows the provider's logo, artwork and details, says whether the title was requested, already requested or already in your library, and links to it.
 
 - Ask Assistant what changed across your chats, or open AI activity to filter the full retained list by date and source. Administrators can also review background searches, findings, metadata edits, episode upgrades and reversals.
@@ -256,6 +262,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - TV downloads held for manual import now open an expected-episode review: Prismedia prefills unambiguous matches, lets each episode choose a downloaded video, supports one video satisfying several episodes, and keeps the complete payload in a collapsed audit list. Potentially dangerous companion files are blocked from selection while verified media remains mappable behind an explicit safety confirmation. A held release can also be rejected to remove its download data, blocklist it, and immediately search again.
 
 ### Changed
+
+- The assistant remembers more of a long chat, and answers with what it found when a question needs more lookups than one reply allows. Follow-up steps cost less with Claude, which can now reuse what it already read.
+
+- When a model provider fails, the assistant says why: an invalid key, no credit, an unknown model, a chat that is too long, or a temporary limit.
 
 - Pages load faster and stay still. Nothing jumps to make room as details arrive, going back shows the page exactly as you left it, and movies and videos open without waiting for playback to be prepared.
 

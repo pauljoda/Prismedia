@@ -139,5 +139,21 @@ public enum AssistantToolKind {
 
     /// <summary>Looks up the caller's previous decisions and authorized background activity.</summary>
     [Code("read_activity")]
-    ReadActivity
+    ReadActivity,
+
+    /// <summary>Lists library items that fit a description: kind, genre, people, state, length or year.</summary>
+    [Code("browse_library")]
+    BrowseLibrary,
+
+    /// <summary>Totals the person's own watching, listening and reading over a period.</summary>
+    [Code("read_stats")]
+    ReadStats,
+
+    /// <summary>Proposes taking titles out of one of the person's collections.</summary>
+    [Code("remove_from_collection")]
+    RemoveFromCollection,
+
+    /// <summary>Proposes correcting a title's name, description, release date or tags.</summary>
+    [Code("edit_details")]
+    EditDetails
 }

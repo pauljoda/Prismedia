@@ -108,7 +108,7 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         int? durationMaxSeconds = null,
         IReadOnlyCollection<Guid>? relationIds = null,
         string? linkedSourceKinds = null) {
-        var page = await ListPageAsync(
+        return await ListAsync(
             new EntityListQuery {
                 Kind = kind,
                 Query = query,
@@ -139,9 +139,12 @@ public sealed partial class EfEntityReadService : IEntityReadService {
                 RelationIds = relationIds,
                 LinkedSourceKinds = linkedSourceKinds,
             },
-            includeTotalCount: true,
-            ThumbnailProjectionMode.Full,
             cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<EntityListResponse> ListAsync(EntityListQuery query, CancellationToken cancellationToken) {
+        var page = await ListPageAsync(query, includeTotalCount: true, ThumbnailProjectionMode.Full, cancellationToken);
         return new EntityListResponse(
             page.Items,
             page.NextCursor,
@@ -339,6 +342,16 @@ public sealed partial class EfEntityReadService : IEntityReadService {
         if (request.RelationIds is { Count: > 0 } relationIds) {
             entityQuery = RequireAllRelations(entityQuery, relationIds, request.HideNsfw == true, enforceLibraryVisibility);
         }
+        foreach (var creators in request.CreatorIds ?? []) {
+            entityQuery = entityQuery.Where(entity =>
+                (entity.ParentEntityId != null && creators.Contains(entity.ParentEntityId.Value)) ||
+                _db.EntityRelationshipLinks.Any(link => link.EntityId == entity.Id && creators.Contains(link.TargetEntityId)));
+        }
+        if (request.ExcludedRelationIds is { Count: > 0 } excluded) {
+            entityQuery = entityQuery.Where(entity => !_db.EntityRelationshipLinks.Any(link =>
+                link.EntityId == entity.Id && excluded.Contains(link.TargetEntityId)));
+        }
+        entityQuery = ApplyReleaseYears(entityQuery, request.ReleasedFrom, request.ReleasedTo);
         if (request.LibraryRootId is { } rootId) {
             if (enforceLibraryVisibility && (await _libraryVisibility.GetCurrentHiddenRootIdsAsync(cancellationToken)).Contains(rootId)) {
                 return new FilteredEntities(entityQuery.Where(_ => false), enforceLibraryVisibility);

@@ -64,7 +64,7 @@ public sealed class AssistantSeriesReviewTests {
         var reader = new EfAssistantSeriesReader(db, visibility, admin, new EfWantedSuppressionStore(db));
         var review = new AssistantSeriesReview(reader, TimeProvider.System);
         var assessment = new SeriesAssessmentService(reader, review, new EfSeriesOptimizationStore(db, TimeProvider.System, admin, visibility));
-        var tool = new InvestigateSeriesTool(new EfAssistantCatalogReader(db, visibility), review, reader, assessment);
+        var tool = new InvestigateSeriesTool(new EfAssistantCatalogReader(db, visibility, admin), review, reader, assessment);
         var owner = new AssistantRunAuthority(AssistantAutonomyLevel.Investigate, true, true);
         var context = new AssistantToolContext(Guid.NewGuid(), admin.UserId, owner, true, series, new HashSet<AssistantEgressCategory>());
         var result = await tool.InvokeAsync(JsonSerializer.SerializeToElement(new { upgradeTargetHeight = 1080 }), context, default);

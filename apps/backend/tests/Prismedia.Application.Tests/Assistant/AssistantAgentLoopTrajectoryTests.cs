@@ -16,6 +16,7 @@ namespace Prismedia.Application.Tests.Assistant;
 /// </summary>
 public sealed class AssistantAgentLoopTrajectoryTests {
     private static readonly AssistantRunAuthority Member = new(AssistantAutonomyLevel.Investigate, IsAdmin: false, CanRequestContent: false);
+    private static readonly AssistantRunAuthority Admin = new(AssistantAutonomyLevel.Investigate, IsAdmin: true, CanRequestContent: true);
 
     [Fact]
     public async Task PauseKeepsBudgetAndUsageAndResumesWithoutReplayingAnApproval() {
@@ -139,7 +140,36 @@ public sealed class AssistantAgentLoopTrajectoryTests {
     }
 
     [Fact]
+    public async Task ARunWithoutRoomForMoreLookupsAnswersWithWhatItHas() {
+        AssistantModelUpdate[] search = [Call("c", AssistantToolKind.SearchMoments, new { question = "again" })];
+        var model = new ScriptedModel([search, search, Text("Found in episode 3 [e1]. I could not check the rest.")]);
+        var harness = new Harness(model, budget: new AssistantRunBudget(3, 10, 100_000, TimeSpan.FromMinutes(1)));
+
+        await harness.RunAsync(Member);
+
+        Assert.Equal(AssistantRunStatus.Completed, harness.Store.FinalStatus);
+        Assert.Equal([false, false, true], model.Requests.Select(request => request.FinalAnswer));
+        // The tools stay in the request, because providers reject tool results without them.
+        Assert.NotEmpty(model.Requests[^1].Tools);
+        Assert.StartsWith("Found in episode 3 [e1].", harness.Store.FinalText);
+    }
+
+    [Fact]
+    public async Task CallsBeyondTheToolLimitGetAResultWithoutRunning() {
+        var model = new ScriptedModel([[Call("a", AssistantToolKind.SetFavorite, new { }), Call("b", AssistantToolKind.SetFavorite, new { })], Text("One card.")]);
+        var harness = new Harness(model, budget: new AssistantRunBudget(6, 1, 100_000, TimeSpan.FromMinutes(1)));
+
+        await harness.RunAsync(Member);
+
+        Assert.Equal(AssistantRunStatus.Completed, harness.Store.FinalStatus);
+        Assert.Equal(1, harness.ProposingTool.Invocations);
+        Assert.True(model.Requests[1].FinalAnswer);
+        Assert.Equal(["a", "b"], model.Requests[1].Messages.OfType<AssistantToolResultMessage>().Select(result => result.CallId));
+    }
+
+    [Fact]
     public async Task RunawayToolLoopsStopAtTheBudget() {
+        // Some local servers keep calling tools even when told to answer.
         var model = new ScriptedModel([[Call("c", AssistantToolKind.SearchMoments, new { question = "again" })]]);
         var harness = new Harness(model, budget: new AssistantRunBudget(3, 10, 100_000, TimeSpan.FromMinutes(1)));
 
@@ -147,6 +177,35 @@ public sealed class AssistantAgentLoopTrajectoryTests {
 
         Assert.Equal(AssistantRunStatus.Failed, harness.Store.FinalStatus);
         Assert.Equal(3, model.Requests.Count);
+    }
+
+    [Fact]
+    public async Task LongChatsKeepTheirRecentTurnsInOrderAndDropTheOldestFirst() {
+        var model = new ScriptedModel([Text("Done.")]);
+        var harness = new Harness(model);
+        harness.Store.History = Enumerable.Range(1, 20)
+            .Select(turn => new AssistantHistoryTurn($"Question {turn}", new string('x', turn <= 5 ? 6_000 : 1_000), Guid.NewGuid(), [])).ToArray();
+
+        await harness.RunAsync(Member);
+
+        var asked = Assert.Single(model.Requests).Messages.OfType<AssistantUserMessage>().Select(message => message.Text).SkipLast(1).ToArray();
+        Assert.Equal(Enumerable.Range(4, 17).Select(turn => $"Question {turn}"), asked);
+    }
+
+    [Fact]
+    public async Task InstructionsStayTheSameBetweenMessagesAndNameOnlyOfferedTools() {
+        var model = new ScriptedModel([Text("Done.")]);
+        var harness = new Harness(model);
+        await harness.RunAsync(Member);
+        await harness.RunAsync(Member);
+        await harness.RunAsync(Admin);
+
+        // An unchanged start is what lets a provider reuse it for a tenth of the price.
+        Assert.Equal(model.Requests[0].SystemPrompt, model.Requests[1].SystemPrompt);
+        Assert.NotEqual(model.Requests[0].SystemPrompt, model.Requests[2].SystemPrompt);
+        foreach (var kind in Enum.GetValues<AssistantToolKind>()) {
+            if (model.Requests[0].Tools.All(tool => tool.Name != kind.ToCode())) Assert.DoesNotContain(kind.ToCode(), model.Requests[0].SystemPrompt);
+        }
     }
 
     [Fact]
@@ -225,7 +284,10 @@ public sealed class AssistantAgentLoopTrajectoryTests {
         var hidden = Guid.NewGuid();
         var harness = new Harness(model, context: [first, hidden, last]);
         await harness.RunAsync(Member);
-        var prompt = Assert.Single(model.Requests).SystemPrompt;
+        var request = Assert.Single(model.Requests);
+        Assert.DoesNotContain(first.ToString(), request.SystemPrompt);
+        var prompt = Assert.IsType<AssistantUserMessage>(request.Messages[^1]).Text;
+        Assert.EndsWith("Find it", prompt);
         Assert.Contains($"1. {EntityKind.Movie.ToCode()} ", prompt);
         Assert.Contains($"(id {first}), playback is at 0:02:05", prompt);
         Assert.Contains("2. Unavailable", prompt);
@@ -406,7 +468,6 @@ public sealed class AssistantAgentLoopTrajectoryTests {
         public Task<IReadOnlyList<AssistantEntityFacts>> ListChildrenAsync(Guid entityId, bool hideNsfw, int limit, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<AssistantEntityFacts>>([]);
         public Task<IReadOnlyList<(Application.Assistant.Moments.SubtitleCue Cue, string Language, string? Track)>> ReadCuesAsync(Guid entityId, double fromSeconds, double toSeconds, bool hideNsfw, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<(Application.Assistant.Moments.SubtitleCue, string, string?)>>([]);
-        public Task<IReadOnlyList<AssistantEntityFacts>> FindTitlesAsync(string query, bool hideNsfw, int limit, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<AssistantEntityFacts>>([]);
     }
 
     private class MemoryRunStore : IAssistantRunStore {

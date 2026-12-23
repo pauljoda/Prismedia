@@ -114,9 +114,9 @@ public sealed class AssistantFollowUpTests {
         Assert.Equal("Here it is.", history.AssistantText);
         Assert.Equal(AssistantProposalStatus.Declined, Assert.Single(history.Cards).Status);
         Assert.Empty(await runs.LoadHistoryAsync(Guid.NewGuid(), current.RunId, 6, default));
-        var reader = new EfAssistantCatalogReader(db, new EfEntityLibraryVisibilityFilter(db, TestUserContext.Admin()));
+        var reader = new EfAssistantCatalogReader(db, new EfEntityLibraryVisibilityFilter(db, TestUserContext.Admin()), TestUserContext.Admin());
         Assert.Equal(second, Assert.Single(await reader.ReadContextAsync([first, collection, second], true, default)).Id);
-        var asOwner = new EfAssistantCatalogReader(db, new EfEntityLibraryVisibilityFilter(db, TestUserContext.Admin(owner)));
+        var asOwner = new EfAssistantCatalogReader(db, new EfEntityLibraryVisibilityFilter(db, TestUserContext.Admin(owner)), TestUserContext.Admin(owner));
         Assert.Equal(collection, Assert.Single(await asOwner.VisibleAsync([collection], true, default)));
         Assert.Empty(await reader.RecallAsync(prior.RunId, Guid.NewGuid(), true, default));
         var list = Assert.Single(await reader.RecallAsync(history.RunId, owner, true, default));

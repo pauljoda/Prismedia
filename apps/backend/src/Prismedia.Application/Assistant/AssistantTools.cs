@@ -176,13 +176,33 @@ public abstract class AssistantTool<TArgs> : IAssistantTool where TArgs : class 
 
     /// <inheritdoc />
     public async Task<AssistantToolOutcome> InvokeAsync(JsonElement arguments, AssistantToolContext context, CancellationToken cancellationToken) {
+        var (missing, ignored) = Check(arguments);
+        if (missing is not null) return AssistantToolOutcome.Failed(missing);
         TArgs? parsed;
         try {
             parsed = arguments.ValueKind == JsonValueKind.Object ? AssistantJson.Repair(arguments).Deserialize<TArgs>(AssistantJson.Options) : null;
         } catch (JsonException exception) {
             return AssistantToolOutcome.Failed($"Invalid arguments: {exception.Message}");
         }
-        return parsed is null ? AssistantToolOutcome.Failed("Arguments must be a JSON object.") : await RunAsync(parsed, context, cancellationToken);
+        if (parsed is null) return AssistantToolOutcome.Failed("Arguments must be a JSON object.");
+        var outcome = await RunAsync(parsed, context, cancellationToken);
+        return ignored is null || outcome.Error is not null ? outcome : outcome with { ModelText = $"{ignored} It had no effect on this result:\n{outcome.ModelText}" };
+    }
+
+    /// <summary>
+    /// Compares the arguments with the schema. Without this a misspelled id would read as "no such item", and a
+    /// misspelled filter would look as if it had been applied.
+    /// </summary>
+    /// <returns>What is missing, which stops the call, and what was ignored, which the model learns with the result.</returns>
+    private (string? Missing, string? Ignored) Check(JsonElement arguments) {
+        if (arguments.ValueKind != JsonValueKind.Object || !Descriptor.Schema.TryGetProperty("properties", out var properties)) return default;
+        var known = properties.EnumerateObject().Select(property => property.Name).ToArray();
+        var given = arguments.EnumerateObject().Select(property => property.Name).ToArray();
+        var unknown = given.Except(known, StringComparer.OrdinalIgnoreCase).ToArray();
+        var ignored = unknown.Length > 0 ? $"There is no argument {string.Join(", ", unknown)}. The arguments are {string.Join(", ", known)}." : null;
+        var missing = Descriptor.Schema.TryGetProperty("required", out var required)
+            ? required.EnumerateArray().Select(name => name.GetString()!).Except(given, StringComparer.OrdinalIgnoreCase).ToArray() : [];
+        return (missing.Length > 0 ? $"Missing argument {string.Join(", ", missing)}. {ignored}".TrimEnd() : null, ignored);
     }
 
     /// <summary>Runs the tool with validated arguments.</summary>

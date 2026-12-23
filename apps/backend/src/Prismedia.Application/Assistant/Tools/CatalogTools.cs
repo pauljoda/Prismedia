@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Text;
 using Prismedia.Application.Assistant.Moments;
+using Prismedia.Application.Collections;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Contracts.Media;
 using Prismedia.Domain.Entities;
@@ -81,7 +82,8 @@ public sealed class GetEntityTool(IAssistantCatalogReader catalog) : AssistantTo
 
     /// <inheritdoc />
     protected override string Description =>
-        "Read one library item: kind, title, numbering, series, overview, air date, alternative titles, whether a file is owned, and child count.";
+        "Read everything about one library item: overview, release date, length, genres, age rating, cast and makers with roles, studio, " +
+        "numbering, whether it is in the library, and this person's watched state, progress, rating and favorite.";
 
     /// <inheritdoc />
     protected override AssistantToolRisk Risk => AssistantToolRisk.Read;
@@ -90,7 +92,7 @@ public sealed class GetEntityTool(IAssistantCatalogReader catalog) : AssistantTo
     protected override async Task<AssistantToolOutcome> RunAsync(GetEntityArgs arguments, AssistantToolContext context, CancellationToken cancellationToken) {
         var facts = await catalog.GetAsync(arguments.EntityId, context.HideNsfw, cancellationToken);
         if (facts is null) return AssistantToolOutcome.Failed("No visible item has that id.");
-        var text = Describe(facts);
+        var text = Describe(facts) + DescribeMore(facts);
         if (facts.Overview is { Length: > 0 } overview) {
             var evidence = context.Record(new AssistantEvidenceView(string.Empty, AssistantEvidenceKind.Overview.ToCode(), facts.Id, overview,
                 null, null, null, null, null));
@@ -99,42 +101,96 @@ public sealed class GetEntityTool(IAssistantCatalogReader catalog) : AssistantTo
         return new AssistantToolOutcome(text, Output(facts), TitleIds: [facts.Id]);
     }
 
+    /// <summary>One line about an item, leaving out whatever is unknown.</summary>
     internal static string Describe(AssistantEntityFacts facts) {
-        var text = new StringBuilder().Append(CultureInfo.InvariantCulture, $"{facts.Kind} \"{facts.Title}\" (id {facts.Id})");
-        if (facts.SeriesTitle is not null) text.Append(CultureInfo.InvariantCulture, $", series \"{facts.SeriesTitle}\" (id {facts.SeriesId})");
-        if (facts.SeasonNumber is not null) text.Append(CultureInfo.InvariantCulture, $", season {facts.SeasonNumber}");
-        if (facts.EpisodeNumber is not null) text.Append(CultureInfo.InvariantCulture, $", episode {facts.EpisodeNumber}");
-        if (facts.AbsoluteNumber is not null) text.Append(CultureInfo.InvariantCulture, $", absolute {facts.AbsoluteNumber}");
-        if (facts.AirDate is not null) text.Append(CultureInfo.InvariantCulture, $", aired {facts.AirDate}");
-        text.Append(facts.Owned ? ", file in library" : facts.IsWanted ? ", wanted (no file yet)" : ", no file");
-        if (facts.ChildCount > 0) text.Append(CultureInfo.InvariantCulture, $", {facts.ChildCount} children");
-        if (facts.AlternativeTitles.Count > 0) text.Append(CultureInfo.InvariantCulture, $", also titled {string.Join("; ", facts.AlternativeTitles.Take(5))}");
+        var details = facts.Details;
+        var parts = new List<string> { string.Create(CultureInfo.InvariantCulture, $"{facts.Kind} \"{facts.Title}\" (id {facts.Id})") };
+        void Add(FormattableString text) => parts.Add(text.ToString(CultureInfo.InvariantCulture));
+        if (facts.SeriesTitle is not null) Add($"series \"{facts.SeriesTitle}\" (id {facts.SeriesId})");
+        else if (facts.ParentTitle is not null) Add($"by or in \"{facts.ParentTitle}\" (id {facts.ParentId})");
+        if (facts.SeasonNumber is not null) Add($"season {facts.SeasonNumber}");
+        if (facts.EpisodeNumber is not null) Add($"episode {facts.EpisodeNumber}");
+        if (facts.AbsoluteNumber is not null) Add($"absolute {facts.AbsoluteNumber}");
+        if (facts.AirDate is not null) Add($"aired {facts.AirDate}");
+        else if (details?.Year is { } year) Add($"{year}");
+        if (details?.Minutes is { } minutes) Add($"{minutes} min");
+        if (details?.Pages is { } pages) Add($"{pages} pages");
+        if (details?.Genres is { Count: > 0 } genres) parts.Add(string.Join("/", genres.Take(6)));
+        if (details?.ContentRating is { } rating) Add($"rated {rating}");
+        if (details?.Makers is { Count: > 0 } makers) parts.Add(string.Join(", ", makers.Select(maker => $"{maker.Role ?? "by"} {maker.Name}")));
+        if (details is not null) AddHistory(details, parts);
+        // Containers such as series, artists and people never hold a file themselves.
+        if (facts.Owned) parts.Add("in library");
+        else if (facts.IsWanted) parts.Add("wanted (no file yet)");
+        else if (details?.EpisodesOwned is 0 || facts.ChildCount == 0 && details?.Status is not null) parts.Add("no file");
+        if (facts.ChildCount > 0) Add($"{facts.ChildCount} children");
+        if (facts.AlternativeTitles.Count > 0) parts.Add($"also titled {string.Join("; ", facts.AlternativeTitles.Take(3))}");
+        return string.Join(", ", parts);
+    }
+
+    private static void AddHistory(AssistantEntityDetails details, List<string> parts) {
+        if (details.EpisodesOwned is { } owned) {
+            parts.Add($"watched {details.EpisodesWatched} of {owned} episodes in library");
+        } else if (details.Status == EntityListStatus.Watched.ToCode()) {
+            parts.Add("finished");
+        } else if (details.Status == EntityListStatus.InProgress.ToCode()) {
+            parts.Add(details.Progress is { } progress ? $"in progress at {Math.Round(progress * 100)}%" : "in progress");
+        } else if (details.Status is not null) {
+            parts.Add("not started");
+        }
+        if (details.Stars is { } stars) parts.Add($"their rating {stars} of 5");
+        if (details.IsFavorite) parts.Add("favorite");
+    }
+
+    /// <summary>The longer facts that only matter when one item is read on its own.</summary>
+    private static string DescribeMore(AssistantEntityFacts facts) {
+        var text = new StringBuilder();
+        if (facts.Details is not { } details) return string.Empty;
+        if (details.Released is { } released) text.Append($"\nReleased: {released}");
+        if (details.Studio is { } studio) text.Append($"\nStudio: {studio}");
+        if (details.Cast is { Count: > 0 } cast) {
+            text.Append("\nCast: ").AppendJoin("; ", cast.Select(person => person.Character is { } character ? $"{person.Name} as {character}" : person.Name));
+        }
+        if (details.LastActive is { } active) text.Append(CultureInfo.InvariantCulture, $"\nLast played or read by this person: {active:yyyy-MM-dd}");
         return text.ToString();
     }
 }
 
 /// <summary>Arguments for <see cref="ListChildrenTool"/>.</summary>
-public sealed record ListChildrenArgs([property: Description("Series or season id.")] Guid EntityId);
+public sealed record ListChildrenArgs([property: Description("Id of the series, season, artist, album, author, comic series or collection.")] Guid EntityId);
 
-/// <summary>Lists a series' seasons or a season's episodes.</summary>
-public sealed class ListChildrenTool(IAssistantCatalogReader catalog) : AssistantTool<ListChildrenArgs> {
+/// <summary>Lists what an item contains.</summary>
+public sealed class ListChildrenTool(IAssistantCatalogReader catalog, ICollectionItemReadService collections) : AssistantTool<ListChildrenArgs> {
+    private const int MaxListed = 200;
+
     /// <inheritdoc />
     protected override AssistantToolKind Kind => AssistantToolKind.ListChildren;
 
     /// <inheritdoc />
     protected override string Description =>
-        "List the seasons of a series, or the episodes of a season, with numbering, titles and whether each file is owned.";
+        "List what an item contains: a series' seasons, a season's episodes, an artist's albums, an album's tracks, an author's books, " +
+        "a comic series' issues or a collection's titles, each with its numbering and watched state.";
 
     /// <inheritdoc />
     protected override AssistantToolRisk Risk => AssistantToolRisk.Read;
 
     /// <inheritdoc />
     protected override async Task<AssistantToolOutcome> RunAsync(ListChildrenArgs arguments, AssistantToolContext context, CancellationToken cancellationToken) {
-        if (await catalog.GetAsync(arguments.EntityId, context.HideNsfw, cancellationToken) is null) {
+        if (await catalog.GetAsync(arguments.EntityId, context.HideNsfw, cancellationToken) is not { } parent) {
             return AssistantToolOutcome.Failed("No visible item has that id.");
         }
-        var children = await catalog.ListChildrenAsync(arguments.EntityId, context.HideNsfw, 400, cancellationToken);
-        var text = children.Count == 0 ? "No children." : string.Join('\n', children.Select(GetEntityTool.Describe));
+        IReadOnlyList<AssistantEntityFacts> children;
+        var total = parent.ChildCount;
+        if (parent.Kind == EntityKind.Collection.ToCode()) {
+            var items = (await collections.ListItemsAsync(parent.Id, context.HideNsfw, cancellationToken)).Items;
+            total = items.Count;
+            children = await catalog.ReadManyAsync(items.OrderBy(item => item.SortOrder).Select(item => item.EntityId).Take(MaxListed).ToArray(),
+                context.HideNsfw, cancellationToken);
+        } else {
+            children = await catalog.ListChildrenAsync(parent.Id, context.HideNsfw, MaxListed, cancellationToken);
+        }
+        var text = children.Count == 0 ? $"\"{parent.Title}\" contains nothing this person can see." : string.Join('\n', children.Select(GetEntityTool.Describe));
+        if (total > MaxListed) text += $"\nOnly {MaxListed} of {total} are listed.";
         return new AssistantToolOutcome(text, Output(children), TitleIds: children.Select(item => item.Id).ToArray());
     }
 }
@@ -179,30 +235,5 @@ public sealed class ReadTranscriptTool(IAssistantCatalogReader catalog, IAssista
             text.Append(CultureInfo.InvariantCulture, $"[{recorded.Ref}] {SearchMomentsTool.Clock(cue.StartSeconds)} {context.Excerpt(cue.Text)}\n");
         }
         return new AssistantToolOutcome(text.ToString().TrimEnd(), Output(evidence));
-    }
-}
-
-/// <summary>Arguments for <see cref="FindTitlesTool"/>.</summary>
-public sealed record FindTitlesArgs([property: Description("Title or alternative title to look for.")] string Query);
-
-/// <summary>Finds library items by title, to resolve "Pokémon" to a series id before searching within it.</summary>
-public sealed class FindTitlesTool(IAssistantCatalogReader catalog) : AssistantTool<FindTitlesArgs> {
-    /// <inheritdoc />
-    protected override AssistantToolKind Kind => AssistantToolKind.FindTitles;
-
-    /// <inheritdoc />
-    protected override string Description =>
-        "Find series, films and videos in the library by title or alternative title. Use it to get a series id for scoped searches.";
-
-    /// <inheritdoc />
-    protected override AssistantToolRisk Risk => AssistantToolRisk.Read;
-
-    /// <inheritdoc />
-    protected override async Task<AssistantToolOutcome> RunAsync(FindTitlesArgs arguments, AssistantToolContext context, CancellationToken cancellationToken) {
-        var query = arguments.Query?.Trim() ?? string.Empty;
-        if (query.Length is < 2 or > 200) return AssistantToolOutcome.Failed("Use a title of 2 to 200 characters.");
-        var matches = await catalog.FindTitlesAsync(query, context.HideNsfw, 10, cancellationToken);
-        var text = matches.Count == 0 ? "No matching titles." : string.Join('\n', matches.Select(GetEntityTool.Describe));
-        return new AssistantToolOutcome(text, Output(matches), TitleIds: matches.Select(item => item.Id).ToArray());
     }
 }

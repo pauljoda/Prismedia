@@ -854,6 +854,8 @@ public static class DependencyInjection {
         services.AddScoped<Application.Assistant.IAssistantCommandExecutor, Assistant.UnavailableAssistantCommandExecutor>();
         services.AddScoped<Application.Assistant.IAssistantConversationStore, Assistant.EfAssistantConversationStore>();
         services.AddScoped<Assistant.EfAssistantCatalogReader>();
+        services.AddScoped<Application.Assistant.IAssistantStatsReader, Assistant.EfAssistantStatsReader>();
+        services.AddScoped<Application.Assistant.IAssistantDetailsReader, Assistant.EfAssistantDetailsReader>();
         services.AddScoped<Application.Assistant.IAssistantSeriesReader, Assistant.EfAssistantSeriesReader>();
         services.AddScoped<Application.Assistant.IAssistantTitleRecall>(sp => sp.GetRequiredService<Assistant.EfAssistantCatalogReader>());
         services.AddScoped<Application.Assistant.IAssistantCatalogReader>(sp => sp.GetRequiredService<Assistant.EfAssistantCatalogReader>());

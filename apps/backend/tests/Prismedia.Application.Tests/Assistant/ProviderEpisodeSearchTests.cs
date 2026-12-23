@@ -96,8 +96,5 @@ public sealed class ProviderEpisodeSearchTests {
 
         public Task<IReadOnlyList<(SubtitleCue Cue, string Language, string? Track)>> ReadCuesAsync(Guid entityId, double fromSeconds, double toSeconds,
             bool hideNsfw, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<(SubtitleCue, string, string?)>>([]);
-
-        public Task<IReadOnlyList<AssistantEntityFacts>> FindTitlesAsync(string query, bool hideNsfw, int limit, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<AssistantEntityFacts>>([]);
     }
 }

@@ -62,11 +62,20 @@ public sealed record AssistantTitleState(Guid EntityId, bool IsFavorite, int? Ra
 /// <param name="CollectionId">For collection changes: the collection the titles went into.</param>
 /// <param name="CreatedCollection">True when the proposal created that collection.</param>
 /// <param name="Addition">The exact memberships created by the add operation.</param>
+/// <param name="Removal">What a removal took out of a collection.</param>
+/// <param name="Details">Each item's details before a correction.</param>
 public sealed record AssistantProposalUndo(
     IReadOnlyList<AssistantTitleState>? Before = null,
     Guid? CollectionId = null,
     bool CreatedCollection = false,
-    CollectionAddition? Addition = null);
+    CollectionAddition? Addition = null,
+    AssistantCollectionRemoval? Removal = null,
+    IReadOnlyList<AssistantStoredDetails>? Details = null);
+
+/// <summary>Titles taken out of a collection.</summary>
+/// <param name="EntityIds">The titles that were removed.</param>
+/// <param name="Order">Every title in the collection before the removal, in order, so they return to their places.</param>
+public sealed record AssistantCollectionRemoval(IReadOnlyList<Guid> EntityIds, IReadOnlyList<Guid> Order);
 
 /// <summary>Reads one person's own state on titles.</summary>
 public interface IAssistantUserStateReader {
@@ -154,7 +163,10 @@ public sealed class AssistantProposalService(
     IConditionalSettingWriter settings,
     AssistantSeriesReview series,
     ILogger<AssistantProposalService> logger, IAssistantAttachments? uploads = null,
-    AssistantProviderTitleRequest? requestProviderTitle = null) {
+    AssistantProviderTitleRequest? requestProviderTitle = null,
+    ICollectionItemReadService? collectionItems = null,
+    IAssistantDetailsReader? details = null,
+    IEntityMetadataPatchService? metadata = null) {
     /// <summary>Approves (applies) or declines proposal <paramref name="id"/> for the current person.</summary>
     public async Task<(AssistantDecisionOutcome Outcome, AssistantProposalView? Proposal)> DecideAsync(
         Guid id, bool approve, CancellationToken cancellationToken) {
@@ -165,7 +177,7 @@ public sealed class AssistantProposalService(
             return (AssistantDecisionOutcome.Forbidden, proposal.ToView());
         }
 
-        if (approve && (proposal.Action is AssistantActionKind.SetSetting or AssistantActionKind.ImportAttachment || proposal.Values.Series is not null) && !user.IsAdmin)
+        if (approve && (proposal.Action is AssistantActionKind.SetSetting or AssistantActionKind.ImportAttachment or AssistantActionKind.EditDetails || proposal.Values.Series is not null) && !user.IsAdmin)
             return (AssistantDecisionOutcome.AdminRequired, proposal.ToView());
 
         var claimed = approve ? AssistantProposalStatus.Applying : AssistantProposalStatus.Declined;
@@ -200,7 +212,7 @@ public sealed class AssistantProposalService(
     public async Task<(AssistantDecisionOutcome Outcome, AssistantProposalView? Proposal)> UndoAsync(Guid id, CancellationToken cancellationToken) {
         var proposal = await proposals.GetAsync(id, cancellationToken);
         if (proposal is null || proposal.UserId != user.UserId) return (AssistantDecisionOutcome.NotFound, null);
-        if (proposal.Action == AssistantActionKind.SetSetting && !user.IsAdmin)
+        if (proposal.Action is AssistantActionKind.SetSetting or AssistantActionKind.EditDetails && !user.IsAdmin)
             return (AssistantDecisionOutcome.AdminRequired, proposal.ToView());
         if (!proposal.CanUndo) return (AssistantDecisionOutcome.AlreadyDecided, proposal.ToView());
         if (!await proposals.TransitionAsync(id, AssistantProposalStatus.Applied, AssistantProposalStatus.Undone, "Undone.", cancellationToken)) {
@@ -246,6 +258,10 @@ public sealed class AssistantProposalService(
                 return await ApplyPersonalAsync(proposal, ids, cancellationToken);
             case AssistantActionKind.AddToCollection:
                 return await AddToCollectionAsync(proposal, cancellationToken);
+            case AssistantActionKind.RemoveFromCollection when values.CollectionId is { } collectionId && collectionItems is not null:
+                return await RemoveFromCollectionAsync(collectionId, ids, collectionItems, cancellationToken);
+            case AssistantActionKind.EditDetails when values.Details is { } edit && details is not null && metadata is not null:
+                return await EditDetailsAsync(edit, ids, details, metadata, cancellationToken);
             case AssistantActionKind.Request when values.Series is { } scope: {
                 if (!RequestingSeries.TryAdd(scope.SeriesId, 0))
                     return Applied.Failed("Another assistant request for this series is in progress. Check again when it finishes.");
@@ -427,6 +443,61 @@ public sealed class AssistantProposalService(
             added.Addition is null ? null : new AssistantProposalUndo(CollectionId: collectionId, CreatedCollection: created, Addition: added.Addition));
     }
 
+    private async Task<Applied> RemoveFromCollectionAsync(
+        Guid collectionId, Guid[] ids, ICollectionItemReadService items, CancellationToken cancellationToken) {
+        var before = (await items.ListItemsAsync(collectionId, !user.AllowNsfw, cancellationToken)).Items.OrderBy(item => item.SortOrder).ToArray();
+        var rows = before.Where(item => ids.Contains(item.EntityId) && item.Source == CollectionItemSource.Manual).ToArray();
+        if (rows.Length == 0) return new Applied("These titles were not in the collection.", null, null);
+        var removed = await collections.RemoveItemsAsync(collectionId, new CollectionRemoveItemsRequest(ItemIds: rows.Select(row => row.Id).ToArray()), cancellationToken);
+        if (removed.Status != CollectionCommandStatus.Succeeded) return Applied.Failed(removed.Message ?? "The collection is no longer available.");
+        return new Applied("Removed.", null, new AssistantProposalUndo(CollectionId: collectionId,
+            Removal: new AssistantCollectionRemoval(rows.Select(row => row.EntityId).ToArray(), before.Select(item => item.EntityId).ToArray())));
+    }
+
+    private async Task<string?> ReturnToCollectionAsync(Guid collectionId, AssistantCollectionRemoval removal,
+        IReadOnlyList<AssistantProposalTarget> targets, ICollectionItemReadService items, CancellationToken cancellationToken) {
+        var returning = targets.Where(target => removal.EntityIds.Contains(target.EntityId))
+            .Select(target => new CollectionItemReference(target.Kind.DecodeAs<EntityKind>(), target.EntityId)).ToArray();
+        var added = await collections.AddItemsAsync(collectionId, new CollectionAddItemsRequest(returning), cancellationToken);
+        if (added.Status != CollectionCommandStatus.Succeeded) return added.Message ?? "The collection is no longer available.";
+        // Titles added since keep their places at the end.
+        var places = removal.Order.Select((id, index) => (id, index)).DistinctBy(place => place.id).ToDictionary(place => place.id, place => place.index);
+        var now = (await items.ListItemsAsync(collectionId, !user.AllowNsfw, cancellationToken)).Items;
+        var order = now.OrderBy(item => places.GetValueOrDefault(item.EntityId, int.MaxValue)).ThenBy(item => item.SortOrder).Select(item => item.Id).ToArray();
+        await collections.ReorderItemsAsync(collectionId, new CollectionReorderItemsRequest(order), cancellationToken);
+        return null;
+    }
+
+    private static async Task<Applied> EditDetailsAsync(AssistantDetailsEdit edit, Guid[] ids, IAssistantDetailsReader details,
+        IEntityMetadataPatchService metadata, CancellationToken cancellationToken) {
+        var changed = new List<AssistantStoredDetails>();
+        var current = await details.ReadAsync(ids, cancellationToken);
+        foreach (var stored in current) {
+            var next = AssistantDetails.After(stored, edit);
+            if (AssistantDetails.Same(stored, next)) continue;
+            if (await AssistantDetails.SaveAsync(metadata, stored, next, cancellationToken)) changed.Add(stored);
+        }
+        if (current.Count == 0) return Applied.Failed("These titles are gone. Nothing was changed.");
+        if (changed.Count == 0) return new Applied("The details already matched.", null, null);
+        return new Applied(changed.Count == ids.Length ? "Saved." : $"Changed {changed.Count} of {ids.Length}. The rest already matched or are gone.",
+            null, new AssistantProposalUndo(Details: changed));
+    }
+
+    private static async Task<string?> RestoreDetailsAsync(IReadOnlyList<AssistantStoredDetails> before, AssistantDetailsEdit edit,
+        IAssistantDetailsReader details, IEntityMetadataPatchService metadata, CancellationToken cancellationToken) {
+        var current = (await details.ReadAsync(before.Select(item => item.EntityId).ToArray(), cancellationToken)).ToDictionary(item => item.EntityId);
+        // Check everything first, so a newer edit is never half overwritten.
+        foreach (var old in before) {
+            if (!current.TryGetValue(old.EntityId, out var now) || !AssistantDetails.Same(now, AssistantDetails.After(old, edit)))
+                return "Some details changed after approval. Your newer changes were kept.";
+        }
+        foreach (var old in before) {
+            if (!await AssistantDetails.SaveAsync(metadata, current[old.EntityId], old, cancellationToken))
+                return "Some details could not be restored. Review the changes in your library.";
+        }
+        return null;
+    }
+
     /// <summary>Restores what an applied proposal replaced. Returns a failure reason, or null.</summary>
     private async Task<string?> RestoreAsync(AssistantProposal proposal, AssistantProposalUndo undo, CancellationToken cancellationToken) {
         switch (proposal.Action) {
@@ -444,6 +515,10 @@ public sealed class AssistantProposalService(
                 }
                 var removed = await collections.RemoveItemsAsync(collectionId, new CollectionRemoveItemsRequest(ItemIds: addition.ItemIds), cancellationToken);
                 return removed.Status == CollectionCommandStatus.Succeeded ? null : removed.Message ?? "The titles could not be removed.";
+            case AssistantActionKind.RemoveFromCollection when undo is { CollectionId: { } from, Removal: { } removal } && collectionItems is not null:
+                return await ReturnToCollectionAsync(from, removal, proposal.Targets, collectionItems, cancellationToken);
+            case AssistantActionKind.EditDetails when undo.Details is { } before && proposal.Values.Details is { } edit && details is not null && metadata is not null:
+                return await RestoreDetailsAsync(before, edit, details, metadata, cancellationToken);
             default:
                 return "This change cannot be undone.";
         }

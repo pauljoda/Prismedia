@@ -19,6 +19,7 @@ namespace Prismedia.Application.Assistant;
 /// <param name="IsWanted">Whether the Entity is wanted but missing.</param>
 /// <param name="ChildCount">Number of direct children.</param>
 /// <param name="AlternativeTitles">Known alternative titles.</param>
+/// <param name="Details">Release, length, genres, people and the person's own history with it.</param>
 public sealed record AssistantEntityFacts(
     Guid Id,
     string Kind,
@@ -35,7 +36,50 @@ public sealed record AssistantEntityFacts(
     bool Owned,
     bool IsWanted,
     int ChildCount,
-    IReadOnlyList<string> AlternativeTitles);
+    IReadOnlyList<string> AlternativeTitles,
+    AssistantEntityDetails? Details = null);
+
+/// <summary>What people actually choose by: when it came out, how long it is, what it is about, who is in it, and their own history with it.</summary>
+/// <param name="Year">Earliest release year.</param>
+/// <param name="Released">Earliest release date as stored: a year, year and month, or full date.</param>
+/// <param name="ContentRating">Age rating, such as PG-13.</param>
+/// <param name="Minutes">Running time in minutes.</param>
+/// <param name="Pages">Page count.</param>
+/// <param name="Genres">Tag titles, in stored order.</param>
+/// <param name="Studio">Studio, network, label or publisher.</param>
+/// <param name="Makers">People other than the cast, with their roles.</param>
+/// <param name="Cast">Cast in billing order. Only filled when one Entity is read on its own.</param>
+/// <param name="Status">Code from <c>EntityListStatus</c> for the current person, or null when it has no such state.</param>
+/// <param name="Progress">How far the person is through it, from 0 to 1, while in progress.</param>
+/// <param name="LastActive">When the person last played or read it.</param>
+/// <param name="Stars">The person's rating.</param>
+/// <param name="IsFavorite">Whether it is one of the person's favorites.</param>
+/// <param name="EpisodesWatched">Owned episodes below it the person has finished.</param>
+/// <param name="EpisodesOwned">Owned episodes below it.</param>
+public sealed record AssistantEntityDetails(
+    int? Year = null,
+    string? Released = null,
+    string? ContentRating = null,
+    int? Minutes = null,
+    int? Pages = null,
+    IReadOnlyList<string>? Genres = null,
+    string? Studio = null,
+    IReadOnlyList<AssistantCredit>? Makers = null,
+    IReadOnlyList<AssistantCredit>? Cast = null,
+    string? Status = null,
+    double? Progress = null,
+    DateTimeOffset? LastActive = null,
+    int? Stars = null,
+    bool IsFavorite = false,
+    int? EpisodesWatched = null,
+    int? EpisodesOwned = null);
+
+/// <summary>One person's part in a title.</summary>
+/// <param name="Id">Person Entity.</param>
+/// <param name="Name">Name.</param>
+/// <param name="Role">Role code, if known.</param>
+/// <param name="Character">Character played, if known.</param>
+public sealed record AssistantCredit(Guid Id, string Name, string? Role, string? Character);
 
 /// <summary>Read access to the catalog for assistant tools, scoped to the run's user.</summary>
 public interface IAssistantCatalogReader {
@@ -55,8 +99,11 @@ public interface IAssistantCatalogReader {
     Task<IReadOnlyList<(SubtitleCue Cue, string Language, string? Track)>> ReadCuesAsync(
         Guid entityId, double fromSeconds, double toSeconds, bool hideNsfw, CancellationToken cancellationToken);
 
-    /// <summary>Finds visible series, films or videos by title or alias, best match first.</summary>
-    Task<IReadOnlyList<AssistantEntityFacts>> FindTitlesAsync(string query, bool hideNsfw, int limit, CancellationToken cancellationToken);
+    /// <summary>Reads visible Entities in the order given, omitting missing and hidden ones.</summary>
+    async Task<IReadOnlyList<AssistantEntityFacts>> ReadManyAsync(IReadOnlyList<Guid> ids, bool hideNsfw, CancellationToken cancellationToken) {
+        var found = (await ReadContextAsync(ids, hideNsfw, cancellationToken)).ToDictionary(item => item.Id);
+        return ids.Distinct().Select(id => found.GetValueOrDefault(id)).OfType<AssistantEntityFacts>().ToArray();
+    }
 }
 
 /// <summary>One ordered result list. Missing entries retain their position without revealing any old metadata.</summary>

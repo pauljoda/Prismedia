@@ -38,5 +38,13 @@ public enum AssistantActionKind {
 
     /// <summary>Explicit chat attachments, separate from library media.</summary>
     [Code("import-attachment")]
-    ImportAttachment
+    ImportAttachment,
+
+    /// <summary>Takes titles out of one of the person's collections.</summary>
+    [Code("remove-from-collection")]
+    RemoveFromCollection,
+
+    /// <summary>Corrects a title's name, description, release date or tags. Administrators only.</summary>
+    [Code("edit-details")]
+    EditDetails
 }

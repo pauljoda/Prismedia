@@ -38,7 +38,7 @@ public sealed class EfMomentSearchReader(PrismediaDbContext db, EfAssistantCatal
         var kinds = await db.Entities.AsNoTracking().Where(entity => candidateIds.Contains(entity.Id) && MomentKinds.Contains(entity.KindCode))
             .Select(entity => entity.Id).ToArrayAsync(cancellationToken);
         var visible = (await catalog.VisibleAsync(kinds, query.HideNsfw, cancellationToken)).ToHashSet();
-        var facts = await catalog.FactsAsync(visible, cancellationToken);
+        var facts = await catalog.FactsAsync(visible, query.HideNsfw, cancellationToken);
         var entities = facts.ToDictionary(fact => fact.Id, fact => new MomentEntityInfo(fact.Id, fact.Kind, fact.Title, fact.SeriesId,
             fact.SeriesTitle, fact.SeasonNumber, fact.EpisodeNumber, fact.Owned));
 

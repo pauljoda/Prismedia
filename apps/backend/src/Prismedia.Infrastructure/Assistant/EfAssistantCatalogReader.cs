@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Assistant;
 using Prismedia.Application.Assistant.Moments;
+using Prismedia.Application.Security;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Entities;
 using Prismedia.Infrastructure.Persistence;
@@ -12,9 +13,9 @@ namespace Prismedia.Infrastructure.Assistant;
 /// Catalog reads for assistant tools. Every query is narrowed by the current user's library
 /// visibility and adult-content limit before anything is returned.
 /// </summary>
-public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibraryVisibilityFilter visibility) : IAssistantCatalogReader, IAssistantTitleRecall {
+public sealed partial class EfAssistantCatalogReader(
+    PrismediaDbContext db, EfEntityLibraryVisibilityFilter visibility, ICurrentUserContext user) : IAssistantCatalogReader, IAssistantTitleRecall {
     private static readonly string SeriesCode = EntityKind.VideoSeries.ToCode();
-    private static readonly string[] TitleKinds = [EntityKind.VideoSeries.ToCode(), EntityKind.Movie.ToCode(), EntityKind.Video.ToCode()];
     private static readonly string AirCode = EntityDateType.Air.ToCode();
     private static readonly string FirstAirCode = EntityDateType.FirstAir.ToCode();
 
@@ -31,19 +32,19 @@ public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibr
             .OfType<AssistantToolResultEvent>().Where(result => result.TitleIds is { Count: > 0 } && result.Error is null).ToArray();
         var ids = lists.SelectMany(list => list.TitleIds!).Distinct().ToArray();
         var visible = await VisibleAsync(ids, hideNsfw, cancellationToken);
-        var facts = (await FactsAsync(visible, cancellationToken)).ToDictionary(item => item.Id);
+        var facts = (await FactsAsync(visible, hideNsfw, cancellationToken)).ToDictionary(item => item.Id);
         return lists.Select(list => new AssistantRecalledList(list.Tool, list.TitleIds!.Select(id => facts.GetValueOrDefault(id)).ToArray())).ToArray();
     }
 
     /// <inheritdoc />
     public async Task<AssistantEntityFacts?> GetAsync(Guid entityId, bool hideNsfw, CancellationToken cancellationToken) =>
-        (await FactsAsync(await VisibleAsync([entityId], hideNsfw, cancellationToken), cancellationToken)).FirstOrDefault();
+        (await FactsAsync(await VisibleAsync([entityId], hideNsfw, cancellationToken), hideNsfw, cancellationToken, withCast: true)).FirstOrDefault();
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<AssistantEntityFacts>> ListChildrenAsync(Guid entityId, bool hideNsfw, int limit, CancellationToken cancellationToken) {
         var children = await db.Entities.AsNoTracking().Where(entity => entity.ParentEntityId == entityId && !entity.IsLibraryArchived)
             .Select(entity => entity.Id).Take(limit).ToArrayAsync(cancellationToken);
-        var facts = await FactsAsync(await VisibleAsync(children, hideNsfw, cancellationToken), cancellationToken);
+        var facts = await FactsAsync(await VisibleAsync(children, hideNsfw, cancellationToken), hideNsfw, cancellationToken);
         return facts.OrderBy(fact => fact.SeasonNumber ?? int.MaxValue).ThenBy(fact => fact.EpisodeNumber ?? int.MaxValue)
             .ThenBy(fact => fact.Title, StringComparer.OrdinalIgnoreCase).ToArray();
     }
@@ -70,26 +71,6 @@ public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibr
         return cues.Select(cue => (new SubtitleCue(cue.Ordinal, cue.StartSeconds, cue.EndSeconds, cue.Text), track.Language, (string?)track.Label)).ToArray();
     }
 
-    /// <inheritdoc />
-    public async Task<IReadOnlyList<AssistantEntityFacts>> FindTitlesAsync(string query, bool hideNsfw, int limit, CancellationToken cancellationToken) {
-        var pattern = "%" + query.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-        var direct = db.Entities.AsNoTracking()
-            .Where(entity => TitleKinds.Contains(entity.KindCode) && !entity.IsLibraryArchived && EF.Functions.ILike(entity.Title, pattern))
-            .Select(entity => entity.Id);
-        var aliases = db.EntityAlternativeTitles.AsNoTracking()
-            .Where(alias => EF.Functions.ILike(alias.Title, pattern))
-            .Join(db.Entities.Where(entity => TitleKinds.Contains(entity.KindCode) && !entity.IsLibraryArchived), alias => alias.EntityId, entity => entity.Id, (alias, entity) => entity.Id);
-        var ids = await direct.Union(aliases).Take(200).ToArrayAsync(cancellationToken);
-        var facts = await FactsAsync(await VisibleAsync(ids, hideNsfw, cancellationToken), cancellationToken);
-        return facts
-            .OrderByDescending(fact => string.Equals(fact.Title, query, StringComparison.OrdinalIgnoreCase) ||
-                fact.AlternativeTitles.Any(alias => string.Equals(alias, query, StringComparison.OrdinalIgnoreCase)))
-            .ThenByDescending(fact => fact.Title.StartsWith(query, StringComparison.OrdinalIgnoreCase))
-            .ThenByDescending(fact => fact.ChildCount)
-            .ThenBy(fact => fact.Title, StringComparer.OrdinalIgnoreCase)
-            .Take(limit).ToArray();
-    }
-
     /// <summary>Keeps only the identifiers the current user may see, applying the adult-content limit.</summary>
     public async Task<IReadOnlyList<Guid>> VisibleAsync(IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken) {
         if (ids.Count == 0) return [];
@@ -103,7 +84,7 @@ public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibr
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<AssistantEntityFacts>> ReadContextAsync(IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken) {
-        var facts = await FactsAsync(await VisibleAsync(ids, hideNsfw, cancellationToken), cancellationToken);
+        var facts = await FactsAsync(await VisibleAsync(ids, hideNsfw, cancellationToken), hideNsfw, cancellationToken);
         var seriesIds = facts.Select(item => item.SeriesId).OfType<Guid>().Distinct().ToArray();
         if (seriesIds.Length == 0) return facts;
         var visible = await VisibleAsync(seriesIds, hideNsfw, cancellationToken);
@@ -112,7 +93,8 @@ public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibr
     }
 
     /// <summary>Builds facts for already-visible Entities in a fixed number of queries.</summary>
-    internal async Task<IReadOnlyList<AssistantEntityFacts>> FactsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) {
+    internal async Task<IReadOnlyList<AssistantEntityFacts>> FactsAsync(
+        IReadOnlyCollection<Guid> ids, bool hideNsfw, CancellationToken cancellationToken, bool withCast = false) {
         if (ids.Count == 0) return [];
         var entities = await db.Entities.AsNoTracking().Where(entity => ids.Contains(entity.Id))
             .Select(entity => new { entity.Id, entity.KindCode, entity.Title, entity.ParentEntityId, entity.IsWanted })
@@ -140,6 +122,7 @@ public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibr
         var aliases = (await db.EntityAlternativeTitles.AsNoTracking().Where(alias => ids.Contains(alias.EntityId))
             .Select(alias => new { alias.EntityId, alias.Title }).ToArrayAsync(cancellationToken))
             .ToLookup(alias => alias.EntityId, alias => alias.Title);
+        var details = await DetailsAsync(entities.ToDictionary(entity => entity.Id, entity => entity.KindCode), hideNsfw, withCast, cancellationToken);
 
         return entities.Select(entity => {
             var parent = entity.ParentEntityId is { } parentId ? parents.GetValueOrDefault(parentId) : null;
@@ -150,7 +133,8 @@ public sealed class EfAssistantCatalogReader(PrismediaDbContext db, EfEntityLibr
             return new AssistantEntityFacts(entity.Id, entity.KindCode, entity.Title, parent?.Id, parent?.Title, series?.Id, series?.Title,
                 Position(EntityPositionCodes.Season), Position(EntityPositionCodes.Episode), Position(EntityPositionCodes.AbsoluteEpisode),
                 overviews.GetValueOrDefault(entity.Id), dates.GetValueOrDefault(entity.Id), owned.Contains(entity.Id), entity.IsWanted,
-                childCounts.GetValueOrDefault(entity.Id), aliases[entity.Id].Distinct(StringComparer.OrdinalIgnoreCase).Take(10).ToArray());
+                childCounts.GetValueOrDefault(entity.Id), aliases[entity.Id].Distinct(StringComparer.OrdinalIgnoreCase).Take(10).ToArray(),
+                details.GetValueOrDefault(entity.Id));
         }).ToArray();
     }
 }

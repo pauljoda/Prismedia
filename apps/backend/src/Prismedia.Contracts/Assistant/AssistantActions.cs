@@ -15,12 +15,13 @@ public sealed record AssistantProposalTarget(Guid EntityId, string Kind, string 
 /// <param name="Watched">For <c>set-watched</c>: watched (true) or unwatched (false).</param>
 /// <param name="Favorite">For <c>set-favorite</c>: add (true) or remove (false).</param>
 /// <param name="Rating">For <c>rate</c>: stars 1 to 5, or null to clear.</param>
-/// <param name="CollectionId">For <c>add-to-collection</c>: an existing collection of the person's.</param>
+/// <param name="CollectionId">For collection changes: an existing collection of the person's.</param>
 /// <param name="CollectionTitle">For <c>add-to-collection</c>: the collection's title, or the title of the one to create.</param>
 /// <param name="Command">For <c>app-command</c>: the command to run.</param>
 /// <param name="Series">The catalog scope to recheck before applying an episode request.</param>
 /// <param name="Setting">A validated preference change, including its original value.</param>
 /// <param name="Provider">For <c>request</c>: a provider title that may not be in the library yet.</param>
+/// <param name="Details">For <c>edit-details</c>: the corrections to make.</param>
 public sealed record AssistantProposalValues(
     bool? Watched = null,
     bool? Favorite = null,
@@ -30,7 +31,29 @@ public sealed record AssistantProposalValues(
     AssistantAppCommand? Command = null,
     AssistantSettingChange? Setting = null,
     AssistantSeriesScope? Series = null, AssistantFileImport? Import = null,
-    AssistantProviderRequest? Provider = null);
+    AssistantProviderRequest? Provider = null,
+    AssistantDetailsEdit? Details = null);
+
+/// <summary>Corrections to stored details. Only the fields that change are set.</summary>
+/// <param name="Title">New title, for one item.</param>
+/// <param name="Description">New description, for one item.</param>
+/// <param name="ReleaseDate">New release date for one item: a year, year and month, or full date.</param>
+/// <param name="AddTags">Tags every item gets.</param>
+/// <param name="RemoveTags">Tags every item loses.</param>
+/// <param name="Changes">Old and new values of the title, description and release date, for the card.</param>
+public sealed record AssistantDetailsEdit(
+    string? Title,
+    string? Description,
+    string? ReleaseDate,
+    IReadOnlyList<string> AddTags,
+    IReadOnlyList<string> RemoveTags,
+    IReadOnlyList<AssistantDetailChange> Changes);
+
+/// <summary>One changed field on a details card.</summary>
+/// <param name="Field">Code from <c>MetadataPatchField</c>.</param>
+/// <param name="Before">Current value, or null when there is none.</param>
+/// <param name="After">Value after approval.</param>
+public sealed record AssistantDetailChange(string Field, string? Before, string After);
 
 /// <summary>A title found through a metadata plugin.</summary>
 /// <param name="Request">Exact plugin record, in the form the request review page opens.</param>

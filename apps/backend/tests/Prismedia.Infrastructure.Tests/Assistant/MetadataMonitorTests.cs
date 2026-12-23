@@ -505,7 +505,7 @@ public sealed class MetadataMonitorTests {
             Assert.Empty(db.EntityDescriptions);
             Assert.Equal(2, review.Options.Count);
             Assert.Contains("Title card", review.Options[0].Evidence);
-            var scene = new AssistantScene(new EfAssistantCatalogReader(db, new(db, admin)), sampler, model, admin,
+            var scene = new AssistantScene(new EfAssistantCatalogReader(db, new(db, admin), admin), sampler, model, admin,
                 new(null, string.Empty), process, new());
             var consent = Assert.IsType<AssistantSceneConsent>(await scene.PreviewAsync(id, false, default));
             var calls = model.Count;

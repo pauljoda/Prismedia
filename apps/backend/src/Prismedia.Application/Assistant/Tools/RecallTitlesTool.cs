@@ -6,7 +6,7 @@ namespace Prismedia.Application.Assistant.Tools;
 
 /// <summary>One prior reply, one list within it, and a page of the original positions.</summary>
 public sealed record RecallTitlesArgs(
-    [property: Description("1 for the previous reply, 2 for the one before it, up to 6.")] int TurnsBack = 1,
+    [property: Description("1 for the previous reply, 2 for the one before it, and so on.")] int TurnsBack = 1,
     [property: Description("One-based list number in that reply. Defaults to the last list.")] int? ListNumber = null,
     [property: Description("First original position to read, starting at 1. Up to 25 titles per call.")] int Start = 1);
 
@@ -17,7 +17,8 @@ public sealed class RecallTitlesTool(IAssistantTitleRecall titles) : AssistantTo
     /// <inheritdoc />
     protected override AssistantToolRisk Risk => AssistantToolRisk.Read;
     /// <inheritdoc />
-    protected override string Description => "Recover numbered title, episode, moment, series check or shelf results from an earlier reply in this chat. Returns current visible title ids in their original order.";
+    protected override string Description => "Read back the lists that lookups returned for an earlier reply, with ids, in their original order. Only needed for titles your reply left out: " +
+        "the entity links in earlier replies already carry their ids.";
 
     /// <inheritdoc />
     protected override async Task<AssistantToolOutcome> RunAsync(RecallTitlesArgs arguments, AssistantToolContext context, CancellationToken cancellationToken) {

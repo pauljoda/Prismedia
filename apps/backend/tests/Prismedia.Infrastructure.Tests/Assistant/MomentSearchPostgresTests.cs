@@ -52,7 +52,7 @@ public sealed class MomentSearchPostgresTests {
 
     private static EfMomentSearchReader Reader(Persistence.PrismediaDbContext db, Application.Security.ICurrentUserContext user) {
         var visibility = new EfEntityLibraryVisibilityFilter(db, user);
-        return new EfMomentSearchReader(db, new EfAssistantCatalogReader(db, visibility));
+        return new EfMomentSearchReader(db, new EfAssistantCatalogReader(db, visibility, user));
     }
 
     private static EntityRow Episode(Guid id, string title, DateTimeOffset now) => new() {
