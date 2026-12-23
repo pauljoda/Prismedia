@@ -129,6 +129,7 @@ Use sentence case, without letter-spaced capitals. Interface text is 12, 13, 14 
 | `--duration-slow` | 320 ms | Dialogs, artwork travelling to its page |
 
 - **Pages:** a page is complete on its first frame. Headers, papers, titles and actions never fade, slide or fan in, and going back shows the page exactly as it was.
+- **Review:** the activity review is the one place that performs. Each card's sheets sweep in from the left and its contents land after them; going back slides the top sheet away.
 - **Deal:** new cards arrive together, 10 ms apart (`.deal` with `--deal`).
 - **Lift:** a card rises 4 px and grows 3% under the pointer, and presses back down.
 - **Wait:** a loading mark or placeholder appears only after 180 ms, so a quick load never flashes one.
