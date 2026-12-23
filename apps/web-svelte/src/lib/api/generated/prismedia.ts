@@ -23,6 +23,8 @@ import type {
   AcquisitionSearchRequest,
   AcquisitionSummary,
   AcquisitionTransferView,
+  ActivityReviewResponse,
+  ActivityReviewYearsResponse,
   AdminSetPasswordRequest,
   ApiProblem,
   AppendAssistantUploadParams,
@@ -180,6 +182,8 @@ import type {
   FileRenameRequest,
   FileRescanRequest,
   FileRootsResponse,
+  GetActivityReviewParams,
+  GetActivityReviewYearsParams,
   GetAssistantActivityHistoryParams,
   GetAssistantActivityParams,
   GetAssistantConversationParams,
@@ -2088,6 +2092,99 @@ export const setContinueDismissed = async (entityId: string,
   {
     ...options,
     ...jsonRequestOptions('PUT', continueDismissalRequest, options?.headers)
+  }
+);}
+
+
+
+export type getActivityReviewResponse200 = {
+  data: ActivityReviewResponse
+  status: 200
+}
+
+export type getActivityReviewResponse400 = {
+  data: ApiProblem
+  status: 400
+}
+
+export type getActivityReviewResponseSuccess = (getActivityReviewResponse200) & {
+  headers: Headers;
+};
+export type getActivityReviewResponseError = (getActivityReviewResponse400) & {
+  headers: Headers;
+};
+
+export type getActivityReviewResponse = (getActivityReviewResponseSuccess | getActivityReviewResponseError)
+
+export const getGetActivityReviewUrl = (params?: GetActivityReviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/consumption/review?${stringifiedParams}` : `/api/consumption/review`
+}
+
+/**
+ * @summary Review your own activity over a year or any other period.
+ */
+export const getActivityReview = async (params?: GetActivityReviewParams, options?: Parameters<typeof orvalFetch>[1]): Promise<getActivityReviewResponse> => {
+
+  return orvalFetch<getActivityReviewResponse>(getGetActivityReviewUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getActivityReviewYearsResponse200 = {
+  data: ActivityReviewYearsResponse
+  status: 200
+}
+
+export type getActivityReviewYearsResponseSuccess = (getActivityReviewYearsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type getActivityReviewYearsResponse = (getActivityReviewYearsResponseSuccess)
+
+export const getGetActivityReviewYearsUrl = (params?: GetActivityReviewYearsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/consumption/review/years?${stringifiedParams}` : `/api/consumption/review/years`
+}
+
+/**
+ * @summary List the calendar years of your activity that can be reviewed.
+ */
+export const getActivityReviewYears = async (params?: GetActivityReviewYearsParams, options?: Parameters<typeof orvalFetch>[1]): Promise<getActivityReviewYearsResponse> => {
+
+  return orvalFetch<getActivityReviewYearsResponse>(getGetActivityReviewYearsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

@@ -46,6 +46,9 @@ public sealed class AudioLibraryEntityKindDefinition() : RootEntityKindDefinitio
     public override EntityProgressTopology ProgressTopology => EntityProgressTopology.None;
 
     /// <inheritdoc />
+    public override EntityReviewPolicy Review => EntityReviewPolicy.Work;
+
+    /// <inheritdoc />
     public override EntityStructurePolicy StructurePolicy { get; } =
         EntityStructurePolicy.RootOrChildOf(EntityKind.MusicArtist, EntityKind.AudioLibrary);
 

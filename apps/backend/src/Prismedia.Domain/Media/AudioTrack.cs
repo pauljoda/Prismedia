@@ -59,6 +59,9 @@ public sealed class AudioTrackEntityKindDefinition() : EntityKindDefinition<Audi
         fallsBackToDirect: true);
 
     /// <inheritdoc />
+    public override EntityReviewPolicy Review => EntityReviewPolicy.Song;
+
+    /// <inheritdoc />
     public override EntityStructurePolicy StructurePolicy { get; } =
         EntityStructurePolicy.RootOrChildOf(EntityKind.AudioLibrary, EntityKind.Book);
 

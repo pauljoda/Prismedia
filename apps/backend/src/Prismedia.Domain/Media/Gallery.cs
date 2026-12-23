@@ -50,6 +50,9 @@ public sealed class GalleryEntityKindDefinition() : EntityKindDefinition<Gallery
     public override EntityProgressTopology ProgressTopology => EntityProgressTopology.None;
 
     /// <inheritdoc />
+    public override EntityReviewPolicy Review => EntityReviewPolicy.Work;
+
+    /// <inheritdoc />
     public override EntityStructurePolicy StructurePolicy { get; } = EntityStructurePolicy.RootOrChildOf(EntityKind.Gallery);
 
     /// <inheritdoc />

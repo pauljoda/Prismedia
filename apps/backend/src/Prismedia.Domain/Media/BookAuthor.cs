@@ -31,6 +31,9 @@ public sealed class BookAuthorEntityKindDefinition() : RootEntityKindDefinition<
     public override EntityProgressTopology ProgressTopology => EntityProgressTopology.None;
 
     /// <inheritdoc />
+    public override EntityReviewPolicy Review => EntityReviewPolicy.Creator;
+
+    /// <inheritdoc />
     public override EntityStructurePolicy StructurePolicy => EntityStructurePolicy.RootOnly;
 
     /// <inheritdoc />

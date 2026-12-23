@@ -112,7 +112,7 @@ internal static class ConsumptionStatisticsEndpoints {
         return routes;
     }
 
-    private static ApiProblem? DecodeFilters(
+    internal static ApiProblem? DecodeFilters(
         string? kind, string? eventKind, out EntityKind? decodedKind, out ConsumptionEventKind? decodedEventKind) {
         decodedEventKind = null;
         if (!TryDecodeOptional(kind, out decodedKind)) {

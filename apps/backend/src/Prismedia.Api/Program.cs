@@ -8,6 +8,7 @@ using Prismedia.Api.Security;
 using Prismedia.Api.Serialization;
 using Prismedia.Application;
 using Prismedia.Application.Updates;
+using Prismedia.Contracts.Consumption;
 using Prismedia.Contracts.Entities;
 using Prismedia.Contracts.Media;
 using Prismedia.Contracts.System;
@@ -52,7 +53,8 @@ var cacheDir = ResolvePath(builder.Configuration["PRISMEDIA_CACHE_DIR"] ??
 builder.Services.ConfigureHttpJsonOptions(options => {
     options.SerializerOptions.Converters.Add(new CodecJsonConverterFactory());
     options.SerializerOptions.TypeInfoResolver = (options.SerializerOptions.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
-        .WithAddedModifier(CapabilityPolymorphism.ConfigureEntityCapabilityPolymorphism);
+        .WithAddedModifier(CapabilityPolymorphism.ConfigureEntityCapabilityPolymorphism)
+        .WithAddedModifier(ActivityReviewCardKindAttribute.ConfigurePolymorphism);
 });
 builder.Services.AddResponseCompression(options => {
     options.EnableForHttps = true;

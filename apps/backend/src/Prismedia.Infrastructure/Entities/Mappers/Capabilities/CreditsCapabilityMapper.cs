@@ -75,7 +75,7 @@ internal sealed class CreditsCapabilityMapper(PrismediaDbContext db) : IEntityCa
     /// Decodes the credit role from the JSON metadata on a relationship link row.
     /// Falls back to <see cref="CreditRole.Person"/> when the metadata is missing or malformed.
     /// </summary>
-    private static CreditRole DecodeCreditRole(string? metadataJson) {
+    internal static CreditRole DecodeCreditRole(string? metadataJson) {
         if (string.IsNullOrWhiteSpace(metadataJson)) {
             return CreditRole.Person;
         }

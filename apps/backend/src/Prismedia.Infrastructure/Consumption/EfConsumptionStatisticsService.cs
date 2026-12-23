@@ -22,6 +22,8 @@ public sealed class EfConsumptionStatisticsService(
     private readonly EfEntityLibraryVisibilityFilter _libraryVisibility =
         libraryVisibility ?? new EfEntityLibraryVisibilityFilter(db, currentUser);
 
+    private ConsumptionEntityReader Entities => new(db, _libraryVisibility);
+
     /// <inheritdoc />
     public async Task<ConsumptionStatisticsResponse> GetAsync(
         ConsumptionStatisticsQuery query,
@@ -65,7 +67,7 @@ public sealed class EfConsumptionStatisticsService(
             .Take(TopEntityLimit)
             .ToArray();
         var recentEventRows = eventRows.Take(RecentEventLimit).ToArray();
-        var coverByEntity = await LoadCoverPathsAsync(
+        var coverByEntity = await Entities.LoadCoverPathsAsync(
             topRows.Select(row => row.EntityId)
                 .Concat(recentEventRows.Select(row => row.EntityId))
                 .Distinct()
@@ -165,7 +167,7 @@ public sealed class EfConsumptionStatisticsService(
         var limit = Math.Clamp(query.Limit, 1, 100);
         var rows = await events.Skip(Math.Max(0, query.Offset)).Take(limit + 1).ToArrayAsync(cancellationToken);
         var page = rows.Take(limit).ToArray();
-        var covers = await LoadCoverPathsAsync(page.Select(row => row.EntityId).Distinct().ToArray(), cancellationToken);
+        var covers = await Entities.LoadCoverPathsAsync(page.Select(row => row.EntityId).Distinct().ToArray(), cancellationToken);
         return new ConsumptionHistoryResponse(page.Select(row => ToEvent(row, covers)).ToArray(), rows.Length > limit);
     }
 
@@ -202,7 +204,7 @@ public sealed class EfConsumptionStatisticsService(
             events = events.Where(evt => evt.Kind == eventKind);
         }
 
-        var entities = VisibleEntities(query.HideNsfw, enforceLibraryVisibility, includeArchived);
+        var entities = Entities.Visible(query.HideNsfw, enforceLibraryVisibility, includeArchived);
         var rows = from evt in events
                    join entity in entities on evt.EntityId equals entity.Id
                    select new ConsumptionStatisticsEventRow {
@@ -236,7 +238,7 @@ public sealed class EfConsumptionStatisticsService(
             days = days.Where(day => day.UserId == userId);
         }
 
-        var entities = VisibleEntities(query.HideNsfw, enforceLibraryVisibility);
+        var entities = Entities.Visible(query.HideNsfw, enforceLibraryVisibility);
         var rows = from day in days
                    join entity in entities on day.EntityId equals entity.Id
                    select new ConsumptionStatisticsDayRow {
@@ -252,32 +254,6 @@ public sealed class EfConsumptionStatisticsService(
             rows = rows.Where(row => row.EntityKindCode == code);
         }
         return rows;
-    }
-
-    private IQueryable<Persistence.Entities.EntityRow> VisibleEntities(bool hideNsfw, bool enforceLibraryVisibility, bool includeArchived = true) {
-        var all = db.Entities.AsNoTracking();
-        // Removal from the current library must not erase the viewer's historical activity totals.
-        var entities = EntityCatalogQueryPolicy.Apply(all, all, EntityCatalogSurface.Statistics, includeArchived: includeArchived);
-        if (enforceLibraryVisibility) {
-            entities = _libraryVisibility.ApplyCurrentUserVisibility(entities);
-        }
-        return _libraryVisibility.ApplyCatalogNsfwVisibility(entities, hideNsfw);
-    }
-
-    private async Task<IReadOnlyDictionary<Guid, string>> LoadCoverPathsAsync(
-        IReadOnlyCollection<Guid> entityIds,
-        CancellationToken cancellationToken) {
-        if (entityIds.Count == 0) {
-            return new Dictionary<Guid, string>();
-        }
-        var files = await db.EntityFiles.AsNoTracking()
-            .Where(file => entityIds.Contains(file.EntityId))
-            .Where(file => EntityCoverSelection.CoverRoles.Contains(file.Role))
-            .ToArrayAsync(cancellationToken);
-        return files.GroupBy(file => file.EntityId)
-            .Select(group => new { EntityId = group.Key, File = EntityCoverSelection.Select(group) })
-            .Where(item => item.File is not null)
-            .ToDictionary(item => item.EntityId, item => item.File!.Path);
     }
 
     private static DateTimeOffset EventBoundary(

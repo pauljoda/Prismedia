@@ -32,6 +32,9 @@ public sealed class VideoEntityKindDefinition() : PlayableVideoEntityKindDefinit
     public override bool OwnsMetadataRelationships => true;
 
     /// <inheritdoc />
+    public override EntityReviewPolicy Review => EntityReviewPolicy.FinishableWork;
+
+    /// <inheritdoc />
     public override EntityStructurePolicy StructurePolicy => EntityStructurePolicy.RootOnly;
 }
 
@@ -103,6 +106,9 @@ public sealed class VideoEpisodeEntityKindDefinition() : PlayableVideoEntityKind
             IsContainer: false, ChildKind: null, Committable: true,
             AcquisitionKind: EntityKind.VideoEpisode, Discoverable: false, AcquireFromEntity: true)
     ];
+
+    /// <inheritdoc />
+    public override EntityReviewPolicy Review => EntityReviewPolicy.FinishablePart;
 
     /// <inheritdoc />
     public override EntityStructurePolicy StructurePolicy { get; } =

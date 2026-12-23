@@ -74,6 +74,9 @@ public sealed class BookEntityKindDefinition() : EntityKindDefinition<Book>(
     public override EntityProgressTopology ProgressTopology => EntityProgressTopology.Work(EntityKind.Book);
 
     /// <inheritdoc />
+    public override EntityReviewPolicy Review => EntityReviewPolicy.FinishableWork;
+
+    /// <inheritdoc />
     public override EntityStructurePolicy StructurePolicy { get; } =
         EntityStructurePolicy.RootOrChildOf(EntityKind.BookAuthor);
 
