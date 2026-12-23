@@ -10,6 +10,7 @@
     CalendarRange,
     Clock3,
     Flame,
+    GalleryHorizontalEnd,
     Gauge,
     History,
     Headphones,
@@ -25,6 +26,8 @@
   import PrismDispersion from "$lib/components/stats/PrismDispersion.svelte";
   import RecentEventTimeline from "$lib/components/stats/RecentEventTimeline.svelte";
   import RhythmGrid from "$lib/components/stats/RhythmGrid.svelte";
+  import ReviewOffers from "$lib/components/review/ReviewOffers.svelte";
+  import { reviewHref } from "$lib/review/review-window";
   import StatFigure from "$lib/components/stats/StatFigure.svelte";
   import TopEntityBoard from "$lib/components/stats/TopEntityBoard.svelte";
   import { fetchEntityThumbnails } from "$lib/api/entities";
@@ -68,6 +71,14 @@
 
   const ALL_FILTER = "all" as const;
   const ALL_USERS_SCOPE = "all-users" as const;
+
+  /** Coming back from a review or an item keeps the window and filters that were in view. */
+  export const snapshot = {
+    capture: () => ({ timeframe, kindFilter, eventFilter, selectedScope }),
+    restore: (kept: { timeframe: TimeframeKey; kindFilter: KindFilter; eventFilter: EventFilter; selectedScope: string }) => {
+      ({ timeframe, kindFilter, eventFilter, selectedScope } = kept);
+    },
+  };
 
   type TimeframeKey = "30d" | "90d" | "year" | "all";
   type KindFilter = typeof ALL_FILTER | EntityKindCode;
@@ -373,7 +384,9 @@
       <ActivityList history={view.key === "history"} hideNsfw={nsfw.mode === "off"} />
     {/key}
   {:else}
+  {#if ownStats}<ReviewOffers hideNsfw={nsfw.mode === "off"} />{/if}
   <header class="stats-head">
+    <div class="stats-window">
       <p class="stats-subtitle">
         {#if loading && !stats}
           Loading activity…
@@ -384,6 +397,12 @@
           No consumption history in this window
         {/if}
       </p>
+      {#if ownStats && stats && !showEmpty}
+        <a class={buttonVariants({ variant: "outline", size: "sm" })} href={reviewHref({ from: stats.from, to: stats.to, ...historyFilters })}>
+          <GalleryHorizontalEnd aria-hidden="true" />Create review
+        </a>
+      {/if}
+    </div>
     <div class="stats-controls">
       {#if session.isAdmin}
         <div class="surface-well flex min-w-44 items-center gap-1 p-0.5 pl-2">
@@ -638,7 +657,9 @@
 <style>
   .stats-head { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
   .stats-subtitle { min-height: 1.5em; font-size: 0.75rem; color: var(--color-text-muted); }
-  @media (max-width: 640px) { .stats-subtitle { flex-basis: 100%; } }
+  .stats-window { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+  .stats-window > :global(a) { flex: none; }
+  @media (max-width: 640px) { .stats-window { flex-basis: 100%; } }
   .stats-controls {
     display: flex;
     flex-wrap: wrap;

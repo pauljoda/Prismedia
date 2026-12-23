@@ -73,5 +73,13 @@ stable:
   carry an active-time heartbeat;
 - `/api/playback/statistics` serves the generalized consumption statistics projection.
 
+- `/api/consumption/review` tells one year, or any window with the same filters as the statistics, as
+  an ordered list of cards.
+- `/api/consumption/review/years` names the year to promote today and the earlier years worth offering.
+
+A review always describes the signed-in user. Each card has a rule that decides whether the period
+holds enough for it, so sparse periods return fewer cards and an empty one returns none. Its days
+follow the viewer's time zone, with the UTC offset as the fallback for an unknown zone.
+
 The route names remain compatible with existing clients; the contracts and behavior are
 medium-neutral. Generated web and Swift models are the client source of truth.

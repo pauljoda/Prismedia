@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Docs
 
+- The browsing guide explains activity reviews, when the yearly one appears and how to move through one.
+
 - The website and guides use the new cut-paper look, with new web, iPhone and iPad screenshots throughout. The browsing guide explains the actions on a detail page, and the navigation guide lists the current sidebar.
 
 - The assistant guide explains the side panel and full page, approving and undoing changes, asking for anything in the app, choosing a model in chat, finding moments by dialogue, connecting OpenRouter or a local or hosted model, choosing a model for each kind of work, and what each provider may receive.
@@ -29,6 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Documented the executor protocol for durable jobs, sealed output manifests, retained artifacts, and independently retryable import acknowledgements.
 
 ### Added
+
+- See your year in review: a full-screen story of your time, favorites, streaks, busiest day and more, ending in a picture you can save or share. It appears at the top of Stats in November, December and January. Earlier years are always available, and **Create review** makes one for the period and filters you are viewing.
 
 - Paste a link from MusicBrainz, AniList, Open Library or another provider into the assistant, or ask for a title by name, and approve one card to request it. The card shows the provider's logo, artwork and details, says whether the title was requested, already requested or already in your library, and links to it.
 

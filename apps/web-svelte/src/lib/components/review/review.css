@@ -1,0 +1,109 @@
+/* The review's stage: bold paper, large type, and everything timed to land after the sheets do. */
+@layer components {
+  .review-frame {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 1.25rem;
+    padding: calc(var(--review-tray) + 1.5rem) 1.25rem calc(env(safe-area-inset-bottom) + 1.5rem);
+    color: var(--review-ink);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .review-words {
+    display: grid;
+    gap: 0.6rem;
+    align-content: start;
+    justify-items: start;
+    min-width: 0;
+  }
+
+  .review-words :is(h2, p) { color: inherit; }
+  .review-words .review-note { color: var(--review-ink-soft); }
+
+  /* A large number and its unit share a line when they fit. */
+  .review-words h2:has(> .review-figure) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem clamp(0.6rem, 2.4cqmin, 1.5rem);
+  }
+
+  .review-body {
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  @container stage (min-width: 48rem) and (min-aspect-ratio: 1 / 1) {
+    .review-frame {
+      grid-template: minmax(0, 1fr) / minmax(0, 0.85fr) minmax(0, 1.15fr);
+      gap: clamp(2rem, 5cqw, 5rem);
+      padding-inline: max(3rem, (100cqw - 76rem) / 2);
+    }
+
+    .review-words { align-content: center; }
+  }
+
+  .review-lead {
+    max-width: 16em;
+    font: 650 clamp(1.6rem, 6.4cqmin, 3rem) / 1.08 var(--font-heading);
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  .review-figure {
+    font: 750 clamp(4.5rem, 25cqmin, 13rem) / 0.86 var(--font-heading);
+    letter-spacing: -0.065em;
+  }
+
+  .review-unit {
+    font: 650 clamp(1.4rem, 5.6cqmin, 2.6rem) / 1 var(--font-heading);
+    letter-spacing: -0.03em;
+  }
+
+  .review-note {
+    max-width: 32em;
+    font-size: clamp(1rem, 3.4cqmin, 1.3rem);
+    line-height: 1.4;
+    color: var(--review-ink-soft);
+  }
+
+  /* Words over the rays lie on a slip of their own, so they never depend on what is behind them. */
+  .review-slip {
+    border-radius: var(--radius-lg);
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-1);
+    box-shadow: var(--shadow-panel);
+    color: var(--color-text-primary);
+  }
+
+  .review-slip .quiet { color: var(--color-text-muted); }
+
+  .review-clip {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines, 1);
+    line-clamp: var(--lines, 1);
+    overflow-wrap: anywhere;
+  }
+
+  /* ── Arrivals. --d is the delay in milliseconds after the sheets begin to move ── */
+  .arrive { animation: review-arrive 620ms var(--ease-enter) calc(var(--d, 0) * 1ms + 380ms) backwards; }
+  .dealt { rotate: var(--tilt, 0deg); animation: review-deal 760ms var(--ease-enter) calc(var(--d, 0) * 1ms + 380ms) backwards; }
+  .grow-x { transform-origin: 0 50%; animation: review-grow-x 900ms var(--ease-enter) calc(var(--d, 0) * 1ms + 380ms) backwards; }
+  .grow-y { transform-origin: 50% 100%; animation: review-grow-y 900ms var(--ease-enter) calc(var(--d, 0) * 1ms + 380ms) backwards; }
+  .slide-in { animation: review-slide 760ms var(--ease-enter) calc(var(--d, 0) * 1ms + 380ms) backwards; }
+
+  [data-review-still] :is(.arrive, .dealt, .grow-x, .grow-y, .slide-in) { animation: none; }
+}
+
+@keyframes review-arrive { from { opacity: 0; translate: 0 1.75rem; } }
+@keyframes review-deal { from { opacity: 0; translate: var(--from-x, 30%) 70%; rotate: calc(var(--tilt, 0deg) + 22deg); } 30% { opacity: 1; } }
+@keyframes review-grow-x { from { transform: scaleX(0); } }
+@keyframes review-grow-y { from { transform: scaleY(0); } }
+@keyframes review-slide { from { translate: var(--from-x, -110cqw) 0; } }
