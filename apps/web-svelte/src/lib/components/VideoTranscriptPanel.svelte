@@ -226,13 +226,13 @@
       aria-current={isCurrent ? "true" : undefined}
       onclick={() => onSeek(cue.start)}
       class={cn(
-        "grid h-auto min-h-11 w-full grid-cols-[auto_minmax(0,1fr)] items-start justify-start gap-2.5 rounded-none border-l-2 px-3 py-2.5 text-left text-[0.82rem] leading-snug whitespace-normal",
+        "grid h-auto min-h-11 w-full grid-cols-[auto_minmax(0,1fr)] items-start justify-start gap-2.5 rounded-none border-l-2 px-3 py-2.5 text-left text-[0.75rem] leading-snug whitespace-normal",
         isCurrent
           ? "border-l-accent-500 bg-surface-3 text-text-primary"
           : isPast ? "text-text-muted" : "text-text-secondary",
       )}
     >
-      <span class="text-mono-tabular pt-px text-[0.69rem] text-text-muted">{formatTime(cue.start)}</span>
+      <span class="text-mono-tabular pt-px text-caption text-text-muted">{formatTime(cue.start)}</span>
       <span class="whitespace-pre-line [overflow-wrap:anywhere]">{cue.text}</span>
     </Button>
   {/each}
@@ -241,12 +241,12 @@
 {#if isCompact}
   <div class="surface-card-sharp border-border-default bg-surface-1/90">
     <div class="flex items-center justify-between border-b border-border-default px-3 py-2">
-      <span class="text-[0.66rem] uppercase tracking-[0.16em] text-text-muted">Transcript</span>
+      <span class="text-caption text-text-muted">Transcript</span>
       {#if onDockToggle}
         <Button variant="outline" size="sm"
           type="button"
           onclick={onDockToggle}
-          class="inline-flex items-center gap-1.5 px-2 py-0.5 text-[0.62rem]"
+          class="inline-flex items-center gap-1.5 px-2 py-0.5 text-caption"
           title="Move transcript back into the tab"
         >
           <Layout class="h-3 w-3" />
@@ -260,18 +260,18 @@
       class="max-h-[min(32dvh,15rem)] overflow-y-auto py-1"
     >
       {#if loadingCues}
-        <div class="flex items-center justify-center py-5 text-[0.76rem] text-text-muted">
+        <div class="flex items-center justify-center py-5 text-caption text-text-muted">
           <Loader2 class="mr-2 h-4 w-4 animate-spin" />
           Loading cues...
         </div>
       {:else if cuesError}
-        <div class="px-3 py-4 text-[0.76rem] text-error-text">{cuesError}</div>
+        <div class="px-3 py-4 text-caption text-error-text">{cuesError}</div>
       {:else if !activeTrackId}
-        <div class="px-3 py-4 text-center text-[0.76rem] text-text-muted">
+        <div class="px-3 py-4 text-center text-caption text-text-muted">
           Select a subtitle track to view its transcript.
         </div>
       {:else if cues.length === 0}
-        <div class="px-3 py-4 text-center text-[0.76rem] text-text-muted">No cues in this track.</div>
+        <div class="px-3 py-4 text-center text-caption text-text-muted">No cues in this track.</div>
       {:else}
         {@render transcriptRows()}
       {/if}
@@ -282,12 +282,12 @@
   {#if showTrackManagement}
     <div class="surface-card-sharp p-3 space-y-3">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-[0.7rem] uppercase tracking-[0.14em] text-text-muted">Tracks</span>
+        <span class="text-caption text-text-muted">Tracks</span>
         {#if onDockToggle}
           <Button variant="outline" size="sm"
             type="button"
             onclick={onDockToggle}
-            class="inline-flex items-center gap-1.5 px-2 py-0.5 text-[0.65rem]"
+            class="inline-flex items-center gap-1.5 px-2 py-0.5 text-caption"
             title={isDocked ? "Move transcript back into this tab" : "Dock transcript next to the video"}
           >
             {#if isDocked}
@@ -302,7 +302,7 @@
       </div>
 
       {#if tracks.length === 0}
-        <div class="text-[0.78rem] text-text-muted">
+        <div class="text-caption text-text-muted">
           No subtitle tracks yet. Upload a .vtt/.srt file or extract from the video.
         </div>
       {:else}
@@ -326,7 +326,7 @@
                     bind:value={editDraftLanguage}
                     maxlength={8}
                     placeholder="lang"
-                    class="w-16 border border-border-default bg-surface-1 px-2 py-0.5 text-[0.72rem] text-text-primary focus:border-border-accent focus:outline-none"
+                    class="w-16 border border-border-default bg-surface-1 px-2 py-0.5 text-caption text-text-primary focus:border-border-accent focus:outline-none"
                     aria-label="Track language"
                   />
                   <TextInput
@@ -334,7 +334,7 @@
                     bind:value={editDraftLabel}
                     maxlength={80}
                     placeholder="Display name (e.g. SDH, Forced)"
-                    class="flex-1 border border-border-default bg-surface-1 px-2 py-0.5 text-[0.75rem] text-text-primary focus:border-border-accent focus:outline-none"
+                    class="flex-1 border border-border-default bg-surface-1 px-2 py-0.5 text-caption text-text-primary focus:border-border-accent focus:outline-none"
                     aria-label="Track display name"
                     onkeydown={(e) => {
                       if (e.key === "Enter") void saveEditingTrack();
@@ -366,22 +366,22 @@
                   onclick={() => onActiveTrackIdChange(track.id)}
                   class="flex-1 flex items-center gap-2 text-left"
                 >
-                  <span class={cn("text-[0.78rem] font-medium", isActive ? "text-text-accent" : "text-text-primary")}>
+                  <span class={cn("text-caption font-medium", isActive ? "text-text-accent" : "text-text-primary")}>
                     {lang}
                   </span>
                   {#if track.label}
-                    <span class={cn("text-[0.7rem]", isActive ? "text-text-accent/80" : "text-text-muted")}>
+                    <span class={cn("text-caption", isActive ? "text-text-accent/80" : "text-text-muted")}>
                       — {track.label}
                     </span>
                   {/if}
                   <span class="ml-auto flex items-center gap-1.5">
                     <span
-                      class="border border-border-default px-1.5 py-px text-[0.56rem] font-semibold uppercase tracking-[0.14em] text-text-muted"
+                      class="border border-border-default px-1.5 py-px text-caption font-semibold text-text-muted"
                       title={`Original format: ${track.sourceFormat}`}
                     >
                       {track.sourceFormat}
                     </span>
-                    <span class="text-[0.58rem] uppercase tracking-[0.14em] text-text-muted">
+                    <span class="text-caption text-text-muted">
                       {track.source}
                     </span>
                   </span>
@@ -423,14 +423,14 @@
           bind:value={uploadLanguage}
           maxlength={8}
           placeholder="lang"
-          class="w-16 border border-border-default bg-surface-1 px-2 py-1 text-[0.75rem] text-text-primary focus:border-border-accent focus:outline-none"
+          class="w-16 border border-border-default bg-surface-1 px-2 py-1 text-caption text-text-primary focus:border-border-accent focus:outline-none"
           aria-label="Upload language"
         />
         <Button variant="outline" size="sm"
           type="button"
           onclick={() => fileInput?.click()}
           disabled={uploading}
-          class="flex items-center gap-1.5 px-2.5 py-1 text-[0.75rem] disabled:opacity-60"
+          class="flex items-center gap-1.5 px-2.5 py-1 text-caption disabled:opacity-60"
         >
           {#if uploading}
             <Loader2 class="h-3.5 w-3.5 animate-spin" />
@@ -443,7 +443,7 @@
           type="button"
           onclick={() => void handleExtract()}
           disabled={extractState !== "idle"}
-          class="flex items-center gap-1.5 px-2.5 py-1 text-[0.75rem] disabled:opacity-60"
+          class="flex items-center gap-1.5 px-2.5 py-1 text-caption disabled:opacity-60"
         >
           <Wand2 class="h-3.5 w-3.5" />
           {extractState === "idle" ? "Extract embedded" : "Queued"}
@@ -460,9 +460,9 @@
     <div class={cn("surface-card-sharp flex flex-col", isListOnly && "flex-1 min-h-0")}>
       <div class="flex items-start justify-between gap-3 border-b border-border-default px-3 py-2">
         <div class="min-w-0">
-          <span class="block text-[0.7rem] uppercase tracking-[0.14em] text-text-muted">Transcript</span>
+          <span class="block text-caption text-text-muted">Transcript</span>
           {#if cues.length > 0}
-            <span class="mt-1 block text-[0.66rem] leading-none text-text-disabled">
+            <span class="mt-1 block text-caption leading-none text-text-disabled">
               {cues.length} lines in this track
             </span>
           {/if}
@@ -487,21 +487,21 @@
         class={cn("surface-well overflow-y-auto", isListOnly ? "flex-1 min-h-0" : "max-h-[28rem]")}
       >
         {#if loadingCues}
-          <div class="flex items-center justify-center py-10 text-text-muted text-[0.78rem]">
+          <div class="flex items-center justify-center py-10 text-text-muted text-caption">
             <Loader2 class="h-4 w-4 animate-spin mr-2" />
             Loading cues…
           </div>
         {/if}
         {#if !loadingCues && cuesError}
-          <div class="px-3 py-6 text-[0.78rem] text-error-text">{cuesError}</div>
+          <div class="px-3 py-6 text-caption text-error-text">{cuesError}</div>
         {/if}
         {#if !loadingCues && !cuesError && !activeTrackId}
-          <div class="px-3 py-8 text-[0.78rem] text-text-muted text-center">
+          <div class="px-3 py-8 text-caption text-text-muted text-center">
             Select a subtitle track to view its transcript.
           </div>
         {/if}
         {#if !loadingCues && !cuesError && activeTrackId && cues.length === 0}
-          <div class="px-3 py-8 text-[0.78rem] text-text-muted text-center">No cues in this track.</div>
+          <div class="px-3 py-8 text-caption text-text-muted text-center">No cues in this track.</div>
         {/if}
         {#if !loadingCues && !cuesError}
           {@render transcriptRows()}

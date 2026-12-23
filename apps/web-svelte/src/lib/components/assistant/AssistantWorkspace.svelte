@@ -135,7 +135,7 @@
   <div class="assistant-beam shrink-0" data-active={assistant.busy || undefined} aria-hidden="true"></div>
 {/snippet}
 
-<div class="-m-5 flex h-[calc(100dvh-var(--prismedia-canvas-header-height)-var(--prismedia-mobile-nav-height))] min-h-0 md:h-[calc(100dvh-var(--prismedia-canvas-header-height))]">
+<div class="-m-gutter flex h-[calc(100dvh-var(--prismedia-canvas-header-height)-var(--prismedia-mobile-nav-height))] min-h-0 md:h-[calc(100dvh-var(--prismedia-canvas-header-height))]">
   {#if listOpen}
     <aside class="relative hidden w-64 shrink-0 border-r border-border-subtle bg-surface-1 md:flex lg:w-72">
       <AssistantConversationList class="w-full" activeId={assistant.conversationId} onselect={(id) => void select(id)} onnew={startNew} />

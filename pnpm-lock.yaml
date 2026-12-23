@@ -46,9 +46,6 @@ importers:
       '@ai-sdk/svelte':
         specifier: 5.0.205
         version: 5.0.205(svelte@5.61.1)(zod@4.6.7)
-      '@fontsource/cinzel':
-        specifier: ^5.2.8
-        version: 5.2.8
       '@pierre/trees':
         specifier: 1.0.0-beta.4
         version: 1.0.0-beta.4(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -95,15 +92,15 @@ importers:
         specifier: ^1.12.13
         version: 1.12.13
     devDependencies:
-      '@fontsource-variable/inter':
-        specifier: ^5.2.8
-        version: 5.2.8
-      '@fontsource-variable/jetbrains-mono':
-        specifier: ^5.2.8
-        version: 5.2.8
-      '@fontsource/geist-sans':
-        specifier: ^5.2.5
-        version: 5.2.5
+      '@fontsource-variable/geologica':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/hanken-grotesk':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/literata':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@lucide/svelte':
         specifier: ^1.16.0
         version: 1.16.0(svelte@5.61.1)
@@ -947,10 +944,6 @@ packages:
     engines: {node: '>=6.9.0'}
     peerDependencies:
       '@babel/core': ^7.0.0-0
-
-  '@babel/runtime@7.29.2':
-    resolution: {integrity: sha512-JiDShH45zKHWyGe4ZNVRrCjBz8Nh9TMmZG1kh4QTK8hCBTWBi8Da+i7s1fJw7/lYpM4ccepSNfqzZ/QvABBi5g==}
-    engines: {node: '>=6.9.0'}
 
   '@babel/runtime@7.29.20':
     resolution: {integrity: sha512-Q7uQeXR2XfuvErVZpkPQR71QDIuQ7jNCDgERD8JWLWyREcNj3MGHnt8DMstJPlCnwx5SwNcDsg7ZB/5GqcW+LQ==}
@@ -1850,14 +1843,20 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
+  '@fontsource-variable/geologica@5.3.1':
+    resolution: {integrity: sha512-16xcSz1tvqaWPJxHO82IIwtkFXUv29MUO9do73GRaTJm6zsPQyLP43usBLgi07BziJYxmRm4i+Fh7PUp52mWMA==}
+
+  '@fontsource-variable/hanken-grotesk@5.3.1':
+    resolution: {integrity: sha512-ySeVPck2WO9F12RQchVM102SIfKWVR7mnP0cMBMO9XN2hKduqluDJkZ3mCVKRcWP9YaZj4ZZ9gKNitzGc9izFA==}
+
   '@fontsource-variable/inter@5.2.8':
     resolution: {integrity: sha512-kOfP2D+ykbcX/P3IFnokOhVRNoTozo5/JxhAIVYLpea/UBmCQ/YWPBfWIDuBImXX/15KH+eKh4xpEUyS2sQQGQ==}
 
   '@fontsource-variable/jetbrains-mono@5.2.8':
     resolution: {integrity: sha512-WBA9elru6Jdp5df2mES55wuOO0WIrn3kpXnI4+W2ek5u3ZgLS9XS4gmIlcQhiZOWEKl95meYdvK7xI+ETLCq/Q==}
 
-  '@fontsource/cinzel@5.2.8':
-    resolution: {integrity: sha512-B9WeF/jPlOJOrcXfX96cy4KfM+s1QcU2C9W2hE3azBOBzPvzFkNpBovT5JmhAeicE/s4HZWKF9LF5hmEcqlbsw==}
+  '@fontsource-variable/literata@5.3.1':
+    resolution: {integrity: sha512-7RoXGs8zRVm1XR8YIkRrc07hTm+63elDGzMLqBpxI4k99USlITpRBhAYUK7gpl/rNY1ZrMGAdHbi9yg7omPthA==}
 
   '@fontsource/geist-sans@5.2.5':
     resolution: {integrity: sha512-anllOHyJbElRs9fV15TeDRqAeb1IKm4bSknPl6ZMoyPTx1BBy7logudcUwpNjmQLkzn4Q0JGQLRCUKJYoyST6A==}
@@ -9603,8 +9602,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@babel/runtime@7.29.2': {}
-
   '@babel/runtime@7.29.20': {}
 
   '@babel/template@7.29.17':
@@ -11745,11 +11742,15 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
+  '@fontsource-variable/geologica@5.3.1': {}
+
+  '@fontsource-variable/hanken-grotesk@5.3.1': {}
+
   '@fontsource-variable/inter@5.2.8': {}
 
   '@fontsource-variable/jetbrains-mono@5.2.8': {}
 
-  '@fontsource/cinzel@5.2.8': {}
+  '@fontsource-variable/literata@5.3.1': {}
 
   '@fontsource/geist-sans@5.2.5': {}
 
@@ -13195,7 +13196,7 @@ snapshots:
   '@testing-library/dom@10.4.1':
     dependencies:
       '@babel/code-frame': 7.29.0
-      '@babel/runtime': 7.29.2
+      '@babel/runtime': 7.29.20
       '@types/aria-query': 5.0.4
       aria-query: 5.3.0
       dom-accessibility-api: 0.5.16
@@ -13620,7 +13621,7 @@ snapshots:
       obug: 2.2.1
       std-env: 4.3.0
       tinyrainbow: 3.2.1
-      vitest: 4.1.12(@types/node@22.19.19)(@vitest/coverage-v8@4.1.12)(jsdom@26.1.0)(vite@8.4.4(@types/node@22.19.19)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))
+      vitest: 4.1.12(@types/node@26.6.12)(@vitest/coverage-v8@4.1.12)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))
 
   '@vitest/expect@4.1.12':
     dependencies:

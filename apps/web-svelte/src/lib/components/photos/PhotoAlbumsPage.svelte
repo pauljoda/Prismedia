@@ -12,7 +12,7 @@
   import ToolbarShell from "$lib/components/entities/ToolbarShell.svelte";
   import ToolbarPanel from "$lib/components/entities/ToolbarPanel.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { describeRules } from "$lib/photos/album-rules";
@@ -26,7 +26,7 @@
   const MAX_TRIPS = 3;
 
   const nsfw = useNsfw();
-  const accent = entityAccentForKind(ENTITY_KIND.image);
+  const accent = entityPaper(ENTITY_KIND.image);
 
   let albums = $state.raw<PhotoAlbum[] | null>(null);
   /** Trips that have no album yet, newest first. */
@@ -127,8 +127,7 @@
 
 <section
   class="space-y-4"
-  style:--entity-accent={accent.primary}
-  style:--entity-accent-secondary={accent.secondary}
+  style={accent.style}
 >
   <PhotoPageHeader />
 
@@ -281,8 +280,8 @@
 
   h2 {
     margin: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 1.15rem;
+    font-family: var(--font-heading);
+    font-size: 1.125rem;
     font-weight: 600;
   }
 
@@ -302,14 +301,14 @@
     margin-left: 0.35rem;
     font-weight: 400;
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
   .none {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
+    font-size: 0.875rem;
   }
 
   .devices {
@@ -328,10 +327,10 @@
     min-width: 0;
     padding: 0.8rem 0.9rem;
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg, 12px);
+    border-radius: var(--radius-lg);
     background: var(--color-surface-1);
     color: var(--color-text-secondary);
-    transition: border-color var(--duration-fast, 120ms);
+    transition: border-color var(--duration-fast);
   }
 
   .device:hover {
@@ -358,14 +357,14 @@
   .device-state {
     flex: none;
     justify-items: end;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
   }
 
   .device-meta {
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 400;
   }
 
@@ -375,7 +374,7 @@
       grid-auto-columns: min(21rem, 88%);
       grid-auto-flow: column;
       grid-template-columns: none;
-      margin-inline: -1.25rem;
+      margin-inline: calc(-1 * var(--spacing-gutter));
       padding-inline: 1.25rem;
       overflow-x: auto;
       scrollbar-width: none;

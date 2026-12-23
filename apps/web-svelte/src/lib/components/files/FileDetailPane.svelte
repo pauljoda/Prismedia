@@ -221,9 +221,9 @@
         <h1 class="min-w-0 font-heading text-lg font-semibold [overflow-wrap:anywhere]">{entry?.name ?? (loading ? "Opening…" : "Libraries")}</h1>
         {#if isReadOnly}<Badge>Read-only</Badge>{/if}
         {#if entry && !isDirectory}
-          <span class="font-mono text-xs text-text-muted">{formatFileSize(entry.sizeBytes)}</span>
+          <span class="tabular-nums text-xs text-text-muted">{formatFileSize(entry.sizeBytes)}</span>
         {:else if detail?.directoryTotalSizeBytes != null}
-          <span class="font-mono text-xs text-text-muted">{formatFileSize(detail.directoryTotalSizeBytes)}</span>
+          <span class="tabular-nums text-xs text-text-muted">{formatFileSize(detail.directoryTotalSizeBytes)}</span>
         {/if}
       </div>
     </div>
@@ -402,11 +402,9 @@
 
   .section-label {
     color: var(--color-text-disabled);
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
     padding-top: 0.25rem;
   }
 
@@ -473,8 +471,8 @@
     max-height: 40vh;
     padding: 0.6rem;
     color: var(--color-text-secondary);
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     line-height: 1.55;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -488,7 +486,7 @@
     align-content: center;
     color: var(--color-text-disabled);
     text-align: center;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
   }
 
   .state-panel.empty {

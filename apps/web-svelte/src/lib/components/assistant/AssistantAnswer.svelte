@@ -58,7 +58,7 @@
     padding: 0.05em 0.3em;
     border-radius: var(--radius-xs);
     background: var(--color-surface-3);
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: 0.88em;
   }
   .assistant-answer :global(pre) {
@@ -74,7 +74,7 @@
   .assistant-answer :global(blockquote) {
     margin: 0 0 0.8em;
     padding: 0.1em 0 0.1em 0.85em;
-    border-left: 2px solid var(--color-material-spectrum-cyan);
+    border-left: 2px solid var(--color-paper-sky);
     color: var(--color-text-secondary);
   }
   .assistant-answer :global(hr) { margin: 1em 0; border: 0; border-top: 1px solid var(--color-border-subtle); }
@@ -94,7 +94,7 @@
   }
   .assistant-answer :global(th) {
     color: var(--color-text-muted);
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: 0.85em;
     font-weight: 500;
   }
@@ -106,7 +106,7 @@
     margin-left: 0.15em;
     vertical-align: -0.15em;
     border-radius: 1px;
-    background: linear-gradient(180deg, var(--color-spectrum-cyan), var(--color-spectrum-violet), var(--color-spectrum-magenta));
+    background: var(--color-paper-violet);
     animation: assistant-caret 1.1s ease-in-out infinite alternate;
   }
   @keyframes assistant-caret { from { opacity: 1; } to { opacity: 0.25; } }
@@ -126,8 +126,8 @@
     border-radius: var(--radius-xs);
     background: var(--color-surface-3);
     color: var(--color-text-secondary);
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     line-height: 1;
     cursor: pointer;
   }

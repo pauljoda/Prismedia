@@ -86,12 +86,12 @@
   {#if loading}
     <div class="flex items-center justify-center gap-2 py-10 text-text-muted">
       <Loader2 class="h-4 w-4 animate-spin" />
-      <span class="font-mono text-[0.72rem]">Loading preview…</span>
+      <span class="tabular-nums text-caption">Loading preview…</span>
     </div>
   {:else if cards.length === 0}
     <div class="flex items-center justify-center gap-2 py-10 text-text-disabled">
       <ImageOff class="h-4 w-4" />
-      <span class="font-mono text-[0.72rem]">No preview available for this item.</span>
+      <span class="tabular-nums text-caption">No preview available for this item.</span>
     </div>
   {:else if isSingle}
     <div class="max-w-sm">
@@ -99,7 +99,7 @@
     </div>
   {:else}
     <div class="flex flex-col gap-2">
-      <span class="font-mono text-[0.68rem] uppercase tracking-[0.12em] text-text-muted">
+      <span class="tabular-nums text-caption text-text-muted">
         Example episodes
       </span>
       <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">

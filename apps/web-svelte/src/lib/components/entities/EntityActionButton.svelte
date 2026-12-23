@@ -61,7 +61,7 @@
   >
     {#if icon}
       {@const Icon = icon}
-      <Icon data-icon="inline-start" class={iconClass} fill={iconFill} />
+      <Icon data-icon="inline-start" class={iconClass} fill={iconFill ?? "none"} />
     {/if}
     <span class="truncate">{label}</span>
   </a>
@@ -77,7 +77,7 @@
   >
     {#if icon}
       {@const Icon = icon}
-      <Icon data-icon="inline-start" class={iconClass} fill={iconFill} />
+      <Icon data-icon="inline-start" class={iconClass} fill={iconFill ?? "none"} />
     {/if}
     <span class="truncate">{label}</span>
   </Button>

@@ -307,7 +307,7 @@
                     {#if !provider.enabled}<Badge>Off</Badge>{/if}
                     {#if openRouter && !provider.hasApiKey}<Badge>Not signed in</Badge>{/if}
                   </p>
-                  <p class="mt-0.5 truncate font-mono text-mono-sm text-text-muted">
+                  <p class="mt-0.5 truncate tabular-nums text-mono-sm text-text-muted">
                     {BILLING_LABELS[billingOf(provider)]} · {kindLabel(provider.kind)}{provider.endpoint ? ` · ${provider.endpoint}` : ""}{account ? ` · ${spending(account)}` : ""}
                   </p>
                   {#if usage[provider.id]}<p class="mt-0.5 text-text-secondary">Used for {usage[provider.id]}</p>{/if}
@@ -436,7 +436,7 @@
           </AssistantRoutingTable>
         </Panel>
         {#if status}
-          <p class="font-mono text-mono-sm text-text-muted">{status.indexedSubtitleTracks} subtitle tracks searchable</p>
+          <p class="tabular-nums text-mono-sm text-text-muted">{status.indexedSubtitleTracks} subtitle tracks searchable</p>
         {/if}
       </section>
     {/if}

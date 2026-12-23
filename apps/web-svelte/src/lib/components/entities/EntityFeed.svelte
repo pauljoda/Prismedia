@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { entityPaper } from "$lib/entities/entity-paper";
+  import { PaperFan } from "@prismedia/ui-svelte";
   import { Button } from "@prismedia/ui-svelte";
   import { THUMBNAIL_HOVER_KIND } from "$lib/api/generated/codes";
   import { onDestroy } from "svelte";
@@ -10,7 +12,6 @@
   import { CAPABILITY_KIND, ENTITY_FILE_ROLE, ENTITY_KIND } from "$lib/entities/entity-codes";
   import {
     type EntityThumbnailCard,
-    placeholderGradient,
     resolveEntityThumbnailHref,
   } from "$lib/entities/entity-thumbnail";
   import {
@@ -341,7 +342,7 @@
               onload={(event) => measureAspect(card.entity.id, event.currentTarget as HTMLImageElement)}
             />
           {:else}
-            <div class="feed-placeholder" style:background={placeholderGradient(card.entity.title)}></div>
+            <div class="feed-placeholder" style={entityPaper(card.entity.kind).style}><PaperFan title={card.entity.title} /></div>
           {/if}
 
           {#if showVideo && source}
@@ -435,10 +436,9 @@
      */
     max-width: min(640px, calc(var(--feed-max-h, 70vh) * var(--ratio, 1)));
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg, 16px);
-    background: var(--color-surface-raised, rgb(20 16 12 / 0.6));
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-raised);
     overflow: hidden;
-    box-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset;
     /*
      * Contain the inline player's internal stacking (progress/control bars use
      * high z-indexes) so they can never paint over the sticky grid toolbar.
@@ -451,7 +451,7 @@
   .feed-media {
     position: relative;
     width: 100%;
-    background: #000;
+    background: var(--color-surface-1);
     line-height: 0;
   }
 
@@ -528,7 +528,7 @@
   .feed-progress-fill {
     height: 100%;
     width: 0;
-    background: var(--color-text-accent, #c7c9cc);
+    background: var(--color-text-accent);
     box-shadow: 0 0 6px rgb(199 201 204 / 0.5);
     transition: width 0.12s linear;
   }
@@ -556,8 +556,8 @@
 
   .feed-title {
     margin: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 0.95rem;
+    font-family: var(--font-heading);
+    font-size: 0.875rem;
     font-weight: 600;
     line-height: 1.35;
     /* Distinct caption block that shows the entire title, wrapped. */
@@ -573,13 +573,12 @@
   }
 
   .feed-chip {
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.65rem;
-    letter-spacing: 0.04em;
-    color: var(--color-text-muted, rgb(220 220 220 / 0.7));
-    background: var(--color-surface-well, rgb(255 255 255 / 0.05));
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
+    background: var(--color-surface-well);
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-xs, 4px);
+    border-radius: var(--radius-xs);
     padding: 0.15rem 0.45rem;
   }
 
@@ -593,7 +592,7 @@
 
   .feed.is-media-wall .feed-item {
     border: none;
-    border-radius: var(--radius-md, 10px);
+    border-radius: var(--radius-md);
     background: transparent;
     box-shadow: none;
   }

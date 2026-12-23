@@ -31,7 +31,7 @@
 
       <div class="space-y-1.5">
         <h2 class="text-base font-heading font-semibold text-text-primary">{title}</h2>
-        <p class="text-[0.78rem] leading-relaxed text-text-muted">{description}</p>
+        <p class="text-caption leading-relaxed text-text-muted">{description}</p>
       </div>
 
       <Command.Root shouldFilter={false} class="mt-4">
@@ -49,7 +49,7 @@
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-medium text-text-primary">{item.title}</span>
                 {#if item.subtitle}
-                  <span class="block truncate text-[0.7rem] text-text-muted">{item.subtitle}</span>
+                  <span class="block truncate text-caption text-text-muted">{item.subtitle}</span>
                 {/if}
               </span>
             </Command.Item>

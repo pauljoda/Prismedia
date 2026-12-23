@@ -35,13 +35,13 @@
     align-items: center;
     gap: .75rem;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    font: 500 .7rem/1 var(--font-mono);
+    font: 500 var(--text-caption)/1 var(--font-body);
     color: var(--color-text-muted);
     font-variant-numeric: tabular-nums;
   }
   .audio-timeline :global([data-slot="slider-track"]) { background: #ffffff26; }
   .audio-timeline :global([data-slot="slider-range"]) {
-    background: color-mix(in srgb, var(--player-accent) 68%, white);
+    background: color-mix(in srgb, var(--entity-accent) 68%, white);
   }
   .audio-timeline :global([data-slot="slider-thumb"]) {
     width: .75rem;

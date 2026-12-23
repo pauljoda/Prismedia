@@ -2,11 +2,12 @@
   import { page } from "$app/state";
   import { Camera } from "@lucide/svelte";
   import { fetchPhotosToReview } from "$lib/api/photo-review";
-  import { PHOTO_REVIEW_LIST } from "$lib/api/generated/codes";
+  import { ENTITY_KIND, PHOTO_REVIEW_LIST } from "$lib/api/generated/codes";
   import PageHeader from "$lib/components/PageHeader.svelte";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { photoTrashOf } from "$lib/photos/photo-trash.svelte";
-  import { useNavCustomization } from "$lib/stores/nav-customization.svelte";
+  import { entityPaper } from "$lib/entities/entity-paper";
+  import { SelectionGlide } from "@prismedia/ui-svelte";
   import { useSession } from "$lib/stores/session.svelte";
 
   interface Props {
@@ -30,7 +31,6 @@
 
   const nsfw = useNsfw();
   const session = useSession();
-  const navigation = useNavCustomization();
 
   let counted = $state(0);
 
@@ -53,11 +53,11 @@
   });
 </script>
 
-<div class="photo-header library-index" style:--library-accent={navigation.sectionFor("/photos")?.accent}>
+<div class="photo-header library-index" style={entityPaper(ENTITY_KIND.image).style}>
   <PageHeader icon={Camera} title="Photos" {count} />
-  <nav class="photo-views" aria-label="Photo views">
+  <nav class="photo-views choice-well scrollbar-hidden" aria-label="Photo views" {@attach SelectionGlide.attach}>
     {#each views as view (view.href)}
-      <a href={view.href} aria-current={current === view.href ? "page" : undefined}>
+      <a href={view.href} class="glide-item" aria-current={current === view.href ? "page" : undefined}>
         {view.label}
         {#if view.href === REVIEW && waiting > 0}
           <span class="badge" aria-label={`${waiting} new`}>{waiting > MAX_BADGE ? `${MAX_BADGE}+` : waiting}</span>
@@ -68,38 +68,26 @@
 </div>
 
 <style>
-  .photo-header {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.3rem 2rem;
-    container-type: inline-size;
-  }
-
   .photo-views {
     display: flex;
-    gap: 0.25rem;
-    flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
+    gap: 0.15rem;
+    margin-bottom: 1rem;
+    overflow-x: auto;
   }
 
   .photo-views a {
-    position: relative;
     display: flex;
     align-items: center;
     gap: 0.45rem;
     flex: none;
-    padding: 0.85rem 0.8rem;
+    min-height: 2.25rem;
+    padding-inline: 0.95rem;
+    border-radius: var(--radius-sm);
     color: var(--color-text-muted);
-    font-size: 0.93rem;
-    font-weight: 500;
-    line-height: 1;
-    transition: color var(--duration-fast, 120ms);
-  }
-
-  @container (max-width: 42rem) {
-    .photo-views { width: 100%; justify-content: space-between; gap: 0; }
-    .photo-views a { padding-inline: 0.15rem; font-size: 0.82rem; gap: 0.2rem; }
-    .photo-views a[aria-current]::after { inset-inline: 0.15rem; }
+    font-weight: 600;
+    transition: color var(--duration-fast) var(--ease-default);
   }
 
   .photo-views a:hover,
@@ -108,21 +96,16 @@
   }
 
   .badge {
-    margin-block: -0.2rem;
-    padding: 0.2rem 0.3rem;
-    border-radius: var(--radius-xs, 4px);
-    background: var(--color-surface-3);
-    color: var(--color-text-secondary);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.7rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: var(--radius-xs);
+    background: var(--entity-accent);
+    color: var(--color-accent-950);
+    font-size: var(--text-caption);
+    line-height: 1.3;
   }
 
-  .photo-views a[aria-current]::after {
-    position: absolute;
-    inset: auto 0.8rem 0.25rem;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--library-accent, var(--entity-accent));
-    content: "";
+  @media (max-width: 640px) {
+    .photo-views { width: 100%; }
+    .photo-views a { flex: 1 0 auto; justify-content: center; padding-inline: 0.6rem; }
   }
 </style>

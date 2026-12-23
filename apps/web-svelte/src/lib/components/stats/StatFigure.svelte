@@ -76,11 +76,9 @@
   }
 
   .stat-figure-label {
-    font-family: var(--font-mono);
-    font-size: 0.675rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
   }
@@ -101,8 +99,8 @@
   }
 
   .stat-figure-hint {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
     line-height: 1.3;
     color: var(--color-text-muted);

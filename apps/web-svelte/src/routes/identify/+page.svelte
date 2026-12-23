@@ -78,7 +78,7 @@
 <div class="flex flex-col gap-0 pb-16">
   <ManagePageHeader icon={ScanSearch} title="Identify">
     {#snippet status()}
-      <span class="flex flex-wrap gap-x-3 font-mono text-[0.72rem] text-text-muted">
+      <span class="flex flex-wrap gap-x-3 tabular-nums text-caption text-text-muted">
         <span class={store.reviewableCount > 0 ? "text-text-primary" : undefined}>{store.reviewableCount} to review</span>
         {#if store.queuedCount > 0}<span>{store.queuedCount} queued</span>{/if}
         {#if store.searchingCount > 0}<span>{store.searchingCount} searching</span>{/if}
@@ -104,7 +104,7 @@
 
   <!-- ── Notices ── -->
   {#if store.error}
-    <div class="mt-4 flex items-center gap-2.5 rounded-xs border border-error/40 bg-surface-1 px-3 py-2.5 text-[0.82rem] text-text-primary" role="alert">
+    <div class="mt-4 flex items-center gap-2.5 rounded-xs border border-error/40 bg-surface-1 px-3 py-2.5 text-[0.75rem] text-text-primary" role="alert">
       <AlertCircle class="h-4 w-4 shrink-0 text-error-text" />
       <span class="min-w-0 flex-1">{store.error}</span>
       <Button
@@ -121,7 +121,7 @@
   {/if}
 
   {#if store.message}
-    <div class="mt-4 flex items-center gap-2.5 rounded-xs border border-border-accent bg-surface-1 px-3 py-2.5 text-[0.82rem] text-text-primary">
+    <div class="mt-4 flex items-center gap-2.5 rounded-xs border border-border-accent bg-surface-1 px-3 py-2.5 text-[0.75rem] text-text-primary">
       <Check class="h-4 w-4 shrink-0 text-text-accent" />
       <span class="min-w-0 flex-1">{store.message}</span>
       <Button
@@ -164,8 +164,8 @@
       <div class="flex flex-col items-center justify-center gap-4 rounded-sm border border-error/40 bg-surface-1 px-4 py-12 text-center">
         <AlertCircle class="h-7 w-7 text-error-text" />
         <div class="space-y-1">
-          <p class="font-heading text-[0.9rem] font-semibold text-text-primary">This view couldn't be displayed</p>
-          <p class="mx-auto max-w-md font-mono text-[0.72rem] text-text-muted">
+          <p class="font-heading text-[0.875rem] font-semibold text-text-primary">This view couldn't be displayed</p>
+          <p class="mx-auto max-w-md tabular-nums text-caption text-text-muted">
             {error instanceof Error ? error.message : String(error)}
           </p>
         </div>

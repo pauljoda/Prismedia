@@ -89,7 +89,7 @@
       <p role="status" class="absolute inset-0 grid place-items-center text-text-secondary">Loading frame…</p>
     {/if}
     {#if !sharp && drawnAt != null}
-      <span class="absolute start-2 top-2 rounded-xs bg-black/75 px-2 py-1 text-xs text-white">
+      <span class="absolute start-2 top-2 rounded-xs bg-surface-1 px-2 py-1 text-xs text-text-primary">
         {tile && drawnTile === tile ? "Quick preview" : "Last frame"}
       </span>
     {/if}

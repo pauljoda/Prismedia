@@ -91,7 +91,7 @@
     <header class="flex items-center gap-2.5 border-b border-border-subtle bg-surface-2 px-3.5 py-2.5">
       <Search class="h-3.5 w-3.5 text-text-accent" />
       <span class="text-kicker text-text-accent">{title}</span>
-      <span class="hidden font-mono text-[0.7rem] text-text-muted sm:inline">{description}</span>
+      <span class="hidden tabular-nums text-caption text-text-muted sm:inline">{description}</span>
       <div class="flex-1"></div>
       {#if onRescan && providers.length > 0}
         <Button
@@ -147,13 +147,13 @@
           {submitDisabled}
         />
       {:else}
-        <div class="rounded-xs border border-warning/30 bg-warning-muted px-3 py-2.5 text-[0.82rem] text-warning-text">
+        <div class="rounded-xs border border-warning/30 bg-warning-muted px-3 py-2.5 text-[0.75rem] text-warning-text">
           {noProvidersMessage}
         </div>
         {#if noProvidersAction}{@render noProvidersAction()}{/if}
       {/if}
       {#if searchStatus}
-        <div class="flex items-center gap-2 rounded-xs border border-border-subtle bg-surface-1 px-3 py-2 font-mono text-[0.72rem] text-text-muted">
+        <div class="flex items-center gap-2 rounded-xs border border-border-subtle bg-surface-1 px-3 py-2 tabular-nums text-caption text-text-muted">
           <Loader2 class="h-3.5 w-3.5 animate-spin text-text-accent" />
           <span>{searchStatus}</span>
         </div>
@@ -166,10 +166,10 @@
       <header class="flex items-center gap-2.5 border-b border-border-subtle bg-surface-2 px-3.5 py-2.5">
         <span class="text-kicker text-text-accent">Candidates</span>
         {#if hasSearched || (candidates?.length ?? 0) > 0}
-          <span class="font-mono text-[0.7rem] text-text-muted">{candidates?.length ?? 0} found</span>
+          <span class="tabular-nums text-caption text-text-muted">{candidates?.length ?? 0} found</span>
         {/if}
         {#if candidateStatus}
-          <span class="hidden font-mono text-[0.7rem] text-text-muted md:inline">{candidateStatus}</span>
+          <span class="hidden tabular-nums text-caption text-text-muted md:inline">{candidateStatus}</span>
         {/if}
       </header>
       <div class="p-3.5">

@@ -11,7 +11,7 @@
 </script>
 
 {#if isForceRebuildJob(job)}
-  <Badge variant="error" class="text-[0.56rem]">
+  <Badge variant="error" class="text-caption">
     {#snippet children()}Force rebuild{/snippet}
   </Badge>
 {/if}

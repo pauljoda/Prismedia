@@ -57,7 +57,7 @@
 
 <article class="assistant-result rounded-md border border-border-subtle bg-surface-2 p-3" aria-label={`Result ${rank}: ${title}`}>
   <div class="flex items-start gap-3">
-    <span class="font-mono text-mono-sm text-text-disabled">{rank}</span>
+    <span class="tabular-nums text-mono-sm text-text-disabled">{rank}</span>
     <AssistantArtwork entityId={candidate.entityId} src={frame} seconds={candidate.owned ? moment : null} class="w-24 sm:w-28" />
     <div class="min-w-0 flex-1">
       {#if candidate.seriesTitle}
@@ -81,12 +81,12 @@
       {#each lines as line, index (`${line.kind}-${line.startSeconds}-${index}`)}
         <li class="flex items-start gap-2 text-sm">
           {#if playable && line.startSeconds !== null}
-            <Button variant="ghost" size="xs" class="h-6 shrink-0 gap-1 px-1.5 font-mono text-text-muted"
+            <Button variant="ghost" size="xs" class="h-6 shrink-0 gap-1 px-1.5 tabular-nums text-text-muted"
               aria-label={`Play from ${clock(line.startSeconds)}`} onclick={() => play(line.startSeconds)}>
               <Play class="size-3" aria-hidden="true" />{clock(line.startSeconds)}
             </Button>
           {:else}
-            <span class="h-6 shrink-0 px-1.5 font-mono text-mono-sm leading-6 text-text-disabled">{lineLabel(line)}</span>
+            <span class="h-6 shrink-0 px-1.5 tabular-nums text-mono-sm leading-6 text-text-disabled">{lineLabel(line)}</span>
           {/if}
           <q class={cn("min-w-0 pt-0.5 text-text-secondary", line.kind === ASSISTANT_EVIDENCE_KIND.overview && "line-clamp-2")}>{line.text}</q>
         </li>

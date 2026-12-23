@@ -159,7 +159,6 @@
       peopleLabel="Members"
       defaultCreditRole={CREDIT_ROLE.artist}
       posterSize="large"
-      groupHeroControls
       actionButtons={identifyAction.action ? [identifyAction.action] : []}
       tabs={detailTabs}
       sections={detailSections}

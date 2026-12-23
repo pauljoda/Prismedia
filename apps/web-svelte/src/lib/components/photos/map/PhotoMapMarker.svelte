@@ -47,7 +47,7 @@
     width: 100%;
     height: 100%;
     padding: 0;
-    border-radius: var(--radius-lg, 14px);
+    border-radius: var(--radius-lg);
     background: none;
     cursor: pointer;
   }
@@ -60,7 +60,7 @@
   .marker-ring {
     position: absolute;
     inset: 0;
-    border-radius: var(--radius-lg, 14px);
+    border-radius: var(--radius-lg);
   }
 
   .marker-photo {
@@ -96,10 +96,10 @@
     z-index: 4;
     height: 20px;
     padding: 0 6px;
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--radius-sm);
     background: var(--color-surface-3);
     color: var(--color-text-primary);
-    font: 500 11px/20px var(--font-mono);
+    font: 500 11px/20px var(--font-body);
   }
 
   .is-selected .marker-count {

@@ -120,7 +120,7 @@
           <ToggleGroup.Item value={provider.id} aria-label={`${provider.name}, ${BILLING_LABELS[billingOf(provider)]}`}
             class="h-auto min-h-control flex-col items-start gap-0 py-1.5 text-left data-[state=on]:border-border-accent data-[state=on]:bg-surface-3 data-[state=on]:shadow-[inset_3px_0_0_var(--color-text-secondary)]">
             <span class="text-control font-medium text-text-primary">{provider.name}</span>
-            <span class="font-mono text-mono-sm text-text-muted">{BILLING_LABELS[billingOf(provider)]}</span>
+            <span class="tabular-nums text-mono-sm text-text-muted">{BILLING_LABELS[billingOf(provider)]}</span>
           </ToggleGroup.Item>
         {/each}
       </ToggleGroup.Root>
@@ -134,7 +134,7 @@
       <AssistantConnectionMark provider={connection} size="sm" />
       <div class="min-w-0">
         <p class="truncate text-sm font-medium text-text-primary">{connection.name}</p>
-        <p class="font-mono text-mono-sm text-text-muted">{BILLING_LABELS[billingOf(connection)]}{moving ? ` · ${roleLabel} moves here when you save` : ""}</p>
+        <p class="tabular-nums text-mono-sm text-text-muted">{BILLING_LABELS[billingOf(connection)]}{moving ? ` · ${roleLabel} moves here when you save` : ""}</p>
       </div>
     </div>
   {/if}

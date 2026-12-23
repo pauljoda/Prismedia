@@ -326,7 +326,7 @@
         {@const item = evidence.get(ref)!}
         {@const at = sourceTime(item)}
         <div id={sourceId(ref)} tabindex="-1" class="flex items-start gap-2 rounded-xs text-sm focus:outline-none focus-visible:shadow-focus-accent">
-          <span class="w-5 shrink-0 pt-0.5 text-right font-mono text-mono-sm text-text-disabled">{index + 1}</span>
+          <span class="w-5 shrink-0 pt-0.5 text-right tabular-nums text-mono-sm text-text-disabled">{index + 1}</span>
           {#if item.entityId}<AssistantArtwork entityId={item.entityId} src={item.imageUrl} class="mt-0.5 w-12" />{/if}
           <div class="min-w-0 flex-1">
             <q class="text-text-secondary">{item.text}</q>
@@ -335,7 +335,7 @@
             {/if}
           </div>
           {#if at !== null && item.entityId}
-            <Button variant="ghost" size="xs" class="h-6 shrink-0 gap-1 px-1.5 font-mono text-text-muted"
+            <Button variant="ghost" size="xs" class="h-6 shrink-0 gap-1 px-1.5 tabular-nums text-text-muted"
               aria-label={`Play from ${clock(at)}`}
               onclick={() => { void playEpisode(item.entityId!, false, false, at); onnavigate?.(); }}>
               <Play class="size-3" aria-hidden="true" />{clock(at)}

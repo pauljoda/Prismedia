@@ -191,7 +191,7 @@
                 {/if}
               </span>
             </span>
-            <span class="shrink-0 font-mono text-xs text-text-muted">{formatBytes(Number(file.sizeBytes))}</span>
+            <span class="shrink-0 tabular-nums text-xs text-text-muted">{formatBytes(Number(file.sizeBytes))}</span>
           </div>
         {/each}
       </div>

@@ -54,7 +54,7 @@
     max-height: calc(100dvh - var(--photo-page-top) - 1rem);
     padding: 0.6rem;
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md, 10px);
+    border-radius: var(--radius-md);
     background: var(--color-surface-1);
   }
 
@@ -94,8 +94,8 @@
 
   .tag-count {
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
   @container (max-width: 720px) {
@@ -109,7 +109,7 @@
     .tag-rows {
       flex-direction: row;
       gap: 0.35rem;
-      margin-inline: -1.25rem;
+      margin-inline: calc(-1 * var(--spacing-gutter));
       padding-inline: 1.25rem;
       overflow: auto hidden;
       scrollbar-width: none;

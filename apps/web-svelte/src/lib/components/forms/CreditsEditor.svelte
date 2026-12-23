@@ -194,9 +194,9 @@
     gap: 0.4rem;
     min-width: 0;
     padding: 0.45rem 0.55rem;
-    border: 1px solid var(--color-border-subtle, rgba(164, 172, 185, 0.06));
-    border-radius: var(--radius-xs, 4px);
-    background: var(--color-surface-2, #11151c);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface-2);
   }
 
   .credit-identity {
@@ -210,24 +210,24 @@
     width: 1.75rem;
     height: 1.75rem;
     flex-shrink: 0;
-    border-radius: var(--radius-xs, 4px);
+    border-radius: var(--radius-xs);
     object-fit: cover;
   }
 
   .credit-avatar-placeholder {
     display: grid;
     place-items: center;
-    background: var(--color-surface-3, #1a2030);
-    color: var(--color-text-muted, #94a3b8);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.72rem;
+    background: var(--color-surface-3);
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
   .credit-name {
     flex: 1;
     min-width: 0;
-    color: var(--color-text-primary, #e2e8f0);
-    font-size: 0.82rem;
+    color: var(--color-text-primary);
+    font-size: 0.75rem;
     font-weight: 500;
   }
 
@@ -254,7 +254,7 @@
     width: auto;
     min-width: 6.5rem;
     height: 1.65rem;
-    font-size: 0.68rem;
+    font-size: var(--text-caption);
   }
 
 

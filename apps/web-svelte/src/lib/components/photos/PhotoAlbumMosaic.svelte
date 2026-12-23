@@ -44,12 +44,12 @@
     gap: 3px;
     overflow: hidden;
     aspect-ratio: 1.45;
-    border-radius: var(--radius-md, 8px);
+    border-radius: var(--radius-md);
     background: var(--color-surface-1);
     color: var(--color-text-disabled);
     --radius-sm: 0px;
     --color-border-subtle: transparent;
-    transition: filter var(--duration-fast, 120ms);
+    transition: filter var(--duration-fast);
   }
 
   .album-photos > :global(svg) {

@@ -429,12 +429,9 @@
     min-height: 0;
     flex-direction: column;
     overflow: hidden;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md, 8px) var(--radius-md, 8px) 0 0;
-    background:
-      linear-gradient(180deg, rgb(255 255 255 / 0.018), transparent 6rem),
-      var(--color-surface-1);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.025), 0 12px 35px rgb(0 0 0 / 0.16);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: var(--color-surface-1);
+    box-shadow: var(--shadow-panel);
   }
   .manager-shell.is-resizing { cursor: col-resize; user-select: none; }
 
@@ -447,14 +444,14 @@
     min-height: 4.2rem;
     padding: 0.7rem 0.85rem;
     border-bottom: 1px solid var(--color-border-subtle);
-    background: rgb(8 8 9 / 0.78);
+    background: var(--color-surface-2);
   }
   .manager-title { display: flex; flex: 0 0 auto; align-items: center; gap: 0.65rem; }
   .manager-title > span:nth-child(2) { display: flex; flex-direction: column; gap: 0.05rem; }
-  .manager-title strong { color: var(--color-text-primary); font-family: var(--font-heading, "Geist", sans-serif); font-size: 0.92rem; font-weight: 600; }
-  .eyebrow { color: var(--color-text-muted); font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.59rem; letter-spacing: 0.12em; text-transform: uppercase; }
-  .manager-mark { display: grid; width: 2rem; height: 2rem; place-items: center; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs, 4px); color: var(--color-text-secondary); background: var(--color-surface-2); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.035); }
-  .aggregate-speed { padding-left: 0.7rem; border-left: 1px solid var(--color-border-subtle); color: var(--color-text-accent); font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.68rem; }
+  .manager-title strong { color: var(--color-text-primary); font-family: var(--font-heading); font-size: 0.875rem; font-weight: 600; }
+  .eyebrow { color: var(--color-text-muted); font-variant-numeric: tabular-nums; font-size: var(--text-caption); }
+  .manager-mark { display: grid; width: 2rem; height: 2rem; place-items: center; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); color: var(--color-text-secondary); background: var(--color-surface-2); box-shadow: var(--shadow-card); }
+  .aggregate-speed { padding-left: 0.7rem; border-left: 1px solid var(--color-border-subtle); color: var(--color-text-accent); font-variant-numeric: tabular-nums; font-size: var(--text-caption); }
 
   .toolbar-controls { display: flex; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--spacing-control-gap); }
   .download-search { min-width: 0; flex: 1 1 12rem; }
@@ -465,10 +462,10 @@
   .selection-bar.has-selection { background: color-mix(in srgb, var(--color-accent-500) 5%, var(--color-surface-1)); }
   .selection-check, .selection-actions { display: flex; align-items: center; gap: 0.55rem; }
 
-  .manager-error { border-bottom: 1px solid rgb(225 80 80 / 0.25); border-left: 2px solid var(--color-error); padding: 0.55rem 0.8rem; background: var(--color-error-muted); color: var(--color-error-text); font-size: 0.76rem; }
+  .manager-error { border-bottom: 1px solid rgb(225 80 80 / 0.25); border-left: 2px solid var(--color-error); padding: 0.55rem 0.8rem; background: var(--color-error-muted); color: var(--color-error-text); font-size: var(--text-caption); }
   .table-scroll { min-height: 0; flex: 1 1 auto; overflow: auto; scrollbar-gutter: stable; }
   .downloads-grid { width: 100%; min-width: var(--download-grid-width); }
-  .manager-state { display: flex; min-height: 10rem; align-items: center; justify-content: center; gap: 0.5rem; color: var(--color-text-muted); font-size: 0.78rem; }
+  .manager-state { display: flex; min-height: 10rem; align-items: center; justify-content: center; gap: 0.5rem; color: var(--color-text-muted); font-size: var(--text-caption); }
   @container download-list (max-width: 60rem) {
     .manager-toolbar { align-items: flex-start; flex-direction: column; }
     .toolbar-controls { width: 100%; flex-wrap: wrap; justify-content: flex-start; }

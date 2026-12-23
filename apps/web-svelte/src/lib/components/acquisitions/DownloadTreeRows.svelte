@@ -177,7 +177,6 @@
             hoverPreviewsEnabled={false}
             showWantedBadge={false}
             showBadges={false}
-            artworkReactive={false}
           />
         </span>
       {/if}
@@ -258,9 +257,9 @@
   }
 
   .download-row:last-child { border-bottom-color: transparent; }
-  .download-row.is-group { background: rgb(255 255 255 / 0.014); }
+  .download-row.is-group { background: var(--color-surface-2); }
   .download-row.is-selected {
-    background: color-mix(in srgb, var(--color-accent-500, #c7c9cc) 8%, var(--color-surface-1));
+    background: color-mix(in srgb, var(--color-accent-500) 8%, var(--color-surface-1));
     box-shadow: inset 2px 0 0 var(--color-accent-400);
   }
 
@@ -276,7 +275,7 @@
     background: transparent;
     box-shadow: none;
   }
-  :global(.row-hit:hover) { background: rgb(255 255 255 / 0.025); }
+  :global(.row-hit:hover) { background: var(--color-surface-2); }
   :global(.row-hit:focus-visible) { box-shadow: inset 0 0 0 2px rgb(199 201 204 / 0.34); }
 
   [role="gridcell"] {
@@ -286,7 +285,7 @@
     min-width: 0;
     align-items: center;
     padding: 0.45rem 0.7rem;
-    border-right: 1px solid rgb(255 255 255 / 0.045);
+    border-right: 1px solid var(--color-border-subtle);
     pointer-events: none;
   }
   [role="gridcell"]:last-child { border-right: 0; }
@@ -305,23 +304,23 @@
     flex: 0 0 2.45rem;
     width: 2.45rem;
     overflow: hidden;
-    border-radius: var(--radius-xs, 4px);
-    box-shadow: 0 0 0 1px var(--color-border-subtle), 0 2px 8px rgb(0 0 0 / 0.32);
+    border-radius: var(--radius-xs);
+    box-shadow: var(--shadow-card);
   }
-  .row-artwork :global(.media) { border: 0; border-radius: var(--radius-xs, 4px); box-shadow: none; }
+  .row-artwork :global(.media) { border: 0; border-radius: var(--radius-xs); box-shadow: none; }
   .identity-copy { display: flex; min-width: 0; flex-direction: column; gap: 0.15rem; }
-  .row-title { overflow-wrap: anywhere; color: var(--color-text-primary); font-family: var(--font-heading, "Geist", sans-serif); font-size: 0.83rem; font-weight: 600; }
-  .row-subtitle { overflow: hidden; color: var(--color-text-muted); font-size: 0.67rem; text-overflow: ellipsis; white-space: nowrap; }
-  .mono-cell { justify-content: flex-end; font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
+  .row-title { overflow-wrap: anywhere; color: var(--color-text-primary); font-family: var(--font-heading); font-size: 0.75rem; font-weight: 600; }
+  .row-subtitle { overflow: hidden; color: var(--color-text-muted); font-size: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
+  .mono-cell { justify-content: flex-end; font-variant-numeric: tabular-nums; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
 
   .progress-reading { display: flex; width: 100%; align-items: center; gap: 0.55rem; }
   .progress-track { position: relative; height: 0.32rem; flex: 1 1 auto; overflow: hidden; border-radius: 2px; background: var(--color-surface-4); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.45); }
-  .progress-fill { position: absolute; inset-block: 0; left: 0; border-radius: inherit; background: var(--color-accent-400, #c7c9cc); box-shadow: 0 0 8px rgb(199 201 204 / 0.16); transition: width 240ms ease; }
+  .progress-fill { position: absolute; inset-block: 0; left: 0; border-radius: inherit; background: var(--color-accent-400); transition: width 240ms ease; }
   .progress-fill.indeterminate { animation: transfer-sweep 1.35s ease-in-out infinite alternate; }
-  .progress-value { flex: 0 0 2.5rem; text-align: right; font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
+  .progress-value { flex: 0 0 2.5rem; text-align: right; font-variant-numeric: tabular-nums; font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
   .status-cell { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.15rem; }
-  :global(.status-badge) { max-width: 100%; overflow-wrap: anywhere; white-space: normal; font-size: 0.65rem; }
-  .client-label { max-width: 100%; overflow: hidden; color: var(--color-text-muted); font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.61rem; text-overflow: ellipsis; white-space: nowrap; }
+  :global(.status-badge) { max-width: 100%; overflow-wrap: anywhere; white-space: normal; font-size: var(--text-caption); }
+  .client-label { max-width: 100%; overflow: hidden; color: var(--color-text-muted); font-variant-numeric: tabular-nums; font-size: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
   .metric-label { display: none; }
 
   @container download-list (max-width: 60rem) {

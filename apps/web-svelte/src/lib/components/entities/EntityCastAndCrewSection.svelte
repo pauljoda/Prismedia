@@ -44,5 +44,5 @@
 {/if}
 
 <style>
-  .credit-role { color: var(--color-text-muted); font-size: 0.75rem; line-height: 1.4; overflow-wrap: anywhere; }
+  .credit-role { color: var(--color-text-muted); font-size: var(--text-caption); line-height: 1.4; overflow-wrap: anywhere; }
 </style>

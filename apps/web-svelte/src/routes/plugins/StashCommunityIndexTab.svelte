@@ -68,7 +68,7 @@
         <li class="flex min-w-0 items-center gap-3 px-3 py-2.5 sm:px-4">
           <div class="min-w-0 flex-1">
             <p class="truncate text-label font-medium text-text-primary">{entry.name}</p>
-            <p class="truncate font-mono text-[0.64rem] text-text-disabled">
+            <p class="truncate tabular-nums text-caption text-text-disabled">
               {entry.providerId}<span class="ml-2">{entry.version}</span>
             </p>
           </div>

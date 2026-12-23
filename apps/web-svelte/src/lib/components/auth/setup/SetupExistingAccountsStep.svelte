@@ -56,7 +56,7 @@
           <UserAvatar displayName={user.displayName} username={user.username} size="md" />
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm text-text-primary">{user.displayName}</p>
-            <p class="truncate font-mono text-xs text-text-disabled">{user.username}</p>
+            <p class="truncate tabular-nums text-xs text-text-disabled">{user.username}</p>
           </div>
           {#if user.allowNsfw}
             <Badge>NSFW</Badge>

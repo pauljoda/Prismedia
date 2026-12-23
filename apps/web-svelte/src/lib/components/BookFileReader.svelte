@@ -1,4 +1,6 @@
 <script lang="ts">
+  import literata from "@fontsource-variable/literata/files/literata-latin-wght-normal.woff2?url";
+  import literataItalic from "@fontsource-variable/literata/files/literata-latin-wght-italic.woff2?url";
   import { Button } from "@prismedia/ui-svelte";
   import ReaderContentsSheet from "./reader/ReaderContentsSheet.svelte";
   import type { Snippet } from "svelte";
@@ -85,19 +87,34 @@
 
   const hasToc = $derived(toc.length > 0);
 
-  // Neutral accent accent so in-book links read as interactive without the default deep-blue.
+  /** Book pages are sealed off from the network, so their fonts arrive as local objects. */
+  let readingFaces = "";
+  const readingFonts: string[] = [];
+
+  async function loadReadingFonts() {
+    const faces = await Promise.all([[literata, "normal"], [literataItalic, "italic"]].map(async ([source, style]) => {
+      const url = URL.createObjectURL(await (await fetch(source)).blob());
+      readingFonts.push(url);
+      return `@font-face { font-family: "Literata Variable"; font-style: ${style}; font-weight: 200 900; src: url("${url}") format("woff2"); }`;
+    }));
+    readingFaces = faces.join("\n");
+  }
+
+  // Pages without fonts of their own are set in Literata; links read as interactive without a hard blue.
   function contentStyles(percent: number): string {
     // !important so the book's own stylesheet (which often colors links a hard blue) can't win.
     return `
+      ${readingFaces}
+      html { font-family: "Literata Variable", Georgia, serif; line-height: 1.6; }
       html { color-scheme: dark; font-size: ${percent}%; }
-      html, body { background: transparent !important; color: #e7e7ea !important; }
+      html, body { background: transparent !important; color: #f7f2e7 !important; }
       a, a:link, a:visited, a *,
       a[href], a[href]:link, a[href]:visited, a[href] * {
-        color: #c7c9cc !important;
+        color: #e6e1d5 !important;
         text-decoration: underline;
         text-underline-offset: 2px;
       }
-      a:hover, a:hover *, a[href]:hover, a[href]:hover * { color: #f7d59a !important; }
+      a:hover, a:hover *, a[href]:hover, a[href]:hover * { color: #fffaf0 !important; }
       img { background: transparent; }
     `;
   }
@@ -273,7 +290,7 @@
     void (async () => {
       try {
         // Registers the <foliate-view> custom element (vendored, client-only).
-        await import("$lib/vendor/foliate-js/view.js");
+        await Promise.all([import("$lib/vendor/foliate-js/view.js"), loadReadingFonts().catch(() => undefined)]);
         if (disposed || !stageEl) return;
 
         const absoluteUrl = toApiUrl(sourceUrl) ?? sourceUrl;
@@ -330,6 +347,7 @@
       } catch {
         // ignore teardown races
       }
+      readingFonts.forEach((url) => URL.revokeObjectURL(url));
       view = null;
     };
   });
@@ -403,7 +421,7 @@
       >
         <Minus class="h-4 w-4" />
       </Button>
-      <span class="font-mono text-[0.62rem] tabular-nums text-text-muted">{fontPercent}%</span>
+      <span class="tabular-nums text-caption text-text-muted">{fontPercent}%</span>
       <Button variant="outline" size="sm"
         type="button"
         onclick={() => changeFont(10)}
@@ -494,7 +512,7 @@
     position: absolute;
     inset: 0;
     display: block;
-    background: #0b0c0f;
+    background: var(--color-bg);
     overflow: hidden;
   }
 
@@ -537,11 +555,8 @@
     background: var(--color-overlay-heavy);
     padding: 0.35rem 0.8rem;
     color: var(--color-text-accent-bright);
-    font-family: var(--font-mono, monospace);
-    font-size: 0.62rem;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    backdrop-filter: blur(var(--glass-blur-sm));
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
 </style>

@@ -76,7 +76,7 @@
 
       <div class="border-b border-border-subtle px-5 py-4">
         <h2 class="text-kicker text-text-primary">Library access</h2>
-        <p class="text-[0.68rem] text-text-muted">
+        <p class="text-caption text-text-muted">
           Members who can see “{rootLabel}”. Administrators always have access.
         </p>
       </div>
@@ -108,7 +108,7 @@
           </div>
         {/if}
         {#if !loading && isNsfwRoot && hiddenBlockedMembers > 0}
-          <p class="mt-2 text-[0.68rem] text-text-disabled">
+          <p class="mt-2 text-caption text-text-disabled">
             {hiddenBlockedMembers} member{hiddenBlockedMembers === 1 ? "" : "s"} whose account blocks NSFW
             content cannot be granted this library.
           </p>

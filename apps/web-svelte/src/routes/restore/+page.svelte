@@ -104,13 +104,13 @@
       </div>
 
       {#if phase === "failed" && error}
-        <div class="surface-panel border-l-2 border-status-error px-3 py-2 text-left text-[0.78rem] text-status-error-text">
+        <div class="surface-panel border-l-2 border-status-error px-3 py-2 text-left text-caption text-status-error-text">
           {error}
         </div>
       {/if}
 
       {#if phase === "complete"}
-        <div class="flex items-center justify-center gap-2 text-[0.75rem] text-status-success-text">
+        <div class="flex items-center justify-center gap-2 text-caption text-status-success-text">
           <CheckCircle2 class="h-4 w-4" />
           Ready
         </div>
@@ -125,7 +125,7 @@
           </Button>
         </div>
       {:else}
-        <div class="flex items-center justify-center gap-2 text-[0.75rem] text-text-muted">
+        <div class="flex items-center justify-center gap-2 text-caption text-text-muted">
           <Loader2 class="h-4 w-4 animate-spin" />
           Please wait
         </div>

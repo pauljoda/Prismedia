@@ -74,7 +74,7 @@
     }}
   >
     <div class="flex items-start justify-between gap-4">
-      <h2 class="min-w-0 [overflow-wrap:anywhere] font-heading text-base font-semibold tracking-wide text-text-primary">{title}</h2>
+      <h2 class="min-w-0 [overflow-wrap:anywhere] font-heading text-base font-semibold text-text-primary">{title}</h2>
       <Button
         variant="ghost"
         size="icon"

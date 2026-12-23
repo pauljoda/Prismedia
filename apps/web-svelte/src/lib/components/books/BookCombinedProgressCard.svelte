@@ -119,8 +119,8 @@
     gap: var(--spacing-detail-gap);
   }
   .progress-heading { font: 500 1rem/1.4 var(--font-body); }
-  .percent { margin-inline-start: auto; font: .85rem var(--font-mono); }
-  .note { color: var(--color-text-secondary); font-size: .8rem; line-height: 1.4; }
+  .percent { margin-inline-start: auto; font: .85rem var(--font-body); }
+  .note { color: var(--color-text-secondary); font-size: 0.75rem; line-height: 1.4; }
   @container (width < 24rem) {
     .actions :global(button:nth-child(-n+2) svg) { display: none; }
   }

@@ -627,7 +627,7 @@
                     <FileText class="h-3.5 w-3.5 shrink-0 text-text-muted" />
                     <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{f.name}</span>
                   </span>
-                  <span class="shrink-0 font-mono text-[0.72rem] text-text-muted">{formatBytes(Number(f.sizeBytes))}</span>
+                  <span class="shrink-0 tabular-nums text-caption text-text-muted">{formatBytes(Number(f.sizeBytes))}</span>
                 </div>
               {/each}
             </div>
@@ -706,9 +706,9 @@
           <div class="flex flex-wrap items-center gap-3 rounded-sm border border-dashed border-border-subtle bg-surface-1 p-3">
             <div class="min-w-0 flex-1">
               <p class="text-sm font-medium text-text-primary">Have a .torrent file?</p>
-              <p class="text-[0.72rem] text-text-muted">Open a release page above, download its .torrent, then upload it here to download directly.</p>
+              <p class="text-caption text-text-muted">Open a release page above, download its .torrent, then upload it here to download directly.</p>
             </div>
-            <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xs border border-border-subtle bg-surface-2 px-3 py-1.5 text-[0.75rem] font-medium text-text-secondary transition-colors hover:text-text-primary">
+            <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-xs border border-border-subtle bg-surface-2 px-3 py-1.5 text-caption font-medium text-text-secondary transition-colors hover:text-text-primary">
               <Upload class="h-3.5 w-3.5" />
               Upload .torrent
               <input type="file" accept=".torrent,application/x-bittorrent" class="hidden" onchange={onUpload} disabled={busy} />

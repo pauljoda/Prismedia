@@ -384,14 +384,14 @@
 
   .timeline-readout-day {
     font-family: var(--font-heading);
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--color-text-primary);
   }
 
   .timeline-readout-detail {
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
     color: var(--color-text-muted);
   }
@@ -425,8 +425,8 @@
 
   .timeline-axis-label {
     fill: var(--color-text-disabled);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
   .timeline-highlight {
@@ -466,8 +466,8 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     color: var(--color-text-muted);
   }
 

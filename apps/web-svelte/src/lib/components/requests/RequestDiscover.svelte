@@ -436,7 +436,7 @@
       {#if browseConnections.length}
         <section class="flex flex-col gap-2" aria-labelledby="request-sources">
           <h2 id="request-sources" class="font-heading text-base font-semibold text-text-primary">
-            Sources <span class="ml-1 font-mono text-caption font-normal text-text-muted">{browseConnections.length}</span>
+            Sources <span class="ml-1 tabular-nums text-caption font-normal text-text-muted">{browseConnections.length}</span>
           </h2>
           <ul class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-2">
             {#each browseConnections as source (source.id)}

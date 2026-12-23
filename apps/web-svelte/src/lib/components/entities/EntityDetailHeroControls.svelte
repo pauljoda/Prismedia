@@ -18,7 +18,6 @@
     editActionLabel: string;
     editing: boolean;
     heroBadges?: Snippet;
-    groupHeroControls?: boolean;
     isFavorite: boolean;
     isNsfw: boolean;
     isOrganized: boolean;
@@ -41,7 +40,6 @@
     editActionLabel,
     editing,
     heroBadges,
-    groupHeroControls = false,
     isFavorite,
     isNsfw,
     isOrganized,
@@ -58,6 +56,11 @@
   const session = useSession();
   let protection = $state<ReturnType<typeof EntityMetadataProtection>>();
   const showProtection = $derived(canEdit && !editing && session.isAdmin);
+  const startsEdit = $derived(canEdit && !editing);
+  const managementCount = $derived(actionButtons.length + (showProtection ? 1 : 0));
+  /** Upkeep stays behind one menu, so playing, rating and favouriting lead. A lone action needs no menu. */
+  const usesMenu = $derived(managementCount > 0 && (!!managementMenuLabel || startsEdit || managementCount > 1));
+  const menuLabel = $derived(managementMenuLabel ?? "Manage");
   const providerIdentityLabel = $derived(card.providerIdentity?.pluginId ?? "");
   const providerIdentityTitle = $derived.by(() => {
     const identity = card.providerIdentity;
@@ -70,12 +73,10 @@
 {#snippet rating()}
   {#if card.rating}
     <div class="rating-row" role="group" aria-label="Rating">
-      <StarRatingPicker size={groupHeroControls ? "default" : "detail-icon"} value={card.rating.value} max={card.rating.max} disabled={ratingBusy || !onRatingChange} onChange={onRatingChange} ariaLabelPrefix="Rate" compactLabels />
+      <StarRatingPicker value={card.rating.value} max={card.rating.max} disabled={ratingBusy || !onRatingChange} onChange={onRatingChange} ariaLabelPrefix="Rate" compactLabels />
     </div>
   {/if}
 {/snippet}
-
-{#if !groupHeroControls}{@render rating()}{/if}
 
 {#if card.providerIdentity || heroBadges}
   <div class="position-badges">
@@ -108,9 +109,9 @@
   </div>
 {/if}
 
-{#if showFlagActions || canEdit || actionButtons.length > 0 || (groupHeroControls && card.rating)}
-  <div class="action-row" class:grouped={groupHeroControls}>
-    {#if groupHeroControls}{@render rating()}{/if}
+{#if showFlagActions || canEdit || actionButtons.length > 0 || card.rating}
+  <div class="action-row">
+    {@render rating()}
     <div class="action-badges">
       {#if showFlagActions}
         <ToggleButton variant="outline" size="detail-icon" class="data-[state=on]:text-error-text" bind:pressed={() => isFavorite, () => onFavoriteToggle?.()} disabled={!onFavoriteToggle} aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
@@ -143,7 +144,7 @@
               ariaLabel={cancelEditActionLabel}
               onClick={onCancelEdit}
             />
-          {:else}
+          {:else if !usesMenu}
             <EntityActionButton
               label="Edit"
               icon={Pencil}
@@ -154,19 +155,22 @@
         {/if}
         {#if showProtection}
           {#key card.entity.id}
-            <EntityMetadataProtection bind:this={protection} entityId={card.entity.id} showTrigger={!managementMenuLabel} />
+            <EntityMetadataProtection bind:this={protection} entityId={card.entity.id} showTrigger={!usesMenu} />
           {/key}
         {/if}
-        {#if managementMenuLabel && (showProtection || actionButtons.length)}
+        {#if usesMenu}
           <DropdownMenu.Root>
             <DropdownMenu.Trigger
-              title={managementMenuLabel}
-              aria-label={managementMenuLabel}
+              title={menuLabel}
+              aria-label={menuLabel}
               class={buttonVariants({ variant: "outline", size: "detail-icon" })}
             >
               <Settings />
             </DropdownMenu.Trigger>
             <DropdownMenu.Content align="end">
+              {#if startsEdit}
+                <DropdownMenu.Item aria-label={editActionLabel} onSelect={onStartEdit}><Pencil />Edit</DropdownMenu.Item>
+              {/if}
               {#if showProtection}
                 <DropdownMenu.Item onSelect={() => void protection?.show()}>
                   <Shield />Metadata protection
@@ -190,14 +194,15 @@
                     aria-label={action.ariaLabel ?? action.label}
                     onSelect={() => void action.onClick?.()}
                   >
-                    <Icon class={action.iconClass} />{action.label}
+                    <Icon class={action.iconClass} />
+                    <span class="grid">{action.label}{#if action.disabled && action.disabledHint}<small class="text-caption">{action.disabledHint}</small>{/if}</span>
                   </DropdownMenu.Item>
                 {/if}
               {/each}
             </DropdownMenu.Content>
           </DropdownMenu.Root>
         {/if}
-        {#each managementMenuLabel ? [] : actionButtons as action (action.id)}
+        {#each usesMenu ? [] : actionButtons as action (action.id)}
           {#if action.href && !action.disabled}
             <EntityActionButton
               label={action.label}
@@ -245,81 +250,15 @@
 {/if}
 
 <style>
-  .rating-row {
-    display: flex;
-    gap: var(--spacing-control-gap-sm);
-  }
+  .rating-row { display: flex; gap: var(--spacing-control-gap-sm); }
+  .position-badges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-detail-gap); }
+  .action-row { container: actions / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-detail-gap); min-width: 0; margin-top: 0.25rem; }
+  .action-badges { display: flex; align-items: center; gap: var(--spacing-detail-gap); }
+  .action-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-detail-gap); min-width: 0; }
 
-
-
-  .position-badges {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-detail-gap);
-    flex-wrap: wrap;
-  }
-
-  .action-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--spacing-detail-gap);
-    width: 100%;
-  }
-
-  .action-row.grouped {
-    justify-content: flex-start;
-    align-items: center;
-  }
-
-  .action-badges {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-detail-gap);
-  }
-
-  .action-group {
-    display: flex;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    min-width: 0;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--spacing-detail-gap);
-    margin-left: auto;
-  }
-
-  @media (max-width: 767px) {
-    .rating-row { grid-column: var(--detail-text-column, 2); grid-row: 3; min-width: 0; }
-    .position-badges {
-      grid-column: var(--detail-text-column, 2);
-      grid-row: 4;
-      justify-self: stretch;
-      justify-content: flex-start;
-      width: 100%;
-    }
-    .action-row {
-      grid-column: 1 / -1;
-      grid-row: 5;
-      flex-direction: column;
-      align-items: stretch;
-      gap: var(--spacing-detail-gap);
-      margin-top: var(--spacing-detail-gap);
-    }
-    .action-badges { justify-self: start; }
-    .action-group {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: var(--spacing-detail-gap);
-      width: 100%;
-      margin-left: 0;
-    }
-    .action-group :global(.entity-detail-action),
-    .action-group :global(.entity-action-flyout-host) { width: 100%; min-width: 0; }
-    .action-group > :global(:last-child:nth-child(odd)) { grid-column: 1 / -1; }
-  }
-  @media (max-width: 480px) {
-    .rating-row, .position-badges { grid-column: 1 / -1; }
+  /* Where the names would push the actions onto a second line, they keep only their icon. */
+  @container actions (max-width: 34rem) {
+    .action-group :global(.entity-detail-action:has(svg)) { width: var(--spacing-detail-action); padding-inline: 0; }
+    .action-group :global(.entity-detail-action:has(svg) > .truncate) { display: none; }
   }
 </style>

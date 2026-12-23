@@ -89,7 +89,7 @@
       aria-label={label}
       {placeholder}
       {disabled}
-      class="max-h-60 min-h-9 resize-none border-0 bg-transparent px-1.5 py-1.5 [field-sizing:content] focus-visible:ring-0"
+      class="max-h-60 min-h-9 resize-none border-0 bg-transparent px-1.5 py-1.5 [field-sizing:content] "
       onkeydown={(event: KeyboardEvent) => {
         onkeydown?.(event);
         if (event.defaultPrevented) return;

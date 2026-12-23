@@ -49,7 +49,7 @@
     gap: 2px;
     padding: 0.5rem;
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md, 10px);
+    border-radius: var(--radius-md);
     background: var(--color-surface-1);
   }
 
@@ -94,8 +94,8 @@
 
   .review-count {
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
   @container (max-width: 720px) {
@@ -103,7 +103,7 @@
       flex: none;
       flex-direction: row;
       gap: 0.35rem;
-      margin-inline: -1.25rem;
+      margin-inline: calc(-1 * var(--spacing-gutter));
       padding: 0 1.25rem;
       border: 0;
       background: none;

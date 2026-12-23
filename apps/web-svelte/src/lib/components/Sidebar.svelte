@@ -17,13 +17,13 @@
   import { dragHandle, dragHandleZone, SHADOW_ITEM_MARKER_PROPERTY_NAME } from "svelte-dnd-action";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { TextInput, Button, Collapsible, cn, ColorInput, prefersReducedMotion } from "@prismedia/ui-svelte";
+  import { TextInput, Button, buttonVariants, Collapsible, cn, prefersReducedMotion, SelectionGlide } from "@prismedia/ui-svelte";
   import { useNavCustomization } from "$lib/stores/nav-customization.svelte";
   import { appShellNavIconMap } from "./app-shell-nav-icon-map";
+  import { useNsfw } from "$lib/nsfw/store.svelte";
   import LogoMark from "./LogoMark.svelte";
   import ChangelogDialog from "./ChangelogDialog.svelte";
   import UserChip from "./auth/UserChip.svelte";
-  import { useNsfw } from "$lib/nsfw/store.svelte";
   import { APP_VERSION, fetchReleaseUpdateStatus, type ReleaseUpdateStatus } from "$lib/version";
 
   interface Props {
@@ -32,9 +32,9 @@
   }
 
   let { collapsed, onToggle }: Props = $props();
+  const nsfw = useNsfw();
 
   const nav = useNavCustomization();
-  const nsfw = useNsfw();
 
   let hovered = $state(false);
   let releaseStatus = $state<ReleaseUpdateStatus | null>(null);
@@ -43,8 +43,7 @@
   // Editing always needs labels, so force the rail open while editing.
   let keyboardFocus = $state(false);
   const isExpanded = $derived(!collapsed || hovered || keyboardFocus || editing);
-  const brandLogoSize = $derived(isExpanded ? 40 : 34);
-  const brandLogoNsfw = $derived(nsfw.mode === "show");
+  const brandLogoSize = $derived(isExpanded ? 32 : 28);
   const updateAvailable = $derived(releaseStatus?.updateAvailable === true);
   // Surface the running build's channel (dev/alpha/beta); release is the default and stays clean.
   const channelLabel = $derived.by(() => {
@@ -61,12 +60,12 @@
     href: string;
     label: string;
     icon: string;
+    color: string;
     hidden: boolean;
   }
   interface DndSection {
     id: string;
     label: string;
-    accent: string;
     items: DndItem[];
   }
 
@@ -87,19 +86,19 @@
     dndSections = sections.map((s) => ({
       id: s.id,
       label: s.label,
-      accent: s.accent,
       items: s.items.map((i) => ({
         id: i.href,
         href: i.href,
         label: i.label,
         icon: i.icon,
+        color: i.color,
         hidden: i.hidden,
       })),
     }));
   });
 
   // svelte-dnd-action injects a placeholder clone (the "shadow" item) at the
-  // hovered drop position; we render it as a neutral accent-tinted slot.
+  // hovered drop position; we render it as a sunken slot.
   function isShadow(item: unknown): boolean {
     return !!(item as Record<string, unknown>)[SHADOW_ITEM_MARKER_PROPERTY_NAME];
   }
@@ -109,8 +108,7 @@
       dndSections.map((s) => ({
         id: s.id,
         label: s.label,
-        accent: s.accent,
-        items: s.items.map((i) => i.href),
+          items: s.items.map((i) => i.href),
       })),
     );
   }
@@ -156,7 +154,7 @@
   onmouseenter={() => (hovered = true)}
   onmouseleave={() => (hovered = false)}
   class={cn(
-    "app-glass fixed left-0 top-0 z-50 flex h-dvh flex-col border-r transition-[width] duration-moderate overflow-hidden",
+    "sidebar paper fixed left-0 top-0 z-50 flex h-dvh flex-col bg-surface-1 transition-[width] duration-moderate overflow-hidden",
     isExpanded ? "w-60" : "w-14",
   )}
   style:transition-timing-function="var(--ease-mechanical)"
@@ -164,7 +162,7 @@
   <!-- Logo + collapse toggle -->
   <div
     class={cn(
-      "flex h-16 items-center justify-between border-b border-border-subtle shrink-0 transition-[padding] duration-moderate",
+      "flex h-16 items-center justify-between shrink-0 transition-[padding] duration-moderate",
       isExpanded ? "px-3" : "px-2",
     )}
   >
@@ -176,24 +174,14 @@
         isExpanded ? "flex-1 gap-2" : "w-full justify-center gap-0",
       )}
     >
-      <div
-        class={cn(
-          "brand-mark-backdrop flex shrink-0 items-center justify-center transition-[width,height] duration-moderate",
-          isExpanded ? "h-11 w-11" : "h-9 w-9",
-          brandLogoNsfw && "brand-mark-backdrop-nsfw",
-        )}
-      >
-        <LogoMark size={brandLogoSize} class="relative z-10" />
-      </div>
+      <span class="grid size-9 shrink-0 place-items-center"><LogoMark size={brandLogoSize} alt="" warm={nsfw.mode === "show"} /></span>
       <div
         class={cn(
           "overflow-hidden transition-[max-width,opacity] duration-moderate",
           isExpanded ? "max-w-[160px] opacity-100" : "max-w-0 opacity-0",
         )}
       >
-        <span class="block font-heading font-bold tracking-[0.18em] text-text-primary text-lg leading-none">
-          PRISMEDIA
-        </span>
+        <span class="block font-heading text-xl font-semibold leading-none tracking-[-0.025em] text-text-primary">Prismedia</span>
       </div>
     </a>
     <div
@@ -235,9 +223,8 @@
       >
         {#each dndSections as section (section.id)}
           <div
-            style:--section-accent={section.accent}
             class={cn(
-              "rounded-md border border-border-subtle bg-surface-2/40",
+              "paper rounded-md bg-surface-2 shadow-card",
               isShadow(section) && "dnd-shadow",
             )}
           >
@@ -257,15 +244,7 @@
                 onblur={(e) => nav.renameSection(section.id, e.currentTarget.value.trim() || section.label)}
                 aria-label="Section name"
                 maxlength={40}
-                class="min-w-0 flex-1 font-mono text-xs"
-              />
-              <ColorInput
-                value={section.accent}
-                aria-label={`Color for ${section.label}`}
-                onValueChange={(accent) => {
-                  section.accent = accent;
-                  nav.setSectionAccent(section.id, accent);
-                }}
+                class="min-w-0 flex-1 tabular-nums text-xs"
               />
               <Button variant="destructive" size="sm"
                 type="button"
@@ -295,7 +274,7 @@
                 {@const Icon = appShellNavIconMap[item.icon]}
                 <li
                   class={cn(
-                    "flex items-center gap-1.5 rounded-sm bg-surface-1/60 px-1.5 py-1.5",
+                    "flex items-center gap-1.5 rounded-sm bg-surface-3 px-1.5 py-1.5 shadow-card",
                     item.hidden && "opacity-45",
                     isShadow(item) && "dnd-shadow",
                   )}
@@ -309,7 +288,7 @@
                   </span>
                   <div class="flex w-5 shrink-0 items-center justify-center">
                     {#if Icon}
-                      <Icon class="h-4 w-4 text-text-muted" />
+                      <Icon class="h-4 w-4" color={item.color} />
                     {/if}
                   </div>
                   <span class="min-w-0 flex-1 truncate text-sm text-text-primary">{item.label}</span>
@@ -339,30 +318,29 @@
     </nav>
   {:else}
     <!-- Normal mode -->
-    <nav class="flex-1 overflow-y-auto overflow-x-hidden py-3 scrollbar-hidden">
+    <nav class="flex-1 overflow-y-auto overflow-x-hidden pb-3 pt-1 scrollbar-hidden" {@attach SelectionGlide.attach}>
       {#each nav.visibleSections as section (section.id)}
-        <Collapsible.Root class="nav-section mb-3" style={`--section-accent: ${section.accent}`}
+        <Collapsible.Root class="mb-2"
           bind:open={() => !isExpanded || !section.collapsed, () => nav.toggleSectionCollapsed(section.id)}>
           <Collapsible.Trigger
             tabindex={isExpanded ? 0 : -1}
             class={cn(
-              "section-toggle group/sec flex w-full items-center flex-row-reverse justify-between gap-1 px-5 pb-1.5 text-left text-[.85rem] font-medium whitespace-nowrap transition-[max-height,opacity] duration-moderate overflow-hidden hover:text-text-muted",
-              isExpanded ? "max-h-8 opacity-100" : "max-h-0 opacity-0",
+              "group/sec flex w-full items-center gap-1 overflow-hidden whitespace-nowrap px-[1.15rem] pb-1 pt-1.5 text-left text-caption font-medium text-text-disabled transition-[max-height,opacity,color,padding] duration-moderate hover:text-text-secondary",
+              isExpanded ? "max-h-8 opacity-100" : "max-h-0 py-0 opacity-0",
             )}
           >
-            <span class="section-collapse-icon flex h-3 w-3 shrink-0 items-center justify-center" aria-hidden="true">
-              <ChevronRight
-                class={cn(
-                  "h-3 w-3 transition-transform duration-fast",
-                  section.collapsed ? "" : "rotate-90",
-                )}
-              />
-            </span>
-            <span class="section-label">{section.label}</span>
+            {section.label}
+            <ChevronRight
+              class={cn(
+                "size-3 opacity-0 transition-[transform,opacity] duration-fast group-hover/sec:opacity-100",
+                section.collapsed ? "opacity-100" : "rotate-90",
+              )}
+              aria-hidden="true"
+            />
           </Collapsible.Trigger>
           <div
             class={cn(
-              "mx-auto mb-1 w-6 separator transition-[max-height,opacity] duration-moderate overflow-hidden",
+              "mx-auto mb-2 w-6 separator transition-[max-height,opacity] duration-moderate overflow-hidden",
               !isExpanded ? "max-h-2 opacity-100" : "max-h-0 opacity-0",
             )}
           ></div>
@@ -376,26 +354,16 @@
                   href={resolve(item.href as "/")}
                   aria-current={active ? "page" : undefined}
                   class={cn(
-                    "group relative flex items-center rounded-sm px-2.5 py-1.5 text-[.95rem] transition-colors duration-fast whitespace-nowrap",
+                    "nav-row glide-item group flex h-[2.15rem] items-center whitespace-nowrap rounded-md px-2.5 text-[0.875rem] font-medium transition-[color,transform] duration-fast active:scale-[0.985]",
                     active
-                      ? "nav-item-active text-text-primary"
-                      : "text-text-secondary hover:text-text-primary hover:bg-surface-2",
+                      ? "font-semibold text-text-primary"
+                      : "text-text-secondary hover:text-text-primary",
                   )}
                   title={!isExpanded ? item.label : undefined}
                 >
-                  {#if active}
-                    <span class="active-rail absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-l-full"></span>
-                  {/if}
                   <div class="w-5 flex items-center justify-center shrink-0">
                     {#if Icon}
-                      <Icon
-                        class={cn(
-                          "h-4 w-4",
-                          active
-                            ? "nav-item-icon-active"
-                            : "text-text-muted group-hover:text-text-primary",
-                        )}
-                      />
+                      <Icon class="nav-icon size-[1.15rem]" color={item.color} strokeWidth={1.9} />
                     {/if}
                   </div>
                   <div
@@ -417,7 +385,7 @@
   {/if}
 
   <!-- Footer actions -->
-  <div class="shrink-0 space-y-1 border-t border-border-subtle px-3 py-3">
+  <div class="shrink-0 space-y-1 px-3 py-3">
     {#if editing}
       <Button variant="ghost" size="sm"
         type="button"
@@ -432,168 +400,65 @@
       </Button>
     {/if}
 
-    <ChangelogDialog version={APP_VERSION}>
-      <div
-        class="group flex h-8 items-center overflow-hidden whitespace-nowrap rounded-sm text-text-muted transition-colors duration-fast hover:bg-surface-2 hover:text-text-primary"
-        title={!isExpanded ? (updateAvailable ? "Update available" : "Changelog") : undefined}
-      >
-        <div class="flex w-8 shrink-0 items-center justify-center">
-          <span class={cn("led led-sm", updateAvailable ? "led-active" : "led-idle")}></span>
-        </div>
-        <div
-          class={cn(
-            "overflow-hidden transition-[max-width,opacity] duration-moderate",
-            isExpanded ? "max-w-[160px] opacity-100 ml-1" : "max-w-0 opacity-0 ml-0",
-          )}
-        >
-          <span class="text-mono-sm text-text-disabled transition-colors group-hover:text-text-accent">
-            v{releaseStatus?.localVersion ?? APP_VERSION}
-            {#if channelLabel}
-              <span
-                class="ml-1 rounded-xs bg-surface-2 px-1 text-mono-sm text-[0.6rem] uppercase tracking-wide text-text-muted"
-              >{channelLabel}</span>
-            {/if}
-            {#if updateAvailable}
-              <span class="sr-only">Update available</span>
-            {/if}
+    {#if isExpanded}
+      <div class="flex items-center gap-1 text-text-muted">
+        <ChangelogDialog version={APP_VERSION}>
+          <span
+            class="flex h-8 items-center gap-2 rounded-sm px-2 text-caption transition-colors duration-fast hover:bg-surface-3 hover:text-text-primary"
+          >
+            {#if updateAvailable}<span class="led led-sm led-active"></span><span class="sr-only">Update available</span>{/if}
+            {(releaseStatus?.localVersion ?? APP_VERSION).split("+")[0]}{channelLabel ? ` ${channelLabel}` : ""}
           </span>
-        </div>
-      </div>
-    </ChangelogDialog>
-    <div class="flex items-center gap-1">
-      <a
-        href={docsHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Open Prismedia documentation"
-        title={!isExpanded ? "Docs" : undefined}
-        class="group flex h-8 flex-1 items-center overflow-hidden whitespace-nowrap rounded-sm text-text-muted transition-colors duration-fast hover:bg-surface-2 hover:text-text-primary"
-      >
-        <div class="flex w-8 shrink-0 items-center justify-center">
-          <BookOpen class="h-4 w-4 transition-colors group-hover:text-text-accent" />
-        </div>
-        <div
-          class={cn(
-            "overflow-hidden transition-[max-width,opacity] duration-moderate",
-            isExpanded ? "max-w-[160px] opacity-100 ml-1" : "max-w-0 opacity-0 ml-0",
-          )}
-        >
-          <span class="text-mono-sm text-text-disabled transition-colors group-hover:text-text-accent">
-            Docs
-          </span>
-        </div>
-      </a>
-      {#if isExpanded}
-        <Button variant="ghost" size="sm"
-          type="button"
+        </ChangelogDialog>
+        <a class={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "ml-auto")} href={docsHref} target="_blank" rel="noopener noreferrer"
+          aria-label="Open Prismedia documentation" title="Docs">
+          <BookOpen class="size-4" />
+        </a>
+        <Button
+          variant={editing ? "default" : "ghost"}
+          size="icon-sm"
           onclick={() => nav.toggleEdit()}
           aria-pressed={editing}
           aria-label={editing ? "Done editing navigation" : "Edit navigation"}
           title={editing ? "Done" : "Edit navigation"}
-          class={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-sm transition-colors duration-fast",
-            editing
-              ? "text-text-accent"
-              : "text-text-disabled hover:bg-surface-2 hover:text-text-accent",
-          )}
         >
-          {#if editing}
-            <Check class="h-4 w-4" />
-          {:else}
-            <Pencil class="h-[0.95rem] w-[0.95rem]" />
-          {/if}
+          {#if editing}<Check class="size-4" />{:else}<Pencil class="size-4" />{/if}
         </Button>
-      {/if}
-    </div>
-    <div class="mt-1 border-t border-border-subtle pt-2">
-      <UserChip expanded={isExpanded} />
-    </div>
+      </div>
+    {/if}
+    <UserChip expanded={isExpanded} />
   </div>
 </aside>
 
 <style>
-  .brand-mark-backdrop {
-    position: relative;
-    isolation: isolate;
+  .sidebar {
+    box-shadow: 3px 0 6px rgb(0 0 0 / 0.24), 10px 0 28px rgb(0 0 0 / 0.24);
   }
 
-  .brand-mark-backdrop::before {
-    content: none;
+  .nav-row :global(.nav-icon) {
+    transition: transform var(--duration-normal) var(--ease-settle);
   }
 
-  .brand-mark-backdrop :global(img) {
-    filter: none;
+  .nav-row:hover :global(.nav-icon),
+  .nav-row[aria-current] :global(.nav-icon) {
+    transform: scale(1.12);
   }
 
-  .brand-mark-backdrop-nsfw::before {
-    background:
-      radial-gradient(circle at 50% 47%, rgb(255 78 70 / 0.25), transparent 38%),
-      radial-gradient(circle at 50% 52%, rgb(190 35 35 / 0.2), transparent 68%);
-  }
-
-  .brand-mark-backdrop-nsfw :global(img) {
-    filter: none;
-  }
-
-  .section-label::before {
-    content: "";
-    display: inline-block;
-    vertical-align: .1em;
-    width: .55rem;
-    height: .55rem;
-    border-radius: 2px;
-    margin-inline-end: .55rem;
-    background: var(--section-accent);
-  }
-  .section-label {
-    color: color-mix(in srgb, var(--section-accent) 62%, white);
-    font-weight: 600;
-  }
-
-  .section-collapse-icon {
-    color: color-mix(in srgb, var(--section-accent) 62%, white);
-    opacity: 0.9;
-    transition: color var(--duration-fast) var(--ease-default), opacity var(--duration-fast) var(--ease-default);
-  }
-
-  :global(.section-toggle:hover) .section-collapse-icon {
-    color: color-mix(in srgb, var(--section-accent) 84%, #f5f5f6);
-    opacity: 1;
-  }
-
-  aside.app-glass { background: rgb(6 6 7 / .96); border-color: var(--color-border-subtle); }
-  .compact .separator { background: var(--section-accent); height: 2px; }
-
-  .nav-item-active {
-    background: color-mix(in srgb, var(--section-accent) 19%, var(--color-surface-1));
-    box-shadow: inset 0 0 0 1px var(--color-border-subtle);
-  }
-
-  .active-rail {
-    background: color-mix(in srgb, var(--section-accent) 80%, white);
-    opacity: 0.9;
-  }
-
-  .nav-item-active :global(.nav-item-icon-active) {
-    color: color-mix(in srgb, var(--section-accent) 58%, white);
-  }
-
-  /* Drag-and-drop: replace the library default outline with a rounded,
-     neutral accent-tinted drop zone and an empty placeholder slot. */
+  /* Rearranging: the slot a sheet came from, and the list that will take it. */
   :global(.dnd-drop-target) {
     outline: none !important;
     border-radius: var(--radius-md);
-    box-shadow: inset 0 0 0 1px var(--color-border-accent-strong);
-    background: rgba(199, 201, 204, 0.04);
+    background: var(--color-bg);
+    box-shadow: var(--shadow-well);
   }
+
   :global(.dnd-shadow) {
     border-radius: var(--radius-sm) !important;
-    background: rgba(199, 201, 204, 0.1) !important;
-    box-shadow: inset 0 0 0 1px var(--color-border-accent);
+    background: var(--color-bg) !important;
+    box-shadow: var(--shadow-well) !important;
   }
+
   :global(.dnd-shadow *) {
     visibility: hidden;
   }
-
-
 </style>

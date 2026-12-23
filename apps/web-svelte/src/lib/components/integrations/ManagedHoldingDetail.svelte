@@ -330,7 +330,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <strong class="text-sm font-semibold text-text-primary">{localSummary.label}</strong>
           {#if localFiles !== null && detail.files.length > 0 && !checking}
-            <span class="font-mono text-xs text-text-muted">{verifiedFileCount}/{detail.files.length} readable</span>
+            <span class="tabular-nums text-xs text-text-muted">{verifiedFileCount}/{detail.files.length} readable</span>
           {/if}
         </div>
         <p class="text-sm leading-relaxed text-text-muted">{localSummary.detail}</p>
@@ -404,9 +404,9 @@
               <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                 <div class="min-w-0">
                   <h3 class="break-all text-sm font-medium">{fileName(file)}</h3>
-                  <p class="mt-1 break-all font-mono text-xs text-text-muted">{file.path}</p>
+                  <p class="mt-1 break-all tabular-nums text-xs text-text-muted">{file.path}</p>
                 </div>
-                <span class="shrink-0 font-mono text-xs text-text-muted">{formatBytes(Number(file.sizeBytes))}</span>
+                <span class="shrink-0 tabular-nums text-xs text-text-muted">{formatBytes(Number(file.sizeBytes))}</span>
               </div>
               <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-text-muted">
                 <span>{file.targets.length} content {file.targets.length === 1 ? "target" : "targets"}</span>

@@ -126,7 +126,7 @@
           <SlidersHorizontal class="h-3.5 w-3.5" />
           <span class="hidden min-[520px]:inline">Filters</span>
           {#if activeFilterCount > 0}
-            <Badge class="h-4 px-1 text-[10px]">{activeFilterCount}</Badge>
+            <Badge class="h-4 px-1 text-caption">{activeFilterCount}</Badge>
           {/if}
         </Button>
 

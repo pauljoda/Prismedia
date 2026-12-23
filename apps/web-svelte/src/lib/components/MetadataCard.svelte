@@ -90,7 +90,7 @@
     gap: var(--spacing-control-gap);
     align-items: baseline;
     padding: var(--spacing-control-gap) 0;
-    border-bottom: 1px solid var(--color-border-subtle, rgba(164, 172, 185, 0.07));
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
   .metadata-card-row:last-child {
@@ -103,8 +103,8 @@
   }
 
   .metadata-card-row dt {
-    color: var(--color-text-muted, #8a93a6);
-    font-family: var(--font-body, Inter, sans-serif);
+    color: var(--color-text-muted);
+    font-family: var(--font-body);
     font-size: var(--text-caption);
     font-weight: 500;
     overflow-wrap: anywhere;
@@ -115,7 +115,7 @@
     min-width: 0;
     overflow-wrap: anywhere;
     color: var(--color-text-primary);
-    font-family: var(--font-body, Inter, sans-serif);
+    font-family: var(--font-body);
     font-size: var(--text-label);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
@@ -127,7 +127,7 @@
   }
 
   .is-monospace dd {
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: var(--text-caption);
     font-weight: 400;
     user-select: text;

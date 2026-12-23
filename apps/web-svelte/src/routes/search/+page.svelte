@@ -277,7 +277,7 @@
             <span class="mx-1 hidden h-4 border-l border-border sm:block" aria-hidden="true"></span>
             {#each results.groups as group (group.kind)}
               <Button variant="outline" size="sm" onclick={() => chooseKinds([group.kind])}>
-                {group.label} <span class="font-mono text-xs text-muted-foreground">{group.total}{incomplete ? "+" : ""}</span>
+                {group.label} <span class="tabular-nums text-xs text-muted-foreground">{group.total}{incomplete ? "+" : ""}</span>
               </Button>
             {/each}
           {/if}
@@ -292,7 +292,7 @@
         {#if session.isAdmin && visibleIds.length}
           <BulkSelectionBar
             variant="inline"
-            class={selecting ? "app-glass w-full rounded-md border p-2" : "ml-auto shrink-0 md:ml-0"}
+            class={selecting ? "paper w-full rounded-md bg-surface-2 p-2 shadow-card" : "ml-auto shrink-0 md:ml-0"}
             {selectionActive}
             {selectedIds}
             selectedCount={selectedIds.length}

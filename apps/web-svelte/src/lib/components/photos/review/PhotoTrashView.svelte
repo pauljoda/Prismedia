@@ -134,7 +134,7 @@
   .trash-status span {
     flex: 1;
     color: var(--color-text-secondary);
-    font-size: 0.9rem;
+    font-size: 0.875rem;
   }
 
   ul {

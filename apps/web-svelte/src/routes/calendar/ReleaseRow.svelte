@@ -4,7 +4,7 @@
   import { ACQUISITION_STATUS } from "$lib/api/generated/codes";
   import type { ReleaseCalendarEvent } from "$lib/api/generated/model";
   import { parseLocalDate, releaseCalendarEventHref, releaseCalendarEventTitle, releaseDateLabel } from "$lib/calendar/release-calendar";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { displayNameForEntityKind } from "$lib/entities/entity-codes";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
   import { acquisitionStatusDisplay } from "$lib/requests/acquisition-status-display";
@@ -45,7 +45,7 @@
       </span>
       <span class="flex min-w-0 flex-col gap-1">
         <span class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption text-text-secondary">
-          <span style:color={entityAccentForKind(event.kind).primary}><KindIcon class="size-icon-sm" aria-hidden="true" /></span>
+          <span style:color={entityPaper(event.kind).bright}><KindIcon class="size-icon-sm" aria-hidden="true" /></span>
           {displayNameForEntityKind(event.kind)} · {releaseDateLabel(event.dateType)}
         </span>
         <span {title} class="font-heading text-sm font-semibold leading-snug text-text-primary [overflow-wrap:anywhere] group-hover:underline @[32rem]/release:text-base">{title}</span>

@@ -27,7 +27,7 @@
     {#each shown as line (line.ref)}
       <li class="flex items-start gap-2">
         {#if line.entityId && line.startSeconds !== null}
-          <Button variant="ghost" size="xs" class="h-6 w-16 shrink-0 justify-start gap-1 px-1.5 font-mono text-text-muted"
+          <Button variant="ghost" size="xs" class="h-6 w-16 shrink-0 justify-start gap-1 px-1.5 tabular-nums text-text-muted"
             aria-label={`Play from ${clock(line.startSeconds)}`}
             onclick={() => { void playEpisode(line.entityId!, false, false, Number(line.startSeconds)); onnavigate?.(); }}>
             <Play class="size-3" aria-hidden="true" />{clock(line.startSeconds)}

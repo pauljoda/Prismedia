@@ -5,8 +5,9 @@
   otherwise the editor opens on the picked connection.
 -->
 <script lang="ts">
+  import { cubicOut } from "svelte/easing";
   import { slide } from "svelte/transition";
-  import { Badge, Button, dur, ease, prefersReducedMotion } from "@prismedia/ui-svelte";
+  import { Badge, Button, dur, prefersReducedMotion } from "@prismedia/ui-svelte";
   import type { AssistantModelAssignmentView, AssistantModelCatalogView, AssistantProviderView } from "$lib/api/generated/model";
   import { ASSISTANT_MODEL_ROLE, ASSISTANT_PROVIDER_KIND } from "$lib/api/generated/codes";
   import AssistantLabMark from "$lib/components/assistant/AssistantLabMark.svelte";
@@ -48,7 +49,7 @@
   const fallback = $derived(assignment.fallbackRole ? ROLE_LABELS[assignment.fallbackRole] : null);
   const unset = $derived(assignment.role === ASSISTANT_MODEL_ROLE.chat ? "Not set · dialogue search only"
     : fallback ? `Uses the ${fallback} model` : "Not set");
-  const motion = $derived({ duration: prefersReducedMotion() ? 0 : dur.moderate, easing: ease.enter });
+  const motion = $derived({ duration: prefersReducedMotion() ? 0 : dur.moderate, easing: cubicOut });
 
   $effect(() => {
     if (assignment.providerId && catalogs[assignment.providerId] === undefined) loadCatalog(assignment.providerId);
@@ -129,7 +130,7 @@
       <span class="flex min-w-0 items-center gap-2 text-sm">
         <AssistantLabMark {lab} size="sm" />
         <span class="truncate text-text-primary" title={assignment.model}>{modelName}</span>
-        {#if assignment.reasoningEffort}<span class="shrink-0 font-mono text-mono-sm text-text-muted">{EFFORT_LABELS[assignment.reasoningEffort] ?? assignment.reasoningEffort}</span>{/if}
+        {#if assignment.reasoningEffort}<span class="shrink-0 tabular-nums text-mono-sm text-text-muted">{EFFORT_LABELS[assignment.reasoningEffort] ?? assignment.reasoningEffort}</span>{/if}
         {#if provider && !provider.enabled}<Badge>Connection off</Badge>{/if}
       </span>
     {:else}
@@ -141,7 +142,7 @@
     {#each columns as column (column.id)}
       {@const active = column.id === current}
       {#if allowed(column)}
-        <button type="button" class="routing-cell" aria-pressed={active} aria-busy={pending === column.id}
+        <Button variant="ghost" class="routing-cell" aria-pressed={active} aria-busy={pending === column.id}
           aria-label={`${label} on ${column.name}, ${BILLING_LABELS[billingOf(column)]}`}
           data-state={pending === column.id ? "pending" : active ? "on" : open && seed === column.id ? "target" : "off"} disabled={!!pending && pending !== column.id}
           onclick={() => void choose(column)}>
@@ -149,9 +150,9 @@
           <span class="routing-cell-text">
             <AssistantConnectionMark provider={column} size="sm" class="size-5 rounded-xs border-0 bg-transparent" />
             <span class="truncate">{column.name}</span>
-            <span class="font-mono text-mono-sm text-text-muted">{BILLING_LABELS[billingOf(column)]}</span>
+            <span class="tabular-nums text-mono-sm text-text-muted">{BILLING_LABELS[billingOf(column)]}</span>
           </span>
-        </button>
+        </Button>
       {:else}
         <span class="routing-cell routing-cell-off">
           <span aria-hidden="true">—</span><span class="sr-only">{column.name} can’t do {label.toLowerCase()} work</span>

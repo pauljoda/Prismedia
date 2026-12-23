@@ -849,7 +849,7 @@
     background: color-mix(in srgb, var(--color-error) 10%, transparent);
     padding: 0.65rem 0.8rem;
     color: var(--color-error-text);
-    font-size: 0.78rem;
+    font-size: var(--text-caption);
   }
 
   .remove-wanted-error p {

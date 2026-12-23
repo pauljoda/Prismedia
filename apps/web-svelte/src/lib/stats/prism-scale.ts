@@ -1,23 +1,8 @@
-import { PRISM_SPECTRUM } from "$lib/entities/entity-accent";
-
 /**
- * The prism spectrum traversed from its cool end to its warm end, used as a sequential scale for
- * magnitude. Cool reads as quiet and warm as busy, so one glance at hue gives the reading before
- * any label is read. Every chart on a page should ramp in the same direction or the hues stop
- * meaning anything.
- *
- * The scale starts at cyan rather than violet on purpose: the spectrum's violet and blue are too
- * dark to hold their own against a true-black canvas, so a column sitting in that part of the
- * ramp would read as empty. Violet and magenta stay reserved for the prism dispersion, where they
- * identify entity families instead of magnitude.
+ * Magnitude in neutral paper: a dark sheet for quiet, cream for busy. Colour stays free to name
+ * kinds of media, which is all it means anywhere in the app.
  */
-const HEAT_STOPS = [
-  PRISM_SPECTRUM.cyan,
-  PRISM_SPECTRUM.green,
-  PRISM_SPECTRUM.yellow,
-  PRISM_SPECTRUM.orange,
-  PRISM_SPECTRUM.red,
-] as const;
+const HEAT_STOPS = ["#38383e", "#8b8880", "#f7f2e7"] as const;
 
 interface Rgb {
   r: number;

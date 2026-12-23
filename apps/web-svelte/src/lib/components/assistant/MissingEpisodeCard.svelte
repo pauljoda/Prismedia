@@ -45,7 +45,7 @@
 
 <article class="rounded-md border border-dashed border-border-subtle bg-surface-1 p-3" aria-label={`Missing episode ${rank}: ${candidate.title}`}>
   <div class="flex items-start gap-3">
-    <span class="font-mono text-mono-sm text-text-disabled">{rank}</span>
+    <span class="tabular-nums text-mono-sm text-text-disabled">{rank}</span>
     <div class="min-w-0 flex-1">
       <p class="truncate text-mono-sm text-text-muted">
         {candidate.seriesTitle}{#if code}<span class="text-text-disabled"> · </span>{code}{/if}

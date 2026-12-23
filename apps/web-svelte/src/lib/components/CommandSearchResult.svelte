@@ -25,7 +25,7 @@
 
 <Command.Item value={`${item.kind}:${item.id}`} showIndicator={false} {onSelect} class="gap-3">
   <div class="w-10 shrink-0" aria-hidden="true">
-    <EntityThumbnail {card} mediaOnly interactive={false} artworkReactive={false} hoverPreviewsEnabled={false} showWantedBadge={false} />
+    <EntityThumbnail {card} mediaOnly interactive={false} hoverPreviewsEnabled={false} showWantedBadge={false} />
   </div>
   <span class="flex min-w-0 flex-1 flex-col gap-1">
     <span class="truncate font-medium text-foreground">{item.title}</span>

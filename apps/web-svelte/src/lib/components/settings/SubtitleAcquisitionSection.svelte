@@ -145,7 +145,7 @@
       <CloudDownload class="mt-0.5 h-4 w-4 text-text-accent" />
       <div>
         <h2 class="text-kicker text-text-primary">Automatic acquisition</h2>
-        <p class="text-[0.68rem] leading-relaxed text-text-muted">
+        <p class="text-caption leading-relaxed text-text-muted">
           Search after local subtitle reconciliation and acquire only strong identity matches.
           Manual search remains available from each video transcript.
         </p>
@@ -159,7 +159,7 @@
     </div>
 
     {#if autoDownloadEnabled}
-      <div class="border-l-2 border-status-warning bg-warning-muted/15 px-3 py-2 text-[0.68rem] leading-relaxed text-status-warning-text">
+      <div class="border-l-2 border-status-warning bg-warning-muted/15 px-3 py-2 text-caption leading-relaxed text-status-warning-text">
         Automatic acquisition only accepts exact file hashes or strong episode identity at the
         configured confidence. Ambiguous candidates stay available for manual review.
       </div>
@@ -181,7 +181,7 @@
               </Badge>
             {/if}
           </div>
-          <p class="mt-1 max-w-2xl text-[0.68rem] leading-relaxed text-text-muted">
+          <p class="mt-1 max-w-2xl text-caption leading-relaxed text-text-muted">
             OpenSubtitles supplies hash-aware and metadata-aware subtitle matches. Credentials are
             stored server-side and are never returned to this screen.
           </p>
@@ -191,7 +191,7 @@
         href="https://www.opensubtitles.com/en/consumers"
         target="_blank"
         rel="noreferrer"
-        class="inline-flex shrink-0 items-center gap-1 text-[0.68rem] text-text-accent hover:text-text-accent-bright"
+        class="inline-flex shrink-0 items-center gap-1 text-caption text-text-accent hover:text-text-accent-bright"
       >
         API consumers
         <ExternalLink class="h-3 w-3" />
@@ -199,7 +199,7 @@
     </div>
 
     {#if loading}
-      <div class="flex items-center justify-center py-8 text-[0.74rem] text-text-muted">
+      <div class="flex items-center justify-center py-8 text-caption text-text-muted">
         <Loader2 class="mr-2 h-4 w-4 animate-spin" />
         Loading provider configuration…
       </div>
@@ -207,8 +207,8 @@
       <div class="surface-well space-y-4 p-4">
         <div class="flex items-center justify-between gap-4">
           <div>
-            <div class="text-[0.8rem] font-medium text-text-primary">Use OpenSubtitles</div>
-            <p class="mt-0.5 text-[0.66rem] text-text-muted">
+            <div class="text-[0.75rem] font-medium text-text-primary">Use OpenSubtitles</div>
+            <p class="mt-0.5 text-caption text-text-muted">
               Makes the provider available to manual and automatic subtitle searches.
             </p>
           </div>
@@ -264,8 +264,8 @@
         <div class="grid gap-3 md:grid-cols-2">
           <div class="flex items-center justify-between gap-3 border border-border-subtle bg-surface-1/70 px-3 py-2.5">
             <div>
-              <div class="text-[0.75rem] text-text-primary">Include AI translations</div>
-              <p class="mt-0.5 text-[0.62rem] text-text-muted">Shown with a quality penalty and clear label.</p>
+              <div class="text-caption text-text-primary">Include AI translations</div>
+              <p class="mt-0.5 text-caption text-text-muted">Shown with a quality penalty and clear label.</p>
             </div>
             <Toggle
               checked={includeAiTranslated}
@@ -275,8 +275,8 @@
           </div>
           <div class="flex items-center justify-between gap-3 border border-border-subtle bg-surface-1/70 px-3 py-2.5">
             <div>
-              <div class="text-[0.75rem] text-text-primary">Include machine translations</div>
-              <p class="mt-0.5 text-[0.62rem] text-text-muted">Shown with a stronger quality penalty.</p>
+              <div class="text-caption text-text-primary">Include machine translations</div>
+              <p class="mt-0.5 text-caption text-text-muted">Shown with a stronger quality penalty.</p>
             </div>
             <Toggle
               checked={includeMachineTranslated}
@@ -287,7 +287,7 @@
         </div>
 
         <div class="flex flex-col gap-3 border-t border-border-subtle pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div class="min-h-5 text-[0.68rem]">
+          <div class="min-h-5 text-caption">
             {#if testResult}
               <span class={testResult.success ? "inline-flex items-center gap-1.5 text-status-success-text" : "text-status-error-text"}>
                 {#if testResult.success}<CheckCircle2 class="h-3.5 w-3.5" />{/if}

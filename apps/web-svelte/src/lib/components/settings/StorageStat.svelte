@@ -14,7 +14,7 @@
 <div
   class={cn(
     "surface-panel relative overflow-hidden px-3 py-2.5 flex flex-col justify-between min-h-[72px]",
-    accent && "border-border-accent shadow-[var(--shadow-glow-accent)]",
+    accent && "border-border-accent",
   )}
 >
   <div
@@ -24,14 +24,14 @@
     )}
   ></div>
   <div class="flex items-center justify-between ml-1.5">
-    <span class="text-[0.6rem] font-semibold tracking-[0.15em] uppercase text-text-muted">
+    <span class="text-caption font-semibold text-text-muted">
       {label}
     </span>
   </div>
   <div
     class={cn(
-      "ml-1.5 mt-1 text-lg font-mono tracking-tight",
-      accent ? "text-glow-accent" : "text-text-primary",
+      "ml-1.5 mt-1 text-lg tabular-nums tracking-tight",
+      accent ? "text-text-primary" : "text-text-primary",
     )}
   >
     {value}

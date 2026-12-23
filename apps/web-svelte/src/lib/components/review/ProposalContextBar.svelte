@@ -57,29 +57,29 @@
   <div class="min-w-0">
     <h2 class="truncate">{title}</h2>
     <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
-      <span class="rounded-xs border border-phosphor-600/20 bg-surface-3 px-1.5 py-0.5 font-mono text-[0.6rem] leading-none text-phosphor-600">
+      <span class="rounded-xs border bg-surface-3 px-1.5 py-0.5 tabular-nums text-caption leading-none text-text-muted">
         {kindLabel ?? displayNameForEntityKind(proposal.targetKind)}
       </span>
       {#if subtitle}
-        <span class="min-w-0 truncate font-mono text-[0.7rem] text-text-muted">{subtitle}</span>
+        <span class="min-w-0 truncate tabular-nums text-caption text-text-muted">{subtitle}</span>
       {/if}
     </div>
   </div>
 
   <div class="hidden flex-col items-end gap-0.5 md:flex">
     <span class="text-kicker">Match</span>
-    <span class="font-mono font-semibold text-text-accent">
+    <span class="tabular-nums font-semibold text-text-accent">
       {confidence != null && Number.isFinite(confidence) ? `${Math.round(confidence * 100)}%` : "—"}
     </span>
   </div>
   <div class="hidden flex-col items-end gap-0.5 md:flex">
     <span class="text-kicker">Provider</span>
-    <span class="text-[0.82rem] text-text-primary">{proposal.provider}</span>
+    <span class="text-[0.75rem] text-text-primary">{proposal.provider}</span>
   </div>
   {#if showReason}
     <div class="hidden flex-col items-end gap-0.5 md:flex">
       <span class="text-kicker">Reason</span>
-      <span class="text-[0.74rem] text-text-secondary">{proposal.matchReason ?? "—"}</span>
+      <span class="text-caption text-text-secondary">{proposal.matchReason ?? "—"}</span>
     </div>
   {/if}
 </div>

@@ -482,13 +482,13 @@
               disabled={nextChapterBusy}
               class="h-auto w-[min(100%,34rem)] flex-col whitespace-normal p-5 text-center"
             >
-              <span class="font-mono text-[0.62rem] uppercase tracking-[0.16em] text-text-accent">
+              <span class="tabular-nums text-caption text-text-accent">
                 {hasNextChapter ? "Next Chapter" : "No next chapter"}
               </span>
               <span class="mt-2 block max-w-[26rem] truncate text-lg font-semibold text-text-primary">
                 {chapterEndTitle}
               </span>
-              <span class="mt-3 inline-flex items-center gap-2 text-[0.76rem] text-white/70">
+              <span class="mt-3 inline-flex items-center gap-2 text-caption text-white/70">
                 {chapterEndActionLabel}
                 <ChevronRight class="h-4 w-4" />
               </span>
@@ -536,7 +536,7 @@
       >
         {#if showingChapterEndPage}
           <div class="reader-next-chapter-page" data-reader-control>
-            <div class="font-mono text-[0.64rem] uppercase tracking-[0.18em] text-text-accent">
+            <div class="tabular-nums text-caption text-text-accent">
               {hasNextChapter ? "Next Chapter" : "No next chapter"}
             </div>
             <h3 class="mt-3 max-w-[32rem] text-center font-heading text-2xl font-semibold text-text-primary sm:text-4xl">
@@ -560,7 +560,7 @@
                 <img
                   src={imageSrc(image)}
                   alt={image.title}
-                  class="max-h-full max-w-full object-contain shadow-[0_0_30px_rgba(0,0,0,0.45)]"
+                  class="max-h-full max-w-full object-contain"
                   loading="eager"
                   decoding="sync"
                 />

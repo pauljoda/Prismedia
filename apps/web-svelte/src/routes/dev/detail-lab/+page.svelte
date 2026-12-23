@@ -223,8 +223,8 @@
 <style>
   .detail-lab {
     min-height: 100vh;
-    background: var(--color-bg, #07080b);
-    color: var(--color-text-primary, #f2eed8);
+    background: var(--color-bg);
+    color: var(--color-text-primary);
     padding: clamp(1rem, 3vw, 2rem);
   }
 
@@ -234,22 +234,21 @@
     justify-content: space-between;
     gap: 1rem;
     padding-bottom: 0.75rem;
-    border-bottom: 1px solid var(--color-border-subtle, #1c2235);
+    border-bottom: 1px solid var(--color-border-subtle);
     flex-wrap: wrap;
   }
 
   header p {
     margin: 0;
-    color: var(--color-text-accent, #c7c9cc);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.72rem;
+    color: var(--color-text-accent);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     letter-spacing: 0;
-    text-transform: uppercase;
   }
 
   h1 {
     margin: 0.2rem 0 0;
-    font-family: var(--font-heading, Geist, sans-serif);
+    font-family: var(--font-heading);
     font-size: clamp(1.7rem, 3vw, 2.5rem);
     line-height: 1;
     letter-spacing: 0;
@@ -264,20 +263,18 @@
 
   .tab-row button {
     padding: 0.35rem 0.75rem;
-    font-size: 0.78rem;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
     font-weight: 600;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    border: 1px solid var(--color-border, #1c2235);
-    background: var(--color-surface-3, #151a28);
-    color: var(--color-text-muted, #8a93a6);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-3);
+    color: var(--color-text-muted);
     cursor: pointer;
     transition: border-color 0.15s, color 0.15s, box-shadow 0.15s;
   }
 
   .tab-row button:hover {
-    color: var(--color-text-primary, #f2eed8);
+    color: var(--color-text-primary);
     border-color: rgba(199, 201, 204, 0.35);
   }
 
@@ -294,8 +291,8 @@
     gap: 0.75rem;
     margin-top: 0.75rem;
     padding: 0.85rem 1rem;
-    border: 1px solid var(--color-border, #1c2235);
-    background: var(--color-surface-2, #101420);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
   }
 
   .control-group {
@@ -304,12 +301,10 @@
   }
 
   .control-label {
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.65rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--color-text-muted, #8a93a6);
+    color: var(--color-text-muted);
   }
 
   .control-label-row {
@@ -327,17 +322,17 @@
 
   .toggle-row button {
     padding: 0.22rem 0.5rem;
-    font-size: 0.68rem;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    border: 1px solid var(--color-border, #1c2235);
-    background: var(--color-surface-3, #151a28);
-    color: var(--color-text-muted, #8a93a6);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-3);
+    color: var(--color-text-muted);
     cursor: pointer;
     transition: border-color 0.15s, color 0.15s, box-shadow 0.15s;
   }
 
   .toggle-row button:hover {
-    color: var(--color-text-primary, #f2eed8);
+    color: var(--color-text-primary);
     border-color: rgba(199, 201, 204, 0.35);
   }
 
@@ -350,7 +345,7 @@
   /* ── Section toggles ────────────────────────────────────── */
 
   .sections-control {
-    border-top: 1px solid color-mix(in srgb, var(--color-border, #1c2235) 50%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
     padding-top: 0.65rem;
   }
 
@@ -362,8 +357,8 @@
 
   .section-chip {
     padding: 0.2rem 0.45rem;
-    font-size: 0.65rem;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
     border: 1px solid rgba(78, 138, 98, 0.4);
     background: rgba(78, 138, 98, 0.1);
     color: #80b898;
@@ -395,10 +390,8 @@
     flex-wrap: wrap;
     gap: 0.5rem 1.2rem;
     margin: 0.75rem 0;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.7rem;
-    color: var(--color-text-muted, #8a93a6);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
   }
 </style>

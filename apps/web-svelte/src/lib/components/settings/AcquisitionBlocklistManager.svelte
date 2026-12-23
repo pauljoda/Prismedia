@@ -116,12 +116,12 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="text-kicker text-text-primary">Blocklist</h3>
       {#if entries.length > 0}
-        <span class="font-mono text-[0.68rem] text-text-muted">
+        <span class="tabular-nums text-caption text-text-muted">
           {entries.length} {entries.length === 1 ? "release" : "releases"} · {groups.length} {groups.length === 1 ? "work" : "works"}
         </span>
       {/if}
     </div>
-    <p class="text-[0.72rem] text-text-muted">
+    <p class="text-caption text-text-muted">
       Releases Prismedia will not grab again. Search by work, release, indexer, hash, or failure detail; expand only the work you need.
     </p>
   </div>
@@ -159,7 +159,7 @@
   {/if}
 
   {#if entries.length === 0}
-    <p class="text-[0.78rem] text-text-muted">No blocklisted releases.</p>
+    <p class="text-caption text-text-muted">No blocklisted releases.</p>
   {:else if matchingGroups.length === 0}
     <div class="empty-rack-slot flex flex-col items-center gap-2 p-6 text-center">
       <ListFilter class="h-5 w-5 text-text-muted" />
@@ -186,7 +186,7 @@
                 <span class="truncate text-sm font-medium text-text-primary">{group.title}</span>
                 {#if group.kind}<Badge variant="default">{labelForEntityKind(group.kind)}</Badge>{/if}
               </span>
-              <span class="mt-0.5 block text-[0.68rem] text-text-muted">
+              <span class="mt-0.5 block text-caption text-text-muted">
                 {group.entries.length} blocked {group.entries.length === 1 ? "release" : "releases"} · latest {formatRelativeTime(group.newestAt)}
               </span>
             </span>
@@ -204,8 +204,8 @@
                         {entry.title ?? "Unknown release"}
                       </span>
                     </div>
-                    {#if entry.message}<p class="break-words text-[0.7rem] text-text-muted">{entry.message}</p>{/if}
-                    <p class="font-mono text-[0.64rem] text-text-disabled">Blocked {formatRelativeTime(entry.createdAt)}</p>
+                    {#if entry.message}<p class="break-words text-caption text-text-muted">{entry.message}</p>{/if}
+                    <p class="tabular-nums text-caption text-text-disabled">Blocked {formatRelativeTime(entry.createdAt)}</p>
                   </div>
                   <Button
                     size="sm"

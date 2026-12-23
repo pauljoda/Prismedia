@@ -29,11 +29,8 @@
     background: transparent;
     pointer-events: none;
 
-    --toolbar-detail-border: var(--color-border, #1c2235);
-    --toolbar-detail-glass: rgb(12 15 21);
     --toolbar-detail-slideout-inset: 5px;
     --toolbar-bar-overlap: 0.5rem;
-    --toolbar-page-accent: var(--page-accent, var(--entity-accent, #739b96));
   }
 
   .toolbar-shell.is-sticky {
@@ -55,9 +52,12 @@
     min-width: 0;
     margin-inline: var(--toolbar-detail-slideout-inset);
     margin-top: calc(-1 * var(--toolbar-bar-overlap));
-    border: 1px solid var(--toolbar-detail-border);
-    border-top: 0;
-    border-radius: 0 0 var(--radius-md, 10px) var(--radius-md, 10px);
-    background: var(--toolbar-detail-glass);
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-2);
+    box-shadow: var(--shadow-panel);
+    animation: slide-under var(--duration-moderate) var(--ease-enter);
   }
+
+  /* Bars come out from under the toolbar they belong to. */
+  @keyframes slide-under { from { translate: 0 -70%; opacity: 0; } }
 </style>

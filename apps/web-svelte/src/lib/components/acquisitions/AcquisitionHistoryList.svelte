@@ -94,8 +94,8 @@
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
-    border: 1px solid var(--color-border-subtle, rgb(255 255 255 / 0.08));
-    border-radius: var(--radius-sm, 6px);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
   }
 
   .history-row {
@@ -106,7 +106,7 @@
     min-width: 0;
     max-width: 100%;
     padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid var(--color-border-subtle, rgb(255 255 255 / 0.08));
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
   .history-row:last-child {
@@ -137,8 +137,8 @@
 
   .history-meta {
     gap: 0.125rem 0.625rem;
-    font-size: 0.72rem;
-    color: var(--color-text-muted, rgb(196 201 212 / 0.72));
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
   }
 
   .history-title,
@@ -153,33 +153,33 @@
 
   .history-title {
     flex: 1 1 8rem;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 500;
-    color: var(--color-text-primary, rgb(244 239 230 / 0.94));
+    color: var(--color-text-primary);
   }
 
   .history-release {
     flex: 1 1 12rem;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
+    font-variant-numeric: tabular-nums;
   }
 
   .history-quality {
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    color: var(--color-text-secondary, rgb(214 219 228 / 0.78));
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary);
   }
 
   .history-message {
     margin: 0;
-    font-size: 0.72rem;
-    color: var(--color-text-muted, rgb(196 201 212 / 0.72));
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
   }
 
   .history-time {
     flex: 0 0 auto;
     white-space: nowrap;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.68rem;
-    color: var(--color-text-muted, rgb(196 201 212 / 0.72));
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
   }
 
   .history-actions {

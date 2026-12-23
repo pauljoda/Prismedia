@@ -255,6 +255,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
+- Text, controls and spacing follow one scale on every screen. Buttons, tabs and fields are larger on touch screens, small labels are easier to read, and lists and grids use the full width of the page.
+
+- Detail pages put rating, favourite and organized in one row. Editing, protection, Identify and other upkeep are in the menu beside them.
+
 - The YAML reader used for plugin catalogs and Stash scrapers is updated to a release that resolves a published high-severity security advisory.
 
 - AI Upgrade reviews show series and episode thumbnails with compact status icons. Expand a search to see shortlisted releases and the model decision, or an episode to inspect its source and review notes.
@@ -385,7 +389,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Entity editing now groups fields, dates, and references in a full-width responsive grid with consistently aligned save/cancel controls. Book acquisition rows separate availability from actions and use roomier shared controls.
 - Acquisition downloads now put progress, speed, and time remaining first, with technical details collapsed. Recovery actions share an aligned footer beneath the work area.
 - Entity controls and metadata chips now share readable sizes and spacing. Mobile detail actions keep their labels in an aligned grid below the artwork, and related entities retain full thumbnails.
-- Entity page actions now have larger touch targets and more breathing room. Library heading icons show their media-family color, while detail pages carry artwork colors into the active tab and a clearer background atmosphere.
+- Entity page actions now have larger touch targets and more breathing room.
 - Related-content sections now share consistent headings, counts, and empty states across artists, authors, albums, galleries, series, and seasons. Collapsed sections remember the correct preference when navigating between entities.
 - Track lists now prioritize titles and artists, keep play controls separate from row numbers, and only flag missing media. The Tracks library uses continuous numbering without album disc headings, with shared search and empty-state controls.
 - Entity metadata now consolidates provider links that point to the same website, uses clearer shared link rows, and fits cards to their content with consistently aligned labels and values.
@@ -405,11 +409,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Removed
 
+- Navigation sections no longer take a custom colour. Colour now always names a kind of media.
+
 - Deprecated kind-specific Entity detail reads have been removed; use `GET /api/entities/{id}` for every Entity kind.
 - Deprecated playback-statistics, Entity-playback mutation, and audio-track play-count routes have been removed in favor of the shared Consumption API.
 - Audio-track detail and saved-queue payloads no longer duplicate embedded artist and album fields outside the Entity's `embedded-audio-metadata` capability.
 
 ### Fixed
+
+- Hovering a video card keeps its cover on screen until the preview is ready.
+- EPUB books without their own fonts open in Literata, with more comfortable line spacing.
 
 - The next episode of a large 4K series now starts without a long wait. Its file is prepared in the background while the current episode plays.
 
@@ -931,8 +940,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Prismedia now has real multi-user accounts. A first-run setup wizard creates your administrator, every household member gets their own username and password, and the same credentials sign in to the web app, native Apple apps, and OPDS readers — so reverse-proxy auth middleware is no longer needed in front of Prismedia.
 - Everything personal is now per user: watch progress, played state, favorites, ratings, Continue Watching, and NSFW visibility belong to the signed-in account, and administrators control which libraries each member can see.
 - Prismedia is now a complete self-hosted media library for videos, movies, shows, images, galleries, comics, ebooks, audio, people, studios, tags, collections, files, plugins, and background jobs.
-- The app now expresses the prism in Prismedia: a neutral dark shell separates into spectrum identities for each media family, detail pages draw atmosphere from their artwork, floating chrome uses restrained frost, navigation colors are customizable, and blocking states animate light through the Prismedia mark.
-- Prism color is now deliberately sparse across the web app: neutral material surfaces carry the layout while compact taxonomy markers, progress rails, selected states, and artwork-led details provide color. Browser, installed-app, and documentation icons now use the colored prism mark.
+- **A new look.** Prismedia is now dark cut paper: soft, flat sheets with a slight grain, stacked with real shadows. Each kind of media has its own colour, from coral movies to peach tags, and the new prism mark fans them all out from one point.
+- Library, detail and Home headers are cut from the colour of what they show, with the picture beyond the cut when there is one. Titles without artwork get a paper cover of their own, and the app has new icons, fonts and sign-in page.
+- Everything moves like paper. Cards are dealt in, lift under the pointer and press back down, choices slide between tabs, and menus grow from the button that opened them. Reduce Motion turns the travel off.
 - Playback is much more capable: videos remember progress, direct-play or stream-copy when possible, transcode more efficiently when needed, expose clearer quality/status controls, and report consistent watched state to first-party clients.
 - Audio is now first-class, with album and artist libraries, a persistent player, queues, shuffle/repeat, waveform scrubbing, media-session controls, artwork, play counts, and restore-on-refresh behavior.
 - Books and comics now include EPUB, PDF, CBZ, ZIP, and CBR reading plus first-class M4B, M4A, and MP3 audiobooks. One Book can be read, queued for listening, or opened in both formats with one shared progress position.
@@ -957,7 +967,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Identify review, metadata application, request fan-out, downloads, imports, readiness processing, and acquisition finalization remain in their originating lane; provider review and external transfers release workers while they wait and resume the same graph when signalled.
 - Consumption Stats uses the prism to separate activity by media family and now distinguishes opens, completions, skips, and active time. Viewing, listening, and reading totals, coverage, streaks, daily activity, weekly rhythm, recent history, and most-active Entities stay filterable by user, family, event, and timeframe.
 - Delete files now performs a complete removal: the selected media subtree, managed files, generated assets, monitors, acquisitions, and stuck lifecycle state are removed together instead of monitored content returning to Wanted.
-- Browse, Settings, navigation, ambient backgrounds, and missing artwork now share one restrained rainbow palette in deliberate spectrum order across the web and Apple apps.
 
 ### Added
 - Acquisition profiles can now defer automatic searches until a provider-supplied release milestone (such as digital, streaming, or physical availability), with an optional delay; waiting requests stay monitored, show their release state, and appear with every known milestone on the new release calendar. Profiles search immediately by default, request and identify metadata apply release dates up front, and a missing milestone gets one uncached provider refresh before users can wait for metadata, search manually, or enter a named release date in the edit pane.
@@ -1054,8 +1063,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Identify and Request proposal reviews now use compact media-shaped thumbnails, make the full card useful, support Select all / Deselect all, and let container results drill into their held child details without repeating provider work.
 - Identify and Request reuse the reviewed proposal when accepting it, stage required artwork concurrently, and can progressively load up to 100 provider search results when the provider supports it.
 - Music navigation now separates Albums, Artists, and Tracks, with a library-wide track list that can play or shuffle every song while preserving each track's album artwork and artist context in Now Playing.
-- The web now-playing chrome now derives its outline, active transport controls, progress rail, and waveform accents from each current track's album artwork while keeping its ground surface opaque and neutral.
-- Popovers, menus, command search, confirmation prompts, and other transient controls now share a restrained neutral-glass treatment, with page color reserved for compact accents such as the sidebar section chevrons.
 - Rejected acquisition releases can now be selected manually when the rejection is an overridable match or profile rule; unsafe, blocklisted, and otherwise unqueueable releases remain protected.
 - Identify and Request now use the same provider search surface, so a fresh Identify search exposes every field declared by the selected plugin instead of falling back to a title-only query.
 - Desktop EntityGrids now default to a balanced mid-range thumbnail size, while preserving any saved per-grid preference.

@@ -39,7 +39,7 @@
       <div data-channel={key} class="channel">
         <div class="flex justify-between items-center text-sm">
           <span class="text-text-secondary">{label}</span>
-          <Button variant="ghost" size="sm" class="reset h-8 gap-2 px-1 font-mono text-xs tabular-nums disabled:opacity-60"
+          <Button variant="ghost" size="sm" class="reset h-8 gap-2 px-1 tabular-nums text-xs disabled:opacity-60"
             disabled={disabled || !value} title={"Reset " + label.toLowerCase()} aria-label={"Reset " + label.toLowerCase()}
             onclick={() => adjust(key, 0)}>
             {#if value}<Undo2 class="size-3 text-text-secondary" />{/if}

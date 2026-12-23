@@ -49,7 +49,7 @@
     </ManagePageHeader>
 
     {#if !loading}
-      <Tabs.List variant="line" class="overflow-x-auto scrollbar-hidden" aria-label="Plugin views">
+      <Tabs.List class="overflow-x-auto scrollbar-hidden" aria-label="Plugin views">
         {#each visibleTabs as t (t.key)}
           {@const Icon = tabIcon(t.key)}
           <Tabs.Trigger value={t.key}>

@@ -330,10 +330,10 @@
     align-items: center;
     gap: 0.45rem;
     margin: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 0.875rem;
+    font-family: var(--font-heading);
+    font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: -0.01em;
-    color: var(--detail-text);
+    color: var(--color-text-primary);
   }
 </style>

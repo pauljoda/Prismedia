@@ -1,0 +1,282 @@
+/* Sheets of paper: grain over flat colour, height told by shadow. */
+
+@utility paper {
+  background-image: var(--paper-grain);
+  background-size: 256px;
+}
+
+@utility scrollbar-hidden {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer components {
+  .surface-panel,
+  .surface-card,
+  .surface-card-sharp,
+  .floating-surface {
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-1);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .surface-card,
+  .surface-card-sharp {
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-card);
+    transition:
+      background-color var(--duration-fast) var(--ease-default),
+      box-shadow var(--duration-fast) var(--ease-default),
+      transform var(--duration-fast) var(--ease-default);
+  }
+
+  a.surface-card:hover,
+  button.surface-card:hover,
+  a.surface-card-sharp:hover,
+  button.surface-card-sharp:hover {
+    background-color: var(--color-surface-2);
+    box-shadow: var(--shadow-panel);
+    transform: translateY(-2px);
+  }
+
+  .surface-card.active {
+    background-color: var(--color-surface-3);
+  }
+
+  .floating-surface {
+    box-shadow: var(--shadow-elevated);
+  }
+
+  .surface-media-well,
+  .surface-well,
+  .empty-rack-slot {
+    background: var(--paper-grain) 0 0 / 256px var(--color-bg);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-well);
+  }
+
+  .surface-media-well {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .separator {
+    height: 1px;
+    background: var(--color-border-subtle);
+  }
+
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 1.25rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: var(--radius-xs);
+    background: var(--color-surface-3);
+    box-shadow: var(--shadow-card);
+    color: var(--color-text-secondary);
+    font: 600 0.75rem/1.2 var(--font-body);
+  }
+
+  .entity-action-flyout-host {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .entity-action-flyout {
+    position: absolute;
+    bottom: calc(100% + 0.45rem);
+    right: 0;
+    transform: translateY(2px);
+    z-index: 40;
+    width: max-content;
+    max-width: 240px;
+    padding: 0.45rem 0.6rem;
+    border-radius: var(--radius-sm);
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-4);
+    color: var(--color-text-primary);
+    font-size: var(--text-caption);
+    line-height: 1.35;
+    text-align: center;
+    box-shadow: var(--shadow-elevated);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-fast) var(--ease-default), transform var(--duration-fast) var(--ease-default);
+  }
+
+  .entity-action-flyout-host:hover .entity-action-flyout,
+  .entity-action-flyout-host:focus-within .entity-action-flyout {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ── State dots: shape says it too, at every use site ── */
+  .led {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    flex-shrink: 0;
+    display: inline-block;
+    background: var(--color-surface-4);
+  }
+
+  .led-sm {
+    width: 6px;
+    height: 6px;
+  }
+
+  .led-lg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .led-active { background: var(--color-success); }
+  .led-warning { background: var(--color-warning); }
+  .led-error { background: var(--color-error); }
+  .led-info,
+  .led-running,
+  .led-accent { background: var(--color-accent-200); }
+
+  .led-pulse {
+    animation: led-pulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes led-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  @keyframes bar-bounce {
+    0%, 100% { transform: scaleY(0.4); }
+    50% { transform: scaleY(1); }
+  }
+
+  /* ── Type voices ── */
+  .text-mono-sm,
+  .text-mono-tabular {
+    font-size: var(--text-caption);
+    line-height: 1.4;
+  }
+
+  .text-mono-tabular {
+    font-weight: 500;
+  }
+
+  .text-label {
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .text-kicker,
+  .control-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--color-text-muted);
+  }
+
+  .control-label {
+    display: block;
+    margin-bottom: 0.45rem;
+  }
+
+  .tag-chip {
+    border-radius: var(--radius-xs);
+    padding: 1px 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--color-surface-3);
+    color: var(--color-text-secondary);
+  }
+
+  /* ── Subtitle caption overlays ──
+     Three visual variants the user can switch between. */
+
+  /* Stylized: a dark sheet under the words. */
+  .video-caption-stylized {
+    background: rgb(27 26 28 / 0.86);
+    padding: 0.4rem 1rem;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-panel);
+    color: var(--color-text-primary);
+  }
+
+  /* Classic: flat translucent-black box with plain white text — the
+     look of most media players. */
+  .video-caption-classic {
+    background: rgba(0, 0, 0, 0.78);
+    padding: 0.3rem 0.75rem;
+    border-radius: var(--radius-xs, 4px);
+    color: #f2f2f2;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  }
+
+  /* Outline: no background plate, white text with a strong black stroke. */
+  .video-caption-outline {
+    background: transparent;
+    padding: 0;
+    color: #ffffff;
+    text-shadow:
+      -1px -1px 0 rgba(0, 0, 0, 0.95),
+      1px -1px 0 rgba(0, 0, 0, 0.95),
+      -1px 1px 0 rgba(0, 0, 0, 0.95),
+      1px 1px 0 rgba(0, 0, 0, 0.95),
+      0 0 3px rgba(0, 0, 0, 0.95),
+      0 0 6px rgba(0, 0, 0, 0.75);
+    -webkit-text-stroke: 0.5px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* A one-shot thumbnail activation opts in. Root content switches immediately;
+   only the matching artwork travels above it. History navigation is untouched. */
+html[data-entity-artwork-transition]::view-transition {
+  pointer-events: none;
+}
+html[data-entity-artwork-transition]::view-transition-old(root) {
+  animation: none;
+  opacity: 0;
+}
+html[data-entity-artwork-transition]::view-transition-new(root) {
+  animation: none;
+}
+html[data-entity-artwork-transition] .poster-frame,
+html[data-entity-artwork-transition] .poster-frame .entity-thumbnail,
+html[data-entity-artwork-transition] .poster-frame .media {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-entity-artwork-transition] .poster-frame .sequence-rail {
+  visibility: hidden;
+}
+html[data-entity-artwork-transition]::view-transition-group(entity-artwork) {
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-enter);
+  overflow: clip;
+  border-radius: var(--radius-sm);
+}
+html[data-entity-artwork-transition]::view-transition-old(entity-artwork),
+html[data-entity-artwork-transition]::view-transition-new(entity-artwork) {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  mix-blend-mode: normal;
+  animation-duration: var(--duration-slow);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-entity-artwork-transition]::view-transition-group(*),
+  html[data-entity-artwork-transition]::view-transition-old(*),
+  html[data-entity-artwork-transition]::view-transition-new(*) {
+    animation: none;
+  }
+}
+

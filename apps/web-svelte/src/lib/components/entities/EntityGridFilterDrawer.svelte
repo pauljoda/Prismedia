@@ -191,7 +191,7 @@
       <section>
         <div class="mb-2 text-kicker">Rating</div>
         <div class="space-y-2">
-          <div class="font-mono text-[0.6rem] uppercase tracking-wider text-text-disabled">At least</div>
+          <div class="tabular-nums text-caption text-text-disabled">At least</div>
           <div class="flex flex-wrap gap-1">
             {#each ratingValues as value (value)}
               {@const id = `rating:min:${value}`}
@@ -200,7 +200,7 @@
               </ToggleButton>
             {/each}
           </div>
-          <div class="font-mono text-[0.6rem] uppercase tracking-wider text-text-disabled">At most</div>
+          <div class="tabular-nums text-caption text-text-disabled">At most</div>
           <div class="flex flex-wrap gap-1">
             {#each ratingValues as value (value)}
               {@const id = `rating:max:${value}`}
@@ -365,10 +365,10 @@
 
 <style>
   .surface-well {
-    background: var(--color-surface-1, #0c0f15);
-    border: 1px solid var(--color-border-subtle, rgba(148, 158, 178, 0.07));
-    border-radius: var(--radius-sm, 6px);
-    box-shadow: inset 0 2px 8px rgba(0,0,0,0.30);
+    background: var(--color-surface-1);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-well);
   }
 
   .date-row {
@@ -376,20 +376,18 @@
     align-items: center;
     gap: 0.5rem;
     color: var(--color-text-muted);
-    font-size: 0.7rem;
+    font-size: var(--text-caption);
   }
 
   .date-row span {
     width: 2.5rem;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.6rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
 
 
   :global(.tag-chip) {
-    border-radius: var(--radius-xs, 4px) !important;
+    border-radius: var(--radius-xs) !important;
   }
 </style>

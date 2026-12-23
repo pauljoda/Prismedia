@@ -254,16 +254,16 @@
         </span>
         <div class="min-w-0">
           <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span class="font-heading text-[0.82rem] font-semibold text-text-primary">Applying metadata</span>
-            <span class="font-mono text-[0.68rem] text-text-muted">
+            <span class="font-heading text-[0.75rem] font-semibold text-text-primary">Applying metadata</span>
+            <span class="tabular-nums text-caption text-text-muted">
               {store.applyProgress.currentIndex}/{store.applyProgress.total}
             </span>
           </div>
-          <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-[0.75rem] text-text-secondary">
+          <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-caption text-text-secondary">
             {#if applyProgressPath.length > 0}
               {#each applyProgressPath as part, index (index)}
                 {#if index > 0}
-                  <span class="font-mono text-text-disabled">-&gt;</span>
+                  <span class="tabular-nums text-text-disabled">-&gt;</span>
                 {/if}
                 <span class="max-w-[14rem] truncate">{part}</span>
               {/each}
@@ -305,7 +305,7 @@
       <IdentifyRejectQueueActions entityId={entity.id} showNext={Boolean(nextQueueItem)} disabled={store.applying} fill class="contents" />
     </div>
     {#if cascadeRunning}
-      <p class="flex items-center gap-1.5 font-mono text-[0.68rem] text-text-muted" aria-live="polite">
+      <p class="flex items-center gap-1.5 tabular-nums text-caption text-text-muted" aria-live="polite">
         <Loader2 class="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         Identifying children
       </p>
@@ -319,8 +319,8 @@
         { label: "Items", value: selectedChildCount },
       ] as stat (stat.label)}
         <div>
-          <dd class="font-mono text-sm tabular-nums text-text-primary">{stat.value}</dd>
-          <dt class="font-mono text-[0.56rem] uppercase tracking-[0.1em] text-text-disabled">{stat.label}</dt>
+          <dd class="tabular-nums text-sm text-text-primary">{stat.value}</dd>
+          <dt class="tabular-nums text-caption text-text-disabled">{stat.label}</dt>
         </div>
       {/each}
     </dl>
@@ -359,12 +359,9 @@
 <style>
   .apply-progress-row {
     width: 100%;
-    border: 1px solid rgba(199, 201, 204, 0.28);
     border-radius: var(--radius-sm);
-    background:
-      linear-gradient(135deg, rgba(199, 201, 204, 0.12), rgba(150, 153, 161, 0.05)),
-      rgba(20, 20, 22, 0.86);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 26px rgba(199, 201, 204, 0.08);
+    background: var(--color-surface-2);
+    box-shadow: var(--shadow-card);
     padding: 0.875rem;
   }
 

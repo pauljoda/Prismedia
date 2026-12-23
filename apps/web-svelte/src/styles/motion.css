@@ -1,0 +1,177 @@
+/* Motion follows paper: sheets slide, lift, and settle flat. Nothing moves while it rests. */
+
+@utility glide-item {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--paper-grain) 0 0 / 256px var(--glide-sheet, var(--color-surface-3));
+    box-shadow: var(--shadow-card);
+    opacity: 0;
+    transition: opacity var(--duration-fast) var(--ease-default);
+  }
+
+  &:is([data-state="active"], [data-state="on"], [aria-current="page"], [aria-pressed="true"])::before {
+    opacity: 1;
+  }
+}
+
+@layer components {
+  /* A sunken well holding one raised choice. */
+  .choice-well {
+    padding: 3px;
+    border-radius: var(--radius-lg);
+    background: var(--paper-grain) 0 0 / 256px var(--color-bg);
+    box-shadow: var(--shadow-well), 0 0 0 1px var(--color-border-subtle);
+  }
+
+  /* An empty place: two sheets fan out behind the icon when it appears. */
+  .empty-sheets {
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-4);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .empty-sheets::before,
+  .empty-sheets::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-2);
+    box-shadow: var(--shadow-card);
+    transform-origin: 50% 120%;
+    transform: rotate(var(--fan));
+    animation: sheet-fan var(--duration-slow) var(--ease-settle) backwards;
+  }
+
+  .empty-sheets::before { --fan: -13deg; }
+  .empty-sheets::after { --fan: 13deg; }
+
+  /* Placeholder sheets land one after another, then wait. */
+  .skeleton-sheet {
+    box-shadow: var(--shadow-card);
+    animation: sheet-land var(--duration-slow) var(--ease-enter) backwards;
+  }
+
+  .skeleton-sheet:nth-child(2) { animation-delay: 50ms; }
+  .skeleton-sheet:nth-child(3) { animation-delay: 100ms; }
+  .skeleton-sheet:nth-child(4) { animation-delay: 150ms; }
+  .skeleton-sheet:nth-child(n + 5) { animation-delay: 200ms; }
+
+  /* Dealt from the top of the deck; set --deal to the card's place in the row. */
+  .deal {
+    animation: sheet-land var(--duration-slow) var(--ease-enter) backwards;
+    animation-delay: calc(min(var(--deal, 0), 14) * 24ms);
+  }
+
+  /* The mark's own sheets, stacked one at a time while something loads. */
+  .prism-sheet[data-stacking] {
+    animation: stack-sheet 1.9s var(--ease-enter) infinite backwards;
+    animation-delay: calc(var(--sheet) * 70ms);
+  }
+
+  .reveal {
+    animation: reveal var(--duration-moderate) var(--ease-enter) backwards;
+  }
+
+  /* ── Floating sheets grow from the control that opened them ── */
+  [data-slot="dropdown-menu-content"] { transform-origin: var(--bits-dropdown-menu-content-transform-origin, top); }
+  [data-slot="popover-content"] { transform-origin: var(--bits-popover-content-transform-origin, top); }
+  [data-slot="select-content"] { transform-origin: var(--bits-select-content-transform-origin, top); }
+
+  :is([data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="select-content"])[data-state="open"] {
+    animation: float-in var(--duration-normal) var(--ease-enter);
+  }
+
+  :is([data-slot="dropdown-menu-content"], [data-slot="popover-content"], [data-slot="select-content"])[data-state="closed"] {
+    animation: float-out var(--duration-fast) var(--ease-exit) forwards;
+  }
+
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"])[data-state="open"] {
+    animation: dialog-in var(--duration-slow) var(--ease-enter);
+  }
+
+  :is([data-slot="dialog-content"], [data-slot="alert-dialog-content"])[data-state="closed"] {
+    animation: dialog-out var(--duration-fast) var(--ease-exit) forwards;
+  }
+
+  :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"])[data-state="open"] {
+    animation: fade-in var(--duration-normal) linear;
+  }
+
+  :is([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"])[data-state="closed"] {
+    animation: fade-out var(--duration-fast) linear forwards;
+  }
+
+  [data-slot="sheet-content"] { --slide: 100% 0; }
+  [data-slot="sheet-content"][data-side="left"] { --slide: -100% 0; }
+  [data-slot="sheet-content"][data-side="bottom"] { --slide: 0 100%; }
+  [data-slot="sheet-content"][data-side="top"] { --slide: 0 -100%; }
+
+  [data-slot="sheet-content"][data-state="open"] {
+    animation: slide-in var(--duration-slow) var(--ease-enter);
+  }
+
+  [data-slot="sheet-content"][data-state="closed"] {
+    animation: slide-out var(--duration-normal) var(--ease-exit) forwards;
+  }
+
+  [data-slot="collapsible-content"] {
+    overflow: hidden;
+  }
+
+  [data-slot="collapsible-content"][data-state="open"] {
+    animation: unfold var(--duration-moderate) var(--ease-enter);
+  }
+
+  [data-slot="collapsible-content"][data-state="closed"] {
+    animation: fold var(--duration-normal) var(--ease-default) forwards;
+  }
+
+  [data-slot="tabs-content"][data-state="active"] {
+    animation: reveal var(--duration-moderate) var(--ease-enter);
+  }
+
+  :is([data-slot="checkbox-indicator"], [data-slot="radio-group-indicator"]) > svg {
+    animation: stamp var(--duration-normal) var(--ease-settle);
+  }
+}
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes reveal { from { opacity: 0; translate: 0 8px; } }
+@keyframes sheet-land { from { opacity: 0; translate: 0 14px; scale: 0.96; } }
+@keyframes stack-sheet {
+  0% { opacity: 0; transform: translate(-14px, 10px) rotate(-9deg); }
+  15%, 82% { opacity: 1; transform: none; }
+  96%, 100% { opacity: 0; transform: translate(8px, -4px) rotate(4deg); }
+}
+@keyframes sheet-fan { from { transform: rotate(0deg); } }
+@keyframes float-in { from { opacity: 0; scale: 0.92; translate: 0 -4px; } }
+@keyframes float-out { to { opacity: 0; scale: 0.96; } }
+@keyframes dialog-in { from { opacity: 0; scale: 0.94; margin-top: 18px; } }
+@keyframes dialog-out { to { opacity: 0; scale: 0.97; } }
+@keyframes slide-in { from { translate: var(--slide); } }
+@keyframes slide-out { to { translate: var(--slide); } }
+@keyframes unfold { from { height: 0; opacity: 0; } to { height: var(--bits-collapsible-content-height); } }
+@keyframes fold { from { height: var(--bits-collapsible-content-height); } to { height: 0; opacity: 0; } }
+@keyframes stamp { from { opacity: 0; scale: 1.5; rotate: -14deg; } }
+
+/* Reduced motion keeps every state change and drops the travel. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

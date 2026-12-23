@@ -79,8 +79,7 @@
   import type { AppBreadcrumb } from "$lib/stores/app-chrome.svelte";
   import { useAudioPlayback } from "$lib/stores/audio-playback.svelte";
   import { formatDuration, numberValue } from "$lib/utils/format";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
-  import type { ArtworkPalette } from "$lib/entities/artwork-palette";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import {
     alignmentGapExplanation,
     bookChapterRowOwnsAudioTime,
@@ -118,7 +117,6 @@
   let bookRenditionAcquisitions = $state.raw<AcquisitionDetail[]>([]);
   let bookRenditionMonitors = $state.raw<MonitorView[]>([]);
   let acceptedManagerRenditions = $state<{ bookId: string; renditions: BookRenditionCode[] }>({ bookId: "", renditions: [] });
-  let artworkPalette = $state.raw<ArtworkPalette | null>(null);
   let alignment = $state.raw<BookAlignmentResponse | null>(null);
   let chapterMappingLoadError = $state<string | null>(null);
 
@@ -295,12 +293,7 @@
   const hasCombinedContent = $derived(hasAudio && isSingleFileBook);
   const listeningStarted = $derived(usePlayer || savedAudiobookResume != null);
   const canMapBookChapters = $derived(readableChapters.length > 0 && audiobookTracks.length > 0);
-  const fallbackBookPalette = entityAccentForKind(ENTITY_KIND.book);
-  const chapterPalette = $derived(artworkPalette ?? {
-    primary: fallbackBookPalette.primary,
-    secondary: fallbackBookPalette.secondary,
-    background: "#000000",
-  });
+  const paper = entityPaper(ENTITY_KIND.book);
   const chapterReadingProgressLabel = $derived(readingPositionLabel(continueReadingTarget?.reading ?? null));
   const hasReadableContent = $derived(isSingleFileBook);
   const card = $derived.by((): EntityDetailCardFull | null => {
@@ -449,7 +442,6 @@
     signal.throwIfAborted();
 
     if (book?.id !== nextBook.id) {
-      artworkPalette = null;
       alignment = null;
       chapterMappingLoadError = null;
     }
@@ -1021,7 +1013,6 @@
       allowExternalAcquisitionTab={true}
       sections={detailSections}
       actionButtons={heroActions}
-      onArtworkPaletteChange={(palette) => (artworkPalette = palette)}
       {defaultCreditRole}
     >
       {#snippet heroMeta()}
@@ -1101,8 +1092,8 @@
         {#if section.id === "chapters"}
           <BookChapterList
             rows={chapterRows}
-            primaryColor={chapterPalette.primary}
-            secondaryColor={chapterPalette.secondary}
+            primaryColor={paper.bright}
+            secondaryColor={paper.mid}
             readingProgressLabel={chapterReadingProgressLabel}
             listeningProgressLabel={chapterElapsed}
             playing={isPlaying}
@@ -1185,25 +1176,6 @@
     margin: 0;
   }
 
-  :global(.meta-item) {
-    white-space: nowrap;
-    font-size: 0.82rem;
-  }
 
-  :global(.meta-sep) {
-    display: inline-block;
-    width: 3px;
-    height: 3px;
-    margin: 0 0.5rem;
-    background: var(--color-text-muted, #8a93a6);
-    opacity: 0.5;
-  }
 
-  .book-detail-page :global(.entity-detail > .detail-tabs),
-  .book-detail-page :global(.detail-content-card--tabbed) {
-    background: #000;
-    border: none;
-  }
-  .book-detail-page :global(.detail-tab-sections) { padding: .5rem 0; }
-  .book-detail-page :global(.entity-detail > .hero + .detail-tabs) { margin-top: 0; padding-top: .5rem; }
 </style>

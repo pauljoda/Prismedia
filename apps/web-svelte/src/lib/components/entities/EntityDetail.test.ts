@@ -403,7 +403,6 @@ describe("EntityDetail", () => {
     );
     expect(chip.textContent?.trim()).toBe("metadata-router");
     expect(chip).not.toHaveTextContent("Show:AbC:01:5");
-    expect(chip).toHaveClass("h-detail-action", "border-border");
     expect(screen.getByText("Wanted")).toBeInTheDocument();
     expect(container.querySelector(".position-badges")?.children).toHaveLength(2);
   });
@@ -482,7 +481,6 @@ describe("EntityDetail", () => {
     expect(status.closest(".position-badges")).toBeNull();
     expect(container.querySelector(".poster-frame .thumbnail-badges")).toBeNull();
     expect(container.querySelector(".poster-frame [tabindex]")).toBeNull();
-    expect(container.querySelector(".hero-backdrop")).toHaveAttribute("aria-hidden", "true");
   });
 
   it.each([ENTITY_KIND.book, ENTITY_KIND.movie, ENTITY_KIND.video, ENTITY_KIND.audio, ENTITY_KIND.videoSeason, ENTITY_KIND.comicInstallment])(

@@ -160,7 +160,7 @@
         <Database class="h-4 w-4 text-text-accent" />
         <div>
           <h2 class="text-kicker text-text-primary">Database Backups</h2>
-          <p class="text-[0.68rem] text-text-muted">
+          <p class="text-caption text-text-muted">
             Daily retained snapshots and permanent manual restore points
           </p>
         </div>
@@ -170,7 +170,7 @@
         variant="secondary"
         disabled={creating || loading}
         onclick={() => void handleBackupNow()}
-        class="gap-2 text-[0.78rem]"
+        class="gap-2 text-caption"
       >
         {#if creating}
           <Loader2 class="h-4 w-4 animate-spin" />
@@ -182,11 +182,11 @@
     </div>
 
     {#if localError}
-      <div class="surface-panel border-l-2 border-status-error px-3 py-2 text-[0.78rem] text-status-error-text">
+      <div class="surface-panel border-l-2 border-status-error px-3 py-2 text-caption text-status-error-text">
         {localError}
       </div>
     {:else if localMessage}
-      <div class="surface-panel border-l-2 border-status-success px-3 py-2 text-[0.78rem] text-status-success-text">
+      <div class="surface-panel border-l-2 border-status-success px-3 py-2 text-caption text-status-success-text">
         {localMessage}
       </div>
     {/if}
@@ -230,7 +230,7 @@
           size="sm"
           disabled={loading}
           onclick={() => void refresh()}
-          class="no-lift gap-1.5 px-2 py-1 text-[0.68rem]"
+          class="no-lift gap-1.5 px-2 py-1 text-caption"
         >
           <RefreshCw class={cn("h-3.5 w-3.5", loading && "animate-spin")} />
           Refresh
@@ -239,10 +239,10 @@
       {#if backupState?.backups.length}
         <div class="max-h-56 divide-y divide-border-subtle overflow-y-auto">
           {#each backupState.backups as backup (backup.id)}
-            <div class="grid gap-2 px-3 py-2.5 text-[0.76rem] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <div class="grid gap-2 px-3 py-2.5 text-caption sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
               <div class="min-w-0">
                 <div class="truncate font-medium text-text-primary">{backup.fileName}</div>
-                <div class="truncate text-[0.66rem] text-text-muted">
+                <div class="truncate text-caption text-text-muted">
                   {formatDateTime(backup.completedAt ?? backup.createdAt)} - {formatBytes(backup.sizeBytes ?? 0)}
                 </div>
               </div>
@@ -256,7 +256,7 @@
           {/each}
         </div>
       {:else}
-        <div class="px-3 py-5 text-center text-[0.78rem] text-text-muted">
+        <div class="px-3 py-5 text-center text-caption text-text-muted">
           {loading ? "Loading backups..." : "No database backups yet."}
         </div>
       {/if}
@@ -265,7 +265,7 @@
     <div class="surface-well space-y-3 px-4 py-4">
       <div class="flex items-start gap-2 text-status-error-text">
         <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0" />
-        <p class="text-[0.76rem] leading-relaxed">
+        <p class="text-caption leading-relaxed">
           Restoring will destroy all current data and replace it with the selected backup.
         </p>
       </div>
@@ -295,8 +295,8 @@
             autocomplete="off"
             oninput={(event) => (confirmationText = event.currentTarget.value)}
           />
-          <p id="database-restore-confirmation-help" class="text-[0.66rem] leading-relaxed text-text-muted">
-            Type <span class="font-mono text-text-primary">{backupState?.restoreConfirmationText ?? "DESTROY AND RESTORE"}</span>
+          <p id="database-restore-confirmation-help" class="text-caption leading-relaxed text-text-muted">
+            Type <span class="tabular-nums text-text-primary">{backupState?.restoreConfirmationText ?? "DESTROY AND RESTORE"}</span>
             exactly to enable restore.
           </p>
         </label>

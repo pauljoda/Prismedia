@@ -50,7 +50,7 @@
     <div class="flex items-center gap-2 border-b border-border-subtle px-2 py-1.5">
       <Button type="button" variant="secondary" size="icon-sm" aria-label="Parent folder" disabled={disabled || !folder}
         onclick={() => choose(parentPath(folder))}><ArrowUp /></Button>
-      <span class="min-w-0 font-mono text-xs [overflow-wrap:anywhere]">/{folder}</span>
+      <span class="min-w-0 tabular-nums text-xs [overflow-wrap:anywhere]">/{folder}</span>
     </div>
     <div class="max-h-[24dvh] overflow-y-auto p-1">
       {#if loading}

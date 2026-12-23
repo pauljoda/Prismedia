@@ -35,6 +35,7 @@ describe("subtitle appearance helpers", () => {
     const picked = pickPreferredSubtitleTrack(
       [
         { id: "track-en-forced", language: "eng", label: "English Forced" },
+        { id: "track-en-signs", language: "eng", label: "English (Forced)" },
         { id: "track-en", language: "eng", label: "English" },
       ],
       [

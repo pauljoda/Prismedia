@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn } from "@prismedia/ui-svelte";
+  import { cn, Paper } from "@prismedia/ui-svelte";
   import type { ModelLab } from "$lib/components/settings/assistant/assistant-models";
 
   interface Props {
@@ -16,12 +16,11 @@
     deepseek: "deepseek-color", qwen: "qwen-color", mistralai: "mistral-color", "meta-llama": "meta-color",
   }));
   const icon = $derived(icons.get(lab.key));
-  const HUES = ["red", "orange", "yellow", "green", "cyan", "blue", "violet", "magenta"];
 
   const hue = $derived.by(() => {
     let hash = 0;
     for (const char of lab.key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-    return `var(--color-material-spectrum-${HUES[hash % HUES.length]})`;
+    return Paper.all[hash % Paper.all.length].bright;
   });
 </script>
 
@@ -30,9 +29,9 @@
     !icon.endsWith("-color") && "invert", className)} />
 {:else}
   <span aria-hidden="true" style:--lab-hue={hue}
-    class={cn("grid shrink-0 place-items-center rounded-xs border font-mono leading-none font-semibold tracking-tight",
+    class={cn("grid shrink-0 place-items-center rounded-xs border tabular-nums leading-none font-semibold tracking-tight",
       "border-[color-mix(in_srgb,var(--lab-hue)_55%,transparent)] bg-[color-mix(in_srgb,var(--lab-hue)_16%,var(--color-surface-2))] text-[color-mix(in_srgb,var(--lab-hue)_70%,white)]",
-      size === "sm" ? "size-4 text-[0.55rem]" : "size-6 text-[0.65rem]", className)}>
+      size === "sm" ? "size-4 text-caption" : "size-6 text-caption", className)}>
     {lab.monogram}
   </span>
 {/if}

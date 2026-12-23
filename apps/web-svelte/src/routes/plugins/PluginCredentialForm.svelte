@@ -44,12 +44,12 @@
   onsubmit={(event) => { event.preventDefault(); if (canSave && !saving) onSave(); }}
   class="border-t border-border-subtle px-4 py-3 flex flex-col gap-3 bg-surface-1/50"
 >
-  <h4 class="text-[0.72rem] font-medium text-text-secondary">Authentication</h4>
+  <h4 class="text-caption font-medium text-text-secondary">Authentication</h4>
   {#each fields as field (field.key)}
     {@const valueKey = getValueKey(field)}
     <div>
       <div class="flex items-center justify-between mb-1">
-        <label class="text-[0.65rem] text-text-disabled" for="{inputIdPrefix}-{field.key}">
+        <label class="text-caption text-text-disabled" for="{inputIdPrefix}-{field.key}">
           {field.label}
           {#if field.required}
             <span class="text-status-error-text ml-0.5">*</span>
@@ -61,7 +61,7 @@
             variant="ghost"
             size="sm"
             onclick={() => window.open(field.url ?? "", "_blank", "noopener,noreferrer")}
-            class="h-auto p-0 text-[0.6rem] text-text-accent hover:bg-transparent hover:underline"
+            class="h-auto p-0 text-caption text-text-accent hover:bg-transparent hover:underline"
           >
             {authLinkLabel(field)}
           </Button>
@@ -76,7 +76,7 @@
         value={values[valueKey] ?? ""}
         oninput={(event) => updateValue(field, event.currentTarget.value)}
         placeholder={getPlaceholder(field)}
-        class="font-mono"
+        class="tabular-nums"
       />
     </div>
   {/each}
@@ -86,7 +86,7 @@
       variant="ghost"
       size="sm"
       onclick={onCancel}
-      class="h-auto px-3 py-1.5 text-[0.72rem]"
+      class="h-auto px-3 py-1.5 text-caption"
     >
       Cancel
     </Button>
@@ -95,7 +95,7 @@
       variant="primary"
       size="sm"
       disabled={saving || !canSave}
-      class="h-auto gap-1.5 px-3 py-1.5 text-[0.72rem]"
+      class="h-auto gap-1.5 px-3 py-1.5 text-caption"
     >
       {#if saving}
         <Loader2 class="h-3 w-3 animate-spin" />

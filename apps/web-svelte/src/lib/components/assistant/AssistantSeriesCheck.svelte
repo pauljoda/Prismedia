@@ -48,7 +48,7 @@
       {#each report.findings.slice(0, limit) as item (item.id)}
         {@const code = episodeCode(item.season ?? null, item.episode ?? null)}
         <li class="flex items-baseline gap-2.5 px-3 py-2">
-          <span class="w-14 shrink-0 font-mono text-mono-sm text-text-muted">{code || "?"}</span>
+          <span class="w-14 shrink-0 tabular-nums text-mono-sm text-text-muted">{code || "?"}</span>
           <div class="min-w-0">
             <a href={resolveEntityHref(ENTITY_KIND.videoEpisode, item.id)} class="block truncate text-sm text-text-primary hover:underline"
               onclick={() => onnavigate?.()}>{episodeTitle(item.title, report.title, code)}</a>

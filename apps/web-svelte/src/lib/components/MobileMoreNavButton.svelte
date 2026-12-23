@@ -79,8 +79,8 @@
 <Button variant="ghost" size="sm"
   type="button"
   class={cn(
-    "h-auto min-h-control-lg flex flex-1 cursor-pointer select-none touch-manipulation flex-col items-center justify-center gap-1 rounded-none px-2 py-2 text-caption [&_svg]:size-5 transition-colors duration-fast",
-    isMoreActive ? "text-text-accent" : "text-text-disabled hover:text-text-muted",
+    "h-auto min-h-control-lg flex flex-1 cursor-pointer select-none touch-manipulation flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 text-caption font-semibold [&_svg]:size-5 transition-colors duration-fast",
+    isMoreActive ? "text-text-primary" : "text-text-muted",
   )}
   style="-webkit-touch-callout:none"
   aria-label="More navigation. Press and hold two seconds to toggle SFW and full NSFW."

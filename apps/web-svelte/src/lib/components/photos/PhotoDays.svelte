@@ -95,7 +95,7 @@
   }
 
   .selectable h2 {
-    font-size: 1.1rem;
+    font-size: 1rem;
     letter-spacing: -0.015em;
   }
 
@@ -106,25 +106,25 @@
 
   .photo-day-head h2 {
     margin: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
+    font-family: var(--font-heading);
     font-weight: 600;
     line-height: 1.05;
   }
 
   .is-compact .day-toggle { order: -1; margin-left: 0; }
 
-  .is-compact h2 { font-size: 0.96rem; }
+  .is-compact h2 { font-size: 0.875rem; }
 
   .photo-day-count {
     white-space: nowrap;
     color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
   }
 
   .photo-box {
     position: absolute;
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--radius-sm);
     background: var(--color-surface-1);
   }
 

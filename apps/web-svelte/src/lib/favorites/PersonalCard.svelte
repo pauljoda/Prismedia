@@ -10,7 +10,7 @@
   import EntityThumbnail from "$lib/components/thumbnails/EntityThumbnail.svelte";
   import { describeActivity } from "$lib/entities/home-activity";
   import { resumeFromHome } from "$lib/entities/home-resume";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { CAPABILITY_KIND, ENTITY_KIND, displayNameForEntityKind } from "$lib/entities/entity-codes";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
@@ -70,10 +70,10 @@
 </script>
 
 <div class="min-w-0">
-  <EntityThumbnail card={artwork} artworkReactive={false} interactive={!!card.href}>
+  <EntityThumbnail card={artwork} interactive={!!card.href}>
     {#snippet subtitleContent()}
       <span class="flex items-center gap-1.5 text-caption text-text-secondary">
-        <span style:color={entityAccentForKind(source.kind).primary}><KindIcon class="size-icon-sm" aria-hidden="true" /></span>
+        <span style:color={entityPaper(source.kind).bright}><KindIcon class="size-icon-sm" aria-hidden="true" /></span>
         {isAlbum ? "Album" : displayNameForEntityKind(source.kind)}
       </span>
     {/snippet}

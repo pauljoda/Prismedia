@@ -61,7 +61,7 @@
     <p class="mb-1 text-mono-sm text-text-muted">{consent.providerName} · {consent.model} · sampled frames</p>
     {#each frames as frame (frame.seconds)}
       <div class="flex items-baseline gap-1">
-        <Button size="xs" variant="ghost" class="font-mono" onclick={() => play(Number(frame.seconds))}>{clock(frame.seconds)}</Button>
+        <Button size="xs" variant="ghost" class="tabular-nums" onclick={() => play(Number(frame.seconds))}>{clock(frame.seconds)}</Button>
         <span>{frame.uncertain ? "Uncertain · " : ""}{[frame.title, ...frame.details].filter(Boolean).join(" · ") || "No distinct details"}</span>
       </div>
     {/each}

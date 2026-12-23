@@ -369,7 +369,7 @@
     z-index: 90;
     display: grid;
     place-items: center;
-    background: #000;
+    background: var(--color-bg);
     color: var(--color-text-primary);
   }
 
@@ -394,13 +394,12 @@
     background: var(--color-overlay-heavy);
     padding-left: 0.48rem;
     color: var(--color-text-accent-bright);
-    backdrop-filter: blur(var(--glass-blur-sm));
   }
 
   .combined-track-title {
     overflow: hidden;
     color: var(--color-text-secondary);
-    font-size: 0.65rem;
+    font-size: var(--text-caption);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

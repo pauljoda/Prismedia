@@ -14,7 +14,6 @@ import {
   UsersRound,
   Wrench,
 } from "@lucide/svelte";
-import { PRISM_MATERIAL_SPECTRUM } from "$lib/entities/entity-accent";
 
 export const SETTING_SECTION = {
   libraries: "libraries",
@@ -54,7 +53,6 @@ export type SettingsSection = {
   description: string;
   href: string;
   icon: Component<Record<string, unknown>>;
-  accent: string;
   access: SettingsSectionAccess;
 };
 
@@ -69,7 +67,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "roots storage permissions paths",
     href: "/settings/libraries",
     icon: icon(FolderOpen as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.red,
     access: SETTINGS_SECTION_ACCESS.manager,
   },
   {
@@ -80,7 +77,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "NSFW permissions roles",
     href: "/settings/users",
     icon: icon(UsersRound as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.orange,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {
@@ -91,7 +87,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "remote path mappings custom formats blocklists requests quality",
     href: "/settings/acquisition",
     icon: icon(Send as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.yellow,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {
@@ -102,7 +97,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "download media managers",
     href: "/settings/connections",
     icon: icon(Plug as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.yellow,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {
@@ -113,7 +107,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "video transcoder",
     href: "/settings/playback",
     icon: icon(Film as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.green,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {
@@ -124,7 +117,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "font scale opacity position",
     href: "/settings/subtitles",
     icon: icon(Captions as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.cyan,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {
@@ -135,7 +127,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "collections taxonomy thumbnails trickplay fingerprints",
     href: "/settings/generation",
     icon: icon(ScanSearch as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.blue,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {
@@ -146,7 +137,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "identification plugins",
     href: "/settings/auto-identify",
     icon: icon(Sparkles as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.violet,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {
@@ -157,7 +147,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "AI LLM model OpenAI Anthropic Ollama local privacy chat",
     href: "/settings/assistant",
     icon: icon(Bot as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.cyan,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {
@@ -168,7 +157,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "prepared HLS size",
     href: "/settings/transcode-cache",
     icon: icon(HardDrive as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.magenta,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {
@@ -179,7 +167,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "recovery",
     href: "/settings/database-backups",
     icon: icon(Archive as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.red,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
   {
@@ -190,7 +177,6 @@ export const settingsSections: readonly SettingsSection[] = [
     keywords: "worker API database troubleshooting generated assets fingerprints",
     href: "/settings/diagnostics",
     icon: icon(Wrench as unknown as Component<Record<string, unknown>>),
-    accent: PRISM_MATERIAL_SPECTRUM.orange,
     access: SETTINGS_SECTION_ACCESS.admin,
   },
 ];
@@ -208,4 +194,3 @@ export function visibleSettingsSections(session: { canManageServer: boolean; isA
 }
 
 export const settingsDirectoryIcon = Settings2 as unknown as Component<Record<string, unknown>>;
-export const settingsDirectoryAccent = PRISM_MATERIAL_SPECTRUM.red;

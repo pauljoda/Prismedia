@@ -33,7 +33,7 @@
   } from "$lib/api/taxonomy";
   import { isDeletableMediaKind } from "$lib/api/entity-deletion";
   import type { EntityCard } from "$lib/api/entities";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
 
   interface Props {
     pageActions?: Snippet<[EntityThumbnailCard[]]>;
@@ -107,7 +107,7 @@
   // File-backed media kinds get a permanent delete-with-files bulk action instead.
   const canDeleteMedia = $derived(!canManage && isDeletableMediaKind(kind));
   const noun = $derived(itemNoun ?? "item");
-  const pageAccent = $derived(entityAccentForKind(kind));
+  const pageAccent = $derived(entityPaper(kind));
 
   let createOpen = $state(false);
   let confirmDeleteOpen = $state(false);
@@ -222,8 +222,7 @@
 
 <section
   class="library-index space-y-3"
-  style:--entity-accent={pageAccent.primary}
-  style:--entity-accent-secondary={pageAccent.secondary}
+  style={pageAccent.style}
 >
   <PageHeader icon={Icon} {title} count={page.loadState === "ready" ? remoteTotalCount : undefined}>
     {#if pageActions && grid}

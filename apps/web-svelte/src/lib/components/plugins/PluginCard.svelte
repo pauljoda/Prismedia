@@ -4,7 +4,6 @@
   import { Button, StatusLed, buttonVariants, cn, type LedStatus } from "@prismedia/ui-svelte";
   import { CONNECTION_STATUS } from "$lib/api/generated/codes";
   import type { ConnectionResponse, PluginProvider } from "$lib/api/generated/model";
-  import { bandGradient } from "$lib/entities/media-families";
   import { connectionStatusLabels } from "$lib/integrations/connection-labels";
   import { pluginAttention, pluginBeam, pluginFamilies } from "$lib/plugins/plugin-families";
   import PluginIcon from "./PluginIcon.svelte";
@@ -74,7 +73,7 @@
     <div class="min-w-0 flex-1">
       <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
         <h3 class="truncate font-heading text-sm font-semibold text-text-primary">{plugin.name}</h3>
-        <span class="font-mono text-[0.68rem] text-text-muted">v{plugin.version}</span>
+        <span class="tabular-nums text-caption text-text-muted">v{plugin.version}</span>
       </div>
       {#if attention || plugin.updateAvailable}
         <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-text-secondary">
@@ -98,12 +97,12 @@
   <ul class={cn("flex flex-1 flex-col gap-2 p-4", !plugin.enabled && "opacity-60")} aria-label="Media {plugin.name} serves">
     {#each families as support (support.family.key)}
       <li class="grid min-w-0 grid-cols-[1.75rem_minmax(0,6.5rem)_minmax(0,1fr)] items-center gap-2.5" title={support.kinds.join(", ")}>
-        <span class="h-1.5 rounded-[2px]" style:background={bandGradient(support.family.accent)} aria-hidden="true"></span>
+        <span class="h-1.5 rounded-[2px]" style:background={support.family.paper.bright} aria-hidden="true"></span>
         <span class="truncate text-caption text-text-secondary">{support.family.label}</span>
-        <span class="truncate font-mono text-[0.66rem] text-text-muted">{support.operations.join(" · ")}</span>
+        <span class="truncate tabular-nums text-caption text-text-muted">{support.operations.join(" · ")}</span>
       </li>
     {:else}
-      <li class="font-mono text-caption text-text-disabled">—</li>
+      <li class="tabular-nums text-caption text-text-disabled">—</li>
     {/each}
   </ul>
 
@@ -115,7 +114,7 @@
           class="flex items-center gap-2 text-caption text-text-muted transition-colors hover:text-text-primary"
         >
           <Plug class="size-3.5" aria-hidden="true" />
-          <span><span class="font-mono text-text-secondary">0</span> connections</span>
+          <span><span class="tabular-nums text-text-secondary">0</span> connections</span>
         </a>
       {:else}
         <ul class="flex flex-col gap-1" aria-label="Connections using {plugin.name}">
@@ -148,7 +147,7 @@
   {/if}
 
   <footer class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[var(--color-border-subtle)] py-1.5 pr-1.5 pl-4">
-    <span class="min-w-0 truncate font-mono text-[0.64rem] text-text-disabled">{plugin.id}</span>
+    <span class="min-w-0 truncate tabular-nums text-caption text-text-disabled">{plugin.id}</span>
     <div class="ml-auto flex flex-wrap items-center gap-1">
       {#if plugin.updateAvailable && onUpdate}
         <Button variant="secondary" size="sm" disabled={updating} onclick={() => onUpdate(plugin)}>

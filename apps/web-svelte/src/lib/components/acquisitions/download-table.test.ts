@@ -40,6 +40,6 @@ describe("download table", () => {
   });
 
   it("lets the identity track absorb spare viewport width", () => {
-    expect(downloadColumnTemplate(DEFAULT_DOWNLOAD_COLUMN_WIDTHS)).toContain("minmax(320px, 1fr)");
+    expect(downloadColumnTemplate(DEFAULT_DOWNLOAD_COLUMN_WIDTHS)).toContain("minmax(280px, 1fr)");
   });
 });

@@ -139,10 +139,10 @@
   .progress-rail.listening { background: var(--listening-accent); }
   .chapter-number, .duration, .current-labels {
     color: var(--color-text-secondary);
-    font: .76rem/1.4 var(--font-mono);
+    font: var(--text-caption)/1.4 var(--font-body);
   }
   .duration { margin-inline-end: .75rem; }
-  h3 { margin: 0; font: 500 .95rem/1.35 var(--font-body); overflow-wrap: anywhere; }
+  h3 { margin: 0; font: 500 0.875rem/1.35 var(--font-body); overflow-wrap: anywhere; }
   .current-labels { display: flex; flex-wrap: wrap; gap: .2rem .85rem; margin-top: .25rem; }
   .chapter-actions { display: flex; align-items: center; gap: var(--spacing-detail-gap); }
   .chapter-actions :global(button) { color: var(--color-text-secondary); }
@@ -157,6 +157,6 @@
       width: var(--spacing-detail-action); padding: 0; min-width: 0;
     }
     .chapter-row { grid-template-columns: 1.4rem minmax(0, 1fr) auto; padding-inline: .5rem 0; }
-    h3 { font-size: .87rem; }
+    h3 { font-size: 0.8125rem; }
   }
 </style>

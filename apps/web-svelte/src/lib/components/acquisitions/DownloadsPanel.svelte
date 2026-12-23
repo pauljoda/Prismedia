@@ -379,7 +379,6 @@
               hoverPreviewsEnabled={false}
               showWantedBadge={false}
               showBadges={false}
-              artworkReactive
               imageFetchPriority="high"
             />
           </span>
@@ -474,7 +473,7 @@
     border: 0;
     border-inline: 1px solid var(--color-border-subtle);
     border-radius: 0;
-    background: rgb(10 10 11 / 0.98);
+    background: var(--color-surface-1);
     color: var(--color-text-disabled);
     cursor: row-resize;
     touch-action: none;
@@ -491,7 +490,7 @@
   :global(.pane-splitter:focus-visible),
   .downloads-workbench.is-resizing :global(.pane-splitter) {
     color: var(--color-text-secondary);
-    background: color-mix(in srgb, var(--color-accent-500) 7%, rgb(10 10 11));
+    background: var(--color-surface-2);
   }
   .splitter-grip {
     position: relative;
@@ -500,7 +499,7 @@
     width: 2rem;
     height: 0.75rem;
     place-items: center;
-    background: rgb(10 10 11 / 0.98);
+    background: var(--color-surface-1);
   }
   .download-inspector {
     display: flex;
@@ -509,20 +508,18 @@
     overflow: hidden;
     border: 1px solid var(--color-border-subtle);
     border-top-color: var(--color-border-default);
-    border-radius: 0 0 var(--radius-md, 8px) var(--radius-md, 8px);
-    background:
-      radial-gradient(circle at 0 0, rgb(255 255 255 / 0.025), transparent 26rem),
-      rgb(8 8 9 / 0.94);
-    box-shadow: 0 18px 40px rgb(0 0 0 / 0.22);
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    background: var(--color-surface-1);
+    box-shadow: var(--shadow-panel);
   }
-  .inspector-header { display: flex; flex-shrink: 0; min-height: 4.4rem; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--color-border-subtle); background: rgb(255 255 255 / 0.012); }
+  .inspector-header { display: flex; flex-shrink: 0; min-height: 4.4rem; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--color-border-subtle); background: var(--color-surface-2); }
   .inspector-identity { display: flex; min-width: 0; align-items: center; gap: 0.7rem; }
-  .inspector-artwork { flex: 0 0 2.8rem; width: 2.8rem; overflow: hidden; border-radius: var(--radius-xs, 4px); box-shadow: 0 0 0 1px var(--color-border-default), 0 7px 18px rgb(0 0 0 / 0.32); }
-  .inspector-artwork :global(.media) { border: 0; border-radius: var(--radius-xs, 4px); box-shadow: none; }
+  .inspector-artwork { flex: 0 0 2.8rem; width: 2.8rem; overflow: hidden; border-radius: var(--radius-xs); box-shadow: var(--shadow-card); }
+  .inspector-artwork :global(.media) { border: 0; border-radius: var(--radius-xs); box-shadow: none; }
   .inspector-copy { display: flex; min-width: 0; flex-direction: column; gap: 0.08rem; }
-  .inspector-copy strong { overflow-wrap: anywhere; color: var(--color-text-primary); font-family: var(--font-heading, "Geist", sans-serif); font-size: 1rem; font-weight: 600; }
-  .inspector-copy > span:last-child { overflow: hidden; color: var(--color-text-muted); font-size: 0.7rem; text-overflow: ellipsis; white-space: nowrap; }
-  .inspector-kicker { color: var(--color-text-muted); font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.58rem !important; letter-spacing: 0.1em; text-transform: uppercase; }
+  .inspector-copy strong { overflow-wrap: anywhere; color: var(--color-text-primary); font-family: var(--font-heading); font-size: 1rem; font-weight: 600; }
+  .inspector-copy > span:last-child { overflow: hidden; color: var(--color-text-muted); font-size: var(--text-caption); text-overflow: ellipsis; white-space: nowrap; }
+  .inspector-kicker { color: var(--color-text-muted); font-variant-numeric: tabular-nums; font-size: var(--text-caption) !important; }
   .inspector-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 0.45rem; }
   .inspector-detail { min-width: 0; min-height: 0; flex: 1 1 auto; overflow: auto; padding: 1rem; }
   @media (max-width: 640px), (max-height: 42rem) {

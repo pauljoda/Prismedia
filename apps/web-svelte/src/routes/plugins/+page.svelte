@@ -287,13 +287,13 @@
       {#if needsKeysCount > 0}
         <span class="flex items-center gap-2 text-caption text-text-secondary">
           <StatusLed status="warning" size="sm" />
-          <span class="font-mono text-text-primary">{needsKeysCount}</span> need keys
+          <span class="tabular-nums text-text-primary">{needsKeysCount}</span> need keys
         </span>
       {/if}
       {#if updateCount > 0}
         <span class="flex items-center gap-2 text-caption text-text-secondary">
           <StatusLed status="info" size="sm" />
-          <span class="font-mono text-text-primary">{updateCount}</span> {updateCount === 1 ? "update" : "updates"}
+          <span class="tabular-nums text-text-primary">{updateCount}</span> {updateCount === 1 ? "update" : "updates"}
         </span>
       {/if}
     {/if}

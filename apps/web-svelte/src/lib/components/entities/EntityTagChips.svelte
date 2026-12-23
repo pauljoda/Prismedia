@@ -33,11 +33,11 @@
   }
 
   .tags-label {
-    font-family: var(--font-heading, Geist, sans-serif);
+    font-family: var(--font-heading);
     font-size: var(--text-label);
     font-weight: 600;
     letter-spacing: -0.01em;
-    color: var(--detail-text-secondary);
+    color: var(--color-text-secondary);
     margin-right: 0.35rem;
   }
 

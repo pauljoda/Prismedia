@@ -30,7 +30,7 @@
     <div class="flex items-start justify-between gap-4">
       <div class="min-w-0">
         <p class="text-kicker text-text-accent">Move to section</p>
-        <h2 class="truncate font-heading text-base font-semibold tracking-wide text-text-primary">
+        <h2 class="truncate font-heading text-base font-semibold text-text-primary">
           {itemLabel}
         </h2>
       </div>

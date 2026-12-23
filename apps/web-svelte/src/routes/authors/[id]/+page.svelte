@@ -173,6 +173,5 @@
 <style>
   .detail-page { display: grid; gap: 1.25rem; padding: 0; max-width: none; margin: 0; }
 
-  :global(.meta-item) { white-space: nowrap; font-size: 0.82rem; }
 
 </style>

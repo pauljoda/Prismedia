@@ -43,8 +43,8 @@
     justify-content: space-between;
     gap: 0.5rem;
     min-width: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 0.95rem;
+    font-family: var(--font-heading);
+    font-size: 0.875rem;
     font-weight: 600;
   }
 
@@ -54,8 +54,8 @@
 
   .album-count {
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 400;
   }
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ChoiceGroup } from "@prismedia/ui-svelte";
   import { Layers } from "@lucide/svelte";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
   import { ENTITY_GRID_ALL_KINDS, type EntityGridKindTab } from "$lib/entities/entity-grid";
 
@@ -15,7 +15,7 @@
   let { activeKind, onActiveKindChange, tabs, totalCount }: Props = $props();
   const options = $derived([
     { value: ENTITY_GRID_ALL_KINDS, label: "All", icon: Layers, count: totalCount },
-    ...tabs.map(tab => ({ value: tab.kind, label: tab.label, count: tab.count, icon: entityKindIcon(tab.kind), iconColor: entityAccentForKind(tab.kind).primary })),
+    ...tabs.map(tab => ({ value: tab.kind, label: tab.label, count: tab.count, icon: entityKindIcon(tab.kind), iconColor: entityPaper(tab.kind).bright })),
   ]);
 </script>
 {#if tabs.length > 1 || activeKind !== ENTITY_GRID_ALL_KINDS}

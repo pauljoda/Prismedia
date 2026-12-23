@@ -142,7 +142,7 @@
         <div class="surface-well flex flex-wrap items-start justify-between gap-3 p-3 text-xs">
           <div class="min-w-0">
             <p class="font-medium text-text-primary">{selected.connection.connectionName}</p>
-            <p class="break-all font-mono text-text-muted">Provider path: {selected.library.remotePath}</p>
+            <p class="break-all tabular-nums text-text-muted">Provider path: {selected.library.remotePath}</p>
           </div>
           <a class="inline-flex items-center gap-1 text-text-accent hover:underline" href={selected.library.managementUrl ?? `/settings/connections`} target={selected.library.managementUrl ? "_blank" : undefined} rel={selected.library.managementUrl ? "noreferrer" : undefined}>
             Manage provider <ExternalLink class="size-3.5" />

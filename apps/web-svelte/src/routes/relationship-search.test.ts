@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen } from "@testing-library/svelte";
 import { expect, it, vi } from "vitest";
 import { ENTITY_KIND } from "$lib/api/generated/codes";
 import { parseSearchParams } from "$lib/search/search-url";
@@ -24,7 +24,8 @@ it.each([
   });
 
   render(Page);
-  const link = await screen.findByRole("link", { name: "Open in Search" });
+  await fireEvent.keyDown(await screen.findByRole("button", { name: "Manage" }), { key: "ArrowDown" });
+  const link = await screen.findByRole("menuitem", { name: "Open in Search" });
   const url = new URL(link.getAttribute("href")!, "http://localhost");
   expect(url.pathname).toBe("/search");
   expect(parseSearchParams(url.searchParams)).toMatchObject({ query: "", filters: { relationIds: id } });

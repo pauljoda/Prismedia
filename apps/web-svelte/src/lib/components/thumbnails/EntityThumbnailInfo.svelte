@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { Badge } from "@prismedia/ui-svelte";
   import OverflowTicker from "$lib/components/OverflowTicker.svelte";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
-  import { thumbnailMetaAccentForIcon } from "$lib/entities/entity-accent";
+  import { metaIconColor } from "$lib/entities/entity-paper";
   import type { Snippet } from "svelte";
   import EntityThumbnailIcon from "./EntityThumbnailIcon.svelte";
   import EntityThumbnailBadges from "./EntityThumbnailBadges.svelte";
@@ -19,7 +18,7 @@
   }
 
   let { card, mediaOnly, layout, showBadges = true, showWantedBadge, subtitleContent, titleAlign, titleSize }: Props = $props();
-  // Captions are a compact summary: two chips share one row, truncating long labels.
+  // Captions are a compact summary: two facts share one row, truncating long labels.
   const maxMetadataChips = 2;
 </script>
 
@@ -46,16 +45,10 @@
     {#if card.meta?.length}
       <div class="chips flex-nowrap">
         {#each card.meta.slice(0, maxMetadataChips) as item (item.icon + item.label)}
-          <Badge
-            variant="outline"
-            class="chip min-w-0 max-w-full shrink"
-            style={`--thumbnail-meta-accent: ${thumbnailMetaAccentForIcon(item.icon)}`}
-            aria-label={`${item.icon} ${item.label}`}
-            title={item.label}
-          >
+          <span class="chip" style:--chip-color={metaIconColor(item.icon)} aria-label={`${item.icon} ${item.label}`} title={item.label}>
             <EntityThumbnailIcon icon={item.icon} />
             <span class="chip-label truncate">{item.label}</span>
-          </Badge>
+          </span>
         {/each}
       </div>
     {/if}
@@ -63,122 +56,54 @@
 {/if}
 
 <style>
-  .thumbnail-caption {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-    min-width: 0;
-    padding: 0 0.25rem;
-    overflow: hidden;
-    pointer-events: none;
-  }
-
-  .thumbnail-caption.has-subtitle { gap: 0.2rem; }
-
-  .copy { display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
+  .thumbnail-caption { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; overflow: hidden; pointer-events: none; }
+  .copy { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; max-width: 100%; }
 
   h3 {
-    display: block;
-    margin: 0;
     min-width: 0;
     overflow: hidden;
-    color: var(--color-text, #f4efe6);
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: var(--thumbnail-title-size, var(--text-control));
+    color: var(--color-text-primary);
+    font-family: var(--font-body);
+    font-size: var(--thumbnail-title-size, 1rem);
     font-weight: 600;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
+    line-height: 1.3;
+    letter-spacing: 0;
     text-overflow: ellipsis;
+    text-wrap: nowrap;
     white-space: nowrap;
   }
 
-  .title-size-compact { font-size: var(--text-label); font-weight: 600; line-height: 1.25; }
+  .title-size-compact { font-size: var(--text-label); }
   .title-align-left { text-align: left; }
   .title-align-center { text-align: center; }
   .title-align-right { text-align: right; }
 
-  .subtitle {
-    overflow: hidden;
-    margin: 0;
-    color: var(--color-text-muted, #8a93a6);
-    font-family: var(--font-body, Inter, sans-serif);
-    font-size: var(--thumbnail-subtitle-size, var(--text-caption));
-    line-height: 1.35;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  .subtitle { overflow: hidden; color: var(--color-text-muted); font-size: var(--thumbnail-subtitle-size, var(--text-label)); font-weight: 500; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 
   .custom-subtitle { display: flex; min-width: 0; margin-top: 0.125rem; }
   .custom-subtitle.title-align-left { justify-content: flex-start; }
   .custom-subtitle.title-align-center { justify-content: center; }
   .custom-subtitle.title-align-right { justify-content: flex-end; }
 
-  .chips {
-    display: flex;
-    gap: var(--spacing-control-gap-sm);
-    margin-top: var(--spacing-control-gap-sm);
-  }
-  .chips :global(.chip svg) { flex-shrink: 0; color: var(--thumbnail-meta-accent); }
+  .chips { display: flex; gap: 0.75rem; min-width: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; color: var(--color-text-muted); font-size: var(--text-label); font-weight: 500; line-height: 1.35; }
+  .chip :global(svg) { flex-shrink: 0; color: var(--chip-color); }
 
-  :global(.entity-thumbnail.is-list) .thumbnail-caption {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: auto;
-    min-block-size: var(--thumbnail-row-height, 5.25rem);
-    justify-content: center;
-    height: auto;
-    margin-top: 0;
-    padding: 0.72rem 0.9rem;
-    border: none;
-    border-radius: 0;
-    background: rgb(12 12 13 / 0.98);
-    box-shadow: none;
-  }
-  :global(.entity-thumbnail.is-list.is-compact) .thumbnail-caption { min-block-size: 3.25rem; padding: 0.4rem 0.55rem; }
+  :global(.entity-thumbnail.is-list) .thumbnail-caption { flex: 1 1 0; min-block-size: var(--thumbnail-row-height, 5.25rem); justify-content: center; padding: 0.72rem 1rem; }
+  :global(.entity-thumbnail.is-list.is-compact) .thumbnail-caption { min-block-size: 3.25rem; padding: 0.4rem 0.75rem; }
 
-  @container (max-width: 220px) {
-    .thumbnail-caption { gap: 0.125rem; padding: 0 0.25rem; }
-    h3 { font-size: var(--text-label); }
-    .chips { gap: var(--spacing); }
-    .chips :global(.chip) {
-      padding-inline: var(--spacing);
-      gap: var(--spacing);
-    }
+  @container (max-width: 160px) {
+    h3 { font-size: var(--text-control); }
+    .chips { gap: 0.5rem; }
+    .chip, .subtitle { font-size: var(--text-caption); }
   }
 
-  @container (max-width: 140px) {
-    .thumbnail-caption { gap: 0.1rem; padding: 0 0.2rem; }
+  @container (max-width: 110px) {
     h3 { font-size: var(--text-caption); }
     .subtitle { display: none; }
-    .chips {
-      /* Keep both meaning-carrying icons; metadata stays quieter than the title. */
-      --text-caption: var(--text-caption-compact);
-      --spacing-icon-sm: var(--text-caption-compact);
-    }
+    .chip { font-size: var(--text-caption-compact); }
   }
 
   /* Library titles can use a second line. Other shelves keep their compact captions. */
-  :global(.library-index .cards:not(.is-list)) h3 {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    font-size: clamp(.94rem, 8cqi, 1.08rem);
-  }
-  :global(.library-index) .chips {
-    margin-top: .1rem;
-    gap: .65rem;
-  }
-  :global(.library-index) .chips :global(.chip) {
-    background: transparent;
-    border-color: transparent;
-    padding: 0;
-    color: var(--color-text-muted);
-    box-shadow: none;
-  }
-  :global(.library-index) .chips :global(.chip svg) { color: inherit; }
+  :global(.library-index .cards:not(.is-list)) h3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
 </style>

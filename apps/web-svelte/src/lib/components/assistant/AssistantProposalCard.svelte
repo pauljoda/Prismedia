@@ -72,12 +72,12 @@
 
   const hue = $derived.by(() => {
     switch (current.action) {
-      case ASSISTANT_ACTION_KIND.setWatched: return "var(--color-material-spectrum-green)";
-      case ASSISTANT_ACTION_KIND.setFavorite: return "var(--color-material-spectrum-magenta)";
-      case ASSISTANT_ACTION_KIND.rate: return "var(--color-material-spectrum-yellow)";
-      case ASSISTANT_ACTION_KIND.addToCollection: return "var(--color-material-spectrum-violet)";
-      case ASSISTANT_ACTION_KIND.appCommand: return destructive ? "var(--color-material-spectrum-red)" : "var(--color-material-spectrum-blue)";
-      default: return "var(--color-material-spectrum-cyan)";
+      case ASSISTANT_ACTION_KIND.setWatched: return "var(--color-paper-green)";
+      case ASSISTANT_ACTION_KIND.setFavorite: return "var(--color-paper-pink)";
+      case ASSISTANT_ACTION_KIND.rate: return "var(--color-paper-butter)";
+      case ASSISTANT_ACTION_KIND.addToCollection: return "var(--color-paper-violet)";
+      case ASSISTANT_ACTION_KIND.appCommand: return destructive ? "var(--color-paper-coral)" : "var(--color-paper-blue)";
+      default: return "var(--color-paper-sky)";
     }
   });
 
@@ -170,17 +170,17 @@
 
   {#if command}
     <div class="mt-2.5 overflow-hidden rounded-sm border border-border-subtle bg-surface-2/60">
-      <div class="flex min-w-0 items-start gap-2 px-2.5 py-1.5 font-mono text-mono-sm">
+      <div class="flex min-w-0 items-start gap-2 px-2.5 py-1.5 tabular-nums text-mono-sm">
         <span class="assistant-method shrink-0 rounded-xs px-1.5 py-0.5 font-semibold" data-method={command.method}>{command.method}</span>
         <span class="min-w-0 [overflow-wrap:anywhere] text-text-secondary">{command.path}</span>
       </div>
       {#if body}
-        <Button variant="ghost" size="xs" class="h-7 w-full justify-start gap-1 rounded-none border-t border-border-subtle px-2.5 font-mono text-mono-sm text-text-muted"
+        <Button variant="ghost" size="xs" class="h-7 w-full justify-start gap-1 rounded-none border-t border-border-subtle px-2.5 tabular-nums text-mono-sm text-text-muted"
           aria-expanded={bodyOpen} onclick={() => (bodyOpen = !bodyOpen)}>
           <ChevronRight class={`size-3 transition-transform ${bodyOpen ? "rotate-90" : ""}`} aria-hidden="true" />Request body
         </Button>
         {#if bodyOpen}
-          <pre class="max-h-60 overflow-auto border-t border-border-subtle px-2.5 py-2 font-mono text-mono-sm whitespace-pre-wrap text-text-secondary">{body}</pre>
+          <pre class="max-h-60 overflow-auto border-t border-border-subtle px-2.5 py-2 tabular-nums text-mono-sm whitespace-pre-wrap text-text-secondary">{body}</pre>
         {/if}
       {/if}
     </div>

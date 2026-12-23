@@ -236,7 +236,7 @@
           {/if}
         {/if}
         <div class="flex flex-wrap justify-between gap-2 text-xs text-text-secondary">
-          <span class="font-mono text-mono-sm">{view?.enabled ? view.status : "Off"}</span>
+          <span class="tabular-nums text-mono-sm">{view?.enabled ? view.status : "Off"}</span>
           {@render checkAction()}
           <a href="/assistant/monitoring?view=metadata" class="underline underline-offset-4">Review activity and undo</a>
         </div>
@@ -268,7 +268,7 @@
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-text-secondary">
       <span role="status">{notice || (loading ? "Updating…" : "")}</span>
-      <span class="font-mono">{view.calls} / {view.dailyLimit} model calls today · UTC</span>
+      <span class="tabular-nums">{view.calls} / {view.dailyLimit} model calls today · UTC</span>
     </div>
     <div class="divide-y divide-border-subtle border-y border-border-subtle" aria-busy={loading}>
       {#each view.reviews as row (row.id)}

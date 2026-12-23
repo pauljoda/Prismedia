@@ -169,7 +169,8 @@ function subtitleTrackTokens(track: {
       return [
         normalized,
         withoutParentheses,
-        ...withoutParentheses.split(/[^\p{L}\p{N}]+/u),
+        // Bracketed words count too, since releases mark tracks "English (Forced)".
+        ...normalized.split(/[^\p{L}\p{N}]+/u),
       ];
     })
     .filter(Boolean);

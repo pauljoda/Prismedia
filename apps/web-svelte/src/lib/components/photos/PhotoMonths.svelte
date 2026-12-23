@@ -80,8 +80,8 @@
 
   .photo-month-head h2 {
     margin: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 1.1rem;
+    font-family: var(--font-heading);
+    font-size: 1rem;
     font-weight: 600;
     line-height: 1.3;
   }
@@ -89,8 +89,8 @@
   .photo-month-head h2 span {
     margin-left: 0.4rem;
     color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
     font-weight: 400;
   }
 
@@ -104,14 +104,14 @@
   .photo-month-weekdays {
     grid-auto-rows: auto;
     color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     line-height: 1;
   }
 
   .photo-month-day {
     position: relative;
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--radius-sm);
     box-shadow: inset 0 0 0 1px var(--color-border-subtle);
     color: var(--color-text-disabled);
   }
@@ -127,7 +127,7 @@
     inset: 0 0 auto;
     z-index: 4;
     height: min(2.2rem, 60%);
-    border-radius: var(--radius-sm, 6px) var(--radius-sm, 6px) 0 0;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
     background: linear-gradient(180deg, rgb(0 0 0 / 0.6), transparent);
     pointer-events: none;
   }
@@ -142,8 +142,8 @@
     top: 0.4rem;
     left: 0.45rem;
     z-index: 5;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     line-height: 1;
     pointer-events: none;
   }

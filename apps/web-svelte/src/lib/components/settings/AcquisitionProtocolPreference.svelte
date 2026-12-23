@@ -38,7 +38,7 @@
 <section class="space-y-2" {@attach settingTarget(settingKeys.acquisitionPreferredProtocol)}>
   <div>
     <h3 class="text-kicker text-text-primary">Preferred download type</h3>
-    <p class="mt-1 text-[0.72rem] leading-relaxed text-text-muted">
+    <p class="mt-1 text-caption leading-relaxed text-text-muted">
       Prismedia searches this type first, then falls back when it finds no good results.
     </p>
   </div>
@@ -55,11 +55,11 @@
       />
     </div>
   {:else if onlyProtocol}
-    <div class="flex flex-wrap items-center gap-2 text-[0.78rem] text-text-muted">
+    <div class="flex flex-wrap items-center gap-2 text-caption text-text-muted">
       <Badge variant="default">{label(onlyProtocol)} only</Badge>
       <span>Add and enable a client for another protocol to choose a preference.</span>
     </div>
   {:else}
-    <p class="text-[0.78rem] text-text-muted">No enabled download clients. Add one before choosing a preference.</p>
+    <p class="text-caption text-text-muted">No enabled download clients. Add one before choosing a preference.</p>
   {/if}
 </section>

@@ -117,15 +117,13 @@
   .page-type {
     position: absolute;
     bottom: 0.4rem;
-    border: 1px solid rgb(255 255 255 / 0.14);
     border-radius: var(--radius-xs);
-    background: rgb(0 0 0 / 0.76);
+    background: var(--color-surface-1);
     padding: 0.15rem 0.35rem;
     color: #fff;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     line-height: 1;
-    backdrop-filter: blur(var(--glass-blur-sm));
   }
 
   .page-number {
@@ -137,7 +135,6 @@
 
   .page-type {
     right: 0.4rem;
-    text-transform: uppercase;
   }
 
   @media (max-width: 640px) {

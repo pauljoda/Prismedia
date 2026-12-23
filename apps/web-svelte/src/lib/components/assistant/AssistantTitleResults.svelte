@@ -40,7 +40,7 @@
     class="group flex gap-3 rounded-md border border-border-subtle bg-surface-2 p-2.5 transition-colors hover:border-border-default">
     <AssistantArtwork entityId={item.id} shape={item.seriesTitle ? "video" : "poster"} class={item.seriesTitle ? "w-32" : "w-16"} />
     <div class="min-w-0 flex-1 py-0.5">
-      <p class="truncate font-mono text-mono-sm text-text-muted">{meta(item)}</p>
+      <p class="truncate tabular-nums text-mono-sm text-text-muted">{meta(item)}</p>
       <p class="line-clamp-2 font-heading text-sm font-semibold text-text-primary group-hover:underline">{episodeTitle(item.title, item.seriesTitle, episodeCode(item.seasonNumber ?? null, item.episodeNumber ?? null))}</p>
       {#if item.overview}<p class="mt-1 line-clamp-2 text-sm text-text-secondary">{item.overview}</p>{/if}
     </div>
@@ -55,11 +55,11 @@
         <span class="relative">
           <AssistantArtwork entityId={item.id} shape="poster" class="w-full transition-[filter] group-hover:brightness-110" />
           {#if status(item)}
-            <span class="absolute top-1.5 left-1.5 rounded-xs bg-black/70 px-1.5 py-0.5 font-mono text-[0.62rem] text-text-secondary backdrop-blur-sm">{status(item)}</span>
+            <span class="absolute top-1.5 left-1.5 rounded-xs bg-surface-1 px-1.5 py-0.5 tabular-nums text-caption text-text-secondary">{status(item)}</span>
           {/if}
         </span>
         <span class={cn("line-clamp-2 text-sm leading-snug text-text-primary group-hover:underline")}>{item.title}</span>
-        <span class="truncate font-mono text-mono-sm text-text-muted">{meta(item)}</span>
+        <span class="truncate tabular-nums text-mono-sm text-text-muted">{meta(item)}</span>
       </a></li>
     {/each}
   </ul>

@@ -417,7 +417,7 @@
       </div>
     {/if}
     {#if itemMutationError}
-      <div class="flex items-center justify-between gap-3 rounded-sm border border-error/50 bg-surface-2 px-4 py-3 text-[0.8rem] text-error-text">
+      <div class="flex items-center justify-between gap-3 rounded-sm border border-error/50 bg-surface-2 px-4 py-3 text-[0.75rem] text-error-text">
         <span>{itemMutationError}</span>
         <Button
           type="button"
@@ -451,7 +451,7 @@
       {#if itemCards.length > 0}
         <section class="grid gap-3">
           {#if !hasAudioMembers}
-            <h2 class="m-0 font-heading text-[1.1rem] font-semibold text-text-primary flex items-center gap-2">
+            <h2 class="m-0 font-heading text-[1rem] font-semibold text-text-primary flex items-center gap-2">
               <Layers class="h-4 w-4 text-text-muted" />
               Items
             </h2>
@@ -465,7 +465,7 @@
           />
         </section>
       {:else}
-        <div class="surface-well p-8 text-center text-[0.85rem] text-text-muted">
+        <div class="surface-well p-8 text-center text-[0.8125rem] text-text-muted">
           <p class="m-0">This collection is empty.</p>
         </div>
       {/if}
@@ -494,7 +494,7 @@
             onRename={handleTrackRename}
           />
         {:else}
-          <div class="surface-well p-8 text-center text-[0.85rem] text-text-muted">
+          <div class="surface-well p-8 text-center text-[0.8125rem] text-text-muted">
             <p class="m-0">No playable tracks in this collection.</p>
           </div>
         {/if}

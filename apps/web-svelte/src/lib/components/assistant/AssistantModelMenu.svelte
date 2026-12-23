@@ -242,14 +242,14 @@
                       {#if active}<Check class="size-3.5 shrink-0" />{/if}
                     </span>
                     <span class="text-xs font-normal whitespace-normal text-text-secondary tabular-nums">{price(option)}</span>
-                    <span class="text-[0.6875rem] font-normal whitespace-normal text-text-muted [overflow-wrap:anywhere]">
+                    <span class="text-caption font-normal whitespace-normal text-text-muted [overflow-wrap:anywhere]">
                       {#if !option.usesChatGptPlan && modes.length > 1}API · {/if}{option.providerName}{option.isDefault ? " · Default" : ""}{option.contextLength ? ` · ${formatTokens(Number(option.contextLength))}` : ""}{option.capabilitiesKnown === false ? " · Tools unverified" : ""}
                     </span>
                   </span>
                 </Button>
                 <Button variant="ghost" size="icon-sm" aria-label={`Favorite ${option.name} on ${option.providerName}`} aria-pressed={favorite}
                   onclick={() => toggleFavorite(modelKey(option))}>
-                  <Star class={cn("size-3.5 text-text-muted", favorite && "fill-current text-[var(--color-material-spectrum-yellow)]")} />
+                  <Star class={cn("size-3.5 text-text-muted", favorite && "fill-current text-[var(--color-paper-butter)]")} />
                 </Button>
               </div>
             {:else}
@@ -286,7 +286,7 @@
                   {/each}
                 </div>
                 {#if selected.contextLength}
-                  <p class="mt-3 hidden px-2 font-mono text-mono-sm text-text-muted sm:block">{formatTokens(Number(selected.contextLength))} context</p>
+                  <p class="mt-3 hidden px-2 tabular-nums text-mono-sm text-text-muted sm:block">{formatTokens(Number(selected.contextLength))} context</p>
                 {/if}
               {:else}
                 <p class="p-1 text-xs text-text-muted">Select a model first.</p>

@@ -4,14 +4,14 @@ import type { DownloadManagerEntry, DownloadTreeNode } from "./download-tree";
 
 /** Columns owned by the Downloads tree table, in visible order after the fixed selection column. */
 export const DOWNLOAD_TABLE_COLUMNS = {
-  entity: { label: "Entity", defaultWidth: 320, minWidth: 220, maxWidth: 1600 },
-  size: { label: "Size", defaultWidth: 112, minWidth: 84, maxWidth: 240 },
-  progress: { label: "Progress", defaultWidth: 150, minWidth: 112, maxWidth: 280 },
-  status: { label: "Status", defaultWidth: 170, minWidth: 120, maxWidth: 300 },
-  speed: { label: "Speed", defaultWidth: 112, minWidth: 88, maxWidth: 220 },
+  entity: { label: "Entity", defaultWidth: 280, minWidth: 220, maxWidth: 1600 },
+  size: { label: "Size", defaultWidth: 96, minWidth: 84, maxWidth: 240 },
+  progress: { label: "Progress", defaultWidth: 140, minWidth: 112, maxWidth: 280 },
+  status: { label: "Status", defaultWidth: 150, minWidth: 120, maxWidth: 300 },
+  speed: { label: "Speed", defaultWidth: 104, minWidth: 88, maxWidth: 220 },
   eta: { label: "ETA", defaultWidth: 88, minWidth: 72, maxWidth: 180 },
-  peers: { label: "Seeds / Peers", defaultWidth: 100, minWidth: 88, maxWidth: 200 },
-  updated: { label: "Updated", defaultWidth: 80, minWidth: 68, maxWidth: 160 },
+  peers: { label: "Seeds / Peers", defaultWidth: 124, minWidth: 116, maxWidth: 200 },
+  updated: { label: "Updated", defaultWidth: 112, minWidth: 100, maxWidth: 160 },
 } as const;
 
 export type DownloadColumnKey = keyof typeof DOWNLOAD_TABLE_COLUMNS;

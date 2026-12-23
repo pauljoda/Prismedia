@@ -571,7 +571,7 @@
   }
   .toolbar-label,
   .row-status {
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: var(--text-caption);
   }
   .row-status {
@@ -603,8 +603,6 @@
   .toolbar-label {
     margin-right: auto;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
     color: var(--color-text-secondary);
   }
   .rows {
@@ -660,6 +658,6 @@
     font-size: var(--text-caption);
   }
   .message.error {
-    color: var(--color-error-text, #f87171);
+    color: var(--color-error-text);
   }
 </style>

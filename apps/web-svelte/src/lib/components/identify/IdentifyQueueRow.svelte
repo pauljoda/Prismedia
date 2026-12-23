@@ -8,7 +8,7 @@
   import PluginIcon from "$lib/components/plugins/PluginIcon.svelte";
   import type { IdentifyQueueItem } from "$lib/components/identify/identify-store.svelte";
   import { labelForEntityKind } from "$lib/entities/entity-codes";
-  import { bandGradient, mediaFamilyForKind } from "$lib/entities/media-families";
+  import { mediaFamilyForKind } from "$lib/entities/media-families";
 
   interface Props {
     item: IdentifyQueueItem;
@@ -79,11 +79,11 @@
     {:else}
       <span class="grid size-full place-items-center text-text-muted"><KindIcon class="size-4" aria-hidden="true" /></span>
     {/if}
-    <span class="absolute inset-x-0 bottom-0 h-[3px]" style:background={bandGradient(family.accent)} aria-hidden="true"></span>
+    <span class="absolute inset-x-0 bottom-0 h-[3px]" style:background={family.paper.bright} aria-hidden="true"></span>
   </span>
 
   <div class="min-w-0">
-    <p class="flex flex-wrap items-center gap-x-2 font-mono text-[0.62rem] uppercase tracking-[0.12em]">
+    <p class="flex flex-wrap items-center gap-x-2 tabular-nums text-caption">
       <span
         class={cn(
           item.state === IDENTIFY_QUEUE_STATE.proposal && "text-text-primary",
@@ -125,7 +125,7 @@
       <PluginIcon name={provider.name} iconUrl={provider.iconUrl} class="size-6" />
       <span class="break-words text-caption text-text-secondary">{provider.name}</span>
     {:else}
-      <span class="font-mono text-caption text-text-disabled">—</span>
+      <span class="tabular-nums text-caption text-text-disabled">—</span>
     {/if}
   </span>
 
@@ -134,9 +134,9 @@
       <span class="h-1 flex-1 overflow-hidden rounded-[2px] bg-[var(--color-surface-3)]">
         <span class="block h-full bg-[var(--color-text-secondary)]" style:width="{confidence}%"></span>
       </span>
-      <span class="w-9 text-right font-mono text-[0.68rem] tabular-nums text-text-secondary">{confidence}%</span>
+      <span class="w-9 text-right tabular-nums text-caption text-text-secondary">{confidence}%</span>
     {:else}
-      <span class="font-mono text-caption text-text-disabled">—</span>
+      <span class="tabular-nums text-caption text-text-disabled">—</span>
     {/if}
   </span>
 

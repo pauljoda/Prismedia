@@ -35,18 +35,18 @@
       <Star
         class={cn(
           "size-icon",
-          i < stars ? "fill-accent-500 text-accent-500" : "text-text-disabled",
+          i < stars ? "fill-current text-[var(--entity-accent)]" : "text-text-disabled",
         )}
       />
     {/each}
   </div>
 {:else}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="flex items-center gap-0.5" onmouseleave={() => (hovered = 0)}>
+  <div class={cn("flex items-center", size !== "sm" && "-ml-[7px] pointer-coarse:-ml-[9px]")} onmouseleave={() => (hovered = 0)}>
     {#each Array.from({ length: max }) as _, i (i)}
       {@const starIdx = i + 1}
       {@const active = hovered > 0 ? starIdx <= hovered : starIdx <= stars}
-      <ToggleButton variant="default" {size} class={cn(size === "detail-icon" ? null : size === "sm" ? "size-control-sm" : "size-control", "p-0 data-[state=on]:bg-transparent")} {disabled}
+      <ToggleButton variant="default" {size} class={cn(size === "detail-icon" ? null : size === "sm" ? "size-control-sm" : "size-control", "w-8 min-w-0 p-0 shadow-none pointer-coarse:w-9 data-[state=on]:bg-transparent data-[state=on]:bg-none data-[state=on]:shadow-none")} {disabled}
         onmouseenter={() => (hovered = starIdx)}
         bind:pressed={() => starIdx <= stars, () => {
           const newVal = starIdx === stars ? null : starIdx;
@@ -56,8 +56,9 @@
       >
         <Star
           class={cn(
-            size === "detail-icon" ? "size-detail-icon" : "size-icon", "transition-colors duration-fast",
-            active ? "fill-current text-[var(--detail-accent,var(--color-primary))]" : "text-muted-foreground",
+            size === "detail-icon" ? "size-detail-icon" : "size-icon", "transition-[color,scale] duration-fast",
+            active && hovered > 0 && "scale-110",
+            active ? "fill-current text-[var(--entity-accent)]" : "text-muted-foreground",
           )}
         />
       </ToggleButton>

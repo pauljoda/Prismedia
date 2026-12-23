@@ -52,7 +52,7 @@
       {#if option.icon}<option.icon color={option.iconColor} aria-hidden="true" />{/if}
       {option.label}
       {#if option.count !== undefined}
-        <span class="font-mono text-xs tabular-nums text-muted-foreground">{option.count}</span>
+        <span class="text-xs tabular-nums opacity-75">{option.count}</span>
       {/if}
     </ToggleGroup.Item>
   {/each}

@@ -548,7 +548,7 @@
       <Boxes class="h-5 w-5 text-text-accent" />
       <div>
         <h2 class="text-base font-semibold text-text-primary">Acquisition</h2>
-        <p class="text-[0.78rem] text-text-muted">
+        <p class="text-caption text-text-muted">
           Search indexers and download directly into your library (Prismedia-managed fulfilment).
         </p>
       </div>
@@ -560,7 +560,7 @@
       <!-- Inline connection-test feedback, shown right next to a form's Test button. -->
       {#snippet testResult(result: TestResult | null)}
         {#if result}
-          <span class={cn("inline-flex items-center gap-1.5 text-xs", result.state === "ok" ? "text-[#6fd39a]" : result.state === "fail" ? "text-[#ff9a86]" : "text-text-muted")}>
+          <span class={cn("inline-flex items-center gap-1.5 text-xs", result.state === "ok" ? "text-success-text" : result.state === "fail" ? "text-[#ff9a86]" : "text-text-muted")}>
             {#if result.state === "testing"}<Loader2 class="h-3.5 w-3.5 animate-spin" />
             {:else if result.state === "ok"}<CircleCheck class="h-3.5 w-3.5" />
             {:else}<CircleAlert class="h-3.5 w-3.5" />{/if}
@@ -745,7 +745,7 @@
               <Button size="sm" variant="secondary" onclick={newMapping} class="gap-1.5"><Plus class="h-3.5 w-3.5" /> Add</Button>
             {/if}
           </div>
-          <p class="text-[0.72rem] leading-relaxed text-text-muted">
+          <p class="text-caption leading-relaxed text-text-muted">
             When a download client runs on another host or in a container, its reported paths differ from Prismedia's.
             Map the client's path prefix to where the same files are visible to Prismedia.
           </p>
@@ -754,8 +754,8 @@
             <div class="flex items-start justify-between gap-2 rounded-sm border border-border-subtle bg-surface-1 px-3 py-2 sm:items-center">
               <div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1">
                 <div><Badge variant="default">{clientNameOf(mapping.downloadClientConfigId)}</Badge></div>
-                <span class="min-w-0 break-all font-mono text-xs text-text-muted">{mapping.remotePath}</span>
-                <span class="min-w-0 break-all font-mono text-xs text-text-primary"><span class="text-text-muted">→ </span>{mapping.localPath}</span>
+                <span class="min-w-0 break-all tabular-nums text-xs text-text-muted">{mapping.remotePath}</span>
+                <span class="min-w-0 break-all tabular-nums text-xs text-text-primary"><span class="text-text-muted">→ </span>{mapping.localPath}</span>
               </div>
               <Button size="sm" variant="ghost" onclick={() => removeMapping(mapping.id)} disabled={busy}><Trash2 class="h-3.5 w-3.5" /></Button>
             </div>
@@ -787,7 +787,7 @@
             <Button size="sm" variant="secondary" onclick={newFormat} class="gap-1.5"><Plus class="h-3.5 w-3.5" /> Add</Button>
           {/if}
         </div>
-        <p class="text-[0.72rem] leading-relaxed text-text-muted">
+        <p class="text-caption leading-relaxed text-text-muted">
           Reusable rules for language and release preferences. Start with Basic or edit exact conditions in Advanced, then assign scores in each profile.
         </p>
         {#each customFormats as f (f.id)}
@@ -829,7 +829,7 @@
           {/if}
         </div>
         {#if allRoots.length === 0}
-          <p class="text-[0.78rem] text-text-muted">Add a library root first to create an acquisition profile.</p>
+          <p class="text-caption text-text-muted">Add a library root first to create an acquisition profile.</p>
         {/if}
         {#each profiles as p (p.id)}
           <div class="flex items-center justify-between gap-2 rounded-sm border border-border-subtle bg-surface-1 px-3 py-2">
@@ -857,7 +857,7 @@
                 <Select size="sm" value={profileForm.targetLibraryRootId} options={rootOptions} onchange={(v) => profileForm && (profileForm.targetLibraryRootId = v)} /></label>
               <label class="space-y-1 sm:col-span-2"><span class="text-label text-text-muted">Naming template</span>
                 <TextInput size="sm" value={profileForm.pathTemplate} placeholder={namingDefaultFor(profileForm.kind)} oninput={(e) => profileForm && (profileForm.pathTemplate = e.currentTarget.value)} />
-                <span class="block font-mono text-[0.68rem] leading-relaxed text-text-muted">{namingHintFor(profileForm.kind)}</span></label>
+                <span class="block tabular-nums text-caption leading-relaxed text-text-muted">{namingHintFor(profileForm.kind)}</span></label>
               <label class="space-y-1"><span class="text-label text-text-muted">Import mode</span>
                 <Select size="sm" value={profileForm.importMode} options={importModeOptions} onchange={(v) => profileForm && (profileForm.importMode = v as typeof profileForm.importMode)} /></label>
               <label class="space-y-1"><span class="text-label text-text-muted">Download category</span>
@@ -870,7 +870,7 @@
                     {#each qualityLadderFor(profileForm.kind) as code (code)}
                       <Button variant="outline" size="sm" type="button"
                         class={cn(
-                          "rounded-xs border px-2 py-0.5 font-mono text-[0.7rem] transition-colors",
+                          "rounded-xs border px-2 py-0.5 tabular-nums text-caption transition-colors",
                           (profileForm.allowedQualities ?? []).includes(code)
                             ? "border-border-accent bg-surface-2 text-text-primary"
                             : "border-border-subtle bg-surface-1 text-text-muted hover:text-text-primary",
@@ -906,13 +906,13 @@
               {/key}
             {/key}
             <label class="flex items-center gap-2"><Checkbox checked={profileForm.isDefault} onchange={(e) => profileForm && (profileForm.isDefault = e)} /><span class="text-sm text-text-secondary">Default profile</span></label>
-            <label class="flex items-start gap-2"><Checkbox checked={profileForm.autoPick} onchange={(e) => profileForm && (profileForm.autoPick = e)} /><span class="text-sm text-text-secondary">Auto-grab standalone searches<span class="block text-[0.72rem] text-text-muted">Automatically download the best acceptable release from searches started without a library request. Library requests, including monitored recovery, always download automatically.</span></span></label>
-            <label class="flex items-start gap-2"><Checkbox checked={profileForm.autoRedownload} onchange={(e) => profileForm && (profileForm.autoRedownload = e)} /><span class="text-sm text-text-secondary">Auto-redownload on failure<span class="block text-[0.72rem] text-text-muted">When a download fails, blocklist that release and automatically grab the next-best candidate.</span></span></label>
+            <label class="flex items-start gap-2"><Checkbox checked={profileForm.autoPick} onchange={(e) => profileForm && (profileForm.autoPick = e)} /><span class="text-sm text-text-secondary">Auto-grab standalone searches<span class="block text-caption text-text-muted">Automatically download the best acceptable release from searches started without a library request. Library requests, including monitored recovery, always download automatically.</span></span></label>
+            <label class="flex items-start gap-2"><Checkbox checked={profileForm.autoRedownload} onchange={(e) => profileForm && (profileForm.autoRedownload = e)} /><span class="text-sm text-text-secondary">Auto-redownload on failure<span class="block text-caption text-text-muted">When a download fails, blocklist that release and automatically grab the next-best candidate.</span></span></label>
             {#if profileForm.kind === ENTITY_KIND.movie || profileForm.kind === ENTITY_KIND.videoSeries}
-              <label class="flex items-start gap-2"><Checkbox aria-label="Allow format changes" checked={profileForm.allowFormatChange} onchange={(e) => profileForm && (profileForm.allowFormatChange = e)} /><span class="text-sm text-text-secondary">Allow format changes<span class="block text-[0.72rem] text-text-muted">Let verified replacements change containers, such as AVI to MKV. Quality rules still apply. Turn off to require manual approval when the file format changes.</span></span></label>
+              <label class="flex items-start gap-2"><Checkbox aria-label="Allow format changes" checked={profileForm.allowFormatChange} onchange={(e) => profileForm && (profileForm.allowFormatChange = e)} /><span class="text-sm text-text-secondary">Allow format changes<span class="block text-caption text-text-muted">Let verified replacements change containers, such as AVI to MKV. Quality rules still apply. Turn off to require manual approval when the file format changes.</span></span></label>
             {/if}
             {#if formIsBookKind}
-            <label class="flex items-start gap-2"><Checkbox checked={profileForm.upgradeUntilCutoff} onchange={(e) => profileForm && (profileForm.upgradeUntilCutoff = e)} /><span class="text-sm text-text-secondary">Upgrade until cutoff<span class="block text-[0.72rem] text-text-muted">After a book is imported, keep searching for a higher-quality release and replace the file, until it reaches the cutoff below.</span></span></label>
+            <label class="flex items-start gap-2"><Checkbox checked={profileForm.upgradeUntilCutoff} onchange={(e) => profileForm && (profileForm.upgradeUntilCutoff = e)} /><span class="text-sm text-text-secondary">Upgrade until cutoff<span class="block text-caption text-text-muted">After a book is imported, keep searching for a higher-quality release and replace the file, until it reaches the cutoff below.</span></span></label>
             {/if}
             {#if formIsBookKind && profileForm.upgradeUntilCutoff}
               <div class="grid gap-2 sm:grid-cols-2 pl-6">

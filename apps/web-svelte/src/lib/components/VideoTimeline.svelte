@@ -57,7 +57,7 @@
 >
   {#if fullChrome && timelineHover}
     <div
-      class="pointer-events-none absolute bottom-[calc(100%+0.6rem)] z-20 w-[min(11rem,54vw)] border border-border-default bg-surface-2/95 p-1.5 text-center shadow-[0_2px_12px_rgba(0,0,0,0.35)] rounded-[10px] overflow-hidden"
+      class="pointer-events-none absolute bottom-[calc(100%+0.6rem)] z-20 w-[min(11rem,54vw)] rounded-md bg-surface-2 p-1.5 text-center shadow-elevated rounded-[10px] overflow-hidden"
       style:left="clamp(0%, {timelineHover.percent}%, 100%)"
       style:transform="translateX(clamp(-95%, calc(-1 * {timelineHover.percent}%), -5%))"
     >
@@ -76,15 +76,15 @@
           style:background-repeat="no-repeat"
         ></div>
       {/if}
-      <div class="text-mono-tabular text-[0.65rem] text-white/82">
+      <div class="text-mono-tabular text-caption text-white/82">
         {formatTime(timelineHover.time)}
       </div>
       {#if timelineHover.chapterTitle}
-        <div class="mt-1 max-w-48 text-[0.65rem] font-medium leading-snug text-accent-100">
+        <div class="mt-1 max-w-48 text-caption font-medium leading-snug text-accent-100">
           {timelineHover.chapterTitle}
         </div>
       {:else if timelineHover.markerTitles.length > 0}
-        <div class="mt-1 max-w-48 text-[0.65rem] font-medium leading-snug text-accent-100">
+        <div class="mt-1 max-w-48 text-caption font-medium leading-snug text-accent-100">
           {timelineHover.markerTitles.join(" • ")}
         </div>
       {/if}
@@ -115,7 +115,7 @@
 <style>
   .video-time-slider {
     /* Authoritative played gradient for OUR overlay divs (`is-played`, chapter fill). */
-    --prismedia-fill-gradient: linear-gradient(90deg, var(--color-accent-500), var(--color-accent-300));
+    --prismedia-fill-gradient: var(--entity-accent, var(--color-accent-200));
     --media-slider-track-bg: rgba(255, 255, 255, 0.18);
     /*
      * VidStack's own track-fill is positioned from the media element's raw duration. For a still-
@@ -260,7 +260,7 @@
 
   .timeline-trickplay-preview {
     background-color: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--color-border-default, rgba(148, 158, 178, 0.13));
+    border: 1px solid var(--color-border-default);
     border-radius: var(--radius-sm);
     margin-bottom: 0.4rem;
     overflow: hidden;

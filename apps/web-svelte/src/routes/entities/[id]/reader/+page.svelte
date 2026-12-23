@@ -239,7 +239,7 @@
 
   .reader-state h1 {
     margin: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
+    font-family: var(--font-heading);
     color: var(--color-text-primary);
   }
 

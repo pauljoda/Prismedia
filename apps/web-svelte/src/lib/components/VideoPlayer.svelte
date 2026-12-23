@@ -1702,7 +1702,7 @@
   </div>
 
   {#if fullChrome && hasFilmStrip}
-    <div class="border border-border-subtle bg-black overflow-hidden">
+    <div class="overflow-hidden rounded-lg bg-surface-1 shadow-card">
       <FilmStrip
         playlistUrl={trickplayPlaylist!}
         videoEl={videoEl ?? null}
@@ -1918,7 +1918,7 @@
   .player-clock {
     position: absolute;
     inset: max(0.75rem, env(safe-area-inset-top)) var(--player-chrome-inline-padding) auto auto;
-    font-size: 0.72rem;
+    font-size: var(--text-caption);
     white-space: nowrap;
   }
 
@@ -1939,7 +1939,7 @@
     .player-clock {
       position: static;
       margin-left: 0.625rem;
-      font-size: 0.75rem;
+      font-size: var(--text-caption);
       white-space: nowrap;
     }
   }

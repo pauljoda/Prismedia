@@ -40,12 +40,26 @@
 {/if}
 
 <style>
-  .progress-meter { position: absolute; inset: auto 0 0; z-index: 4; height: 3px; background: rgb(0 0 0 / 0.45); }
-  .progress-meter-fill { display: block; height: 100%; background: color-mix(in srgb, var(--entity-accent) 80%, #c7c9cc); }
+  .progress-meter { position: absolute; inset: auto 0 0; z-index: 4; height: 4px; background: rgb(20 20 22 / 0.62); }
+  .progress-meter-fill { display: block; height: 100%; background: var(--entity-accent); transform-origin: 0 50%; animation: fill-meter 600ms var(--ease-enter) 200ms backwards; transition: width var(--duration-slow) var(--ease-enter); }
   .progress-meter.is-separate { display: grid; gap: 1px; height: auto; background: transparent; }
-  .progress-meter-track { display: block; height: 2px; background: rgb(0 0 0 / 0.45); }
-  .progress-meter-track.listening .progress-meter-fill { background: color-mix(in srgb, var(--entity-accent) 35%, #c7c9cc); }
-  .selection { position: absolute; z-index: 6; top: calc(var(--spacing) * 2); left: calc(var(--spacing) * 2); width: var(--spacing-control-xs); height: var(--spacing-control-xs); border-radius: var(--radius-xs); background: var(--color-surface-1); opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
-  :global(.entity-thumbnail:is(:hover, :focus-within)) .selection, :global(.entity-thumbnail.is-select-mode) .selection, :global(.entity-thumbnail.is-selected) .selection, .selection:focus-within { opacity: 1; pointer-events: auto; }
-  :global(.entity-thumbnail.is-list) .selection { opacity: 1; pointer-events: auto; }
+  .progress-meter-track { display: block; height: 3px; background: rgb(20 20 22 / 0.62); }
+  .progress-meter-track.listening .progress-meter-fill { background: var(--color-text-primary); }
+  @keyframes fill-meter { from { transform: scaleX(0); } }
+
+  .selection {
+    position: absolute;
+    z-index: 6;
+    top: 0.5rem;
+    left: 0.5rem;
+    width: var(--spacing-control-xs);
+    height: var(--spacing-control-xs);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-1);
+    opacity: 0;
+    scale: 0.7;
+    pointer-events: none;
+    transition: opacity var(--duration-fast) var(--ease-default), scale var(--duration-normal) var(--ease-settle);
+  }
+  :global(.entity-thumbnail:is(:hover, :focus-within)) .selection, :global(.entity-thumbnail.is-select-mode) .selection, :global(.entity-thumbnail.is-selected) .selection, .selection:focus-within, :global(.entity-thumbnail.is-list) .selection { opacity: 1; scale: 1; pointer-events: auto; }
 </style>

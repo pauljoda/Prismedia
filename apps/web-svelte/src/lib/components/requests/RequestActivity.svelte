@@ -304,7 +304,7 @@
 {#snippet activitySection(group: RequestActivityGroup, title: string, description: string, items: ActivityItem[], totalCount = items.length)}
   {#if items.length}
     <section class="activity-section space-y-3" data-group={group} aria-labelledby={`activity-${group}`}>
-      <div class="section-heading"><span class="section-mark" aria-hidden="true"></span><div class="min-w-0"><h3 id={`activity-${group}`} class="text-base font-semibold">{title}</h3><p class="mt-0.5 text-sm text-text-muted">{description}</p></div><span class="font-mono text-xs text-text-muted">{items.length === totalCount ? totalCount : `${items.length} of ${totalCount}`}</span></div>
+      <div class="section-heading"><span class="section-mark" aria-hidden="true"></span><div class="min-w-0"><h3 id={`activity-${group}`} class="text-base font-semibold">{title}</h3><p class="mt-0.5 text-sm text-text-muted">{description}</p></div><span class="tabular-nums text-xs text-text-muted">{items.length === totalCount ? totalCount : `${items.length} of ${totalCount}`}</span></div>
       <Panel class="activity-list overflow-hidden p-0">{#each items as item (item.key)}{@render activityRow(item)}{/each}</Panel>
     </section>
   {/if}
@@ -360,7 +360,7 @@
 <style>
   .section-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; }
   .section-mark { width: 0.2rem; height: 2rem; border-radius: var(--radius-xs); background: var(--color-border-default); }
-  .activity-section[data-group="attention"] .section-mark { background: var(--color-material-orange, #b76337); }
+  .activity-section[data-group="attention"] .section-mark { background: var(--color-material-orange); }
   :global(.activity-list) { background: var(--color-surface-2); }
   .activity-row { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 0.75rem; padding: 0.8rem 0.9rem; border-bottom: 1px solid var(--color-border-subtle); }
   .activity-row:last-child { border-bottom: 0; }

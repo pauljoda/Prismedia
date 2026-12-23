@@ -50,12 +50,12 @@
 {:else if field === METADATA_PATCH_FIELD.externalIds}
   <ul class="flex flex-wrap gap-1.5">
     {#each Object.entries(patch.externalIds ?? {}) as [namespace, value] (namespace)}
-      <li class="rounded-[var(--radius-xs)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-1)] px-2 py-0.5 font-mono text-[0.68rem]">
+      <li class="rounded-[var(--radius-xs)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-1)] px-2 py-0.5 tabular-nums text-caption">
         <span class="text-text-muted">{namespace}</span> <span class="text-text-primary">{value}</span>
       </li>
     {/each}
     {#each patch.retiredExternalIds ?? [] as identity (`${identity.namespace}:${identity.value}`)}
-      <li class="rounded-[var(--radius-xs)] border border-dashed border-[var(--color-border-subtle)] px-2 py-0.5 font-mono text-[0.68rem] text-text-disabled line-through">
+      <li class="rounded-[var(--radius-xs)] border border-dashed border-[var(--color-border-subtle)] px-2 py-0.5 tabular-nums text-caption text-text-disabled line-through">
         {identity.namespace} {identity.value}
       </li>
     {/each}

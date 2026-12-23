@@ -100,10 +100,10 @@
   <div class="flex items-start gap-2.5">
     <Languages class="mt-0.5 h-4 w-4 shrink-0 text-text-accent" />
     <div>
-      <div class="text-[0.7rem] uppercase tracking-[0.14em] text-text-muted">
+      <div class="text-caption text-text-muted">
         Find subtitles
       </div>
-      <p class="mt-1 text-[0.7rem] leading-relaxed text-text-disabled">
+      <p class="mt-1 text-caption leading-relaxed text-text-disabled">
         Search OpenSubtitles for ranked matches. Results are imported as SRT for playback and
         transcripts; existing ASS and SSA tracks keep their styling.
       </p>
@@ -138,23 +138,23 @@
       {/if}
     </Button>
   </div>
-  <p class="text-[0.64rem] text-text-disabled">
+  <p class="text-caption text-text-disabled">
     Enter comma-separated language codes in priority order.
   </p>
 
   {#if error}
-    <div class="border-l-2 border-status-error bg-error-muted/20 px-3 py-2 text-[0.72rem] text-status-error-text">
+    <div class="border-l-2 border-status-error bg-error-muted/20 px-3 py-2 text-caption text-status-error-text">
       {error}
     </div>
   {:else if message}
-    <div class="flex items-center gap-2 border-l-2 border-status-success bg-success-muted/20 px-3 py-2 text-[0.72rem] text-status-success-text">
+    <div class="flex items-center gap-2 border-l-2 border-status-success bg-success-muted/20 px-3 py-2 text-caption text-status-success-text">
       <CheckCircle2 class="h-3.5 w-3.5 shrink-0" />
       {message}
     </div>
   {/if}
 
   {#if searched && candidates.length === 0}
-    <div class="surface-well px-3 py-5 text-center text-[0.74rem] text-text-muted">
+    <div class="surface-well px-3 py-5 text-center text-caption text-text-muted">
       No subtitle matches were found for those languages.
     </div>
   {:else if candidates.length > 0}
@@ -172,10 +172,10 @@
           <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-[0.8rem] font-medium text-text-primary">
+                <span class="text-[0.75rem] font-medium text-text-primary">
                   {languageLabel(candidate.language)}
                 </span>
-                <Badge variant="default" class="uppercase">{candidate.format}</Badge>
+                <Badge variant="default" class="">{candidate.format}</Badge>
                 <Badge variant="info">{providerLabel(candidate.provider)}</Badge>
                 {#if candidate.hashMatched}
                   <Badge variant="success">Exact hash</Badge>
@@ -186,7 +186,7 @@
                   </Badge>
                 {/if}
               </div>
-              <div class="mt-1.5 break-words text-[0.72rem] text-text-secondary">
+              <div class="mt-1.5 break-words text-caption text-text-secondary">
                 {candidate.releaseName ?? "Release name unavailable"}
               </div>
               <div class="mt-2 flex flex-wrap gap-1.5">

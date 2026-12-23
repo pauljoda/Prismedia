@@ -270,7 +270,7 @@
                 />
                 <div class="min-w-0 flex-1">
                   <p
-                    class="truncate text-[0.8rem] font-medium group-hover:text-text-primary transition-colors"
+                    class="truncate text-[0.75rem] font-medium group-hover:text-text-primary transition-colors"
                   >
                     {directory.name}
                   </p>

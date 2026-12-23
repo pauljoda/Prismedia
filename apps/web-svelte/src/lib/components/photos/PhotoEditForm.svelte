@@ -266,21 +266,21 @@
   }
 
   h2 {
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 1.1rem;
+    font-family: var(--font-heading);
+    font-size: 1rem;
     font-weight: 600;
   }
 
   h3 {
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     font-weight: 500;
   }
 
   h2 span,
   .number {
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 400;
     white-space: nowrap;
   }
@@ -303,7 +303,7 @@
     align-items: center;
     gap: 0.6rem;
     min-height: 2.1rem;
-    font-size: 0.9rem;
+    font-size: 0.875rem;
     cursor: pointer;
   }
 
@@ -325,7 +325,7 @@
 
   .suggestion-source {
     color: var(--color-text-muted);
-    font-size: 0.75rem;
+    font-size: var(--text-caption);
   }
 
   .shift,
@@ -344,12 +344,12 @@
     flex: 1;
     justify-content: space-between;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--radius-sm);
   }
 
   output {
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8125rem;
   }
 
   .stars {
@@ -361,7 +361,7 @@
     gap: 0.6rem;
     padding: 0.4rem 0.4rem 0.4rem 0.7rem;
     border: 1px dashed var(--color-border-default);
-    border-radius: var(--radius-sm, 6px);
-    font-size: 0.85rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.8125rem;
   }
 </style>

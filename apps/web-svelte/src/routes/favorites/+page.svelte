@@ -22,7 +22,7 @@
 <svelte:head><title>{view.label} · Prismedia</title></svelte:head>
 
 <section class="@container min-w-0 space-y-5 pb-8">
-  <ManagePageHeader compactTitleHidden title="Favorites" icon={Heart} actionsClass="max-sm:w-full">
+  <ManagePageHeader title="Favorites" icon={Heart} actionsClass="max-sm:w-full">
     {#snippet actions()}
       <nav aria-label="Personal library" class="surface-well flex w-full flex-wrap gap-1 p-1">
         {#each tabs as tab (tab.key)}

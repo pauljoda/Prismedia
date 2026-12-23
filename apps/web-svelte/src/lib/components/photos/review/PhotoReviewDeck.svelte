@@ -433,8 +433,8 @@
 
   .deck-left {
     min-width: 4.5rem;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8125rem;
     white-space: nowrap;
   }
 
@@ -460,9 +460,9 @@
     height: 1.25rem;
     padding-inline: 0.25rem;
     border: 1px solid currentColor;
-    border-radius: var(--radius-xs, 4px);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.68rem;
+    border-radius: var(--radius-xs);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     line-height: 1;
     opacity: 0.55;
   }
@@ -479,7 +479,7 @@
     isolation: isolate;
     flex: 0 1 84px;
     min-width: 0;
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--radius-sm);
   }
 
   .strip-tile.is-decided :global(img) {
@@ -500,15 +500,15 @@
     place-items: center;
     width: 1.2rem;
     height: 1.2rem;
-    border-radius: var(--radius-xs, 4px);
+    border-radius: var(--radius-xs);
     background: var(--color-primary);
     color: var(--color-primary-foreground);
     pointer-events: none;
   }
 
   .mark.is-trashed {
-    background: #351014;
-    color: #ff9ba0;
+    background: var(--color-error-muted);
+    color: var(--color-error-text);
   }
 
   .field {
@@ -525,7 +525,7 @@
     gap: 0.55rem;
     height: 3.25rem;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-md, 10px);
+    border-radius: var(--radius-md);
   }
 
   .actions :global(.action.is-main) {
@@ -537,7 +537,7 @@
     min-width: 0;
     padding: 0.85rem 0.6rem;
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md, 10px);
+    border-radius: var(--radius-md);
     background: var(--color-surface-1);
   }
 
@@ -545,7 +545,7 @@
     margin: 0 0 0.5rem;
     padding-inline: 0.45rem;
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     font-weight: 500;
   }
 
@@ -617,7 +617,7 @@
 
     .actions :global(.action) {
       height: 3.75rem;
-      border-radius: var(--radius-lg, 14px);
+      border-radius: var(--radius-lg);
       font-size: 1rem;
     }
 

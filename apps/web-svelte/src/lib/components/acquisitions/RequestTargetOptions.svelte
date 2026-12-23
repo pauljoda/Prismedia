@@ -115,7 +115,7 @@
         onchange={selectProfile}
       />
     {:else}
-      <p class="text-[0.72rem] leading-relaxed text-text-muted">
+      <p class="text-caption leading-relaxed text-text-muted">
         No {profileNoun} profile yet — permissive defaults apply (Settings → Acquisition).
       </p>
     {/if}
@@ -134,7 +134,7 @@
         onchange={(value) => (targetLibraryRootId = value || null)}
       />
     {:else}
-      <p class="text-[0.72rem] leading-relaxed text-error-text">
+      <p class="text-caption leading-relaxed text-error-text">
         No enabled library supports {kindInfo.plural.toLowerCase()} — add one in Settings → Libraries first.
       </p>
     {/if}

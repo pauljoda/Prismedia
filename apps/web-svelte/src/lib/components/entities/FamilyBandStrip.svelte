@@ -1,6 +1,6 @@
 <script lang="ts">
   import { cn } from "@prismedia/ui-svelte";
-  import { bandGradient, type SpectrumBand } from "$lib/entities/media-families";
+  import { type SpectrumBand } from "$lib/entities/media-families";
 
   interface Props {
     bands: SpectrumBand[];
@@ -31,7 +31,7 @@
         class="block h-full min-w-[6px] rounded-[2px]"
         style:flex-grow={band.weight ?? 1}
         style:flex-basis="0"
-        style:background={bandGradient(band.accent)}
+        style:background={band.paper.bright}
       ></span>
     {:else}
       <span class="block h-full w-full rounded-[2px] bg-[var(--color-surface-3)]"></span>
@@ -41,9 +41,9 @@
     <ul class="flex flex-wrap gap-x-3.5 gap-y-1" aria-hidden="true">
       {#each bands as band (band.key)}
         <li class="flex items-center gap-1.5 text-caption text-text-muted">
-          <span class="h-1.5 w-1.5 rounded-[1px]" style:background={band.accent.primary}></span>
+          <span class="h-1.5 w-1.5 rounded-[1px]" style:background={band.paper.bright}></span>
           {band.label}
-          {#if weighted}<span class="font-mono text-text-secondary">{band.weight}</span>{/if}
+          {#if weighted}<span class="tabular-nums text-text-secondary">{band.weight}</span>{/if}
         </li>
       {/each}
     </ul>

@@ -64,7 +64,7 @@
     .quick-tags {
       flex-direction: row;
       gap: 0.35rem;
-      margin-inline: -1.25rem;
+      margin-inline: calc(-1 * var(--spacing-gutter));
       padding-inline: 1.25rem;
       overflow: auto hidden;
       scrollbar-width: none;

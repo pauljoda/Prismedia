@@ -10,7 +10,7 @@ describe("shared badge contrast", () => {
       const { container } = render(Badge, { variant });
       const badge = container.querySelector('[data-slot="badge"]');
       expect(badge).not.toHaveClass("bg-primary");
-      expect(badge).toHaveClass("min-h-badge", "text-caption");
+      expect(badge).toHaveClass("min-h-badge");
     },
   );
 });

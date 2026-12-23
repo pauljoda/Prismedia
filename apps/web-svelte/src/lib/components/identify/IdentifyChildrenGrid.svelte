@@ -83,7 +83,7 @@
 </script>
 
 <div class="flex items-center justify-between gap-3 border-b border-border-subtle px-3.5 py-2">
-  <span class="font-mono text-[0.64rem] text-text-muted">
+  <span class="tabular-nums text-caption text-text-muted">
     {selectedMatchedCount} of {matchedProposals.length} selected
   </span>
   {#if matchedProposals.length > 0}
@@ -181,16 +181,16 @@
 
   .child-tile { display: grid; gap: 0.3rem; }
   .child-cover-wrap { position: relative; }
-  .child-cover-wrap :global(.child-cover) { position: relative; display: block; width: 100%; overflow: hidden; border-radius: var(--radius-sm, 6px); border: 1px solid var(--color-border-subtle, #1c2235); background: var(--color-surface-2, #101420); cursor: pointer; }
+  .child-cover-wrap :global(.child-cover) { position: relative; display: block; width: 100%; overflow: hidden; border-radius: var(--radius-sm); border: 1px solid var(--color-border-subtle); background: var(--color-surface-2); cursor: pointer; }
   .child-cover-wrap :global(.child-cover.is-nomatch) { cursor: default; }
   .child-cover-wrap :global(.child-cover.is-nomatch img) { filter: grayscale(1); opacity: 0.4; }
   .child-cover-wrap :global(.child-cover img) { width: 100%; height: 100%; object-fit: cover; }
-  .child-cover-empty { width: 100%; height: 100%; background: linear-gradient(135deg, #141925, #0d1119); }
-  .is-selected .child-cover-wrap :global(.child-cover) { border-color: var(--color-border-accent-strong, #9699a1); box-shadow: 0 0 0 1px var(--color-border-accent-strong, #9699a1); }
-  .child-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; background: color-mix(in srgb, #060810 60%, transparent); color: var(--color-text-accent, #c7c9cc); font-size: 0.66rem; text-align: center; padding: 0 0.4rem; }
-  .child-overlay-muted { color: var(--color-text-muted, #8a93a6); }
-  .child-cover-wrap :global(.child-select) { position: absolute; right: 0.3rem; top: 0.3rem; width: 1.15rem; height: 1.15rem; display: flex; align-items: center; justify-content: center; border-radius: 4px; border: 1px solid var(--color-border, #1c2235); background: color-mix(in srgb, #060810 55%, transparent); color: var(--color-text-accent, #c7c9cc); cursor: pointer; }
-  .child-cover-wrap :global(.child-select.is-on) { background: var(--color-border-accent-strong, #9699a1); border-color: var(--color-border-accent-strong, #9699a1); color: #0c0f15; }
-  .child-title { font-size: 0.72rem; line-height: 1.2; color: var(--color-text-primary, #f2eed8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .child-title.is-muted { color: var(--color-text-muted, #8a93a6); }
+  .child-cover-empty { width: 100%; height: 100%; background: var(--color-surface-2); }
+  .is-selected .child-cover-wrap :global(.child-cover) { border-color: var(--color-border-accent-strong); box-shadow: 0 0 0 1px var(--color-border-accent-strong); }
+  .child-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; background: color-mix(in srgb, #060810 60%, transparent); color: var(--color-text-accent); font-size: var(--text-caption); text-align: center; padding: 0 0.4rem; }
+  .child-overlay-muted { color: var(--color-text-muted); }
+  .child-cover-wrap :global(.child-select) { position: absolute; right: 0.3rem; top: 0.3rem; width: 1.15rem; height: 1.15rem; display: flex; align-items: center; justify-content: center; border-radius: 4px; border: 1px solid var(--color-border); background: color-mix(in srgb, #060810 55%, transparent); color: var(--color-text-accent); cursor: pointer; }
+  .child-cover-wrap :global(.child-select.is-on) { background: var(--color-border-accent-strong); border-color: var(--color-border-accent-strong); color: #0c0f15; }
+  .child-title { font-size: var(--text-caption); line-height: 1.2; color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .child-title.is-muted { color: var(--color-text-muted); }
 </style>

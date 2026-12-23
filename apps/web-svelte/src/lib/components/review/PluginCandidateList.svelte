@@ -4,7 +4,7 @@
   import type { EntitySearchCandidate } from "$lib/api/identify-types";
   import { identifyCandidateKey } from "$lib/components/identify/identify-candidate-card";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { aspectRatioForKind, toAspectRatioValue } from "$lib/entities/entity-thumbnail";
 
   interface Props {
@@ -29,7 +29,7 @@
 
   const candidateAspect = $derived(toAspectRatioValue(aspectRatioForKind(entityKind)));
   const CandidateKindIcon = $derived(entityKindIcon(entityKind));
-  const candidateKindAccent = $derived(entityAccentForKind(entityKind).primary);
+  const candidateKindAccent = $derived(entityPaper(entityKind).bright);
 
   function candidateTitle(candidate: EntitySearchCandidate): string {
     return candidate.title?.trim() || "Untitled match";
@@ -117,14 +117,14 @@
 
       <div class="flex min-w-0 flex-col justify-center gap-1.5 py-1">
         <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span class="min-w-0 break-words font-heading text-[0.88rem] font-semibold text-text-primary">
+          <span class="min-w-0 break-words font-heading text-[0.8125rem] font-semibold text-text-primary">
             {title}
           </span>
           {#if candidate.year}
-            <span class="font-mono text-[0.7rem] text-text-muted">{candidate.year}</span>
+            <span class="tabular-nums text-caption text-text-muted">{candidate.year}</span>
           {/if}
           {#if markFirstAsBest && index === 0}
-            <span class="inline-flex shrink-0 items-center gap-1 rounded-xs border border-border-accent bg-accent-950/60 px-1.5 py-0.5 font-mono text-[0.6rem] text-text-accent">
+            <span class="inline-flex shrink-0 items-center gap-1 rounded-xs border border-border-accent bg-accent-950/60 px-1.5 py-0.5 tabular-nums text-caption text-text-accent">
               <Star class="h-2.5 w-2.5" />
               Best
             </span>
@@ -137,9 +137,9 @@
           </p>
         {/if}
         {#if candidate.overview}
-          <p class="text-[0.8rem] leading-relaxed text-text-secondary">{candidate.overview}</p>
+          <p class="text-[0.75rem] leading-relaxed text-text-secondary">{candidate.overview}</p>
         {:else}
-          <p class="text-[0.78rem] leading-relaxed text-text-disabled">No provider description available.</p>
+          <p class="text-caption leading-relaxed text-text-disabled">No provider description available.</p>
         {/if}
       </div>
 

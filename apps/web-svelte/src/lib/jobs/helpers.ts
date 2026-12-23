@@ -55,7 +55,7 @@ export function formatElapsed(job: JobRun): string {
 }
 
 export function ledForQueue(status: QueueSummary["status"]): LedStatus {
-  if (status === "active") return "phosphor";
+  if (status === "active") return "running";
   if (status === "warning") return "warning";
   return "idle";
 }
@@ -68,7 +68,7 @@ export function toneForJob(job: JobRun): LedStatus {
   if (job.status === "failed") return "error";
   if (isForceRebuildJob(job)) return "error";
   if (job.status === "waiting" || job.status === "delayed") return "warning";
-  return "phosphor";
+  return "running";
 }
 
 export function describeTrigger(job: JobRun): string {

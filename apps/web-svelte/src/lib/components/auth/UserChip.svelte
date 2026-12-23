@@ -34,7 +34,7 @@
         )}
       >
         <span class="max-w-full truncate text-mono-sm text-text-primary">{session.user.displayName}</span>
-        <span class="font-mono text-[0.6rem] tracking-wide text-text-disabled uppercase">{roleLabel}</span>
+        <span class="tabular-nums text-caption text-text-disabled">{roleLabel}</span>
       </div>
     </DropdownMenu.Trigger>
     <DropdownMenu.Content side="top" align="start" class="w-60">

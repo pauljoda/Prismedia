@@ -50,7 +50,7 @@
 {#snippet count(label: string, value: number)}
   <div class="flex flex-col-reverse gap-1">
     <dt class="text-label text-muted-foreground">{label}</dt>
-    <dd class="font-mono text-lg leading-tight">{value.toLocaleString()}</dd>
+    <dd class="tabular-nums text-lg leading-tight">{value.toLocaleString()}</dd>
   </div>
 {/snippet}
 

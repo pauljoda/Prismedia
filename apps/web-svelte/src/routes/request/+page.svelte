@@ -96,7 +96,7 @@
     </ManagePageHeader>
     {#if error}<Alert.Root variant="destructive"><Alert.Description>{error}</Alert.Description></Alert.Root>{/if}
     <Tabs.Root value={activeTab} onValueChange={chooseTab}>
-      <Tabs.List variant="line" aria-label="Request workspace">
+      <Tabs.List aria-label="Request workspace">
         <Tabs.Trigger value={browseTab}><Compass />Browse</Tabs.Trigger>
         {#if session.isAdmin}<Tabs.Trigger value={activityTab}><Activity />Activity</Tabs.Trigger>{/if}
       </Tabs.List>

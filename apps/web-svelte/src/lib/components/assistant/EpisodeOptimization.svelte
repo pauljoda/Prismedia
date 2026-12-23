@@ -248,7 +248,7 @@
 
     {#if !editing && (current || view.changes.length)}
       <Tabs.Root bind:value={tab}>
-        <Tabs.List variant="line" class="max-w-full justify-start overflow-x-auto" aria-label="Monitoring details">
+        <Tabs.List class="max-w-full justify-start overflow-x-auto" aria-label="Monitoring details">
           <Tabs.Trigger value="review">Review</Tabs.Trigger>
           <Tabs.Trigger value="changes">Changes & trash ({view.changes.length})</Tabs.Trigger>
           <Tabs.Trigger value="history">Activity</Tabs.Trigger>

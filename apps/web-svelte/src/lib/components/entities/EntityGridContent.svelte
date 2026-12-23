@@ -70,13 +70,13 @@
     class:is-media-wall={mediaWall}
     aria-label="Entities"
   >
-    {#each cards as card (card.entity.id)}
+    {#each cards as card, index (card.entity.id)}
       {#if item}
         {@render item(card)}
       {:else}
         <EntityThumbnail
-          artworkReactive={false}
           {card}
+          deal={index}
           imageFetchPriority="auto"
           imageLoading="lazy"
           layout={viewMode === "feed" ? "grid" : viewMode}
@@ -119,7 +119,7 @@
     align-items: start;
     overflow-anchor: none;
     contain: layout;
-    transition: grid-template-columns 240ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: grid-template-columns var(--duration-moderate) var(--ease-default);
   }
 
   /*
@@ -131,10 +131,14 @@
     contain-intrinsic-block-size: auto 22rem;
   }
 
+  /* Skipped rendering also clips; the bleed leaves room for a lifted card's shadow. */
+  .cards:not(.is-list) :global(.entity-thumbnail) {
+    margin: calc(-1 * var(--spacing-thumbnail-gap));
+    padding: var(--spacing-thumbnail-gap);
+  }
+
   :global(.library-index) .cards:not(.is-media-wall) {
-    --thumbnail-title-size: 1rem;
-    --thumbnail-subtitle-size: .875rem;
-    row-gap: 1.45rem;
+    row-gap: 1.6rem;
   }
   :global(.library-index) .cards.is-list {
     row-gap: .6rem;
@@ -158,6 +162,7 @@
   .cards.is-media-wall {
     grid-template-columns: repeat(var(--col-count, 5), minmax(0, 1fr));
     gap: clamp(0.25rem, 0.8vw, 0.5rem);
+    --spacing-thumbnail-gap: clamp(0.25rem, 0.8vw, 0.5rem);
   }
 
   .grid-loading {

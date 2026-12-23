@@ -1,69 +1,67 @@
 import type { Component } from "svelte";
 import { ENTITY_KIND, type EntityKindCode } from "$lib/api/generated/codes";
-import { entityAccentForKind, type EntityAccent } from "$lib/entities/entity-accent";
+import type { Paper } from "@prismedia/ui-svelte";
+import { entityPaper } from "$lib/entities/entity-paper";
 import { labelForEntityKind } from "$lib/entities/entity-codes";
 import { entityKindIcon } from "$lib/entities/entity-kind-icons";
 
-/** One band of the spectrum as drawn by the management concepts: a family, its paint, and an optional weight. */
+/** One band of the spectrum as drawn by the management concepts: a family, its paper, and an optional weight. */
 export interface SpectrumBand {
   key: string;
   label: string;
-  accent: EntityAccent;
+  paper: Paper;
   /** Relative size of the band; bands without a weight share the width equally. */
   weight?: number;
 }
 
-/** A media family as the design language names it, anchored on the entity kind that defines its hue pair. */
+/** A media family as the design language names it, anchored on the entity kind that owns its paper. */
 export interface MediaFamily {
   key: string;
   label: string;
   anchorKind: string;
-  accent: EntityAccent;
+  paper: Paper;
   icon: Component;
 }
 
 /**
- * Family anchors in spectrum order. Every entity kind shares its hue pair with exactly one anchor,
+ * Family anchors in spectrum order. Every entity kind shares its paper with exactly one anchor,
  * so a season joins Series, an author joins Books, and an album track joins Music.
  */
 const FAMILY_ANCHORS: ReadonlyArray<{ kind: EntityKindCode; label: string }> = [
-  { kind: ENTITY_KIND.video, label: "Video" },
   { kind: ENTITY_KIND.movie, label: "Movies" },
   { kind: ENTITY_KIND.videoSeries, label: "Series" },
+  { kind: ENTITY_KIND.video, label: "Videos" },
   { kind: ENTITY_KIND.gallery, label: "Galleries" },
-  { kind: ENTITY_KIND.book, label: "Books & comics" },
   { kind: ENTITY_KIND.image, label: "Images" },
+  { kind: ENTITY_KIND.book, label: "Books" },
+  { kind: ENTITY_KIND.comicSeries, label: "Comics" },
   { kind: ENTITY_KIND.audioLibrary, label: "Music" },
+  { kind: ENTITY_KIND.musicArtist, label: "Artists" },
   { kind: ENTITY_KIND.collection, label: "Collections" },
   { kind: ENTITY_KIND.person, label: "People" },
   { kind: ENTITY_KIND.studio, label: "Studios" },
   { kind: ENTITY_KIND.tag, label: "Tags" },
 ];
 
-function hueKey(kind: string): string {
-  const accent = entityAccentForKind(kind);
-  return `${accent.primary}>${accent.secondary}`;
-}
-
 /** Every named media family, in the order dispersed light arrives. */
 export const MEDIA_FAMILIES: readonly MediaFamily[] = FAMILY_ANCHORS.map((anchor) => ({
   key: anchor.kind,
   label: anchor.label,
   anchorKind: anchor.kind,
-  accent: entityAccentForKind(anchor.kind),
+  paper: entityPaper(anchor.kind),
   icon: entityKindIcon(anchor.kind),
 }));
 
-const FAMILY_BY_HUE = new Map(MEDIA_FAMILIES.map((family) => [hueKey(family.anchorKind), family]));
+const FAMILY_BY_PAPER = new Map(MEDIA_FAMILIES.map((family) => [family.paper, family]));
 
 /** The named family an entity kind belongs to; unknown kinds become a family of their own. */
 export function mediaFamilyForKind(kind: string): MediaFamily {
   return (
-    FAMILY_BY_HUE.get(hueKey(kind)) ?? {
+    FAMILY_BY_PAPER.get(entityPaper(kind)) ?? {
       key: kind,
       label: labelForEntityKind(kind),
       anchorKind: kind,
-      accent: entityAccentForKind(kind),
+      paper: entityPaper(kind),
       icon: entityKindIcon(kind),
     }
   );
@@ -86,10 +84,5 @@ export function bandsFromKinds(kinds: readonly string[]): SpectrumBand[] {
   }
   return [...weights.values()]
     .sort((left, right) => mediaFamilyOrder(left.family) - mediaFamilyOrder(right.family))
-    .map(({ family, weight }) => ({ key: family.key, label: family.label, accent: family.accent, weight }));
-}
-
-/** CSS gradient for one band in flat material paint. */
-export function bandGradient(accent: EntityAccent): string {
-  return `linear-gradient(90deg, ${accent.primary}, ${accent.secondary})`;
+    .map(({ family, weight }) => ({ key: family.key, label: family.label, paper: family.paper, weight }));
 }

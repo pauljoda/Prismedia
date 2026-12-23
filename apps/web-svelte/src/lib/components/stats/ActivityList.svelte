@@ -12,7 +12,7 @@
     CONSUMPTION_EVENT_KIND, ENTITY_ENGAGEMENT_MODE, ENTITY_KIND, ENTITY_KIND_DEFINITIONS, ENTITY_KINDS, labelForEntityKind,
     displayNameForEntityKind, resolveEntityHref,
   } from "$lib/entities/entity-codes";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
   import { resolveShelfHrefs } from "$lib/entities/entity-route-resolver";
   import { describeActivity } from "$lib/entities/home-activity";
@@ -213,14 +213,14 @@
     {#if day}
       <h2 class="flex flex-wrap items-baseline gap-x-3 px-4 py-3 font-heading font-semibold">
         {dayHeading(day)}
-        <span class="font-mono text-xs font-normal text-text-muted">{entries.length} {entries.length === 1 ? "event" : "events"}</span>
+        <span class="tabular-nums text-xs font-normal text-text-muted">{entries.length} {entries.length === 1 ? "event" : "events"}</span>
       </h2>
     {/if}
     {#each entries as row (row.key)}
       {@const Icon = entityKindIcon(row.kind)}
       {@const activity = row.item && row.href ? describeActivity({ item: row.item, href: row.href }) : null}
       {@const action = actionLabel(row.item, activity)}
-      <div class="entry" style:--family={entityAccentForKind(row.kind).primary}>
+      <div class="entry" style:--family={entityPaper(row.kind).bright}>
         <svelte:element this={row.href ? "a" : "div"} href={row.href} class="title-link">
           <span class="cover">
             {#if row.cover}<img src={row.cover} alt="" loading="lazy" />{:else}<Icon class="size-5" />{/if}
@@ -309,9 +309,9 @@
   .cover img { width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: var(--radius-xs); }
   .copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .copy strong { display: block; font: 600 1rem/1.3 var(--font-heading); }
-  .meta { display: flex; flex-wrap: wrap; gap: .25rem .4rem; align-items: center; color: var(--color-text-muted); margin-top: .3rem; font-size: .8125rem; }
-  .meta time { font: .75rem var(--font-mono); color: var(--color-text-secondary); }
-  .position { grid-column: 1 / -1; display: grid; gap: .375rem; color: var(--color-text-secondary); font: .75rem var(--font-mono); }
+  .meta { display: flex; flex-wrap: wrap; gap: .25rem .4rem; align-items: center; color: var(--color-text-muted); margin-top: .3rem; font-size: 0.75rem; }
+  .meta time { font: var(--text-caption) var(--font-body); color: var(--color-text-secondary); }
+  .position { grid-column: 1 / -1; display: grid; gap: .375rem; color: var(--color-text-secondary); font: var(--text-caption) var(--font-body); }
   .actions { display: flex; gap: .375rem; grid-column: 2; grid-row: 1; align-items: center; }
   @container (max-width: 33rem) {
     .entry { padding: .75rem; }

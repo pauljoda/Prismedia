@@ -15,7 +15,7 @@
   import type { AttentionStorageIssue } from "$lib/api/generated/model";
   import type { LibraryRoot } from "$lib/api/settings";
   import PluginIcon from "$lib/components/plugins/PluginIcon.svelte";
-  import { bandGradient, mediaFamilyForKind } from "$lib/entities/media-families";
+  import { mediaFamilyForKind } from "$lib/entities/media-families";
   import { formatRelativeTime } from "$lib/utils/format";
 
   interface Props {
@@ -64,15 +64,12 @@
 
   const readOnly = $derived(Boolean(root.isReadOnly));
   const lit = $derived(SCANS.filter((scan) => root[scan.flag]));
+  /** One strip of paper for each family the folder feeds. */
   const beam = $derived.by(() => {
-    const neutral = "color-mix(in oklab, var(--color-text-primary) 22%, transparent)";
-    if (lit.length === 0 || !root.enabled) return `linear-gradient(90deg, ${neutral}, transparent)`;
-    const stops = lit.flatMap((scan, index) => {
-      const from = 40 + (60 * index) / lit.length;
-      const to = 40 + (60 * (index + 1)) / lit.length;
-      return [`${scan.family.accent.primary} ${from}%`, `${scan.family.accent.secondary} ${to}%`];
-    });
-    return `linear-gradient(90deg, ${neutral} 0%, ${stops.join(", ")})`;
+    if (lit.length === 0 || !root.enabled) return "var(--color-surface-4)";
+    const stops = lit.map((scan, index) =>
+      `${scan.family.paper.bright} ${(100 * index) / lit.length}% ${(100 * (index + 1)) / lit.length}%`);
+    return `linear-gradient(90deg, ${stops.join(", ")})`;
   });
   const origin = $derived(root.externalOrigin ?? null);
 </script>
@@ -99,7 +96,7 @@
     {/if}
     <div class="min-w-0 flex-1">
       <h3 class="[overflow-wrap:anywhere] font-heading text-base font-semibold text-text-primary">{root.label}</h3>
-      <p class="mt-1 [overflow-wrap:anywhere] font-mono text-caption text-text-muted" title={root.path}>{root.path}</p>
+      <p class="mt-1 [overflow-wrap:anywhere] tabular-nums text-caption text-text-muted" title={root.path}>{root.path}</p>
       {#if origin}
         <p class="flex flex-wrap min-w-0 items-center gap-1.5 text-caption text-text-secondary">
           <span class="[overflow-wrap:anywhere]">{origin.connectionName}</span>
@@ -115,7 +112,7 @@
             <ExternalLink class="size-3" aria-hidden="true" />
           </a>
         </p>
-        <p class="[overflow-wrap:anywhere] font-mono text-caption text-text-muted" title={origin.remotePath}>{origin.remotePath}</p>
+        <p class="[overflow-wrap:anywhere] tabular-nums text-caption text-text-muted" title={origin.remotePath}>{origin.remotePath}</p>
       {:else if readOnly}
         <p class="text-caption text-text-muted">Read-only</p>
       {/if}
@@ -145,7 +142,7 @@
       <li class="grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-2.5">
         <span
           class="h-1.5 rounded-[2px]"
-          style:background={on ? bandGradient(scan.family.accent) : "var(--color-surface-3)"}
+          style:background={on ? scan.family.paper.bright : "var(--color-surface-3)"}
           aria-hidden="true"
         ></span>
         <span class={cn("text-caption", on ? "text-text-secondary" : "text-text-muted")}>{scan.label}</span>
@@ -180,7 +177,7 @@
   </ul>
 
   <footer class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-[var(--color-border-subtle)] py-2 pr-2 pl-4">
-    <span class="font-mono text-caption text-text-muted">
+    <span class="tabular-nums text-caption text-text-muted">
       {root.lastScannedAt ? `Scanned ${formatRelativeTime(root.lastScannedAt, true)}` : "Not scanned"}
     </span>
     <div class="ml-auto flex flex-wrap items-center gap-1">

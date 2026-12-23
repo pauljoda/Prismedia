@@ -53,7 +53,7 @@
 >
   {#each visibleFields as field (field.key)}
     <label class="flex min-w-0 flex-col gap-1.5">
-      <span class="flex items-baseline gap-1.5 font-mono text-[0.72rem] text-text-muted">
+      <span class="flex items-baseline gap-1.5 tabular-nums text-caption text-text-muted">
         {field.label}
         {#if field.required}<span class="text-text-accent" aria-hidden="true">*</span>{/if}
       </span>
@@ -70,7 +70,7 @@
         oninput={(event) => update(field.key, event.currentTarget.value)}
       />
       {#if field.help}
-        <span class="text-[0.68rem] leading-snug text-text-disabled">{field.help}</span>
+        <span class="text-caption leading-snug text-text-disabled">{field.help}</span>
       {/if}
     </label>
   {/each}

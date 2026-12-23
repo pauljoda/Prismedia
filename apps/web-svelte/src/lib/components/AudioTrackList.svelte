@@ -155,11 +155,11 @@
     {#if selectable}
       <span></span>
     {/if}
-    <span class="text-center font-mono text-[0.65rem] font-semibold uppercase tracking-widest text-text-disabled">#</span>
+    <span class="text-center tabular-nums text-caption font-semibold text-text-disabled">#</span>
     {#if hasArtwork}<span aria-hidden="true"></span>{/if}
-    <span class="text-[0.65rem] font-semibold uppercase tracking-widest text-text-disabled">Title</span>
-    <span class="justify-self-end text-[0.65rem] font-semibold uppercase tracking-widest text-text-disabled">Rating</span>
-    <span class="justify-self-end text-[0.65rem] font-semibold uppercase tracking-widest text-text-disabled">Time</span>
+    <span class="text-caption font-semibold text-text-disabled">Title</span>
+    <span class="justify-self-end text-caption font-semibold text-text-disabled">Rating</span>
+    <span class="justify-self-end text-caption font-semibold text-text-disabled">Time</span>
     <span></span>
   </div>
 
@@ -201,7 +201,7 @@
   {#each sections as section (section.key)}
     {#if hasSections && section.label}
       <div
-        class="border-b border-border-subtle bg-surface-raised/40 px-4 py-1.5 font-mono text-[0.65rem] font-semibold uppercase tracking-widest text-text-disabled"
+        class="border-b border-border-subtle bg-surface-raised/40 px-4 py-1.5 tabular-nums text-caption font-semibold text-text-disabled"
       >
         {section.label}
       </div>
@@ -237,7 +237,7 @@
 
   {#if tracks.length > 0}
     <div class="flex items-center justify-between border-t border-border-subtle px-3 py-2 sm:px-4">
-      <span class="font-mono text-[0.72rem] tabular-nums text-text-disabled">
+      <span class="tabular-nums text-caption text-text-disabled">
         {#if missingTrackCount > 0}
           {presentTracks.length} present · {missingTrackCount} missing · {tracks.length} total
         {:else}
@@ -245,7 +245,7 @@
         {/if}
       </span>
       {#if totalDuration > 0}
-        <span class="font-mono text-[0.72rem] tabular-nums text-text-disabled">
+        <span class="tabular-nums text-caption text-text-disabled">
           {formatTotalDuration(totalDuration)}
         </span>
       {/if}
@@ -285,8 +285,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    border-bottom: 1px solid var(--color-border-subtle, rgba(148, 158, 178, 0.07));
-    background: rgb(255 255 255 / 0.015);
+    border-bottom: 1px solid var(--color-border-subtle);
+    background: var(--color-surface-2);
     padding: 0.55rem 0.75rem;
   }
 
@@ -295,17 +295,15 @@
     align-items: center;
     gap: 0.5rem;
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   .track-select-count {
     color: var(--color-text-disabled);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
   }
 </style>

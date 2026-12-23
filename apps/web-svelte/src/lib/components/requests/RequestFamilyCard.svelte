@@ -19,9 +19,9 @@
 
 <script lang="ts">
   import { ChevronRight } from "@lucide/svelte";
-  import { Button, cn } from "@prismedia/ui-svelte";
+  import { Button, PaperCut, cn } from "@prismedia/ui-svelte";
   import PluginIcon from "$lib/components/plugins/PluginIcon.svelte";
-  import { bandGradient, type MediaFamily } from "$lib/entities/media-families";
+  import { type MediaFamily } from "$lib/entities/media-families";
 
   interface Props {
     family: MediaFamily;
@@ -37,17 +37,16 @@
 
 <!-- A media family as Request sees it: the kinds you can ask for and the sources that can find them. -->
 <article
-  class="relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)] shadow-[var(--shadow-card)]"
+  class="family relative isolate flex min-w-0 flex-col overflow-hidden rounded-lg shadow-panel"
+  style={family.paper.style}
   aria-label={family.label}
 >
-  <span class="absolute inset-x-0 top-0 h-[2px]" style:background={bandGradient(family.accent)} aria-hidden="true"></span>
-  <header class="flex items-center gap-3 px-4 pt-4">
-    <span class="grid size-9 shrink-0 place-items-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-1)] text-text-secondary">
-      <Icon class="size-4" aria-hidden="true" />
-    </span>
-    <h3 class="min-w-0 flex-1 break-words font-heading text-sm font-semibold text-text-primary">{family.label}</h3>
+  <div class="cut" aria-hidden="true"><PaperCut at="calc(100% - 6.5rem)" sheets={4} /></div>
+  <header class="flex items-center gap-3 px-4 pt-4 pb-3">
+    <Icon class="size-6 shrink-0" color="var(--entity-accent)" aria-hidden="true" />
+    <h3 class="min-w-0 max-w-[calc(100%-7rem)] flex-1 break-words text-lg">{family.label}</h3>
   </header>
-  <ul class="flex flex-col px-2 pt-3 pb-2">
+  <ul class="kinds flex flex-1 flex-col p-2">
     {#each kinds as entry (entry.kind)}
       {@const KindIcon = entry.icon}
       <li>
@@ -66,7 +65,7 @@
               <span title={source.name}><PluginIcon name={source.name} iconUrl={source.iconUrl} class="size-5" /></span>
             {/each}
             {#if entry.sources.length > 4}
-              <span class="font-mono text-[0.64rem] text-text-muted">+{entry.sources.length - 4}</span>
+              <span class="tabular-nums text-caption text-text-muted">+{entry.sources.length - 4}</span>
             {/if}
             <ChevronRight class="size-3.5 text-text-muted" aria-hidden="true" />
           </span>
@@ -75,3 +74,10 @@
     {/each}
   </ul>
 </article>
+
+<style>
+  .family { background: var(--entity-deep); transition: transform var(--duration-normal) var(--ease-enter), box-shadow var(--duration-normal) var(--ease-default); }
+  .family:hover { transform: translateY(-3px); box-shadow: var(--shadow-elevated); }
+  .cut { position: absolute; inset: 0 0 auto; z-index: -1; height: 5.5rem; }
+  .kinds { background: var(--paper-grain) 0 0 / 256px var(--color-surface-1); box-shadow: 0 -2px 6px rgb(0 0 0 / 0.32); }
+</style>

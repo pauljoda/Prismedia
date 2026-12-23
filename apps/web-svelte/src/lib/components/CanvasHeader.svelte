@@ -3,7 +3,7 @@
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { useAssistantSession } from "$lib/assistant/assistant-session.svelte";
-  import { Button, cn, DropdownMenu } from "@prismedia/ui-svelte";
+  import { Button, buttonVariants, cn, DropdownMenu } from "@prismedia/ui-svelte";
   import { isLibraryPath } from "$lib/nav/library-landing";
   import { jobNotices } from "$lib/jobs/job-notices.svelte";
   import JobNotifications from "./jobs/JobNotifications.svelte";
@@ -13,6 +13,7 @@
   import { useBulkEditor } from "$lib/entities/bulk-edit.svelte";
   import { useSearch } from "$lib/stores/search.svelte";
   import { getCanvasHeaderBreadcrumbItems } from "./canvas-header-breadcrumbs";
+  import { useNsfw } from "$lib/nsfw/store.svelte";
   import LogoMark from "./LogoMark.svelte";
   import OverflowTicker from "./OverflowTicker.svelte";
 
@@ -34,6 +35,7 @@
   }
 
   const chrome = useAppChrome();
+  const nsfw = useNsfw();
   const home = $derived(page.url.pathname === "/" && chrome.breadcrumbs.length === 0);
 
   const searching = $derived(page.url.pathname === "/search");
@@ -64,6 +66,16 @@
   const session = useSession();
   const notices = jobNotices();
 
+  /** The bar is see-through at the top of a page and becomes a sheet once content slides under it. */
+  let scrolled = $state(false);
+  function watchScroll(node: HTMLElement) {
+    const scroller = node.parentElement;
+    const update = () => { scrolled = (scroller?.scrollTop ?? 0) > 12; };
+    update();
+    scroller?.addEventListener("scroll", update, { passive: true });
+    return () => scroller?.removeEventListener("scroll", update);
+  }
+
   let appleMod = $state(false);
   $effect(() => {
     appleMod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.userAgent);
@@ -91,7 +103,7 @@
 {#snippet breadcrumbMenu(label: string, items: { label: string; href: string }[])}
   <DropdownMenu.Root>
     <DropdownMenu.Trigger
-      class="flex size-7 shrink-0 items-center justify-center rounded-xs border border-border-subtle bg-glass-1 text-text-muted transition-colors duration-fast hover:text-text-primary focus-visible:outline-none focus-visible:shadow-focus-accent"
+      class="relative flex size-control-xs shrink-0 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5 items-center justify-center rounded-xs text-text-muted transition-colors duration-fast hover:bg-surface-3 hover:text-text-primary"
       aria-label={label}
     >
       <Ellipsis class="size-4" />
@@ -111,10 +123,10 @@
 {/snippet}
 
 <header
-  class:home
   class:library={isLibraryPath(page.url.pathname)}
-  class:searching
-  class="app-glass sticky top-0 z-40 flex shrink-0 items-center justify-between gap-3 border-b px-5"
+  class:raised={scrolled}
+  class="canvas-header sticky top-0 z-40 flex shrink-0 items-center justify-between gap-3 px-gutter"
+  {@attach watchScroll}
   style:height="var(--prismedia-canvas-header-height, 3.5rem)"
 >
   <div class="flex min-w-0 flex-1 items-center gap-3">
@@ -122,19 +134,19 @@
       href="/"
       aria-label="Home"
       class={cn(
-        "md:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-sm",
+        "md:hidden relative flex size-8 shrink-0 after:absolute after:-inset-1.5 items-center justify-center rounded-sm",
         "text-text-muted hover:text-text-primary hover:bg-surface-2",
         "transition-colors duration-fast",
       )}
     >
-      <LogoMark size={24} alt="" />
+      <LogoMark size={24} alt="" warm={nsfw.mode === "show"} />
     </a>
     {#if searching}
-      <span class="font-heading text-2xl font-semibold tracking-tight">Search</span>
+      <span class="font-heading text-2xl font-semibold">Search</span>
     {:else if isLibraryPath(page.url.pathname) && !chrome.breadcrumbs.length}
       <LibraryTabs path={page.url.pathname} fallback={crumbs.at(-1)?.label ?? ""} />
     {:else if home}
-      <span class="font-heading text-sm font-bold tracking-[.19em] md:hidden">PRISMEDIA</span>
+      <span class="font-heading text-lg font-semibold md:hidden">Prismedia</span>
     {:else}
     <nav class="hidden min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-mono-sm sm:flex" aria-label="Breadcrumb">
       {#if crumbs.length === 0}
@@ -152,7 +164,7 @@
             {:else}
               <a
                 href={resolveHref(item.href)}
-                class="shrink-0 text-text-muted hover:text-text-primary transition-colors duration-fast"
+                class="shrink-0 py-2 text-text-muted hover:text-text-primary transition-colors duration-fast"
               >
                 {item.label}
               </a>
@@ -180,7 +192,7 @@
             {:else}
               <a
                 href={resolveHref(item.href)}
-                class="shrink-0 text-text-muted hover:text-text-primary transition-colors duration-fast"
+                class="shrink-0 py-2 text-text-muted hover:text-text-primary transition-colors duration-fast"
               >
                 {item.label}
               </a>
@@ -208,57 +220,65 @@
         title={`Quick search (${searchShortcutKbd})`} aria-label="Open quick search">
         <span class="hidden sm:inline text-text-muted">Quick search</span>
         <Search class="size-4 sm:hidden" aria-hidden="true" />
-        <kbd class="hidden font-mono text-xs text-text-secondary sm:inline">{searchShortcutKbd}</kbd>
+        <kbd class="hidden tabular-nums text-xs text-text-secondary sm:inline">{searchShortcutKbd}</kbd>
       </Button>
     {:else}
       <Button variant="outline" size="sm"
         type="button"
         onclick={() => search.openPalette()}
         class={cn(
-          "group flex items-center justify-center sm:justify-between w-8 px-0 sm:px-3 py-1.5 rounded-sm",
-          home ? "sm:w-[min(30vw,28rem)] sm:min-h-10" : "sm:w-64",
-          "bg-transparent sm:bg-surface-1 border border-transparent sm:border-border-default",
-          "sm:shadow-[var(--shadow-well)]",
-          "text-text-muted hover:text-text-primary sm:hover:border-border-accent focus-visible:border-border-accent-strong focus-visible:shadow-focus-accent",
-          "transition-all duration-fast cursor-text select-none outline-none",
+          "group w-9 cursor-text justify-center px-0 text-text-secondary sm:justify-between sm:px-3",
+          home ? "sm:w-[min(30vw,24rem)]" : "sm:w-56",
         )}
         aria-label="Open search"
         title={`Search (${searchShortcutKbd})`}
       >
-        <div class="flex items-center gap-2.5">
-          <Search class="h-4 w-4 sm:h-3.5 sm:w-3.5 text-text-muted sm:text-text-disabled group-hover:text-text-primary sm:group-hover:text-text-muted transition-colors duration-fast" />
-          <span class={home ? "hidden sm:inline text-base text-text-primary" : "hidden sm:inline text-[0.8rem]"}>{home ? "Search your library…" : "Search..."}</span>
-        </div>
-        <kbd class="hidden sm:inline-flex h-5 items-center rounded-xs border border-border-subtle px-1.5 text-[0.65rem] font-mono text-text-disabled bg-surface-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_1px_2px_rgba(0,0,0,0.2)]">
-          {searchShortcutKbd}
-        </kbd>
+        <span class="flex items-center gap-2.5">
+          <Search class="size-4" />
+          <span class="hidden sm:inline">Search</span>
+        </span>
+        <kbd class="hidden font-body text-caption font-medium text-text-muted sm:inline">{searchShortcutKbd}</kbd>
       </Button>
     {/if}
-    {#if session.ai?.enabled && !assistantPage}
-      <Button variant="ghost" size="icon-sm" onclick={openAssistant}
-        class={cn("text-text-muted hover:text-text-primary", assistant.open && "md:bg-surface-2 md:text-text-primary")}
-        aria-label="Assistant" aria-pressed={assistant.open} title={`Assistant (${assistantShortcutKbd})`}>
-        <Sparkles class="size-4" />
-      </Button>
-    {/if}
-    {#if session.isAdmin && notices}
-      <JobNotifications {notices} />
-    {/if}
-    {#if session.canManageServer}
-      <a
-        aria-label="Settings"
-        href="/settings"
-        class="flex h-8 w-8 items-center justify-center rounded-sm text-text-muted hover:text-text-primary hover:bg-surface-2 transition-colors duration-fast"
-      >
-        <Settings class="h-4 w-4" />
-      </a>
-    {/if}
+    <!-- One sheet under the icons keeps them readable over any cut that reaches the corner. -->
+    <div class="paper flex items-center rounded-sm bg-surface-2 shadow-card empty:hidden">
+      {#if session.ai?.enabled && !assistantPage}
+        <Button variant="ghost" size="icon-sm" onclick={openAssistant}
+          class={cn(assistant.open && "md:bg-surface-3 md:text-text-primary")}
+          aria-label="Assistant" aria-pressed={assistant.open} title={`Assistant (${assistantShortcutKbd})`}>
+          <Sparkles class="size-4" />
+        </Button>
+      {/if}
+      {#if session.isAdmin && notices}
+        <JobNotifications {notices} />
+      {/if}
+      {#if session.canManageServer}
+        <a class={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "hidden sm:inline-flex")} href="/settings" aria-label="Settings" title="Settings">
+          <Settings class="size-4" />
+        </a>
+      {/if}
+    </div>
   </div>
 
 </header>
 
 
 <style>
+  .canvas-header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-1);
+    box-shadow: var(--shadow-panel);
+    opacity: 0;
+    transition: opacity var(--duration-normal) var(--ease-default);
+  }
+
+  .canvas-header.raised::before {
+    opacity: 1;
+  }
+
   @media (max-width: 640px) {
     header.library { padding-inline: .7rem; gap: .4rem; }
     header.library > div { gap: .35rem; }
@@ -271,5 +291,4 @@
     header.library { padding-inline: .35rem; gap: .2rem; }
     header.library > div { gap: .1rem; }
   }
-  header.searching, header.home { background: #000; border-color: transparent; box-shadow: none; }
 </style>

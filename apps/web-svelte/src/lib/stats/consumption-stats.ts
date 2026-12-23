@@ -3,12 +3,8 @@ import type {
   ConsumptionStatisticsKindSlice,
   ConsumptionStatisticsRhythmCell,
 } from "$lib/api/generated/model";
-import {
-  entityAccentForKind,
-  entityEmittedAccentForKind,
-  entitySpectrumIndex,
-  type EntityAccent,
-} from "$lib/entities/entity-accent";
+import type { Paper } from "@prismedia/ui-svelte";
+import { entityPaper } from "$lib/entities/entity-paper";
 import { labelForEntityKind } from "$lib/entities/entity-codes";
 
 const MINUTE_SECONDS = 60;
@@ -299,10 +295,8 @@ export function buildRhythm(cells: readonly ConsumptionStatisticsRhythmCell[]): 
 export interface ConsumptionDispersionBand {
   kind: string;
   label: string;
-  /** Muted material pair, for the legend rail and any other persistent chrome. */
-  accent: EntityAccent;
-  /** Full brand pair, for the dispersed light itself. */
-  emitted: EntityAccent;
+  /** The family's own paper. */
+  paper: Paper;
   totalEvents: number;
   accessedCount: number;
   completedCount: number;
@@ -324,8 +318,7 @@ export function buildDispersion(
     .map((slice) => ({
       kind: slice.kind as string,
       label: labelForEntityKind(slice.kind),
-      accent: entityAccentForKind(slice.kind),
-      emitted: entityEmittedAccentForKind(slice.kind),
+      paper: entityPaper(slice.kind),
       totalEvents: statNumber(slice.totalEvents),
       accessedCount: statNumber(slice.accessedCount),
       completedCount: statNumber(slice.completedCount),
@@ -341,7 +334,7 @@ export function buildDispersion(
 
   return bands.sort(
     (left, right) =>
-      entitySpectrumIndex(left.kind) - entitySpectrumIndex(right.kind) ||
+      left.paper.order - right.paper.order ||
       left.label.localeCompare(right.label),
   );
 }

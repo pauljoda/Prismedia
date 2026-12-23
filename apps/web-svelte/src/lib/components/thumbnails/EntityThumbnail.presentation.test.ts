@@ -3,7 +3,6 @@ import { tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACQUISITION_STATUS, CAPABILITY_KIND, THUMBNAIL_META_ICON } from "$lib/api/generated/codes";
 import EntityThumbnail from "./EntityThumbnail.svelte";
-import captionSource from "./EntityThumbnailInfo.svelte?raw";
 import {
   comicInstallmentCard,
   episodeCard,
@@ -148,26 +147,8 @@ describe("EntityThumbnail presentation", () => {
     expect(chips).toHaveLength(2);
     expect(chips.map(chip => chip.textContent?.trim())).toEqual(["03:52", "1080p"]);
     for (const chip of chips) {
-      expect(chip).toHaveClass("max-w-full", "min-w-0", "shrink");
       expect(chip.querySelector(".chip-label")).toHaveClass("truncate");
     }
-  });
-
-  it("retains the shared badge font size and outline in compact captions", () => {
-    const chipOverrides = [...captionSource.matchAll(/\.chips :global\(\.chip\)\s*\{([^}]+)\}/g)];
-    expect(chipOverrides.length).toBeGreaterThan(0);
-    for (const [, declarations] of chipOverrides) {
-      expect(declarations).not.toMatch(/font-size\s*:|border\s*:/);
-    }
-  });
-
-  it("retains colored icons and keeps metadata subordinate to thumbnail titles", () => {
-    expect(captionSource).not.toContain("--text-caption: var(--text-control)");
-    expect(captionSource).not.toContain("--text-caption: var(--text-label)");
-    expect(captionSource).toContain("--text-caption: var(--text-caption-compact)");
-    expect(captionSource).toContain("color: var(--thumbnail-meta-accent)");
-    expect(captionSource).not.toMatch(/\.chips :global\(\.chip svg\)\s*\{[^}]*display:\s*none/);
-    expect(captionSource).not.toContain("min-height: var(--spacing-badge-compact)");
   });
 
   it.each(["grid", "list"] as const)("lets a %s host own status without losing the thumbnail caption", (layout) => {
@@ -175,50 +156,5 @@ describe("EntityThumbnail presentation", () => {
     const { container } = render(EntityThumbnail, { card, layout, showBadges: false });
     expect(container.querySelector(".thumbnail-badges")).toBeNull();
     expect(container.querySelector(".thumbnail-caption h3")).toHaveTextContent(card.entity.title);
-  });
-
-  it("replaces the entity-family fallback with an artwork-derived accent after the cover decodes", async () => {
-    const pixels = new Uint8ClampedArray(12 * 12 * 4);
-    for (let y = 0; y < 12; y += 1) {
-      for (let x = 0; x < 12; x += 1) {
-        const offset = (y * 12 + x) * 4;
-        const color = x < 2 || y < 2 || x >= 10 || y >= 10
-          ? [224, 216, 190]
-          : x < 8
-            ? [176, 28, 43]
-            : [30, 82, 160];
-        pixels.set([...color, 255], offset);
-      }
-    }
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
-      drawImage: vi.fn(),
-      getImageData: vi.fn(() => ({ data: pixels })),
-    } as unknown as CanvasRenderingContext2D);
-
-    const { container } = render(EntityThumbnail, { props: { card: comicInstallmentCard() } });
-    const image = container.querySelector("img") as HTMLImageElement;
-    Object.defineProperty(image, "naturalWidth", { configurable: true, value: 12 });
-    Object.defineProperty(image, "naturalHeight", { configurable: true, value: 12 });
-    await fireEvent.load(image);
-    await tick();
-
-    const thumbnail = container.querySelector(".entity-thumbnail") as HTMLElement;
-    expect(thumbnail.style.getPropertyValue("--entity-accent")).not.toBe("#0ab3e6");
-    expect(thumbnail.style.getPropertyValue("--entity-accent")).toMatch(/^#[0-9a-f]{6}$/);
-  });
-
-  it("skips synchronous artwork analysis when a bulk grid opts out", async () => {
-    const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
-    const { container } = render(EntityThumbnail, {
-      props: { artworkReactive: false, card: comicInstallmentCard() },
-    });
-    const image = container.querySelector("img") as HTMLImageElement;
-    Object.defineProperty(image, "naturalWidth", { configurable: true, value: 480 });
-    Object.defineProperty(image, "naturalHeight", { configurable: true, value: 720 });
-
-    await fireEvent.load(image);
-    await tick();
-
-    expect(canvas).not.toHaveBeenCalled();
   });
 });

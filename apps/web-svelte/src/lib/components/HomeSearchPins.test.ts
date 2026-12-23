@@ -43,7 +43,7 @@ async function selectAction(name: string) {
 it("keeps the empty library setup action alongside an empty but manageable shelf", async () => {
   vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
   render(Home);
-  expect(await screen.findByRole("link", { name: "Configure library" })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Add a library" })).toBeInTheDocument();
   expect(await screen.findByText("Nothing matches this search right now.")).toBeInTheDocument();
   const shelf = screen.getByRole("region", { name: pin.name });
   expect(within(shelf).getByRole("link", { name: "View all" })).toHaveAttribute("href", "/search?kinds=movie&status=unwatched");

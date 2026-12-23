@@ -34,7 +34,7 @@ This adapter exposes the single-thumb form used by Prismedia controls.
 			data-slot="slider-track"
 			data-orientation={orientation}
 			class={cn(
-				"relative grow overflow-hidden rounded-xs bg-accent data-[orientation=horizontal]:h-1 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1"
+				"relative grow overflow-hidden rounded-xs bg-background shadow-well data-[orientation=horizontal]:h-1 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1"
 			)}
 		>
 			<SliderPrimitive.Range
@@ -49,7 +49,7 @@ This adapter exposes the single-thumb form used by Prismedia controls.
 				data-slot="slider-thumb"
 				index={thumb.index}
 				aria-label={thumbLabel}
-				class="relative block size-4 shrink-0 select-none rounded-sm border border-ring bg-primary ring-ring/40 transition-shadow after:absolute after:-inset-2 hover:ring-2 focus-visible:ring-2 focus-visible:outline-none active:ring-2 disabled:pointer-events-none disabled:opacity-50"
+				class="relative block size-4 shrink-0 select-none paper rounded-xs bg-primary shadow-panel transition-transform duration-fast after:absolute after:-inset-2 hover:scale-110 active:scale-95 active:duration-press disabled:pointer-events-none disabled:opacity-50"
 			/>
 		{/each}
 	{/snippet}

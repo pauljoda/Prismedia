@@ -125,7 +125,7 @@
               onchange={value => existingLibraryRootId = value} disabled={busy} placeholder="Choose a library" />
           </label>
           {#if selectedExistingRoot}
-            <p class="text-xs text-text-muted">This folder becomes read-only to Prismedia. Its files stay at <span class="break-all font-mono">{selectedExistingRoot.path}</span>, and scanning keeps its current settings.</p>
+            <p class="text-xs text-text-muted">This folder becomes read-only to Prismedia. Its files stay at <span class="break-all tabular-nums">{selectedExistingRoot.path}</span>, and scanning keeps its current settings.</p>
           {:else if !availableExistingRoots.length}
             <p class="text-sm text-text-muted">No compatible writable library is available for this media type.</p>
           {/if}

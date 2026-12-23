@@ -8,7 +8,7 @@
   import MusicPlaybackActions from "$lib/components/MusicPlaybackActions.svelte";
   import EntityGrid from "$lib/components/entities/EntityGrid.svelte";
   import { collectCollectionAudioTracks } from "$lib/entities/audio-track-collections";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
   import { entityCardToThumbnailCard } from "$lib/entities/entity-grid";
   import { resolveEntityHref } from "$lib/entities/entity-routes";
@@ -16,7 +16,7 @@
 
   const nsfw = useNsfw();
   const hideNsfw = $derived(nsfw.mode === "off");
-  const accent = entityAccentForKind(ENTITY_KIND.audioTrack);
+  const accent = entityPaper(ENTITY_KIND.audioTrack);
   let grid = $state<ReturnType<typeof EntityGrid>>();
   let reload = $state(0);
   let loading = $state(true);
@@ -62,7 +62,7 @@
 
 <svelte:head><title>Playlists · Prismedia</title></svelte:head>
 
-<section class="library-index space-y-3" style:--entity-accent={accent.primary} style:--entity-accent-secondary={accent.secondary}>
+<section class="library-index space-y-3" style={accent.style}>
   <PageHeader icon={ListMusic} title="Playlists" count={loading ? undefined : cards.length}>
     {#if !loading && pageIds.length}
       {#key [reload, hideNsfw, ...pageIds].join(",")}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { Panel, flyUp } from "@prismedia/ui-svelte";
+  import LogoMark from "$lib/components/LogoMark.svelte";
+  import { Panel, Paper } from "@prismedia/ui-svelte";
 
   interface Props {
     title?: string;
@@ -13,17 +14,20 @@
   let { title, subtitle, wide = false, children }: Props = $props();
 </script>
 
-<!-- Only the neutral public brand is appropriate before authentication. -->
-<div class="auth-shell flex min-h-dvh items-center justify-center px-4 py-8">
-  <div class={["min-w-0 w-full", wide ? "max-w-xl" : "max-w-md"]} transition:flyUp={{ duration: 300 }}>
-    <Panel class="gap-5 p-5 sm:gap-6 sm:p-7">
+<div class="auth-shell relative isolate flex min-h-dvh items-center justify-center px-4 py-8">
+  <div class="fan" aria-hidden="true">
+    {#each Paper.all as paper, index (paper.name)}
+      <span style:--sheet={index} style:--tone={paper.bright}><i></i></span>
+    {/each}
+  </div>
+  <div class={["min-w-0 w-full", wide ? "max-w-xl" : "max-w-md"]}>
+    <Panel variant="elevated" class="panel gap-5 p-6 sm:gap-6 sm:p-8">
       <div class="space-y-4">
         <div class="flex items-center gap-2.5">
-          <img src="/brand/prismedia-logo.png" alt="" class="size-9" />
-          <span class="font-heading text-sm font-semibold tracking-[0.16em] uppercase">Prismedia</span>
+          <LogoMark size={38} alt="" />
+          <span class="font-heading text-2xl font-semibold tracking-[-0.03em]">Prismedia</span>
         </div>
-        <div class="auth-divider h-px" aria-hidden="true"></div>
-        <h1 class="font-heading text-2xl font-semibold tracking-tight">{title ?? "Prismedia"}</h1>
+        <h1 class="text-3xl">{title ?? "Prismedia"}</h1>
         {#if subtitle}<p class="text-sm text-text-muted">{subtitle}</p>{/if}
       </div>
       {@render children()}
@@ -32,17 +36,37 @@
 </div>
 
 <style>
-  .auth-shell {
-    background:
-      radial-gradient(ellipse 60% 70% at 24% 16%, color-mix(in srgb, var(--color-material-spectrum-orange) 9%, transparent), transparent),
-      radial-gradient(ellipse 60% 70% at 78% 72%, color-mix(in srgb, var(--color-material-spectrum-blue) 12%, transparent), transparent),
-      var(--color-bg);
+  .auth-shell { overflow: hidden; }
+
+  /* Every kind's paper, fanned from one point below the room as the mark is. */
+  .fan {
+    --reach: max(150vw, 170vh);
+    position: absolute;
+    inset: 0;
+    z-index: -1;
   }
 
-  .auth-divider {
-    background: linear-gradient(to right, var(--color-border-default) 32%, var(--color-spectrum-red),
-      var(--color-spectrum-orange), var(--color-spectrum-yellow), var(--color-spectrum-green),
-      var(--color-spectrum-cyan), var(--color-spectrum-blue), var(--color-spectrum-violet), var(--color-spectrum-magenta));
-    opacity: 0.55;
+  .fan span {
+    position: absolute;
+    left: -12vw;
+    bottom: -30vh;
+    width: var(--reach);
+    height: var(--reach);
+    transform-origin: 0 100%;
+    transform: rotate(calc(-60deg + var(--sheet) * 8.2deg));
+    filter: drop-shadow(-2px -3px 5px rgb(0 0 0 / 0.42));
+    animation: open-hand 900ms var(--ease-enter) backwards;
+    animation-delay: calc(var(--sheet) * 26ms);
   }
+
+  .fan i {
+    position: absolute;
+    inset: 0;
+    background: var(--paper-grain) 0 0 / 256px var(--tone);
+    clip-path: polygon(0 100%, 100% 72%, 100% 100%);
+  }
+
+  .auth-shell :global(.panel) { animation: sheet-land 420ms var(--ease-enter) 260ms backwards; }
+
+  @keyframes open-hand { from { transform: rotate(48deg); } }
 </style>

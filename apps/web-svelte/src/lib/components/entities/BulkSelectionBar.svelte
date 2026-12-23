@@ -207,8 +207,6 @@
 
 <style>
   .bulk-bar {
-    --toolbar-detail-border: var(--color-border, #1c2235);
-    --toolbar-detail-glass: rgb(12 15 21);
     --toolbar-detail-slideout-inset: 5px;
     --toolbar-bar-overlap: 0.5rem;
 
@@ -220,18 +218,18 @@
     min-width: 0;
     min-height: 2.55rem;
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     pointer-events: auto;
   }
 
   .toolbar-bar {
     margin-inline: var(--toolbar-detail-slideout-inset);
     margin-top: calc(-1 * var(--toolbar-bar-overlap));
-    border: 1px solid var(--toolbar-detail-border);
     border-top: 0;
-    border-radius: 0 0 var(--radius-md, 10px) var(--radius-md, 10px);
-    background: var(--toolbar-detail-glass);
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-3);
+    box-shadow: var(--shadow-elevated);
     padding: calc(0.6rem + var(--toolbar-bar-overlap)) 0.85rem 0.6rem;
   }
 
@@ -242,14 +240,13 @@
   }
 
   .track-list-bar {
-    border-top: 1px solid var(--color-border-subtle, rgba(148, 158, 178, 0.07));
-    background: rgb(255 255 255 / 0.02);
+    border-top: 1px solid var(--color-border-subtle);
+    background: var(--color-surface-2);
     padding: 0.65rem 0.75rem;
   }
 
   .bulk-count {
     color: var(--color-text-accent);
-    text-transform: uppercase;
     flex-shrink: 0;
   }
 

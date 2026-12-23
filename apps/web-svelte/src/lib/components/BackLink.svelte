@@ -20,7 +20,7 @@
   <a
     {href}
     class={cn(
-      "inline-flex items-center gap-1 text-[0.78rem] text-text-muted hover:text-text-secondary transition-colors duration-fast",
+      "inline-flex items-center gap-1 text-caption text-text-muted hover:text-text-secondary transition-colors duration-fast",
       className,
     )}
   >
@@ -31,7 +31,7 @@
   <a
     {href}
     class={cn(
-      "inline-flex items-center gap-1.5 surface-well px-2.5 py-1 text-[0.72rem] text-text-muted transition-colors duration-fast hover:text-text-accent",
+      "inline-flex items-center gap-1.5 surface-well px-2.5 py-1 text-caption text-text-muted transition-colors duration-fast hover:text-text-accent",
       className,
     )}
   >

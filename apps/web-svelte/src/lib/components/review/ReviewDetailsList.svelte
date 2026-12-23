@@ -81,7 +81,7 @@
 <section class="min-w-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)]" aria-labelledby="review-details-heading-{proposal.proposalId}">
   <header class="flex items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-4 py-2.5">
     <h3 id="review-details-heading-{proposal.proposalId}" class="font-heading text-sm font-semibold text-text-primary">
-      Details <span class="ml-1 font-mono text-caption font-normal text-text-muted">{selectedCount}/{rows.length}</span>
+      Details <span class="ml-1 tabular-nums text-caption font-normal text-text-muted">{selectedCount}/{rows.length}</span>
     </h3>
     <div class="flex items-center gap-1">
       <Button variant="ghost" size="xs" onclick={() => onAllFields(true)}>All</Button>
@@ -94,7 +94,7 @@
       <Collapsible.Trigger
         class="flex w-full items-center justify-between gap-3 border-t border-[var(--color-border-subtle)] px-4 py-2.5 text-left text-caption text-text-muted transition-colors hover:text-text-primary"
       >
-        <span><span class="font-mono text-text-secondary">{unchanged.length}</span> unchanged</span>
+        <span><span class="tabular-nums text-text-secondary">{unchanged.length}</span> unchanged</span>
         <ChevronDown class={cn("size-3.5 transition-transform motion-reduce:transition-none", showUnchanged && "rotate-180")} aria-hidden="true" />
       </Collapsible.Trigger>
       <Collapsible.Content>

@@ -75,7 +75,7 @@
         <Button
           variant="ghost"
           size="sm"
-          class="font-mono uppercase tracking-[0.04em]"
+          class="tabular-nums"
           onclick={onTranscriptDockToggle}
         >
           Move it back here
@@ -123,10 +123,10 @@
     gap: 1rem;
     margin-bottom: 0.75rem;
     padding: 1rem;
-    border: 1px solid var(--color-border, #1c2235);
-    background: var(--color-surface-2, #101420);
-    color: var(--color-text-muted, #8a93a6);
-    font-size: 0.82rem;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
   }
 
   @media (max-width: 640px) {

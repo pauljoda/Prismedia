@@ -5,7 +5,7 @@
   import { page } from "$app/state";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import type { Snapshot } from "@sveltejs/kit";
-  import { cn } from "@prismedia/ui-svelte";
+  import { cn, dur, ease, prefersReducedMotion } from "@prismedia/ui-svelte";
   import { EntityArtworkTransition, provideEntityArtworkTransition } from "$lib/motion/entity-artwork-transition";
   import Sidebar from "$lib/components/Sidebar.svelte";
   import BulkEditDialog from "$lib/components/entities/BulkEditDialog.svelte";
@@ -29,6 +29,7 @@
   import { MAIN_SCROLL_TOP_EVENT } from "$lib/stores/main-scroll";
   import { providePageSnapshots, type AppPageSnapshot } from "$lib/stores/page-snapshots.svelte";
   import { provideSearch } from "$lib/stores/search.svelte";
+  import { paperForPath } from "$lib/entities/entity-paper";
   import { AUDIO_PLAYBACK_SAVE_EVENT, provideAudioPlayback } from "$lib/stores/audio-playback.svelte";
   import {
     fetchMusicPlayerState,
@@ -84,6 +85,14 @@
   provideEntityArtworkTransition(artworkTransition);
   onNavigate((navigation) => artworkTransition.navigate(navigation));
   onDestroy(() => artworkTransition.dispose());
+
+  let pageSheet: HTMLElement | null = $state(null);
+  // A new page settles into place, unless its artwork is already carrying the eye across.
+  afterNavigate(({ from, to, type }) => {
+    if (type === "enter" || from?.url.pathname === to?.url.pathname || prefersReducedMotion()) return;
+    if ("entityArtworkTransition" in document.documentElement.dataset) return;
+    pageSheet?.animate([{ opacity: 0, translate: "0 12px" }, {}], { duration: dur.moderate, easing: ease.enter });
+  });
 
   // Defense-in-depth for client-side navigations after boot: the root load guard only
   // runs on full loads, so mid-session transitions check the in-memory session.
@@ -405,10 +414,9 @@
 
     <main
       bind:this={mainScroller}
-      style:--library-accent={navigation.sectionFor(page.url.pathname)?.accent}
+      style={paperForPath(page.url.pathname)?.style}
       class={cn(
-        "flex min-w-0 flex-1 flex-col transition-[margin-left] duration-moderate has-[.library-index]:bg-black",
-        (page.url.pathname === "/" || page.url.pathname === "/search") && "bg-black",
+        "flex min-w-0 flex-1 flex-col transition-[margin-left] duration-moderate",
         "h-[calc(100dvh-var(--prismedia-mobile-nav-height))] [scrollbar-gutter:stable] md:h-dvh",
         downloadsWorkspace ? "overflow-hidden" : "overflow-y-auto",
         chrome.sidebarCollapsed ? "md:ml-14" : "md:ml-60",
@@ -418,7 +426,7 @@
       style:padding-bottom="var(--prismedia-bottom-dock-padding)"
     >
       <CanvasHeader />
-      <div class={cn("flex-1 p-5", downloadsWorkspace && "min-h-0 overflow-hidden")}>
+      <div bind:this={pageSheet} class={cn("flex-1 p-gutter", downloadsWorkspace && "min-h-0 overflow-hidden")}>
         {#if assistantPage && !session.ai?.enabled}
           <div class="mx-auto max-w-lg py-16 text-center text-sm text-text-secondary" role="status">
             {#if session.aiError}Couldn’t load AI availability.

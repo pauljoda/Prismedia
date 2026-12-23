@@ -44,8 +44,8 @@
         <span class="flex min-w-0 flex-col items-center gap-1 text-center">
           <AssistantConnectionMark provider={column} size="sm" />
           <span class="w-full truncate text-label text-text-primary">{column.name}</span>
-          <span class="w-full truncate font-mono text-mono-sm text-text-muted">{BILLING_LABELS[billingOf(column)]}</span>
-          {#if notes[column.id]}<span class="-mt-1 w-full truncate font-mono text-mono-sm text-text-muted">{notes[column.id]}</span>{/if}
+          <span class="w-full truncate tabular-nums text-mono-sm text-text-muted">{BILLING_LABELS[billingOf(column)]}</span>
+          {#if notes[column.id]}<span class="-mt-1 w-full truncate tabular-nums text-mono-sm text-text-muted">{notes[column.id]}</span>{/if}
         </span>
       {/each}
       <span></span>
@@ -128,7 +128,7 @@
     padding: 0.375rem 0.75rem 0.375rem 0.625rem;
     font-size: var(--text-control);
     color: var(--color-text-secondary);
-    transition: background-color var(--duration-normal, 160ms), border-color var(--duration-normal, 160ms);
+    transition: background-color var(--duration-normal), border-color var(--duration-normal);
   }
 
   .routing :global(button.routing-cell:hover) {
@@ -170,7 +170,7 @@
     height: 0.875rem;
     border-radius: 999px;
     border: 1.5px solid var(--color-border-default);
-    transition: border-color var(--duration-normal, 160ms);
+    transition: border-color var(--duration-normal);
   }
 
   .routing :global(.routing-dot)::after {
@@ -178,13 +178,13 @@
     position: absolute;
     inset: 2px;
     border-radius: inherit;
-    background: color-mix(in srgb, var(--settings-accent, var(--color-text-primary)) 75%, var(--color-text-primary));
+    background: var(--color-text-primary);
     transform: scale(0);
-    transition: transform var(--duration-moderate, 240ms) cubic-bezier(0, 0, 0.2, 1);
+    transition: transform var(--duration-moderate) cubic-bezier(0, 0, 0.2, 1);
   }
 
   .routing :global([data-state="on"] .routing-dot) {
-    border-color: color-mix(in srgb, var(--settings-accent, var(--color-text-primary)) 70%, var(--color-text-primary));
+    border-color: var(--color-text-primary);
   }
 
   .routing :global([data-state="on"] .routing-dot)::after {

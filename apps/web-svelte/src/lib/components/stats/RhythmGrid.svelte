@@ -140,8 +140,8 @@
 
   .rhythm-hour-label,
   .rhythm-day-label {
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     line-height: 1;
     color: var(--color-text-disabled);
   }
@@ -161,7 +161,7 @@
     min-height: 0.5rem;
     border-radius: 2px;
     background: var(--cell-color);
-    transition: box-shadow var(--duration-fast, 120ms) var(--ease-default, ease);
+    transition: box-shadow var(--duration-fast) var(--ease-default);
   }
 
   .rhythm-cell-hovered {
@@ -194,8 +194,8 @@
   }
 
   .rhythm-scale-label {
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     color: var(--color-text-disabled);
   }
 
@@ -214,8 +214,8 @@
     align-items: baseline;
     gap: 0.45rem;
     margin: 0;
-    font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
     color: var(--color-text-muted);
   }

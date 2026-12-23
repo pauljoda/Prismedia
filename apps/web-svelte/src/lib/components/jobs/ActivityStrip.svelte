@@ -68,7 +68,7 @@
     {/each}
   </div>
   {#if axis}
-    <div class="flex justify-between font-mono text-[0.62rem] leading-none text-text-disabled" aria-hidden="true">
+    <div class="flex justify-between tabular-nums text-caption leading-none text-text-disabled" aria-hidden="true">
       <span>−24h</span>
       <span>−12h</span>
       <span>now</span>

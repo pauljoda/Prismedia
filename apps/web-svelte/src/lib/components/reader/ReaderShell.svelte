@@ -91,7 +91,7 @@
 <div
   bind:this={navigationRoot}
   data-reader-overlay
-  class={`reader-overlay relative flex flex-col bg-black backdrop-blur-sm ${presentation === "page" ? "reader-page-presentation" : ""}`}
+  class={`reader-overlay relative flex flex-col bg-black ${presentation === "page" ? "reader-page-presentation" : ""}`}
 >
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
@@ -125,7 +125,7 @@
     <div class="min-w-0 flex-1">
       <h2 class="truncate text-sm font-medium text-text-primary">{title}</h2>
       {#if counter}
-        <div class="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-text-muted">
+        <div class="tabular-nums text-caption text-text-muted">
           {@render counter()}
         </div>
       {/if}
@@ -176,15 +176,9 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    border-color: var(--color-border-default);
-    background: linear-gradient(
-      to bottom,
-      var(--color-overlay-heavy),
-      rgba(7, 8, 11, 0.48) 68%,
-      transparent
-    );
-    padding: max(0.5rem, env(safe-area-inset-top)) 0.75rem 1.25rem;
-    backdrop-filter: blur(var(--glass-blur-sm));
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-1);
+    box-shadow: var(--shadow-panel);
+    padding: max(0.5rem, env(safe-area-inset-top)) 0.75rem 0.5rem;
     transition:
       opacity var(--duration-normal) var(--ease-mechanical),
       transform var(--duration-normal) var(--ease-mechanical);
@@ -199,14 +193,7 @@
   .reader-layer-hidden {
     opacity: 0;
     pointer-events: none;
-    transform: translateY(-0.75rem);
+    transform: translateY(-100%);
   }
 
-  @media (min-width: 640px) {
-    .reader-top-layer {
-      border-bottom: 1px solid var(--color-border-default);
-      background: var(--color-overlay-glass);
-      padding: 0.5rem 0.75rem;
-    }
-  }
 </style>

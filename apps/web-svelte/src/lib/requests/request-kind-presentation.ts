@@ -16,7 +16,7 @@ import {
   REQUEST_MEDIA_KIND,
   type RequestMediaKindCode,
 } from "$lib/api/generated/codes";
-import { entityAccentForKind } from "$lib/entities/entity-accent";
+import { entityPaper } from "$lib/entities/entity-paper";
 import { requestKindInfo } from "$lib/requests/request-helpers";
 
 const REQUEST_KIND_ICONS: Readonly<Partial<Record<RequestMediaKindCode, Component>>> = {
@@ -42,5 +42,5 @@ export function requestKindAccent(kind: RequestMediaKindCode): string {
   const entityKind = kind === REQUEST_MEDIA_KIND.audiobook
     ? ENTITY_KIND.audio
     : requestKindInfo(kind)?.entityKind ?? ENTITY_KIND.book;
-  return entityAccentForKind(entityKind).primary;
+  return entityPaper(entityKind).bright;
 }

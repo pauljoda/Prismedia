@@ -38,7 +38,7 @@
           <a href={`/videos/${item.id}`}>
             <div class="still" aria-hidden="true">
               <NsfwBlur isNsfw={row.isNsfw}>
-                <Thumbnail {card} mediaOnly interactive={false} showBadges={false} hoverPreviewsEnabled={false} artworkReactive={false} />
+                <Thumbnail {card} mediaOnly interactive={false} showBadges={false} hoverPreviewsEnabled={false} />
               </NsfwBlur>
             </div>
             <div class="copy">
@@ -71,7 +71,7 @@
   .still { position: relative; flex: none; width: clamp(5rem, 16vw, 11rem); aspect-ratio: 16/9; overflow: hidden; border-radius: var(--radius-sm); background: var(--color-surface-2); }
   .copy { display: grid; gap: .25rem; overflow-wrap: anywhere; }
   strong { font: 600 1rem/1.3 var(--font-heading); }
-  .utility, .duration { display: flex; align-items: center; gap: .3rem; font: var(--text-caption)/1.4 var(--font-mono); color: var(--color-text-secondary); }
+  .utility, .duration { display: flex; align-items: center; gap: .3rem; font: var(--text-caption)/1.4 var(--font-body); color: var(--color-text-secondary); }
   @media (max-width: 600px) {
     li { padding-inline: var(--spacing-control-gap); }
     li, a { gap: var(--spacing-detail-gap); }

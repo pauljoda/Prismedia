@@ -142,7 +142,7 @@
       <div class="flex min-w-0 items-center gap-3">
         {#if history.length}<Button variant="ghost" size="sm" onclick={back}><ArrowLeft />Back</Button>{/if}
         <h2 class="break-words text-base font-semibold">{catalog.title}</h2>
-        <span class="font-mono text-xs text-text-muted">{catalog.items.length} items</span>
+        <span class="tabular-nums text-xs text-text-muted">{catalog.items.length} items</span>
       </div>
       {#if (container || activeQuery) && canBrowse}<Button variant="ghost" size="sm" onclick={() => { history = []; query = ""; void browse(); }}>Browse all</Button>{/if}
     </div>

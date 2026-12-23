@@ -97,10 +97,10 @@
         <div class="flex items-center gap-3">
           <Checkbox size="sm" checked={allSelected} aria-label="Select visible items" disabled={!visible.length || store.bulkAccepting} onchange={toggleAll} />
           <h2 id="identify-queue" class="font-heading text-base font-semibold text-text-primary">
-            Queue <span class="ml-1 font-mono text-caption font-normal text-text-muted">{store.queue.length}</span>
+            Queue <span class="ml-1 tabular-nums text-caption font-normal text-text-muted">{store.queue.length}</span>
           </h2>
           {#if store.bulkAccepting}
-            <span class="flex items-center gap-1.5 font-mono text-[0.7rem] text-text-muted">
+            <span class="flex items-center gap-1.5 tabular-nums text-caption text-text-muted">
               <Loader2 class="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />
               {store.bulkAcceptDone}/{store.bulkAcceptTotal}
             </span>
@@ -161,7 +161,7 @@
   {:else}
     <section class="flex flex-col gap-2" aria-labelledby="identify-families">
       <h2 id="identify-families" class="font-heading text-base font-semibold text-text-primary">
-        Families <span class="ml-1 font-mono text-caption font-normal text-text-muted">{families.length}</span>
+        Families <span class="ml-1 tabular-nums text-caption font-normal text-text-muted">{families.length}</span>
       </h2>
       <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {#each families as entry (entry.family.key)}

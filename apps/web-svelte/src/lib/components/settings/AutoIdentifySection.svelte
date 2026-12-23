@@ -234,7 +234,7 @@
       <Sparkles class="h-4 w-4 text-text-accent" />
       <div>
         <h2 class="text-kicker text-text-primary">Metadata Identify</h2>
-        <p class="text-[0.68rem] text-text-muted">
+        <p class="text-caption text-text-muted">
           Choose provider defaults and control automatic matching during scans
         </p>
       </div>
@@ -243,25 +243,25 @@
     <div class="space-y-2.5" {@attach settingTarget(settingKeys.identifyDefaultProviders)}>
       <div>
         <div class="text-label text-text-muted">Default metadata providers</div>
-        <p class="mt-1 text-[0.68rem] leading-relaxed text-text-muted">
+        <p class="mt-1 text-caption leading-relaxed text-text-muted">
           Choose the provider that Identify and Request open with for each supported kind.
           Unavailable choices fall back to the first compatible provider.
         </p>
       </div>
 
       {#if loadingProviders}
-        <p class="text-[0.7rem] text-text-muted">Loading provider defaults…</p>
+        <p class="text-caption text-text-muted">Loading provider defaults…</p>
       {:else if providerError}
-        <p class="text-[0.7rem] text-status-error-text">{providerError}</p>
+        <p class="text-caption text-status-error-text">{providerError}</p>
       {:else if configurableDefaultKinds.length === 0}
-        <p class="surface-well px-3 py-2.5 text-[0.7rem] text-text-muted">
+        <p class="surface-well px-3 py-2.5 text-caption text-text-muted">
           Install and enable a metadata provider to configure per-kind defaults.
         </p>
       {:else}
         <div class="surface-well divide-y divide-border-subtle">
           {#each configurableDefaultKinds as [kind, label] (kind)}
             <div class="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
-              <span class="text-[0.76rem] font-medium text-text-secondary">{label}</span>
+              <span class="text-caption font-medium text-text-secondary">{label}</span>
               <div class="w-full sm:w-64">
                 <Select
                   options={defaultProviderOptions(kind)}
@@ -281,14 +281,14 @@
     <div class="surface-well p-4" {@attach settingTarget(needsEnable ? requestedKey : settingKeys.autoIdentifyEnabled)}>
       <div class="flex items-center justify-between gap-4">
         <div class="min-w-0 flex-1">
-          <div class="text-[0.82rem] font-medium text-text-primary">
+          <div class="text-[0.75rem] font-medium text-text-primary">
             {enabledSetting?.label ?? "Auto identify during scans"}
           </div>
-          <p class="mt-0.5 text-[0.68rem] leading-relaxed text-text-muted">
+          <p class="mt-0.5 text-caption leading-relaxed text-text-muted">
             When on, each scanned item runs through your enabled plugins and the first confident
             match is applied automatically — no manual review needed.
           </p>
-          <p class="mt-1.5 flex items-center gap-1.5 text-[0.66rem] text-status-warning-text">
+          <p class="mt-1.5 flex items-center gap-1.5 text-caption text-status-warning-text">
             <AlertTriangle class="h-3 w-3 shrink-0" />
             Identifying every item can noticeably increase library scan times.
           </p>
@@ -296,7 +296,7 @@
             <p class="mt-2 text-xs text-text-secondary">Turn on automatic identification to edit {findSetting(catalog, requestedKey)?.label ?? "this setting"}.</p>
           {/if}
           {#if !hasPlugins && !loadingProviders}
-            <p class="mt-1 flex items-center gap-1.5 text-[0.66rem] text-text-disabled">
+            <p class="mt-1 flex items-center gap-1.5 text-caption text-text-disabled">
               <Puzzle class="h-3 w-3 shrink-0" />
               Install at least one plugin to enable auto identify.
             </p>
@@ -331,9 +331,9 @@
               type="button"
               onclick={() => toggleKind(kind.key)}
               class={cn(
-                "rounded-sm border px-3 py-1.5 text-[0.74rem] font-medium transition-all duration-fast",
+                "rounded-sm border px-3 py-1.5 text-caption font-medium transition-all duration-fast",
                 active
-                  ? "border-border-accent bg-surface-3 text-accent-400 shadow-[var(--shadow-glow-accent)]"
+                  ? "border-border-accent bg-surface-3 text-accent-400"
                   : "border-border-default bg-surface-1 text-text-muted hover:border-border-subtle hover:bg-surface-2/60 hover:text-text-primary",
               )}
             >
@@ -357,11 +357,11 @@
         </div>
 
         {#if loadingProviders}
-          <p class="text-[0.7rem] text-text-muted">Loading plugins…</p>
+          <p class="text-caption text-text-muted">Loading plugins…</p>
         {:else if providerError}
-          <p class="text-[0.7rem] text-status-error-text">{providerError}</p>
+          <p class="text-caption text-status-error-text">{providerError}</p>
         {:else if !hasPlugins}
-          <p class="text-[0.7rem] text-text-muted">
+          <p class="text-caption text-text-muted">
             No installed plugins yet. Add one from the Plugins page first.
           </p>
         {:else}
@@ -398,14 +398,14 @@
                         {priority + 1}
                       </span>
                     {/if}
-                    <span class="truncate text-[0.78rem] font-medium text-text-primary">
+                    <span class="truncate text-caption font-medium text-text-primary">
                       {provider.name}
                     </span>
                     <span class="text-mono-sm text-text-disabled">v{provider.version}</span>
                   </div>
                   <div class="mt-1 flex flex-wrap gap-1">
                     {#each supportedKindLabels(provider) as kind (kind)}
-                      <Badge variant="default" class="text-[0.6rem]">{kind}</Badge>
+                      <Badge variant="default" class="text-caption">{kind}</Badge>
                     {/each}
                   </div>
                 </Button>

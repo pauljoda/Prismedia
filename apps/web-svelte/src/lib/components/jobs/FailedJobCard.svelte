@@ -53,11 +53,11 @@
     <div class="min-w-0 flex-[1_1_15rem]">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         {#if job.queueLabel !== displayJobHeading(job, nsfwMode)}
-          <span class="font-mono text-[0.64rem] uppercase tracking-[0.12em] text-text-muted">{job.queueLabel}</span>
+          <span class="tabular-nums text-caption text-text-muted">{job.queueLabel}</span>
         {/if}
         <ForceRebuildBadge {job} />
         {#if occurrenceCount > 1}
-          <span class="font-mono text-[0.64rem] text-error-text">{occurrenceCount} occurrences</span>
+          <span class="tabular-nums text-caption text-error-text">{occurrenceCount} occurrences</span>
         {/if}
       </div>
       <h3 class="[overflow-wrap:anywhere] text-label font-medium text-text-primary">{displayJobHeading(job, nsfwMode)}</h3>
@@ -66,7 +66,7 @@
       {/if}
     </div>
     <div class="ml-auto flex flex-wrap items-center gap-1">
-      <span class="mr-1 hidden font-mono text-xs text-text-muted sm:inline">
+      <span class="mr-1 hidden tabular-nums text-xs text-text-muted sm:inline">
         {formatRelativeTime(job.finishedAt ?? job.updatedAt)}
       </span>
       {#if onInspect}
@@ -90,14 +90,14 @@
 
   {#if open}
     <div class="flex flex-col gap-3 border-t border-[var(--color-border-subtle)] px-4 py-3">
-      <dl class="grid gap-x-4 gap-y-1 font-mono text-[0.66rem] text-text-disabled sm:grid-cols-4">
+      <dl class="grid gap-x-4 gap-y-1 tabular-nums text-caption text-text-disabled sm:grid-cols-4">
         <div><dt class="inline text-text-muted">Queued </dt><dd class="inline">{formatStamp(job.createdAt)}</dd></div>
         <div><dt class="inline text-text-muted">Finished </dt><dd class="inline">{formatStamp(job.finishedAt)}</dd></div>
         <div><dt class="inline text-text-muted">Trigger </dt><dd class="inline">{displayDescribeTrigger(job, nsfwMode)}</dd></div>
         <div><dt class="inline text-text-muted">Attempt </dt><dd class="inline">{Math.max(1, job.attempts + 1)}</dd></div>
       </dl>
       <pre
-        class="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[var(--radius-sm)] bg-[var(--color-surface-1)] p-3 font-mono text-[0.72rem] leading-5 text-error-text">{errorText}</pre>
+        class="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[var(--radius-sm)] bg-[var(--color-surface-1)] p-3 tabular-nums text-caption leading-5 text-error-text">{errorText}</pre>
     </div>
   {/if}
 </article>

@@ -875,7 +875,7 @@
     min-height: 0;
     overflow: hidden;
     background: var(--color-bg);
-    margin: -1.25rem;
+    margin: calc(-1 * var(--spacing-gutter));
     height: calc(100% + 2.5rem);
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr);

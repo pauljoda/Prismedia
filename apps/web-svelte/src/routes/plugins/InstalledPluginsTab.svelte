@@ -95,7 +95,7 @@
         bind:value={search}
       />
       {#if search.trim() || family}
-        <span class="font-mono text-[0.72rem] text-text-muted">
+        <span class="tabular-nums text-caption text-text-muted">
           <span class="text-text-secondary">{filteredProviders.length}</span>/{providers.length}
         </span>
       {/if}

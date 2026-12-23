@@ -152,18 +152,5 @@
     padding: 0;
   }
 
-  :global(.meta-item) {
-    white-space: nowrap;
-    font-size: 0.82rem;
-  }
 
-  :global(.meta-sep) {
-    display: inline-block;
-    width: 3px;
-    height: 3px;
-    margin: 0 0.5rem;
-    border-radius: 50%;
-    background: var(--color-text-muted, #8a93a6);
-    opacity: 0.5;
-  }
 </style>

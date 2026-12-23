@@ -20,7 +20,7 @@
         <h2 class="text-base font-heading font-semibold text-text-primary">
           Choose a library
         </h2>
-        <p class="text-[0.78rem] leading-relaxed text-text-muted">
+        <p class="text-caption leading-relaxed text-text-muted">
           Pick where this upload batch should land.
         </p>
       </div>
@@ -35,7 +35,7 @@
             <FolderOpen class="h-4 w-4 flex-shrink-0 text-text-muted group-hover:text-text-accent" />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium text-text-primary">{root.label}</span>
-              <span class="block truncate font-mono text-[0.7rem] text-text-muted">{root.path}</span>
+              <span class="block truncate tabular-nums text-caption text-text-muted">{root.path}</span>
             </span>
           </Button>
         {/each}

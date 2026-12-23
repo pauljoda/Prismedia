@@ -106,7 +106,7 @@
       <HardDrive class="h-4 w-4 text-text-accent" />
       <div>
         <h2 class="text-kicker text-text-primary">Transcode Cache</h2>
-        <p class="text-[0.68rem] text-text-muted">
+        <p class="text-caption text-text-muted">
           Prepared video segments are kept on disk so repeat plays and seeks are instant. They are
           regenerated on demand, so clearing or capping them is always safe.
         </p>
@@ -136,7 +136,7 @@
     {#if usagePercent !== null}
       <div class="space-y-1.5">
         <Progress value={usagePercent} aria-label="Transcode cache usage" class="h-2" style={overLimit ? "--progress-fill: var(--color-status-error)" : undefined} />
-        <p class="text-[0.66rem] text-text-muted">
+        <p class="text-caption text-text-muted">
           {usagePercent}% of the limit used.{overLimit ? " Oldest cached videos are removed automatically." : ""}
         </p>
       </div>

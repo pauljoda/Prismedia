@@ -44,7 +44,7 @@
       {@render icon()}
       <span class="text-kicker text-text-accent">{title}</span>
       {#if meta}
-        <span class="font-mono text-[0.7rem] text-text-muted">{meta}</span>
+        <span class="tabular-nums text-caption text-text-muted">{meta}</span>
       {/if}
     </Collapsible.Trigger>
 

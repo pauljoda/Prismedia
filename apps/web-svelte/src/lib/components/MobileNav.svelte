@@ -2,7 +2,7 @@
   import { activeNavigationPath } from "$lib/app-routes";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { cn, prefersReducedMotion } from "@prismedia/ui-svelte";
+  import { cn, prefersReducedMotion, SelectionGlide } from "@prismedia/ui-svelte";
   import { useNavCustomization } from "$lib/stores/nav-customization.svelte";
   import { appShellNavIconMap } from "./app-shell-nav-icon-map";
   import MobileMoreSheet from "./MobileMoreSheet.svelte";
@@ -195,9 +195,10 @@
 </script>
 
 <nav
-  class="mobile-nav app-glass fixed inset-x-0 bottom-0 z-50 flex items-stretch justify-around border-t md:hidden"
+  class="mobile-nav paper fixed inset-x-0 bottom-0 z-50 flex items-stretch justify-around gap-1 bg-surface-1 px-2 md:hidden"
   onpointerdown={barPointerDown}
   onclickcapture={barClickCapture}
+  {@attach SelectionGlide.attach}
 >
   {#each favorites as tab (tab.href)}
     {@const active = isActive(tab.href)}
@@ -206,13 +207,12 @@
       href={resolve(tab.href as "/")}
       aria-current={active ? "page" : undefined}
       class={cn(
-        "flex min-h-control-lg min-w-0 flex-1 flex-col items-center justify-center gap-1 px-2 py-2 text-caption transition-colors duration-fast",
-        active ? "mobile-item-active" : "text-text-disabled hover:text-text-muted",
+        "glide-item flex min-h-control-lg min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 text-caption font-semibold transition-[color,transform] duration-fast active:scale-95",
+        active ? "text-text-primary" : "text-text-muted",
       )}
-      style:--nav-accent={tab.accent}
     >
       {#if Icon}
-        <Icon class="h-5 w-5" />
+        <Icon class="size-5" color={active ? tab.color : undefined} />
       {/if}
       <span class="max-w-full truncate">{tab.label}</span>
     </a>
@@ -242,19 +242,7 @@
     padding-top: 0.4rem;
     padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
     touch-action: none;
+    box-shadow: 0 -2px 5px rgb(0 0 0 / 0.26), 0 -10px 26px rgb(0 0 0 / 0.24);
   }
 
-  .mobile-item-active {
-    position: relative;
-    color: var(--color-text-primary);
-  }
-
-  .mobile-item-active::before {
-    position: absolute;
-    top: 0.15rem;
-    width: 1.25rem;
-    height: 2px;
-    background: color-mix(in srgb, var(--nav-accent) 76%, #c7c9cc);
-    content: "";
-  }
 </style>

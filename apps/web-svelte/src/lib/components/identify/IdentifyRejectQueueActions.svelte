@@ -24,7 +24,7 @@
 
   const store = useIdentifyStore();
   const buttonSize = $derived(
-    fill ? "h-control w-full md:w-full" : compact ? "h-8 px-2.5 text-[0.76rem]" : "h-10 px-3 text-[0.78rem] md:h-9",
+    fill ? "h-control w-full md:w-full" : compact ? "h-8 px-2.5 text-caption" : "h-10 px-3 text-caption md:h-9",
   );
   const buttonDisabled = $derived(disabled || store.applying);
   const dangerButtonClass =

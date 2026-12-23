@@ -225,14 +225,14 @@
             onload={(event) => event.currentTarget.closest(".identify-artwork-tile")?.classList.add("is-loaded")}
           />
           {#if selectedImages[group.kind] === image.url}
-            <span class="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-xs bg-accent-500 text-[#0b0b0c]">
+            <span class="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-xs bg-accent-500 text-primary-foreground">
               <Check class="h-2.5 w-2.5" />
             </span>
           {/if}
-          <span class="absolute bottom-0 left-0 right-0 flex justify-between bg-black/75 px-1.5 py-1">
-            <span class="font-mono text-[0.58rem] text-phosphor-600">{image.source}</span>
+          <span class="absolute bottom-0 left-0 right-0 flex justify-between bg-surface-1 px-1.5 py-1">
+            <span class="tabular-nums text-caption text-text-muted">{image.source}</span>
             {#if image.width && image.height}
-              <span class="font-mono text-[0.58rem] text-text-disabled">{image.width}×{image.height}</span>
+              <span class="tabular-nums text-caption text-text-disabled">{image.width}×{image.height}</span>
             {/if}
           </span>
         </Button>
@@ -254,7 +254,7 @@
         <Button variant="ghost" size="sm"
           type="button"
           class={cn(
-            "inline-flex min-h-8 items-center gap-1.5 rounded-xs border px-2.5 py-1 text-[0.76rem] transition-colors",
+            "inline-flex min-h-8 items-center gap-1.5 rounded-xs border px-2.5 py-1 text-caption transition-colors",
             selectedTags[tag]
               ? "border-border-accent bg-accent-950/30 text-text-primary"
               : "border-border-default bg-surface-2 text-text-muted hover:bg-surface-3",
@@ -270,7 +270,7 @@
           {/if}
           <span>{tag}</span>
           <span class={cn(
-            "rounded-xs border px-1.5 py-0.5 font-mono text-[0.58rem]",
+            "rounded-xs border px-1.5 py-0.5 tabular-nums text-caption",
             isExisting
               ? "border-border-default bg-surface-3 text-text-muted"
               : "border-border-accent bg-accent-950/40 text-text-accent",
@@ -308,10 +308,10 @@
     border: 1px solid var(--color-border-accent);
     border-radius: var(--radius-xs);
     padding: 0.25rem 0.4rem;
-    background: rgb(11 11 12 / 0.88);
+    background: var(--color-surface-1);
     color: var(--color-text-accent);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     pointer-events: none;
   }
 
@@ -337,10 +337,7 @@
     z-index: 0;
     content: "";
     pointer-events: none;
-    background:
-      linear-gradient(110deg, transparent 0%, rgb(199 201 204 / 0.12) 42%, transparent 68%),
-      radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.07), transparent 36%),
-      linear-gradient(135deg, rgb(13 14 16), rgb(27 24 19));
+    background: var(--color-surface-2);
     background-size: 220% 100%, auto, auto;
     animation: identify-artwork-shimmer 1.2s ease-in-out infinite;
   }

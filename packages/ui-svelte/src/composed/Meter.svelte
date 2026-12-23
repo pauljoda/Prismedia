@@ -7,7 +7,6 @@
     max?: number;
     label?: string;
     showValue?: boolean;
-    variant?: "accent" | "phosphor";
     class?: string;
   }
 
@@ -16,7 +15,6 @@
     max = 100,
     label,
     showValue = false,
-    variant = "accent",
     class: className,
   }: Props = $props();
 
@@ -30,12 +28,7 @@
         <span class="text-label text-text-muted">{label}</span>
       {/if}
       {#if showValue}
-        <span
-          class={cn(
-            "text-mono-sm",
-            variant === "phosphor" ? "text-phosphor-400 text-glow-phosphor" : "text-text-muted",
-          )}
-        >
+        <span class="text-mono-sm text-text-muted">
           {Math.round(pct)}%
         </span>
       {/if}

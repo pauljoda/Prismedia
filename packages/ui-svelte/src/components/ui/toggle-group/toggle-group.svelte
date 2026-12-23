@@ -22,6 +22,7 @@
 <script lang="ts">
 	import { ToggleGroup as ToggleGroupPrimitive } from "bits-ui";
 	import { cn } from "../../../lib/utils";
+	import { SelectionGlide } from "../../../motion/selection-glide";
 
 	let {
 		ref = $bindable(null),
@@ -68,8 +69,10 @@ get along, so we shut typescript up by casting `value` to `never`.
 	data-spacing={spacing}
 	style={`--gap: ${spacing}`}
 	class={cn(
-		"rounded-sm group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch",
+		"group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch",
+		spacing === 0 && "choice-well",
 		className
 	)}
+	{@attach SelectionGlide.attach}
 	{...restProps}
 />

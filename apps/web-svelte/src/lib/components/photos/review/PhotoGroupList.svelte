@@ -154,13 +154,13 @@
   .groups-summary {
     flex: 1;
     color: var(--color-text-secondary);
-    font-size: 0.9rem;
+    font-size: 0.875rem;
     white-space: nowrap;
   }
 
   .groups-summary b {
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8125rem;
     font-weight: 500;
   }
 
@@ -170,14 +170,14 @@
     gap: 0.75rem;
     padding: 0.9rem;
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg, 12px);
+    border-radius: var(--radius-lg);
     background: var(--color-surface-1);
   }
 
   h2 {
     flex: 1 0 auto;
     margin: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
+    font-family: var(--font-heading);
     font-size: 1rem;
     font-weight: 600;
   }
@@ -206,7 +206,7 @@
     width: 100%;
     height: auto;
     padding: 0;
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--radius-sm);
     background: none;
   }
 
@@ -245,17 +245,17 @@
     gap: 0.35rem;
     height: 1.75rem;
     padding-inline: 0.65rem;
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--radius-sm);
     background: var(--color-primary);
     color: var(--color-primary-foreground);
-    font-size: 0.82rem;
+    font-size: 0.75rem;
     font-weight: 500;
     pointer-events: none;
   }
 
   .is-rejected .member-state {
-    background: #351014;
-    color: #ff9ba0;
+    background: var(--color-error-muted);
+    color: var(--color-error-text);
   }
 
   dl {
@@ -268,7 +268,7 @@
     justify-content: space-between;
     gap: 0.75rem;
     min-height: 1.6rem;
-    font-size: 0.82rem;
+    font-size: 0.75rem;
   }
 
   dt {
@@ -280,8 +280,8 @@
     min-width: 0;
     margin: 0;
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     text-overflow: ellipsis;
     white-space: nowrap;
   }

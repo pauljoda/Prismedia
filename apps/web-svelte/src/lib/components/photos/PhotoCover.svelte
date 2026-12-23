@@ -32,7 +32,6 @@
 {#if card}
   <EntityThumbnail
     {card}
-    artworkReactive={false}
     hoverPreviewsEnabled={false}
     imageSizes={`${Math.round(width)}px`}
     interactive={onOpen !== undefined}
@@ -49,7 +48,7 @@
 <style>
   .cover-pending {
     height: 100%;
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--radius-sm);
     background: var(--color-surface-1);
   }
 </style>

@@ -32,7 +32,7 @@
         /></label>
     {/if}
   </div>
-  <p class="text-[0.72rem] leading-relaxed text-text-muted">
+  <p class="text-caption leading-relaxed text-text-muted">
     A known release date and any delay you set determine when searches start. If the selected date is missing, Prismedia checks for a compatible or general release date. With no date, it searches immediately.
   </p>
 </div>

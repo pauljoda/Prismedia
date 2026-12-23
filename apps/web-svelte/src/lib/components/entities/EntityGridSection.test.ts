@@ -41,7 +41,7 @@ describe("EntityGridSection", () => {
     expect(toggle).toHaveAttribute("aria-controls", panel.id);
     expect(toggle).toHaveTextContent("Hide");
     expect(panel).toContainElement(screen.getByTestId("section-grid"));
-    expect(toggle.closest('[data-slot="card"]')).toContainElement(panel);
+    expect(screen.getByRole("heading", { level: 2 })).toContainElement(toggle);
 
     await fireEvent.click(toggle);
     expect(toggle).toHaveTextContent("Show");

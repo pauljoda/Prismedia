@@ -230,13 +230,13 @@
   .choice-label {
     margin-right: 0.25rem;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
   }
 
   .choice-total,
   .choice-count {
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 </style>

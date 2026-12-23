@@ -20,7 +20,7 @@
     releaseCalendarEventTitle,
     releaseDateLabel,
   } from "$lib/calendar/release-calendar";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { labelForEntityKind } from "$lib/entities/entity-codes";
   import { useNsfw } from "$lib/nsfw/store.svelte";
 
@@ -230,7 +230,7 @@
               {@const slice = calendarDayEventSlice(entries)}
               {@const dateLabel = agendaFormatter.format(date)}
               <div class={cn("flex min-w-0 flex-col bg-surface-1",
-                month && date.getMonth() !== anchor.getMonth() && "bg-bg text-text-muted",
+                month && date.getMonth() !== anchor.getMonth() && "bg-surface-1/60 text-text-disabled",
                 selected === day && "bg-surface-2 ring-1 ring-inset ring-text-secondary")}>
                 <Button variant="ghost" class="h-auto min-h-12 w-full flex-1 flex-col justify-start gap-1.5 rounded-none px-0 py-1.5 font-normal whitespace-normal disabled:opacity-100 @[44rem]:min-h-28 @[44rem]:items-start @[44rem]:px-2"
                   aria-current={day === todayKey ? "date" : undefined} aria-pressed={selected === day}
@@ -241,7 +241,7 @@
                   <span class="flex w-full justify-center gap-0.5 @[44rem]:flex-col @[44rem]:gap-1.5">
                     {#each slice.visible as event}
                       <span class="flex min-w-0 items-baseline gap-1 text-left text-caption leading-tight text-text-primary">
-                        <span class="size-1.5 shrink-0 rounded-full" style:background={entityAccentForKind(event.kind).primary}></span>
+                        <span class="size-1.5 shrink-0 rounded-full" style:background={entityPaper(event.kind).bright}></span>
                         <span class="hidden [overflow-wrap:anywhere] @[44rem]:inline" title={releaseCalendarEventTitle(event)}>{event.grandparentTitle ?? releaseCalendarEventTitle(event)}</span>
                       </span>
                     {/each}

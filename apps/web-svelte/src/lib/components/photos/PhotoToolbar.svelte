@@ -232,7 +232,7 @@
   >
     <SlidersHorizontal class="size-3.5" />
     <span class="hidden min-[520px]:inline">Filters</span>
-    {#if activeFilters.length > 0}<Badge class="h-4 px-1 text-[10px]">{activeFilters.length}</Badge>{/if}
+    {#if activeFilters.length > 0}<Badge class="h-4 px-1 text-caption">{activeFilters.length}</Badge>{/if}
   </Button>
 {/snippet}
 
@@ -277,8 +277,8 @@
   /* Without the panel above it, the bar closes its own top edge. */
   :global(.toolbar-stack .bulk-bar.toolbar-bar.is-alone) {
     margin-top: 0;
-    border-top: 1px solid var(--toolbar-detail-border);
-    border-radius: var(--radius-md, 10px);
+    border-top: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
     padding-block: 0.5rem;
   }
 
@@ -287,6 +287,6 @@
     gap: 0.75rem;
     padding: calc(0.5rem + var(--toolbar-bar-overlap)) 0.85rem 0.5rem;
     color: var(--color-destructive);
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
   }
 </style>

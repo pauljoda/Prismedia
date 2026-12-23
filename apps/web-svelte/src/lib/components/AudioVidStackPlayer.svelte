@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { onMount } from "svelte";
   import {
     ListMusic,
@@ -22,7 +23,6 @@
   import { recordEntityConsumptionEvent } from "$lib/api/consumption";
   import { sendAudioPlaybackDiagnostic } from "$lib/api/audio-playback-diagnostics";
   import { apiAssetUrl, assetUrl } from "$lib/api/orval-fetch";
-  import { paletteFromImage, type ArtworkPalette } from "$lib/entities/artwork-palette";
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import type { AudioTrackListItemDto } from "$lib/entities/media-view-models";
   import AudioWaveformFilmstrip from "./AudioWaveformFilmstrip.svelte";
@@ -68,11 +68,7 @@
   const chrome = useAppChrome();
   const QUICK_SKIP_THRESHOLD_SECONDS = 10;
   const MAPPED_PROGRESS_SAVE_INTERVAL_SECONDS = 5;
-  const FALLBACK_PLAYER_PALETTE: ArtworkPalette = {
-    primary: "#c7c9cc",
-    secondary: "#8b8f96",
-    background: "#090a0c",
-  };
+  const paper = entityPaper(ENTITY_KIND.audioLibrary);
 
   let audioEl: HTMLAudioElement | null = $state(null);
   let rootEl: HTMLElement | null = $state(null);
@@ -80,7 +76,6 @@
   let confirmClose = $state(false);
   let queueOpen = $state(false);
   let playbackRate = $state(1);
-  let artworkPaletteState = $state<{ coverUrl: string; palette: ArtworkPalette } | null>(null);
   let currentSrcTrackId: string | null = null;
   let audioStartedInThisSession = false;
   let currentTrackHasPlayed = false;
@@ -128,11 +123,6 @@
     artist.artistId ? resolveEntityHref(ENTITY_KIND.musicArtist, artist.artistId) : undefined,
   );
   const coverUrl = $derived(resolveAudioArtwork(activeTrack, ctx));
-  const playerPalette = $derived(
-    artworkPaletteState?.coverUrl === coverUrl
-      ? artworkPaletteState.palette
-      : FALLBACK_PLAYER_PALETTE,
-  );
   // Album label: a single-album context wins; otherwise fall back to the track's own album
   // so mixed-album queues (e.g. an artist Play All) still show the right album per track.
   const displayTitle = $derived(ctx?.playbackOwnerTitle ?? activeTrack?.title ?? null);
@@ -175,18 +165,6 @@
   function collapse() {
     playback.collapsed = true;
     queueOpen = false;
-  }
-
-  function handleArtworkLoad(event: Event) {
-    const image = event.currentTarget as HTMLImageElement;
-    const loadedCoverUrl = image.dataset.artworkUrl;
-    if (
-      !loadedCoverUrl ||
-      loadedCoverUrl !== coverUrl ||
-      artworkPaletteState?.coverUrl === loadedCoverUrl
-    ) return;
-    const palette = paletteFromImage(image);
-    if (palette) artworkPaletteState = { coverUrl: loadedCoverUrl, palette };
   }
 
   function dismiss() {
@@ -987,7 +965,7 @@
 
 {#snippet preferences()}
     <AudioTransportPreferenceControl
-      accentColor={playerPalette.primary}
+      accentColor={paper.bright}
       {muted}
       {playbackRate}
       {supportsPlaybackRate}
@@ -1079,12 +1057,10 @@
     title="Expand player — drag to move"
     aria-label="Expand audio player"
     class={cn(
-      "audio-mini fixed bottom-[calc(3.65rem+max(1.25rem,env(safe-area-inset-bottom,0px))+1.1rem)] left-3 z-[55] h-14 w-14 touch-none select-none overflow-visible rounded-xl border border-white/10 bg-surface-1/70 backdrop-blur-2xl md:bottom-4 md:left-64",
-      dragging
-        ? "shadow-[0_22px_60px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.1)]"
-        : "shadow-[0_14px_40px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.07)]",
+      "audio-mini fixed bottom-[calc(3.65rem+max(1.25rem,env(safe-area-inset-bottom,0px))+1.1rem)] left-3 z-[55] h-14 w-14 touch-none select-none overflow-visible rounded-lg md:bottom-4 md:left-64",
+      dragging ? "shadow-elevated" : "shadow-panel",
     )}
-    style={`transform: translateX(${appliedTranslate}px) scale(${dragging ? 1.08 : 1}); transition: ${dragging ? "none" : `transform ${snapDuration}s cubic-bezier(0.22, 1, 0.36, 1)`}; cursor: ${dragging ? "grabbing" : "grab"}; --player-accent: ${playerPalette.primary}; --player-secondary: ${playerPalette.secondary}`}
+    style={`transform: translateX(${appliedTranslate}px) scale(${dragging ? 1.08 : 1}); transition: ${dragging ? "none" : `transform ${snapDuration}s cubic-bezier(0.22, 1, 0.36, 1)`}; cursor: ${dragging ? "grabbing" : "grab"}; ${paper.style}`}
   >
     {#if playing}
       <span class="audio-notes" aria-hidden="true">
@@ -1093,20 +1069,18 @@
         <Music class="audio-note audio-note-3 h-2.5 w-2.5" />
       </span>
     {/if}
-    <span class="block h-full w-full overflow-hidden rounded-xl">
+    <span class="block h-full w-full overflow-hidden rounded-lg">
       {#if coverUrl}
         {#key coverUrl}
           <img
             src={coverUrl}
-            data-artwork-url={coverUrl}
             alt=""
             class="h-full w-full object-cover"
             decoding="async"
-            onload={handleArtworkLoad}
           />
         {/key}
       {:else}
-        <span class="flex h-full w-full items-center justify-center bg-black/20 text-accent-500/80">
+        <span class="flex h-full w-full items-center justify-center bg-[var(--entity-deep)] text-[var(--entity-accent)]">
           <Music class="h-5 w-5" />
         </span>
       {/if}
@@ -1115,10 +1089,9 @@
 {:else}
 <div
   bind:this={rootEl}
-  class="audio-player fixed bottom-[calc(3.65rem+max(1.25rem,env(safe-area-inset-bottom,0px))+1.1rem)] left-3 right-3 z-[55] rounded-xl border shadow-elevated md:bottom-4 md:left-64 md:right-[calc(1rem+var(--prismedia-assistant-inset,0px))]"
+  class="audio-player fixed bottom-[calc(3.65rem+max(1.25rem,env(safe-area-inset-bottom,0px))+1.1rem)] left-3 right-3 z-[55] rounded-xl shadow-elevated md:bottom-4 md:left-64 md:right-[calc(1rem+var(--prismedia-assistant-inset,0px))]"
   class:invisible={queueOpen || confirmClose}
-  style:--player-accent={playerPalette.primary}
-  style:--player-secondary={playerPalette.secondary}
+  style={paper.style}
 >
   {#if playback.queueNotice}
     <div role="status" class="queue-notice">{playback.queueNotice.message}</div>
@@ -1130,8 +1103,8 @@
         title="Now playing" aria-label="Now playing"
         class="overflow-hidden rounded-sm">
         {#key coverUrl}
-          <img src={coverUrl} data-artwork-url={coverUrl} alt="" class="h-full w-full object-cover"
-            decoding="async" onload={handleArtworkLoad} />
+          <img src={coverUrl} alt="" class="h-full w-full object-cover"
+            decoding="async" />
         {/key}
       </Button>
       <div class="min-w-0 flex-1">
@@ -1172,7 +1145,6 @@
             onJumpTo={jumpToQueuedEntry}
             {transport}
             {preferences}
-            accent={playerPalette.primary}
             title={displayTitle ?? activeTrack.title}
             subtitle={[artistName, albumLabel].filter(Boolean).join(" · ")}
           />
@@ -1199,8 +1171,8 @@
         {duration}
         {audioEl}
         onSeek={handleSeek}
-        accentPrimary={playerPalette.primary}
-        accentSecondary={playerPalette.secondary}
+        accentPrimary={paper.bright}
+        accentSecondary={paper.mid}
       />
     </div>
   {/if}
@@ -1213,14 +1185,13 @@
 {/if}
 
 <style>
-  :global(.audio-mini), .audio-player {
-    border-color: color-mix(in srgb, var(--player-accent) 26%, rgba(255, 255, 255, 0.08));
-  }
   .audio-player {
     container: player / inline-size;
-    background: linear-gradient(115deg, color-mix(in srgb, var(--player-accent) 12%, #101012), #101012 64%);
-    transition: border-color 180ms var(--ease-default);
+    background: var(--paper-grain) 0 0 / 256px var(--entity-deep);
+    animation: dock-in var(--duration-slow) var(--ease-enter);
   }
+  /* The player slides up from the edge it docks to. */
+  @keyframes dock-in { from { translate: 0 calc(100% + 2rem); } }
   .queue-notice {
     position: absolute;
     bottom: calc(100% + .5rem);
@@ -1231,7 +1202,7 @@
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-2);
-    font-size: .8rem;
+    font-size: 0.75rem;
     overflow-wrap: anywhere;
     box-shadow: var(--shadow-elevated);
   }
@@ -1255,8 +1226,8 @@
   }
   .track-name, .subtitle { overflow-wrap: anywhere; }
   .song > div { max-height: 18dvh; overflow-y: auto; }
-  .track-name { font: 600 .9rem/1.25 var(--font-heading); }
-  .subtitle { font-size: .75rem; color: var(--color-text-muted); margin-top: .15rem; }
+  .track-name { font: 600 0.875rem/1.25 var(--font-heading); }
+  .subtitle { font-size: var(--text-caption); color: var(--color-text-muted); margin-top: .15rem; }
   .seek { grid-area: seek; min-width: 0; }
   .window-actions { grid-area: actions; justify-self: end; display: flex; }
   .preferences { grid-area: pref; }
@@ -1294,9 +1265,8 @@
   .audio-notes :global(.audio-note) {
     position: absolute;
     left: 0;
-    color: var(--player-accent, #c7c9cc);
+    color: var(--entity-accent);
     opacity: 0;
-    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--player-accent, #c7c9cc) 55%, transparent));
   }
   /* Three notes fan out evenly: one drifts left, one rises center, one drifts right. */
   .audio-notes :global(.audio-note-1) { animation: audio-note-left 2.4s ease-out infinite; animation-delay: 0s; }

@@ -82,8 +82,8 @@
     gap: 0.45rem;
     padding: 0.6rem 0.9rem;
     border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-lg, 14px);
-    background: rgb(18 18 20 / 0.88);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-2);
   }
 
   .date-row {

@@ -27,7 +27,7 @@
 		{preventScroll}
 		data-slot="select-content"
 		class={cn(
-			"relative isolate z-50 min-w-(--bits-select-anchor-width) max-w-[calc(100vw-1rem)] max-h-[min(15rem,var(--bits-select-content-available-height))] overflow-x-hidden overflow-y-auto rounded-md border border-input bg-popover text-popover-foreground shadow-elevated",
+			"relative isolate z-50 min-w-(--bits-select-anchor-width) max-w-[calc(100vw-1rem)] max-h-[min(15rem,var(--bits-select-content-available-height))] overflow-x-hidden overflow-y-auto paper rounded-lg bg-popover text-popover-foreground shadow-elevated",
 			className
 		)}
 		{...restProps}

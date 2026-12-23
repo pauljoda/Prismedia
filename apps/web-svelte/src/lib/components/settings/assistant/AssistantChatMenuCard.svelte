@@ -118,7 +118,7 @@
               <span class="truncate text-sm text-text-primary">{option.name}</span>
               {#if option.isDefault}<Badge>Default</Badge>{/if}
             </div>
-            <span class="block truncate font-mono text-mono-sm text-text-muted">{details(option)}</span>
+            <span class="block truncate tabular-nums text-mono-sm text-text-muted">{details(option)}</span>
           </div>
           {#if !option.isDefault}
             <Button variant="ghost" size="icon-sm" aria-label={`Remove ${option.name}`} disabled={saving}
@@ -152,5 +152,5 @@
   {/if}
 
   {#if error}<p class="text-mono-sm text-error-text" role="alert">{error}</p>{/if}
-  <p class="font-mono text-mono-sm text-text-muted">{extras.length} / {MAX_OPTIONS} extra models</p>
+  <p class="tabular-nums text-mono-sm text-text-muted">{extras.length} / {MAX_OPTIONS} extra models</p>
 </div>

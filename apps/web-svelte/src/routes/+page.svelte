@@ -23,7 +23,6 @@
   import type { EntityCard } from "$lib/api/entities";
   import { fetchEntityShelfCached } from "$lib/entities/shelf-cache";
   import { entityCardToThumbnailCard } from "$lib/entities/entity-grid";
-  import { createHomeGlow } from "$lib/entities/home-glow";
   import HomeActivity from "$lib/components/HomeActivity.svelte";
   import { featuredLimit, type HomeActivity as Activity } from "$lib/entities/home-activity";
   import { resolveEntityHref } from "$lib/entities/entity-routes";
@@ -71,7 +70,6 @@
   const ACTIVITY_LIMIT = 20;
   const SECTION_LIMIT = 20;
 
-  const { mount, glow, shelf } = createHomeGlow();
   const nsfw = useNsfw();
   const bulkEditor = useBulkEditor();
 
@@ -265,22 +263,16 @@
 
 {#snippet emptySplash()}
   <div class="min-h-[80vh] flex flex-col items-center justify-center text-center p-8">
-    <div class="mb-8 opacity-80">
-      <LogoMark size={96} alt="Prismedia — empty library" />
-    </div>
-    <h1 class="text-3xl font-bold text-text-primary mb-4">Your library is empty</h1>
-    <p class="text-text-muted max-w-md mb-8">
-      It looks like you haven't added any media yet. Head over to Settings to configure
-      your library roots and start scanning.
-    </p>
+    <LogoMark size={112} alt="" class="mb-8" />
+    <h1 class="mb-8 text-3xl">Your library is empty</h1>
     <a
       href={resolve("/settings/[section]", { section: "libraries" })}
       class={cn(
         buttonVariants({ variant: "primary", size: "lg" }),
-        "min-h-11 px-6 text-base font-semibold",
+        "min-h-11 px-6 text-base",
       )}
     >
-      Configure library
+      Add a library
     </a>
   </div>
 {/snippet}
@@ -291,7 +283,6 @@
   </div>
 {:else}
   <div class="home -mx-3" class:pb-16={!showEmptySplash}>
-    <div class="atmosphere" aria-hidden="true" {@attach mount}></div>
     {#snippet shortcuts()}
       <nav class="flex flex-wrap items-center gap-2" aria-label="Your activity">
         <a href="/stats?view=continue" class={buttonVariants({ variant: "ghost", size: "detail" })}><PlayCircle />Manage Continue</a>
@@ -300,7 +291,7 @@
     {/snippet}
     {#if featured.length}
       {#key nsfw.mode}
-        <HomeActivity entries={featured} hideNsfw={nsfw.mode === "off"} onChange={loadActivity} {shortcuts} {glow} />
+        <HomeActivity entries={featured} hideNsfw={nsfw.mode === "off"} onChange={loadActivity} {shortcuts} />
       {/key}
     {:else if !showEmptySplash}
       <div class="px-3">{@render shortcuts()}</div>
@@ -309,10 +300,8 @@
       <HomeSearchPins hideNsfw={nsfw.mode === "off"} />
     {/key}
     {#if remainingActivity.length}
-      <div {@attach shelf}>
-        <EntityShelf home href="/stats?view=continue" label="More in progress" icon={PlayCircle}
-          cards={remainingActivity} sizing="height" itemAttachment={glow("shelf")} />
-      </div>
+      <EntityShelf home href="/stats?view=continue" label="More in progress" icon={PlayCircle}
+        cards={remainingActivity} sizing="height" />
     {/if}
     {#if recentCards.length > 0}
       <EntityShelf home href="/stats?view=history" label="Recent" icon={History} cards={recentCards} sizing="height" />
@@ -343,38 +332,5 @@
 
 
 <style>
-  .home { position: relative; isolation: isolate; --home-inset: 1.25rem; display: flex; flex-direction: column; gap: clamp(1.5rem, 2.3vw, 2.5rem); min-width: 0; }
-  .atmosphere {
-    position: absolute; inset: -1.25rem -.5rem 0; z-index: -1;
-    min-height: calc(100dvh - var(--prismedia-canvas-header-height, 0px) - var(--home-nav-height, 0px));
-    container-type: inline-size; overflow: clip; pointer-events: none;
-  }
-  .atmosphere:empty { display: none; }
-  @media (width < 48rem) {
-    .atmosphere { --home-nav-height: var(--prismedia-mobile-nav-height, 0px); }
-  }
-  .atmosphere :global(span) {
-    position: absolute; translate: -50% -50%; opacity: 0;
-    width: calc(var(--art-width) * 2 + 42cqi); height: calc(var(--art-height) * 2 + 66dvh);
-    background: radial-gradient(ellipse closest-side, var(--primary), transparent);
-    mask-image: linear-gradient(rgb(0 0 0 / 28%) 60%, transparent);
-    transition: opacity var(--duration-moderate) ease-out;
-  }
-  .atmosphere :global(.backdrop), .atmosphere :global(.cover) {
-    width: calc(var(--art-width) + 125cqi); height: calc(var(--art-height) + 160dvh);
-    background: radial-gradient(ellipse closest-side, var(--primary), transparent 94%),
-      radial-gradient(ellipse 33% 35% at 66% 63%, var(--secondary), transparent);
-    mask-image: linear-gradient(rgb(0 0 0 / 42%) 48%, transparent 98%);
-  }
-  .atmosphere :global(.shelf) {
-    mask-image: linear-gradient(rgb(0 0 0 / 21%) 60%, transparent);
-    width: calc(var(--art-width) * 2.8); height: calc(var(--art-height) + 54dvh);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .atmosphere:empty { display: none; }
-  @media (width < 48rem) {
-    .atmosphere { --home-nav-height: var(--prismedia-mobile-nav-height, 0px); }
-  }
-  .atmosphere :global(span) { transition: none; }
-  }
+  .home { position: relative; --home-inset: var(--spacing-gutter); display: flex; flex-direction: column; gap: clamp(1.75rem, 2.4vw, 2.5rem); min-width: 0; }
 </style>

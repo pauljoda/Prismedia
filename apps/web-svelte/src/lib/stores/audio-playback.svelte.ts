@@ -79,7 +79,7 @@ function shuffleInPlace<T>(items: T[]): T[] {
   return items;
 }
 
-export const PRISMEDIA_AUDIO_ARTWORK_FALLBACK = "/brand/prismedia-logo.png";
+export const PRISMEDIA_AUDIO_ARTWORK_FALLBACK = "/brand/prismedia-artwork.png";
 export const AUDIO_PLAYBACK_SAVE_EVENT = "prismedia:audio-playback-save";
 
 export function resolveAudioArtwork(

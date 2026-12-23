@@ -1,5 +1,6 @@
 <script lang="ts">
   import { useNavCustomization } from "$lib/stores/nav-customization.svelte";
+  import { SelectionGlide } from "@prismedia/ui-svelte";
   import { isLibraryPath } from "$lib/nav/library-landing";
 
   let { path, fallback }: { path: string; fallback: string } = $props();
@@ -17,9 +18,9 @@
 </script>
 
 {#if section && tabs.length > 1}
-  <nav aria-label={section.label} class="scrollbar-hidden">
+  <nav aria-label={section.label} class="scrollbar-hidden" {@attach SelectionGlide.attach}>
     {#each tabs as item (item.href)}
-      <a href={item.href} aria-current={item.href === path ? "page" : undefined}
+      <a href={item.href} class="glide-item" aria-current={item.href === path ? "page" : undefined}
         use:reveal={item.href === path}>{item.label}</a>
     {/each}
   </nav>
@@ -28,33 +29,23 @@
 {/if}
 
 <style>
-  nav { display: flex; min-width: 0; overflow-x: auto; gap: clamp(.9rem, 2vw, 1.8rem); }
+  nav { display: flex; min-width: 0; margin-inline-start: -0.75rem; padding-block: 0.25rem; overflow-x: auto; }
   a {
+    --glide-sheet: rgb(0 0 0 / 0.26);
     display: flex;
     align-items: center;
-    position: relative;
     flex: none;
-    height: var(--prismedia-canvas-header-height);
+    height: 2.25rem;
+    padding-inline: 0.75rem;
+    border-radius: var(--radius-md);
     white-space: nowrap;
-    color: var(--color-text-muted);
-    font: 500 .95rem var(--font-heading);
-  }
-  @media (max-width: 640px) {
-    nav { gap: .75rem; }
-    a { font-size: .875rem; }
-  }
-  @media (max-width: 360px) {
-    nav { gap: .5rem; }
-    a { font-size: .8rem; }
+    color: var(--color-text-secondary);
+    font-weight: 600;
+    transition: color var(--duration-fast) var(--ease-default);
   }
   a:hover, a[aria-current] { color: var(--color-text-primary); }
   a:focus-visible { outline-offset: -3px; }
-  a[aria-current]::after {
-    content: "";
-    position: absolute;
-    bottom: 0;
-    inset-inline: 0;
-    height: 3px;
-    background: var(--library-accent);
+  @media (max-width: 640px) {
+    a { padding-inline: 0.6rem; font-size: var(--text-control); }
   }
 </style>

@@ -124,10 +124,10 @@
   });
 
   const SUGGESTION_HUES = [
-    "var(--color-material-spectrum-red)",
-    "var(--color-material-spectrum-yellow)",
-    "var(--color-material-spectrum-cyan)",
-    "var(--color-material-spectrum-violet)",
+    "var(--color-paper-coral)",
+    "var(--color-paper-butter)",
+    "var(--color-paper-sky)",
+    "var(--color-paper-violet)",
   ];
 
   const SETTINGS_HREF = "/settings/assistant";
@@ -139,14 +139,14 @@
 
   /** Light pools of the empty state's field, one hue each, drifting on unrelated periods. */
   const FIELD_POOLS = [
-    { hue: "var(--color-spectrum-red)", size: "46%", left: "-6%", top: "-8%", x: "18%", y: "10%", drift: "29s", breathe: "11s", delay: "-4s" },
-    { hue: "var(--color-spectrum-orange)", size: "38%", left: "30%", top: "-14%", x: "-14%", y: "12%", drift: "34s", breathe: "8s", delay: "-11s" },
-    { hue: "var(--color-spectrum-yellow)", size: "34%", left: "62%", top: "2%", x: "-10%", y: "-14%", drift: "26s", breathe: "13s", delay: "-7s" },
-    { hue: "var(--color-spectrum-green)", size: "40%", left: "68%", top: "38%", x: "-16%", y: "8%", drift: "31s", breathe: "10s", delay: "-15s" },
-    { hue: "var(--color-spectrum-cyan)", size: "44%", left: "36%", top: "48%", x: "12%", y: "-12%", drift: "37s", breathe: "9s", delay: "-2s" },
-    { hue: "var(--color-spectrum-blue)", size: "40%", left: "-4%", top: "46%", x: "16%", y: "-8%", drift: "28s", breathe: "12s", delay: "-19s" },
-    { hue: "var(--color-spectrum-violet)", size: "36%", left: "14%", top: "18%", x: "10%", y: "14%", drift: "33s", breathe: "7s", delay: "-9s" },
-    { hue: "var(--color-spectrum-magenta)", size: "32%", left: "50%", top: "22%", x: "-12%", y: "10%", drift: "24s", breathe: "14s", delay: "-13s" },
+    { hue: "var(--color-paper-coral)", size: "46%", left: "-6%", top: "-8%", x: "18%", y: "10%", drift: "29s", breathe: "11s", delay: "-4s" },
+    { hue: "var(--color-paper-amber)", size: "38%", left: "30%", top: "-14%", x: "-14%", y: "12%", drift: "34s", breathe: "8s", delay: "-11s" },
+    { hue: "var(--color-paper-butter)", size: "34%", left: "62%", top: "2%", x: "-10%", y: "-14%", drift: "26s", breathe: "13s", delay: "-7s" },
+    { hue: "var(--color-paper-green)", size: "40%", left: "68%", top: "38%", x: "-16%", y: "8%", drift: "31s", breathe: "10s", delay: "-15s" },
+    { hue: "var(--color-paper-sky)", size: "44%", left: "36%", top: "48%", x: "12%", y: "-12%", drift: "37s", breathe: "9s", delay: "-2s" },
+    { hue: "var(--color-paper-blue)", size: "40%", left: "-4%", top: "46%", x: "16%", y: "-8%", drift: "28s", breathe: "12s", delay: "-19s" },
+    { hue: "var(--color-paper-violet)", size: "36%", left: "14%", top: "18%", x: "10%", y: "14%", drift: "33s", breathe: "7s", delay: "-9s" },
+    { hue: "var(--color-paper-pink)", size: "32%", left: "50%", top: "22%", x: "-12%", y: "10%", drift: "24s", breathe: "14s", delay: "-13s" },
   ];
 
   function plainText(message: AssistantMessage) {
@@ -237,7 +237,7 @@
   </Button>
 {/snippet}
 
-<section class={cn("relative flex h-full min-h-0 flex-col", page ? "assistant-aura bg-black" : "bg-surface-1", className)} aria-label="Assistant">
+<section class={cn("relative flex h-full min-h-0 flex-col", page ? "assistant-aura" : "bg-surface-1", className)} aria-label="Assistant">
   {#if page}
     {@render header?.()}
   {:else}
@@ -303,7 +303,7 @@
 
   {#if messages.length === 0}
     <div class="relative flex min-h-0 flex-1 flex-col items-center gap-7 overflow-y-auto px-4 py-6 [&>*]:shrink-0 [&>:nth-child(2)]:mt-auto [&>:last-child]:mb-auto"
-      style:--assistant-field-ground={page ? "#000" : "var(--color-surface-1)"}>
+      style:--assistant-field-ground={page ? "var(--color-bg)" : "var(--color-surface-1)"}>
       <div class="assistant-field" data-working={streaming || undefined} aria-hidden="true">
         {#each FIELD_POOLS as pool, index (index)}
           <span style="--pool-hue: {pool.hue}; --pool-size: {pool.size}; left: {pool.left}; top: {pool.top}; --pool-x: {pool.x}; --pool-y: {pool.y}; --pool-drift: {pool.drift}; --pool-breathe: {pool.breathe}; --pool-delay: {pool.delay}"></span>
@@ -314,13 +314,13 @@
         <AssistantMark size={page ? 88 : 64} working={streaming} />
       </div>
       {#if needsSetup}
-        <div class={cn("relative w-full rounded-lg border border-border-subtle bg-surface-1/85 p-4 backdrop-blur-md", page ? "max-w-md" : "max-w-sm")}>
+        <div class={cn("relative w-full rounded-lg border border-border-subtle bg-surface-1/85 p-4", page ? "max-w-md" : "max-w-sm")}>
           <h3 class="font-heading text-sm font-semibold text-text-primary">Connect a model</h3>
           {#if session.isAdmin}
             <ol class="mt-3 flex flex-col gap-2.5 text-sm text-text-secondary">
               {#each SETUP_STEPS as step, index (step)}
                 <li class="flex gap-2.5">
-                  <span class="grid size-5 shrink-0 place-items-center rounded-full border border-border-subtle font-mono text-mono-sm text-text-muted"
+                  <span class="grid size-5 shrink-0 place-items-center rounded-full border border-border-subtle tabular-nums text-mono-sm text-text-muted"
                     style:border-color={SUGGESTION_HUES[index]}>{index + 1}</span>
                   <span>{step}</span>
                 </li>
@@ -338,7 +338,7 @@
       <AssistantSuggestions entity={contextEntity} playing={playhead !== null} path={sourcePath} onpick={useSuggestion} />
       {#if recent.length}
         <div class={cn("relative flex w-full flex-col gap-0.5", page ? "max-w-2xl" : "max-w-sm")}>
-          <p class="px-2 pb-1 font-mono text-mono-sm text-text-disabled">Recent</p>
+          <p class="px-2 pb-1 tabular-nums text-mono-sm text-text-disabled">Recent</p>
           {#each recent as conversation (conversation.id)}
             <Button variant="ghost" size="sm" class="justify-start gap-2 font-normal text-text-secondary"
               onclick={() => void openRecent(conversation.id)}>
@@ -405,7 +405,7 @@
                     </Button>
                   {/if}
                   {#if run?.model}
-                    <span class="ml-1.5 truncate font-mono text-mono-sm text-text-disabled">{runSummary(run)}</span>
+                    <span class="ml-1.5 truncate tabular-nums text-mono-sm text-text-disabled">{runSummary(run)}</span>
                   {/if}
                 </div>
               {/if}

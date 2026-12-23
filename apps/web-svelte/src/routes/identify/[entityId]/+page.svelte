@@ -100,7 +100,7 @@
 
 <div class="flex flex-col gap-4 pb-16">
   <!-- Breadcrumb row -->
-  <div class="flex items-center gap-1.5 text-[0.78rem]">
+  <div class="flex items-center gap-1.5 text-caption">
     <a
       href="/identify"
       class="text-text-muted transition-colors hover:text-text-accent"
@@ -129,7 +129,7 @@
         >
           <ChevronUp class="h-3.5 w-3.5" />
         </Button>
-        <span class="font-mono text-[0.72rem] text-text-muted">
+        <span class="tabular-nums text-caption text-text-muted">
           {queueIndex + 1}/{reviewQueue.length}
         </span>
         <Button
@@ -173,7 +173,7 @@
   </div>
 
   {#if store.error}
-    <div class="flex items-center gap-2.5 rounded-xs border border-error/40 bg-surface-1 px-3 py-2.5 text-[0.82rem] text-text-primary" role="alert">
+    <div class="flex items-center gap-2.5 rounded-xs border border-error/40 bg-surface-1 px-3 py-2.5 text-[0.75rem] text-text-primary" role="alert">
       <AlertCircle class="h-4 w-4 shrink-0 text-error-text" />
       <span class="min-w-0 flex-1">{store.error}</span>
     </div>
@@ -186,10 +186,10 @@
     <div class="flex flex-col items-center justify-center gap-3 py-16 text-center">
       <Loader2 class="h-6 w-6 animate-spin text-text-accent" />
       <div class="space-y-1">
-        <p class="font-heading text-[0.86rem] font-semibold text-text-primary">
+        <p class="font-heading text-[0.8125rem] font-semibold text-text-primary">
           {currentIdentifyStatus ?? "Preparing identify review"}
         </p>
-        <p class="font-mono text-[0.7rem] text-text-muted">
+        <p class="tabular-nums text-caption text-text-muted">
           Plugin searches can take a moment when a provider checks related metadata.
         </p>
       </div>
@@ -203,7 +203,7 @@
     />
   {:else}
     {#if current.state === IDENTIFY_QUEUE_STATE.error && current.errorMessage}
-      <div class="rounded-xs border border-error/40 bg-surface-1 px-3 py-2.5 text-[0.82rem] text-error-text">
+      <div class="rounded-xs border border-error/40 bg-surface-1 px-3 py-2.5 text-[0.75rem] text-error-text">
         {current.errorMessage}
       </div>
     {/if}
@@ -220,8 +220,8 @@
     <div class="flex flex-col items-center justify-center gap-4 rounded-sm border border-error/40 bg-surface-1 px-4 py-12 text-center">
       <AlertCircle class="h-7 w-7 text-error-text" />
       <div class="space-y-1">
-        <p class="font-heading text-[0.9rem] font-semibold text-text-primary">This proposal couldn't be displayed</p>
-        <p class="mx-auto max-w-md font-mono text-[0.72rem] text-text-muted">
+        <p class="font-heading text-[0.875rem] font-semibold text-text-primary">This proposal couldn't be displayed</p>
+        <p class="mx-auto max-w-md tabular-nums text-caption text-text-muted">
           {error instanceof Error ? error.message : String(error)}
         </p>
       </div>
@@ -235,7 +235,7 @@
         </Button>
         <a
           href="/identify"
-          class="inline-flex h-9 items-center gap-1.5 rounded-xs border border-border-accent-strong bg-accent-950/40 px-3 text-[0.78rem] text-text-accent transition-colors hover:bg-accent-950/60"
+          class="inline-flex h-9 items-center gap-1.5 rounded-xs border border-border-accent-strong bg-accent-950/40 px-3 text-caption text-text-accent transition-colors hover:bg-accent-950/60"
         >
           Back to dashboard
         </a>

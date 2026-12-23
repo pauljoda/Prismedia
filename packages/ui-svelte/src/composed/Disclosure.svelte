@@ -18,8 +18,8 @@
   } = $props();
 </script>
 
-<Collapsible.Root bind:open class={cn("min-w-0 rounded-md border border-border bg-card", className)}>
-  <Collapsible.Trigger class="group flex min-h-11 w-full items-center gap-2.5 rounded-md px-4 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+<Collapsible.Root bind:open class={cn("min-w-0 paper rounded-xl bg-card shadow-panel", className)}>
+  <Collapsible.Trigger class="group flex min-h-11 w-full items-center gap-2.5 rounded-md px-4 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 ">
     {#if Icon}<Icon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{/if}
     <span class="min-w-0 flex-1">{title}</span>
     {#if count !== undefined}<Badge variant="default">{count}</Badge>{/if}

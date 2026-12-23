@@ -637,7 +637,7 @@
 
 <style>
   .stats-head { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
-  .stats-subtitle { font-size: .8125rem; color: var(--color-text-muted); }
+  .stats-subtitle { font-size: 0.75rem; color: var(--color-text-muted); }
   .stats-controls {
     display: flex;
     flex-wrap: wrap;
@@ -671,7 +671,7 @@
     gap: 0.45rem;
     margin: 0;
     font-family: var(--font-heading);
-    font-size: 0.95rem;
+    font-size: 0.875rem;
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--color-text-primary);
@@ -679,7 +679,7 @@
 
   .panel-subtitle {
     margin: 0.15rem 0 0;
-    font-size: 0.72rem;
+    font-size: var(--text-caption);
     color: var(--color-text-muted);
   }
 

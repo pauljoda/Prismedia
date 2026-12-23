@@ -145,7 +145,7 @@
     margin: 0;
     overflow-wrap: anywhere;
     font-family: var(--font-heading);
-    font-size: 1.1rem;
+    font-size: 1rem;
     font-weight: 600;
     line-height: 1.25;
   }
@@ -153,13 +153,13 @@
   p {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     line-height: 1.2;
   }
 
   .count {
-    font-family: var(--font-mono);
-    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
   }
 
   .actions {

@@ -11,7 +11,7 @@
   import IdentifyProviderSelect from "./IdentifyProviderSelect.svelte";
   import { useIdentifyStore } from "./identify-store.svelte";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
 
   interface Props {
     entityKind: string;
@@ -35,7 +35,7 @@
   const activeProvider = $derived(kindProviders.find((p) => p.id === activeProviderId) ?? null);
 
   const KindIcon = $derived(entityKindIcon(entityKind));
-  const kindAccent = $derived(entityAccentForKind(entityKind).primary);
+  const kindAccent = $derived(entityPaper(entityKind).bright);
   const kindLabel = $derived(store.supportedKinds.find((k) => k.kind === entityKind)?.label ?? entityKind);
 
   const filteredEntities = $derived(
@@ -83,8 +83,8 @@
   <div class="flex flex-wrap items-center gap-2.5">
     <div class="flex items-center gap-1.5">
       <KindIcon class="h-4 w-4" color={kindAccent} aria-hidden="true" />
-      <span class="font-heading text-[0.86rem] font-semibold text-text-primary">{kindLabel}</span>
-      <span class="font-mono text-[0.7rem] text-text-muted">
+      <span class="font-heading text-[0.8125rem] font-semibold text-text-primary">{kindLabel}</span>
+      <span class="tabular-nums text-caption text-text-muted">
         {showAll ? allEntities.length : unorganizedCount}
       </span>
     </div>
@@ -93,7 +93,7 @@
       <Button variant="outline" size="sm"
         type="button"
         class={cn(
-          "rounded-xs px-2 py-1 text-[0.72rem] font-medium transition-colors",
+          "rounded-xs px-2 py-1 text-caption font-medium transition-colors",
           !showAll
             ? "bg-accent-950/40 text-text-accent"
             : "text-text-muted hover:text-text-primary",
@@ -105,7 +105,7 @@
       <Button variant="outline" size="sm"
         type="button"
         class={cn(
-          "rounded-xs px-2 py-1 text-[0.72rem] font-medium transition-colors",
+          "rounded-xs px-2 py-1 text-caption font-medium transition-colors",
           showAll
             ? "bg-accent-950/40 text-text-accent"
             : "text-text-muted hover:text-text-primary",
@@ -157,8 +157,8 @@
   <!-- The one thing to do here: identify what is selected. Floating so it is never scrolled away. -->
   {#if !loading && activeProvider && cards.length > 0}
     <div class="pointer-events-none sticky bottom-24 z-30 flex justify-center md:bottom-5">
-      <div class="app-glass pointer-events-auto flex items-center gap-3 rounded-[var(--radius-lg)] border py-2 pr-2 pl-4">
-        <span class="font-mono text-[0.72rem] text-text-muted">
+      <div class="paper pointer-events-auto flex items-center gap-3 rounded-lg bg-surface-3 shadow-elevated py-2 pr-2 pl-4">
+        <span class="tabular-nums text-caption text-text-muted">
           <span class={selectedIds.length > 0 ? "text-text-primary" : undefined}>{selectedIds.length}</span> selected
         </span>
         <Button

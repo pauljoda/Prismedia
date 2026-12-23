@@ -188,14 +188,12 @@
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: 0.85rem;
-    border: 1px solid var(--color-border-subtle, rgba(148, 158, 178, 0.07));
-    background: rgba(12, 15, 21, 0.96);
-    box-shadow: 0 8px 40px rgba(0,0,0,0.60);
-    backdrop-filter: blur(var(--glass-blur-md));
-    -webkit-backdrop-filter: blur(var(--glass-blur-md));
-    border-radius: var(--radius-sm, 6px);
+    border: 1px solid var(--color-border-subtle);
+    background: var(--color-surface-2);
+    box-shadow: var(--shadow-panel);
+    border-radius: var(--radius-sm);
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
+    font-variant-numeric: tabular-nums;
     padding: 0.7rem 0.85rem;
     pointer-events: auto;
   }
@@ -221,18 +219,11 @@
   .pagination-progress {
     position: absolute;
     inset: 0 0 auto 0;
-    height: 1px;
-    background:
-      linear-gradient(
-        to right,
-        rgb(199 201 204 / 0.85) 0%,
-        rgb(199 201 204 / 0.95) calc(var(--progress, 0%) - 0.5%),
-        rgb(199 201 204 / 0.15) var(--progress, 0%),
-        rgb(199 201 204 / 0.05) 100%
-      );
-    box-shadow: 0 0 12px rgb(199 201 204 / 0.35);
+    height: 2px;
+    width: var(--progress, 0%);
+    background: var(--entity-accent, var(--color-text-primary));
     pointer-events: none;
-    transition: background var(--duration-normal) var(--ease-default);
+    transition: width var(--duration-normal) var(--ease-default);
   }
 
   .page-readout {
@@ -241,8 +232,7 @@
     gap: 0.55rem;
     min-width: 0;
     color: var(--color-text-muted);
-    font-size: 0.65rem;
-    letter-spacing: 0.06em;
+    font-size: var(--text-caption);
     white-space: nowrap;
   }
 
@@ -256,10 +246,8 @@
 
   .readout-range strong {
     color: var(--color-text-primary);
-    font-size: 0.78rem;
+    font-size: var(--text-caption);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-shadow: 0 0 14px rgb(255 255 255 / 0.06);
   }
 
   .readout-divider {
@@ -276,10 +264,10 @@
     align-items: center;
     gap: 0.25rem;
     padding: 0.2rem 0.3rem;
-    border: 1px solid var(--color-border-subtle, rgba(148, 158, 178, 0.07));
-    background: var(--color-surface-2, #101420);
-    border-radius: var(--radius-xs, 4px);
-    box-shadow: inset 0 2px 8px rgba(0,0,0,0.30);
+    border: 1px solid var(--color-border-subtle);
+    background: var(--color-surface-2);
+    border-radius: var(--radius-xs);
+    box-shadow: var(--shadow-well);
   }
 
   .transport :global(svg) {
@@ -298,17 +286,15 @@
     gap: 0.25rem;
     padding: 0 0.55rem;
     color: var(--color-text-disabled);
-    font-size: 0.7rem;
+    font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.08em;
     white-space: nowrap;
   }
 
   .page-count-current {
     color: var(--color-text-accent-bright);
-    font-size: 0.84rem;
+    font-size: 0.8125rem;
     font-weight: 600;
-    text-shadow: 0 0 14px rgb(199 201 204 / 0.5);
   }
 
   .page-count-sep {
@@ -329,9 +315,8 @@
   }
 
   .page-size-label {
-    font-size: 0.58rem;
+    font-size: var(--text-caption);
     font-weight: 600;
-    letter-spacing: 0.18em;
   }
 
   @keyframes spin {
@@ -355,7 +340,7 @@
 
     .pagination-bar > .page-readout {
       grid-area: readout;
-      font-size: 0.62rem;
+      font-size: var(--text-caption);
     }
 
     .pagination-bar > .page-trailing {
@@ -370,7 +355,7 @@
     }
 
     .readout-range strong {
-      font-size: 0.72rem;
+      font-size: var(--text-caption);
     }
 
     .readout-range {

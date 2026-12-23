@@ -35,7 +35,7 @@ export function backupReading(list: DatabaseBackupList): HealthReading {
   if (!latest) return { label: "No backups", detail, led: "warning" };
   if (latest.status === status.failed) return { label: "Latest failed", detail, led: "error" };
   if (latest.status === status.running) return { label: "In progress", detail, led: "info" };
-  return { label: "Completed", detail, led: "phosphor" };
+  return { label: "Completed", detail, led: "running" };
 }
 
 /** Keep raw paths, worker IDs and server error strings out of the UI and copied report. */
@@ -46,7 +46,7 @@ export const healthChecks = [
       const data = unwrapGenerated<HealthResponse>(await getHealth({ signal }), "Server unavailable");
       if (!data?.status) throw new Error("Missing server status");
       const version = /^\d+\.\d+\.\d+$/.test(data.version) ? "Prismedia " + data.version : "Prismedia API";
-      return { label: "Reachable", detail: version, led: "phosphor" };
+      return { label: "Reachable", detail: version, led: "running" };
     },
   },
   {

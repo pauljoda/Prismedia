@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/svelte";
 import { describe, expect, it, vi } from "vitest";
 import { ENTITY_KIND } from "$lib/entities/entity-codes";
-import { entityAccentForKind } from "$lib/entities/entity-accent";
+import { entityPaper } from "$lib/entities/entity-paper";
 import { ENTITY_GRID_ALL_KINDS } from "$lib/entities/entity-grid";
 import EntityGridTabs from "./EntityGridTabs.svelte";
 
@@ -19,7 +19,7 @@ describe("EntityGridTabs", () => {
     expect(screen.getByRole("radio", { name: "All 9" })).toHaveAttribute("aria-checked", "true");
     for (const tab of tabs) {
       const filter = screen.getByRole("radio", { name: `${tab.label} ${tab.count}` });
-      expect(filter.querySelector("svg")).toHaveAttribute("stroke", entityAccentForKind(tab.kind).primary);
+      expect(filter.querySelector("svg")).toHaveAttribute("stroke", entityPaper(tab.kind).bright);
     }
   });
 

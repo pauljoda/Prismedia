@@ -277,26 +277,6 @@ export function iconForKind(kind: string): EntityThumbnailMetaIcon {
     : THUMBNAIL_META_ICON.collection;
 }
 
-const PLACEHOLDER_GRADIENTS = [
-  "linear-gradient(135deg, var(--color-material-spectrum-red), var(--color-material-spectrum-orange))",
-  "linear-gradient(135deg, var(--color-material-spectrum-orange), var(--color-material-spectrum-yellow))",
-  "linear-gradient(135deg, var(--color-material-spectrum-yellow), var(--color-material-spectrum-green))",
-  "linear-gradient(135deg, var(--color-material-spectrum-green), var(--color-material-spectrum-cyan))",
-  "linear-gradient(135deg, var(--color-material-spectrum-cyan), var(--color-material-spectrum-blue))",
-  "linear-gradient(135deg, var(--color-material-spectrum-blue), var(--color-material-spectrum-violet))",
-  "linear-gradient(135deg, var(--color-material-spectrum-violet), var(--color-material-spectrum-magenta))",
-  "linear-gradient(135deg, var(--color-material-spectrum-magenta), var(--color-material-spectrum-red))",
-];
-
-/** Picks a deterministic gradient background from the palette based on the entity title. */
-export function placeholderGradient(title: string): string {
-  let hash = 0;
-  for (let i = 0; i < title.length; i++) {
-    hash = (hash * 31 + title.charCodeAt(i)) >>> 0;
-  }
-  return PLACEHOLDER_GRADIENTS[hash % PLACEHOLDER_GRADIENTS.length];
-}
-
 /** Resolves the currently visible asset, preferring hover previews when active. */
 export function getThumbnailAsset(card: EntityThumbnailCard, pointerRatio: number | null): EntityThumbnailAsset | null {
   if (pointerRatio !== null) {

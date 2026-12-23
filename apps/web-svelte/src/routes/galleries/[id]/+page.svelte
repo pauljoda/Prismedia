@@ -215,7 +215,6 @@
       ratingBusy={detail.ratingBusy}
       peopleLabel="People"
       posterSize="large"
-      groupHeroControls
       managementMenuLabel="Manage gallery"
       tabs={detailTabs}
       sections={detailSections}
@@ -304,10 +303,8 @@
     margin: 0;
   }
 
-  :global(.meta-item) { white-space: nowrap; font-size: 0.82rem; }
-  :global(.meta-item.is-studio) { color: var(--color-text-accent, #c7c9cc); text-decoration: none; transition: opacity 0.15s; }
-  :global(.meta-item.is-studio:hover) { opacity: 0.8; }
-  :global(.meta-sep) { display: inline-block; width: 3px; height: 3px; margin: 0 0.5rem; background: var(--color-text-muted, #8a93a6); opacity: 0.5; }
+  :global(.meta-item.is-studio) { color: var(--color-text-accent); text-decoration: none; transition: opacity 0.15s; }
+  :global(.meta-sep) { display: inline-block; width: 3px; height: 3px; margin: 0 0.5rem; background: var(--color-text-muted); opacity: 0.5; }
 
 
 

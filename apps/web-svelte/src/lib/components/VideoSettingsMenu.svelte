@@ -220,7 +220,7 @@
 
     <div class="grid grid-cols-[1fr_auto] gap-2 px-3 py-3 text-sm">
       <span>Text size</span>
-      <span class="font-mono text-xs text-muted-foreground">{appearance.fontScale.toFixed(2)}x</span>
+      <span class="tabular-nums text-xs text-muted-foreground">{appearance.fontScale.toFixed(2)}x</span>
       <Slider type="single" min={0.5} max={3} step={0.05} value={appearance.fontScale}
         thumbLabel="Subtitle text size" class="col-span-full"
         onValueChange={value => onAppearanceChange({ ...appearance, fontScale: value })} />
@@ -228,7 +228,7 @@
 
     <div class="grid grid-cols-[1fr_auto] gap-2 px-3 py-3 text-sm">
       <span>Position</span>
-      <span class="font-mono text-xs text-muted-foreground">{Math.round(appearance.positionPercent)}%</span>
+      <span class="tabular-nums text-xs text-muted-foreground">{Math.round(appearance.positionPercent)}%</span>
       <Slider type="single" min={10} max={98} step={1} value={appearance.positionPercent}
         thumbLabel="Subtitle position" class="col-span-full"
         onValueChange={value => onAppearanceChange({ ...appearance, positionPercent: value })} />
@@ -236,7 +236,7 @@
 
     <div class="grid grid-cols-[1fr_auto] gap-2 px-3 py-3 text-sm">
       <span>Opacity</span>
-      <span class="font-mono text-xs text-muted-foreground">{Math.round(appearance.opacity * 100)}%</span>
+      <span class="tabular-nums text-xs text-muted-foreground">{Math.round(appearance.opacity * 100)}%</span>
       <Slider type="single" min={0.2} max={1} step={0.05} value={appearance.opacity}
         thumbLabel="Subtitle opacity" class="col-span-full"
         onValueChange={value => onAppearanceChange({ ...appearance, opacity: value })} />

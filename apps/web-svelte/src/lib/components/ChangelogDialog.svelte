@@ -206,7 +206,7 @@
       <div class="min-w-0 space-y-3">
         <div>
           <p class="text-kicker mb-1 text-text-accent">Release notes</p>
-          <h2 class="font-heading text-[1.35rem] font-bold uppercase leading-none tracking-[0.18em] text-text-primary sm:text-[1.55rem]">
+          <h2 class="font-heading text-[1.25rem] font-bold leading-none text-text-primary sm:text-[1.5rem]">
             Changelog
           </h2>
         </div>
@@ -264,12 +264,12 @@
         <span class="font-heading font-semibold text-text-primary">
           Update available: {updateLabel}
         </span>
-        <span class="font-mono text-[0.68rem] uppercase tracking-[0.16em] text-text-accent">Open package</span>
+        <span class="tabular-nums text-caption text-text-accent">Open package</span>
       </a>
     {/if}
 
     {#if loading}
-      <div class="surface-well px-4 py-8 text-center text-xs uppercase tracking-[0.16em] text-text-disabled">
+      <div class="surface-well px-4 py-8 text-center text-xs text-text-disabled">
         <Skeleton class="mb-3 h-4 w-full" />
         Loading changelog...
       </div>
@@ -283,12 +283,12 @@
                   {block.title}
                 </h2>
                 {#if block.date}
-                  <span class="font-mono text-[0.68rem] uppercase tracking-[0.12em] text-text-disabled">{block.date}</span>
+                  <span class="tabular-nums text-caption text-text-disabled">{block.date}</span>
                 {/if}
               </div>
             </section>
           {:else if block.type === "h3"}
-            <h3 class="mt-3 inline-flex border border-border-accent/35 bg-accent-950/20 px-2 py-1 font-heading text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-text-accent">
+            <h3 class="mt-3 inline-flex border border-border-accent/35 bg-accent-950/20 px-2 py-1 font-heading text-caption font-semibold text-text-accent">
               {block.title}
             </h3>
           {:else if block.type === "p"}
@@ -320,7 +320,7 @@
                 <li
                   class={item.level === 0
                     ? "text-sm leading-relaxed text-text-secondary"
-                    : "ml-4 text-[0.8rem] leading-relaxed text-text-muted"}
+                    : "ml-4 text-[0.75rem] leading-relaxed text-text-muted"}
                 >
                   {#each renderInline(item.text) as part, i (i)}
                     {#if part.kind === "strong"}
@@ -355,7 +355,7 @@
 <style>
 
   .changelog-header {
-    background: rgb(255 255 255 / 0.018);
+    background: var(--color-surface-2);
   }
 
   .status-chip,
@@ -370,12 +370,10 @@
     min-height: 1.55rem;
     align-items: center;
     border: 1px solid var(--color-border-subtle);
-    background: rgb(255 255 255 / 0.025);
+    background: var(--color-surface-2);
     padding: 0.2rem 0.5rem;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     color: var(--color-text-muted);
   }
 
@@ -390,22 +388,20 @@
     justify-content: center;
     gap: 0.4rem;
     border: 1px solid var(--color-border-subtle);
-    background: rgb(255 255 255 / 0.025);
+    background: var(--color-surface-2);
     color: var(--color-text-muted);
     font-family: var(--font-heading);
-    font-size: 0.64rem;
+    font-size: var(--text-caption);
     font-weight: 700;
-    letter-spacing: 0.12em;
     min-height: 1.85rem;
     padding: 0 0.58rem;
-    text-transform: uppercase;
     transition: border-color 180ms var(--ease-mechanical), color 180ms var(--ease-mechanical), box-shadow 180ms var(--ease-mechanical), background 180ms var(--ease-mechanical);
   }
 
   .link-button:hover,
   .link-button:focus-visible {
     border-color: var(--color-border-accent);
-    background: var(--color-overlay-glass-accent);
+    background: var(--color-surface-3);
     color: var(--color-text-accent);
     box-shadow: none;
     outline: none;
@@ -445,8 +441,8 @@
     border: 1px solid var(--color-border-subtle);
     background: var(--color-surface-1);
     color: var(--color-text-secondary);
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     padding: 0.05rem 0.3rem;
     word-break: break-word;
   }

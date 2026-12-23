@@ -36,7 +36,7 @@
 <style>
   .anniversaries h2 {
     margin: 0 0 0.55rem;
-    font-family: var(--font-heading, Geist, sans-serif);
+    font-family: var(--font-heading);
     font-size: 1rem;
     font-weight: 600;
   }
@@ -63,9 +63,9 @@
     inset: auto 0 0;
     z-index: 4;
     padding: 1.4rem 0.6rem 0.5rem;
-    border-radius: 0 0 var(--radius-sm, 6px) var(--radius-sm, 6px);
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
     background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.75));
-    font-family: var(--font-heading, Geist, sans-serif);
+    font-family: var(--font-heading);
     font-size: 1rem;
     font-weight: 600;
     line-height: 1;

@@ -219,7 +219,7 @@
     <span class="text-caption text-text-muted">{acceptedCount} of {candidates.length} match the profile</span>
   </div>
   {#if hiddenCount > 0 && acceptedCount > 0}
-    <label class="flex items-center gap-2 text-[0.78rem] text-text-secondary">
+    <label class="flex items-center gap-2 text-caption text-text-secondary">
       <Toggle
         size="sm"
         checked={showOnlyRelevant}
@@ -227,7 +227,7 @@
         ariaLabel="Show only relevant releases"
       />
       <span>Show only relevant</span>
-      <span class="font-mono text-[0.68rem] text-text-muted">
+      <span class="tabular-nums text-caption text-text-muted">
         {filtering ? `${hiddenCount} hidden` : `${hiddenCount} rejected`}
       </span>
     </label>
@@ -247,7 +247,7 @@
       <article class="flex min-w-0 flex-col gap-3 rounded-[var(--radius-md)] border border-border-default bg-surface-1 p-3 [overflow-wrap:anywhere]">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <Badge variant={protocolBadgeVariant(c.protocol)}>{protocolLabel(c.protocol)}</Badge>
-          <span class="font-mono text-caption text-text-secondary">Score {Number(c.score).toFixed(0)}</span>
+          <span class="tabular-nums text-caption text-text-secondary">Score {Number(c.score).toFixed(0)}</span>
         </div>
         <h3 class="font-heading text-sm font-semibold">{row.title}</h3>
         <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-caption text-text-muted [&>dd]:m-0 [&>dd]:text-right [&>dd]:text-text-primary [&>dd]:tabular-nums">
@@ -283,7 +283,7 @@
       <col style:width="5.5rem" />
       <col style:width="13rem" />
     </colgroup>
-    <Table.Header class="bg-surface-1 text-left text-[0.7rem] uppercase tracking-wide text-text-muted">
+    <Table.Header class="bg-surface-1 text-left text-caption text-text-muted">
       <Table.Row>
         <Table.Head class="px-3 py-2"><span class="sr-only">Compare</span></Table.Head>
         {#each columns as col (col.key)}
@@ -292,7 +292,7 @@
               type="button"
               onclick={() => toggleSort(col.key)}
               class={cn(
-                "inline-flex items-center gap-1 px-0 text-xs uppercase tracking-normal transition-colors hover:text-text-primary",
+                "inline-flex items-center gap-1 px-0 text-xs tracking-normal transition-colors hover:text-text-primary",
                 sortKey === col.key ? "text-text-accent" : "text-text-muted",
                 col.align === "right" && "flex-row-reverse",
               )}
@@ -332,7 +332,7 @@
           <Table.Cell class="whitespace-normal px-3 py-2 text-text-muted [overflow-wrap:anywhere]">{c.indexerName}</Table.Cell>
           <Table.Cell class="px-3 py-2 text-right text-text-muted">{formatBytes(Number(c.sizeBytes))}</Table.Cell>
           <Table.Cell class="px-3 py-2 text-right text-text-muted">{c.seeders ?? "—"}</Table.Cell>
-          <Table.Cell class="px-3 py-2 text-right font-mono text-[0.72rem] text-text-muted">{Number(c.score).toFixed(0)}</Table.Cell>
+          <Table.Cell class="px-3 py-2 text-right tabular-nums text-caption text-text-muted">{Number(c.score).toFixed(0)}</Table.Cell>
           <Table.Cell class="px-3 py-2">
             {@render releaseActions(c)}
           </Table.Cell>
@@ -365,13 +365,13 @@
             <div class="min-w-0 flex-[1_1_10rem] text-sm font-medium text-text-primary [overflow-wrap:anywhere]">{row.title}</div>
             <Badge variant={protocolBadgeVariant(c.protocol)} class="shrink-0">{protocolLabel(c.protocol)}</Badge>
           </div>
-          {#if row.category}<div class="mt-0.5 font-mono text-[0.62rem] text-text-muted">{row.category}</div>{/if}
+          {#if row.category}<div class="mt-0.5 tabular-nums text-caption text-text-muted">{row.category}</div>{/if}
           {#if !c.accepted && c.rejections.length > 0}
-            <div class="mt-0.5 text-[0.7rem] text-warning-text">{rejectionText(c)}</div>
+            <div class="mt-0.5 text-caption text-warning-text">{rejectionText(c)}</div>
           {/if}
         </div>
       </div>
-      <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.7rem] text-text-muted">
+      <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 tabular-nums text-caption text-text-muted">
         <span>{c.indexerName}</span>
         <span>{formatBytes(Number(c.sizeBytes))}</span>
         {#if c.seeders !== null}<span>{c.seeders} seeders</span>{/if}

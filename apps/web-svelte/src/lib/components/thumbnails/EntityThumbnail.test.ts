@@ -342,7 +342,7 @@ describe("EntityThumbnail", () => {
     expect(linked.container.querySelectorAll(".progress-meter-fill")).toHaveLength(1);
   });
 
-  it("shows a skeleton while async cover images are loading", async () => {
+  it("marks the frame as loading until the cover arrives", async () => {
     const { container } = render(EntityThumbnail, {
       props: {
         card: {
@@ -362,13 +362,11 @@ describe("EntityThumbnail", () => {
     expect(image?.getAttribute("decoding")).toBe("async");
     expect(image?.getAttribute("fetchpriority")).toBe("low");
     expect(media?.classList.contains("is-image-loading")).toBe(true);
-    expect(container.querySelector(".image-loading-skeleton")).not.toBeNull();
 
     await fireEvent.load(image!);
 
     await waitFor(() => {
       expect(media?.classList.contains("is-image-loading")).toBe(false);
-      expect(container.querySelector(".image-loading-skeleton")).toBeNull();
     });
   });
 

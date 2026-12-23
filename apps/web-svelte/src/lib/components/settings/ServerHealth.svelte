@@ -119,7 +119,7 @@
     {#if manualCopy}
       <div class="space-y-2 border-b border-border-subtle p-4 text-sm" role="status">
         <p>Select and copy this summary.</p>
-        <pre class="select-all font-mono text-xs whitespace-pre-wrap">{manualCopy}</pre>
+        <pre class="select-all tabular-nums text-xs whitespace-pre-wrap">{manualCopy}</pre>
       </div>
     {/if}
     <div class="divide-y divide-border-subtle">

@@ -82,7 +82,7 @@
 </script>
 
 <Tabs.Root value={tab} onValueChange={value => tab = value}>
-  <Tabs.List variant="line" aria-label={`${connection.name} browse mode`}>
+  <Tabs.List aria-label={`${connection.name} browse mode`}>
     <Tabs.Trigger value={findTab}><Search />{findTab}</Tabs.Trigger>
     {#if canBrowseLibrary}<Tabs.Trigger value={libraryTab}><Library />{libraryTab}</Tabs.Trigger>{/if}
   </Tabs.List>
@@ -107,7 +107,7 @@
     {:else if loading}
       <StatePlaceholder icon={Search} title={`Searching ${connection.name}`} busy />
     {:else if results?.items.length}
-      <div class="flex items-baseline justify-between gap-3"><h2 class="text-lg font-semibold">Search results</h2><span class="font-mono text-xs text-text-muted">{results.items.length} titles</span></div>
+      <div class="flex items-baseline justify-between gap-3"><h2 class="text-lg font-semibold">Search results</h2><span class="tabular-nums text-xs text-text-muted">{results.items.length} titles</span></div>
       <DiscoveryResults cards={results.items.map((item, index) => entityReferenceToThumbnailCard({
         id: String(index), kind: item.entityKind, title: item.title, thumbnailUrl: item.metadata?.posterUrl,
       }, { subtitle: [item.year].filter(Boolean).join(" · ") }))} onActivate={card => openReview(Number(card.entity.id))} />

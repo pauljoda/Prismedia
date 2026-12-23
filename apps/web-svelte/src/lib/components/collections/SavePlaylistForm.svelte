@@ -78,13 +78,13 @@
   <ol class="divide-y divide-border-subtle" aria-label="Playlist order">
     {#each firstTracks as track, index (track.id)}
       <li class="flex items-center gap-3 py-2.5">
-        <span class="min-w-5 text-right font-mono text-xs text-text-muted">{index + 1}</span>
+        <span class="min-w-5 text-right tabular-nums text-xs text-text-muted">{index + 1}</span>
         <img loading="lazy" class="size-10 rounded-xs object-cover" alt="" src={resolveAudioArtwork(track, context)} />
         <div class="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <p class="text-sm font-medium">{track.title}</p>
           <p class="text-xs text-text-muted">{resolveAudioArtist(track, context).name ?? ""}</p>
         </div>
-        <span class="font-mono text-xs tabular-nums text-text-muted">{formatDuration(track.duration) ?? ""}</span>
+        <span class="tabular-nums text-xs text-text-muted">{formatDuration(track.duration) ?? ""}</span>
       </li>
     {/each}
   </ol>

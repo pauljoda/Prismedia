@@ -158,8 +158,8 @@
 
   .loading-shell {
     min-height: 28rem;
-    border: 1px solid var(--color-border, #1c2235);
-    background: var(--color-surface-2, #101420);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
     animation: pulse 1.2s ease-in-out infinite;
   }
 
@@ -169,20 +169,20 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 1rem;
-    border: 1px solid color-mix(in srgb, #ef4444 50%, var(--color-border, #1c2235));
-    background: var(--color-surface-2, #101420);
-    color: var(--color-text-muted, #8a93a6);
-    font-size: 0.85rem;
+    border: 1px solid color-mix(in srgb, #ef4444 50%, var(--color-border));
+    background: var(--color-surface-2);
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
   }
 
 
   :global(.meta-item) {
     white-space: nowrap;
-    font-size: 0.82rem;
+    font-size: 0.75rem;
   }
 
   :global(.meta-item.is-studio) {
-    color: var(--color-text-accent, #c7c9cc);
+    color: var(--color-text-accent);
     text-decoration: none;
     transition: opacity 0.15s;
   }
@@ -196,13 +196,13 @@
     width: 3px;
     height: 3px;
     margin: 0 0.5rem;
-    background: var(--color-text-muted, #8a93a6);
+    background: var(--color-text-muted);
     opacity: 0.5;
   }
 
   /* Edge padding comes from EntityDetail's .detail-after-body. */
   .credits-section {
-    border-top: 1px solid var(--color-border, #1c2235);
+    border-top: 1px solid var(--color-border);
     padding-top: 1rem;
   }
 
@@ -211,12 +211,10 @@
     align-items: center;
     gap: 0.45rem;
     margin: 0 0 0.75rem;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--color-text-muted, #8a93a6);
+    color: var(--color-text-muted);
   }
 
   .credits-grid {
@@ -227,17 +225,17 @@
 
   .credit-chip {
     padding: 0.22rem 0.55rem;
-    font-size: 0.75rem;
-    color: var(--color-text-secondary, #c4c9d4);
-    border: 1px solid var(--color-border, #1c2235);
-    background: var(--color-surface-3, #151a28);
+    font-size: var(--text-caption);
+    color: var(--color-text-secondary);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-3);
     text-decoration: none;
     transition: border-color 0.15s, color 0.15s;
   }
 
   .credit-chip:hover {
-    color: var(--color-text-accent, #c7c9cc);
-    border-color: var(--color-accent-overlay-medium);
+    color: var(--color-text-accent);
+    border-color: var(--color-border-accent);
   }
 
   @keyframes pulse {

@@ -89,7 +89,7 @@ describe("InstalledPluginsTab", () => {
   it("narrows the cards to one media family from the coverage strip", async () => {
     render(InstalledPluginsTab, { props: baseProps() });
 
-    await fireEvent.click(screen.getByRole("button", { name: /Books & comics/ }));
+    await fireEvent.click(screen.getByRole("button", { name: /^Books/ }));
 
     expect(screen.queryByRole("article", { name: "TMDB" })).not.toBeInTheDocument();
     expect(screen.getByRole("article", { name: "Open Library" })).toBeInTheDocument();

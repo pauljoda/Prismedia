@@ -21,12 +21,12 @@
     className,
   )}
 >
-  <p class="px-4 pt-3 pb-1 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-text-disabled">Quiet</p>
+  <p class="px-4 pt-3 pb-1 tabular-nums text-caption text-text-disabled">Quiet</p>
   <ul class="divide-y divide-[var(--color-border-subtle)]">
     {#each lanes as lane (lane.type)}
       <li class="flex min-w-0 items-baseline justify-between gap-4 px-4 py-2">
         <span class="min-w-0 truncate text-label text-text-secondary">{lane.label}</span>
-        <span class="flex shrink-0 gap-3 font-mono text-[0.7rem] tabular-nums text-text-muted">
+        <span class="flex shrink-0 gap-3 tabular-nums text-caption text-text-muted">
           {#if lane.counts.failed > 0}<span class="text-error-text">{compact.format(lane.counts.failed)} failed</span>{/if}
           <span>{compact.format(lane.counts.completed)} done</span>
         </span>

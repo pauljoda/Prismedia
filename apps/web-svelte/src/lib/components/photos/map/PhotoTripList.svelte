@@ -59,7 +59,7 @@
   h2 {
     margin: 0;
     font-family: var(--font-heading);
-    font-size: 1.1rem;
+    font-size: 1rem;
     font-weight: 600;
   }
 
@@ -80,7 +80,7 @@
     width: 100%;
     height: auto;
     padding: 0.5rem;
-    border-radius: var(--radius-md, 10px);
+    border-radius: var(--radius-md);
     text-align: left;
   }
 
@@ -107,7 +107,7 @@
     grid-column: 1 / -1;
     overflow: hidden;
     color: var(--color-text-primary);
-    font-size: 0.92rem;
+    font-size: 0.875rem;
     font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -116,14 +116,14 @@
   .meta {
     overflow: hidden;
     color: var(--color-text-muted);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .count {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
   .is-compact {

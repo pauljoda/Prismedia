@@ -92,7 +92,7 @@
     min-width: 0;
     overflow: hidden;
     border: 1px dashed var(--color-border-default);
-    border-radius: var(--radius-lg, 14px);
+    border-radius: var(--radius-lg);
   }
 
   .pictures {
@@ -100,7 +100,7 @@
     isolation: isolate;
     display: flex;
     overflow: hidden;
-    transition: filter var(--duration-fast, 120ms);
+    transition: filter var(--duration-fast);
   }
 
   .pictures:hover {
@@ -109,7 +109,7 @@
 
   svg {
     flex: none;
-    background: #07090d;
+    background: var(--color-bg);
   }
 
   polyline {
@@ -122,7 +122,7 @@
 
   circle {
     fill: var(--color-text-primary);
-    stroke: #07090d;
+    stroke: var(--color-bg);
     stroke-width: 2;
   }
 
@@ -188,20 +188,20 @@
     display: flex;
     align-items: baseline;
     gap: 0.5rem;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 0.95rem;
+    font-family: var(--font-heading);
+    font-size: 0.875rem;
     font-weight: 600;
   }
 
   p {
     color: var(--color-text-muted);
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
   }
 
   .count {
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 400;
   }
 </style>

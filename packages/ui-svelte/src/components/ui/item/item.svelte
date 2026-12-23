@@ -1,12 +1,12 @@
 <script lang="ts" module>
 	import { cva, type VariantProps } from "class-variance-authority";
 
-	export const itemVariants = cva("rounded-md border text-sm [a]:hover:bg-muted group/item flex w-full flex-wrap items-center transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 [a]:transition-colors", {
+	export const itemVariants = cva("rounded-lg text-sm [a]:hover:bg-surface-3 group/item flex w-full flex-wrap items-center transition-colors duration-fast [a]:transition-colors", {
 		variants: {
 			variant: {
-				default: "border-transparent",
-				outline: "border-border",
-				muted: "border-transparent bg-muted/50",
+				default: "",
+				outline: "paper bg-surface-2 shadow-card",
+				muted: "paper bg-surface-2",
 			},
 			size: {
 				default: "gap-2.5 px-3 py-2.5",

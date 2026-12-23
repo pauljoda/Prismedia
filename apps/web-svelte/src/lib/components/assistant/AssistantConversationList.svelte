@@ -56,7 +56,7 @@
 
   <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
     {#each groups as group (group.label)}
-      <h3 class="px-2 pt-3 pb-1 font-mono text-mono-sm text-text-disabled">{group.label}</h3>
+      <h3 class="px-2 pt-3 pb-1 tabular-nums text-mono-sm text-text-disabled">{group.label}</h3>
       <ul class="flex flex-col gap-0.5">
         {#each group.items as conversation (conversation.id)}
           {@const active = conversation.id === activeId}

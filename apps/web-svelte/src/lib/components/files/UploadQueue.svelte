@@ -27,7 +27,7 @@
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span class="flex items-center gap-2 font-medium"><Icon class={running ? "size-4 animate-spin" : failed ? "size-4 text-warning-text" : "size-4"} />{labels[upload.state]}</span>
           <span class="min-w-0 [overflow-wrap:anywhere]">{upload.name}</span>
-          <span class="font-mono text-xs text-text-muted">{formatFileSize(upload.bytes)} · {upload.confirmed}/{upload.count} confirmed{upload.skipped ? ` · ${upload.skipped} skipped` : ""}</span>
+          <span class="tabular-nums text-xs text-text-muted">{formatFileSize(upload.bytes)} · {upload.confirmed}/{upload.count} confirmed{upload.skipped ? ` · ${upload.skipped} skipped` : ""}</span>
         </div>
         <p class="text-xs text-text-secondary [overflow-wrap:anywhere]">To {upload.target.treePath}</p>
         {#if running && upload.confirmed}

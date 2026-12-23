@@ -99,7 +99,7 @@
     align-items: center;
     gap: 0.5rem;
     padding: max(0.75rem, env(safe-area-inset-top)) var(--player-chrome-inline-padding) 2.5rem;
-    font-size: 0.72rem;
+    font-size: var(--text-caption);
     font-weight: 500;
     color: rgb(255 255 255 / 88%);
     background: linear-gradient(to bottom, rgb(0 0 0 / 76%), transparent);
@@ -117,7 +117,7 @@
   }
 
   strong {
-    font-size: 0.95rem;
+    font-size: 0.875rem;
     font-weight: 600;
     color: white;
     overflow-wrap: anywhere;
@@ -144,6 +144,6 @@
     .extra, .buffer { display: flex; }
     .player-specs, .buffer { pointer-events: auto; }
     .concealed :is(.player-specs, .buffer) { pointer-events: none; }
-    .buffer { font-size: 0.68rem; }
+    .buffer { font-size: var(--text-caption); }
   }
 </style>

@@ -1,0 +1,141 @@
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    background: var(--color-bg);
+    color: var(--color-text-primary);
+    font-family: var(--font-body);
+    font-size: 100%;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    accent-color: var(--color-accent-200);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--paper-grain) 0 0 / 256px var(--color-bg);
+  }
+
+  /* The iOS administration WebView supplies the page atmosphere behind embedded content. */
+  html:has([data-native-content]),
+  body:has([data-native-content]) {
+    background: transparent;
+  }
+
+  /*
+   * Embedded pages run edge to edge (viewport-fit=cover) and keep their content clear of the native bars.
+   * The gutter matches the regular shell's so full-bleed workspaces can bleed by the same amount. The grid
+   * lets a workspace sized at 100% fill the space between the bars, while longer pages grow and scroll
+   * the document. There is no canvas header, so sticky toolbars pin just below the status bar.
+   */
+  [data-native-content] {
+    --native-content-gutter: var(--spacing-gutter);
+    --prismedia-canvas-header-height: env(safe-area-inset-top);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 100dvh;
+    padding:
+      calc(env(safe-area-inset-top) + var(--native-content-gutter))
+      calc(env(safe-area-inset-right) + var(--native-content-gutter))
+      calc(env(safe-area-inset-bottom) + var(--native-content-gutter))
+      calc(env(safe-area-inset-left) + var(--native-content-gutter));
+  }
+
+  /* Embedded pages scroll under the status bar; this sheet keeps them from colliding with it. */
+  .native-status-scrim {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 60;
+    height: env(safe-area-inset-top);
+    pointer-events: none;
+    background: var(--paper-grain) 0 0 / 256px var(--color-bg);
+  }
+
+  /*
+   * iOS Safari zooms the viewport when a focused text input has a computed font-size < 16px — but that
+   * only happens on touch. The floor is therefore scoped to coarse pointers (below); on desktop, text
+   * inputs/textareas keep their component (Tailwind) font size so they stay visually consistent with the
+   * surrounding controls (notably the custom Select, which renders a button at its component size) rather
+   * than being forced larger than everything around them.
+   */
+  @media (pointer: coarse) {
+    input:not([type="button"]):not([type="checkbox"]):not(
+        [type="color"]
+      ):not([type="file"]):not([type="hidden"]):not([type="image"]):not([type="radio"]):not(
+        [type="range"]
+      ):not([type="reset"]):not([type="submit"]),
+    textarea {
+      font-size: max(16px, 1em) !important;
+    }
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 0;
+    font-family: var(--font-heading);
+    color: var(--color-text-primary);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: 2.25rem;
+    font-weight: 500;
+    line-height: 1.02;
+    letter-spacing: -0.04em;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+  }
+
+  h3 {
+    font-size: 1rem;
+  }
+
+  h4 {
+    font-size: 0.95rem;
+    letter-spacing: -0.01em;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-code);
+    font-size: 0.8rem;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  ::selection {
+    background: var(--color-text-primary);
+    color: var(--color-accent-950);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-text-primary);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.16) transparent;
+  }
+}

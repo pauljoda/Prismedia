@@ -35,7 +35,7 @@
     tagRelationshipForTitle,
   } from "$lib/components/identify/identify-review-helpers";
   import { ENTITY_KIND, MEDIA_IMAGE_KIND, METADATA_PATCH_FIELD, labelForEntityKind } from "$lib/entities/entity-codes";
-  import { bandGradient, mediaFamilyForKind } from "$lib/entities/media-families";
+  import { mediaFamilyForKind } from "$lib/entities/media-families";
   import ReviewDetailsList from "./ReviewDetailsList.svelte";
 
   interface Props {
@@ -191,7 +191,7 @@
             {#if shownSubtitle}<p class="text-caption text-text-muted">{shownSubtitle}</p>{/if}
           </div>
           <p class="flex items-center gap-2 text-caption text-text-secondary">
-            <span class="h-1.5 w-5 rounded-[2px]" style:background={bandGradient(family.accent)} aria-hidden="true"></span>
+            <span class="h-1.5 w-5 rounded-[2px]" style:background={family.paper.bright} aria-hidden="true"></span>
             {labelForEntityKind(proposal.targetKind)}
           </p>
           {#if currentPosterUrl && currentPosterUrl !== previewUrl}
@@ -209,7 +209,7 @@
               <span class="h-1 flex-1 overflow-hidden rounded-[2px] bg-[var(--color-surface-3)]">
                 <span class="block h-full bg-[var(--color-text-secondary)]" style:width="{confidence}%"></span>
               </span>
-              <span class="font-mono text-[0.68rem] tabular-nums text-text-secondary">{confidence}%</span>
+              <span class="tabular-nums text-caption text-text-secondary">{confidence}%</span>
             </div>
           {/if}
         </div>
@@ -229,7 +229,7 @@
         {#each sections as section (section.id)}
           <Button variant="ghost" size="sm" class="shrink-0 text-text-secondary first:-ml-2.5" onclick={() => jump(section.id)}>
             {section.label}
-            {#if section.count !== null}<span class="font-mono text-caption text-text-muted">{section.count}</span>{/if}
+            {#if section.count !== null}<span class="tabular-nums text-caption text-text-muted">{section.count}</span>{/if}
           </Button>
         {/each}
         {#if mobileDecision}
@@ -247,7 +247,7 @@
       <section id="review-{id}-{proposal.proposalId}" class="flex min-w-0 scroll-mt-20 flex-col gap-2" aria-label={label}>
         <h3 class="font-heading text-sm font-semibold text-text-primary">
           {label}
-          <span class="ml-1 font-mono text-caption font-normal text-text-muted">
+          <span class="ml-1 tabular-nums text-caption font-normal text-text-muted">
             {#if protectedCredits}Protected{:else}{entries.filter((entry) => isProposalSelected(entry.proposalId)).length}/{entries.length}{/if}
           </span>
         </h3>
@@ -269,7 +269,7 @@
                 onSelectedChange={(selected) => onProposalSelected(entry, selected)}
               />
               {#if status}
-                <span class="absolute top-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded-[var(--radius-xs)] bg-black/80 px-1.5 py-0.5 font-mono text-[0.6rem] text-text-secondary">
+                <span class="absolute top-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded-[var(--radius-xs)] bg-surface-1 px-1.5 py-0.5 tabular-nums text-caption text-text-secondary">
                   <Loader2 class="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" />{status}
                 </span>
               {/if}
@@ -288,7 +288,7 @@
           <div class="flex min-w-0 flex-col gap-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="font-heading text-sm font-semibold text-text-primary">
-                {kindLabel(group.kind)} <span class="ml-1 font-mono text-caption font-normal text-text-muted">{group.images.length}</span>
+                {kindLabel(group.kind)} <span class="ml-1 tabular-nums text-caption font-normal text-text-muted">{group.images.length}</span>
               </h3>
               {#if selectedImages[group.kind]}
                 <Button variant="ghost" size="xs" onclick={() => onImageChange(group.kind, null)}>Clear selection</Button>
@@ -320,7 +320,7 @@
                     {/if}
                   </Button>
                   {#if image.width && image.height}
-                    <p class="mt-1 text-center font-mono text-caption text-text-muted">{image.width} × {image.height}</p>
+                    <p class="mt-1 text-center tabular-nums text-caption text-text-muted">{image.width} × {image.height}</p>
                   {/if}
                 </li>
               {/each}
@@ -333,7 +333,7 @@
     {#if looseTags.length > 0}
       <section id="review-tags-{proposal.proposalId}" class="flex min-w-0 scroll-mt-20 flex-col gap-2" aria-label="Tags">
         <h3 class="font-heading text-sm font-semibold text-text-primary">
-          Tags <span class="ml-1 font-mono text-caption font-normal text-text-muted">{looseTags.filter((tag) => selectedTags[tag]).length}/{looseTags.length}</span>
+          Tags <span class="ml-1 tabular-nums text-caption font-normal text-text-muted">{looseTags.filter((tag) => selectedTags[tag]).length}/{looseTags.length}</span>
         </h3>
         <ul class="flex flex-wrap gap-1.5">
           {#each looseTags as tag (tag)}
@@ -352,7 +352,7 @@
                 onclick={() => onTagChange(tag, !selectedTags[tag])}
               >
                 {tag}
-                {#if isNew && detail}<span class="font-mono text-[0.6rem] uppercase tracking-[0.1em] text-text-muted">new</span>{/if}
+                {#if isNew && detail}<span class="tabular-nums text-caption text-text-muted">new</span>{/if}
               </Button>
             </li>
           {/each}

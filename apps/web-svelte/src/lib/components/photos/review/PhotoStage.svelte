@@ -47,7 +47,7 @@
     position: relative;
     height: clamp(17rem, calc(100dvh - var(--review-chrome)), 60rem);
     overflow: hidden;
-    border-radius: var(--radius-lg, 12px);
+    border-radius: var(--radius-lg);
     background: #000;
   }
 
@@ -83,8 +83,8 @@
     place-items: center;
     width: 3.5rem;
     height: 3.5rem;
-    border-radius: var(--radius-lg, 12px);
-    background: rgb(0 0 0 / 0.6);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface-1);
     color: #fff;
     translate: -50% -50%;
   }
@@ -99,7 +99,7 @@
     padding: 2.75rem 1rem 0.85rem;
     background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.78));
     color: #f5f5f6;
-    font-size: 0.85rem;
+    font-size: 0.8125rem;
     list-style: none;
     pointer-events: none;
   }
@@ -118,13 +118,13 @@
   @container (max-width: 720px) {
     .stage {
       height: clamp(15rem, calc(100dvh - var(--review-chrome)), 40rem);
-      margin-inline: -1.25rem;
+      margin-inline: calc(-1 * var(--spacing-gutter));
       border-radius: 0;
     }
 
     .stage-facts {
       padding: 2rem 1.25rem 0.7rem;
-      font-size: 0.78rem;
+      font-size: var(--text-caption);
     }
   }
 </style>

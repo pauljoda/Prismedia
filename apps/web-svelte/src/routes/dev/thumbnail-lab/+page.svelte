@@ -134,15 +134,14 @@
   header p {
     margin: 0;
     color: var(--color-text-accent);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     letter-spacing: 0;
-    text-transform: uppercase;
   }
 
   h1 {
     margin: 0.2rem 0 0;
-    font-family: var(--font-heading, Geist, sans-serif);
+    font-family: var(--font-heading);
     font-size: clamp(1.7rem, 3vw, 2.5rem);
     line-height: 1;
     letter-spacing: 0;
@@ -160,10 +159,9 @@
     border-right: 1px solid var(--color-border-subtle);
     background: transparent;
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     padding: 0.58rem 0.72rem;
-    text-transform: uppercase;
   }
 
   .state-switch button:last-child {
@@ -191,8 +189,8 @@
     border: 1px solid var(--color-border-subtle);
     background: var(--color-surface-1);
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     padding: 0.45rem 0.58rem;
     white-space: nowrap;
   }

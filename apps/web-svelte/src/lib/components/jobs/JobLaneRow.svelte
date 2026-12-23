@@ -26,7 +26,7 @@
   const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 
   const laneLed = $derived.by((): LedStatus => {
-    if (lane.counts.running > 0) return "phosphor";
+    if (lane.counts.running > 0) return "running";
     if (lane.counts.failed > 0) return "error";
     if (lane.counts.queued > 0) return "info";
     return "idle";
@@ -53,7 +53,7 @@
   );
 
   function runLed(run: JobRun): LedStatus {
-    if (run.status === JOB_RUN_STATUS.running) return "phosphor";
+    if (run.status === JOB_RUN_STATUS.running) return "running";
     if (run.status === JOB_RUN_STATUS.failed) return "error";
     if (run.status === JOB_RUN_STATUS.queued) return "info";
     return "idle";
@@ -79,8 +79,8 @@
       <dl class="grid grid-cols-4 gap-2">
         {#each stats as stat (stat.label)}
           <div class="min-w-0 lg:text-right">
-            <dt class="font-mono text-[0.58rem] uppercase tracking-[0.12em] text-text-disabled">{stat.label}</dt>
-            <dd class={cn("font-mono text-sm tabular-nums", stat.tone)} title={String(stat.value)}>
+            <dt class="tabular-nums text-caption text-text-disabled">{stat.label}</dt>
+            <dd class={cn("tabular-nums text-sm", stat.tone)} title={String(stat.value)}>
               {compact.format(stat.value)}
             </dd>
           </div>
@@ -93,12 +93,12 @@
         class="flex w-full items-center justify-between gap-3 rounded-b-[var(--radius-md)] border-t border-[var(--color-border-subtle)] px-4 py-2.5 text-left text-caption text-text-muted transition-colors hover:bg-[var(--color-surface-3)]/40 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-border-accent-strong)] data-[state=open]:rounded-b-none"
       >
         <span>
-          <span class="font-mono text-text-secondary">{lane.runs.length}</span>
+          <span class="tabular-nums text-text-secondary">{lane.runs.length}</span>
           recent {lane.runs.length === 1 ? "run" : "runs"}
         </span>
         <span class="flex items-center gap-2">
           {#if lane.lastRunAt}
-            <span class="font-mono text-[0.68rem] text-text-disabled">{formatRelativeTime(lane.lastRunAt)}</span>
+            <span class="tabular-nums text-caption text-text-disabled">{formatRelativeTime(lane.lastRunAt)}</span>
           {/if}
           <ChevronDown class={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
         </span>
@@ -119,8 +119,8 @@
                   {displayJobDetail(view, nsfwMode)}
                 </p>
               </div>
-              <span class="shrink-0 text-right font-mono text-[0.64rem] leading-tight text-text-disabled">
-                <span class="block uppercase tracking-[0.1em]">{runStatusLabels[run.status] ?? "Updating"}</span>
+              <span class="shrink-0 text-right tabular-nums text-caption leading-tight text-text-disabled">
+                <span class="block">{runStatusLabels[run.status] ?? "Updating"}</span>
                 {formatRelativeTime(jobRunMoment(run))}
               </span>
               {#if onInspect}

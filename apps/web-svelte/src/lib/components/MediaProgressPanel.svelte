@@ -154,9 +154,9 @@
     display: grid;
     gap: 0.65rem;
     padding: 0.85rem 1rem;
-    border: 1px solid var(--color-border-default, rgba(164, 172, 185, 0.12));
-    border-radius: var(--radius-md, 10px);
-    background: var(--color-surface-2, #11161d);
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-2);
   }
 
   .progress-panel.inline {
@@ -169,7 +169,7 @@
   .inline .lines { font: 500 1rem/1.4 var(--font-body); color: var(--color-text-primary); }
   .inline .position { flex: 1; text-wrap: balance; overflow-wrap: anywhere; }
   .inline .count { flex-basis: 100%; font: var(--text-label)/1.4 var(--font-body); }
-  .inline .percent { margin-inline-start: auto; font: .85rem var(--font-mono); }
+  .inline .percent { margin-inline-start: auto; font: .85rem var(--font-body); }
   .inline .footer { justify-content: flex-start; gap: var(--spacing-detail-gap); }
   .inline .buttons { align-items: center; gap: var(--spacing-detail-gap); }
 
@@ -186,23 +186,19 @@
   }
 
   .kicker {
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.62rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--color-text-disabled, #5f687a);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
+    color: var(--color-text-disabled);
   }
 
   .status {
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.7rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--color-text-muted, #8a93a6);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
+    color: var(--color-text-muted);
   }
 
   .status.complete {
-    color: var(--color-text-accent, #c7c9cc);
+    color: var(--color-text-accent);
   }
 
   .lines {
@@ -210,17 +206,17 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0.35rem 0.9rem;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.82rem;
-    color: var(--color-text-secondary, #c4c9d4);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.75rem;
+    color: var(--color-text-secondary);
   }
 
   .percent {
-    color: var(--color-text-accent, #c7c9cc);
+    color: var(--color-text-accent);
   }
 
   .count {
-    color: var(--color-text-muted, #8a93a6);
+    color: var(--color-text-muted);
   }
 
   .footer {

@@ -5,7 +5,7 @@
   import { fetchPhotoReviewCounts, type PhotoReviewCounts } from "$lib/api/photo-review";
   import { PHOTO_REVIEW_LIST, type PhotoReviewListCode } from "$lib/api/generated/codes";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { photoTrashOf } from "$lib/photos/photo-trash.svelte";
@@ -19,7 +19,7 @@
 
   const nsfw = useNsfw();
   const session = useSession();
-  const accent = entityAccentForKind(ENTITY_KIND.image);
+  const accent = entityPaper(ENTITY_KIND.image);
 
   /** Decisions come quickly; the lists are counted again once they pause. */
   const RECOUNT_DELAY_MS = 1500;
@@ -59,7 +59,7 @@
 
 <svelte:head><title>Review photos · Prismedia</title></svelte:head>
 
-<section class="review" style:--entity-accent={accent.primary} style:--entity-accent-secondary={accent.secondary}>
+<section class="review" style={accent.style}>
   <PhotoPageHeader newPhotos={counts?.[PHOTO_REVIEW_LIST.new] ?? null} />
   {#if !session.isAdmin}
     <StatePlaceholder icon={ShieldAlert} title="Only administrators can review photos" />

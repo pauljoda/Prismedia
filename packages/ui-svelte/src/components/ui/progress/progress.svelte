@@ -16,14 +16,14 @@
 <ProgressPrimitive.Root
 	bind:ref
 	data-slot="progress"
-	class={cn("h-1 rounded-xs bg-muted relative flex w-full items-center overflow-x-hidden", className)}
+	class={cn("h-1 rounded-xs bg-background shadow-well relative flex w-full items-center overflow-x-hidden", className)}
 	value={current}
 	max={limit}
 	{...restProps}
 >
 	<div
 		data-slot="progress-indicator"
-		class="bg-primary size-full flex-1 transition-all"
-		style="background: var(--progress-fill, var(--color-primary)); transform: translateX(-{100 - (100 * (current ?? 0)) / limit}%)"
+		class="bg-primary size-full flex-1 transition-transform duration-slow ease-enter"
+		style="background: var(--progress-fill, var(--entity-accent, var(--color-primary))); transform: translateX(-{100 - (100 * (current ?? 0)) / limit}%)"
 	></div>
 </ProgressPrimitive.Root>

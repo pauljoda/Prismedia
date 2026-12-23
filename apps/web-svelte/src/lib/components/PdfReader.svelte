@@ -634,7 +634,7 @@
         >
           <Minus class="h-4 w-4" />
         </Button>
-        <span class="min-w-[3ch] text-center font-mono text-[0.62rem] tabular-nums text-text-muted">{zoomPercent}%</span>
+        <span class="min-w-[3ch] text-center tabular-nums text-caption text-text-muted">{zoomPercent}%</span>
         <Button variant="outline" size="sm"
           type="button"
           onclick={zoomIn}
@@ -646,7 +646,7 @@
           <Plus class="h-4 w-4" />
         </Button>
         <Button variant="outline" size="sm" type="button" onclick={fitWidth} class="aria-pressed:bg-accent aria-pressed:text-accent-foreground" aria-label="Fit width" title="Fit width">
-          <span class="text-[0.62rem]">W</span>
+          <span class="text-caption">W</span>
         </Button>
         <Button variant="outline" size="sm" type="button" onclick={fitPage} class="aria-pressed:bg-accent aria-pressed:text-accent-foreground" aria-label="Fit page" title="Fit one page in view">
           <Maximize class="h-4 w-4" />
@@ -810,7 +810,7 @@
     inset: 0;
     overflow-y: auto;
     overflow-x: auto;
-    background: #0b0c0f;
+    background: var(--color-bg);
     overscroll-behavior: contain;
     /* Allow native one-finger scroll while we handle two-finger pinch ourselves. */
     touch-action: pan-x pan-y;
@@ -925,16 +925,14 @@
     border-radius: var(--radius-md);
     background: var(--color-overlay-heavy);
     padding: 0.4rem 0.5rem;
-    backdrop-filter: blur(var(--glass-blur-md));
-    box-shadow: var(--shadow-glow-accent);
   }
 
 
   .pdf-search-count {
     min-width: 3.5ch;
     text-align: center;
-    font-family: var(--font-mono, monospace);
-    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     color: var(--color-text-muted);
   }
 

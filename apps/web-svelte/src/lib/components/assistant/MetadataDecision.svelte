@@ -124,7 +124,7 @@
           <ol class="grid max-w-3xl gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr))]">
             {#each options as item, i (item.id)}
               <li class="flex min-w-0 max-w-56 flex-col items-start gap-2">
-                <img alt={row.title + ", artwork option " + (i + 1)} class="h-40 w-full rounded-sm bg-black object-contain"
+                <img alt={row.title + ", artwork option " + (i + 1)} class="h-40 w-full rounded-sm bg-surface-3 object-contain"
                   src={"data:image/jpeg;base64," + item.artworkThumbnail} />
                 <div class="font-medium">{item.title}</div>
                 <p class="mb-auto text-xs leading-relaxed text-text-secondary [overflow-wrap:anywhere]">{item.evidence}</p>
@@ -141,7 +141,7 @@
               <li class="grid min-w-0 items-start gap-2 py-3 first:pt-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-5">
                 <div class="min-w-0 space-y-1 [overflow-wrap:anywhere]">
                   <div class="font-medium">
-                    {#if options.length > 1}<span class="mr-2 font-mono text-xs text-text-muted">{i + 1}</span>{/if}
+                    {#if options.length > 1}<span class="mr-2 tabular-nums text-xs text-text-muted">{i + 1}</span>{/if}
                     {item.title}{item.year ? " (" + item.year + ")" : ""}
                   </div>
                   <p class="text-xs text-text-secondary">{item.evidence}</p>

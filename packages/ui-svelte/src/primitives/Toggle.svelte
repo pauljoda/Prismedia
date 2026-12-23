@@ -4,7 +4,7 @@
   /** Compact switch sizes retained for existing Prismedia consumers. */
   export const toggleVariants = cva("", {
     variants: {
-      size: { sm: "h-4 w-7", md: "h-5 w-9" },
+      size: { sm: "h-4 w-7", md: "h-6 w-11" },
       state: { off: "", on: "" },
       disabled: { true: "", false: "" },
     },

@@ -15,7 +15,7 @@
   });
 </script>
 
-<div class="flex items-center gap-2 py-1 font-mono text-mono-sm" role="status">
+<div class="flex items-center gap-2 py-1 tabular-nums text-mono-sm" role="status">
   <LoaderCircle class="size-3.5 shrink-0 animate-spin text-text-secondary motion-reduce:animate-none" aria-hidden="true" />
   <span class="assistant-working-text">Working</span>
   {#if seconds >= 2}<span class="text-text-disabled">{seconds}s</span>{/if}

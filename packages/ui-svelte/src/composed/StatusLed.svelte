@@ -6,7 +6,7 @@
     | "info"
     | "idle"
     | "accent"
-    | "phosphor";
+    | "running";
   export type LedSize = "sm" | "md" | "lg";
 </script>
 
@@ -33,7 +33,7 @@
     info: "led-info",
     idle: "led-idle",
     accent: "led-accent",
-    phosphor: "led-phosphor",
+    running: "led-running",
   };
 
   let { status, size = "md", pulse = false, class: className }: Props = $props();

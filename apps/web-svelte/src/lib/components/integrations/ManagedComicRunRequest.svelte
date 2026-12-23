@@ -89,7 +89,7 @@
       <div class="space-y-4 text-sm">
         <div class="space-y-1">
           <p class="text-text-primary">{review.candidate.title}{review.candidate.year ? ` · ${review.candidate.year}` : ""}</p>
-          <p class="font-mono text-xs text-text-muted">{identity.value}</p>
+          <p class="tabular-nums text-xs text-text-muted">{identity.value}</p>
         </div>
         {#if review.existing}
           <p class="text-text-muted">This run is already in {connectionName}. Open it to request an exact issue.</p>

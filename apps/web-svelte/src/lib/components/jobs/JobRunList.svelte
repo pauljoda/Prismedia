@@ -4,7 +4,7 @@
   import { JOB_RUN_STATUS } from "$lib/api/generated/codes";
   import type { JobRun } from "$lib/api/generated/model";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { formatStamp, getQueueIcon } from "$lib/jobs/helpers";
   import { jobRunMoment } from "$lib/jobs/job-activity";
   import { canCancelRun, jobRunDuration, matchingJobRuns, presentJobRun, runStatusLabels, type PresentedJobRun } from "$lib/jobs/job-run-presentation";
@@ -41,7 +41,7 @@
 {#snippet marker(row: PresentedJobRun)}
   {@const Icon = row.target ? entityKindIcon(row.target) : getQueueIcon(row.queue)}
   <span class="marker grid size-9 shrink-0 place-items-center rounded-sm border border-border-subtle bg-surface-2 text-text-secondary"
-    style:color={row.target ? entityAccentForKind(row.target).primary : undefined}>
+    style:color={row.target ? entityPaper(row.target).bright : undefined}>
     <Icon class="size-4" aria-hidden="true" />
   </span>
 {/snippet}
@@ -54,7 +54,7 @@
 {#snippet progress(row: PresentedJobRun)}
   <span class="flex min-w-0 items-center gap-2">
     <Meter value={row.progress} class="min-w-0 flex-1" />
-    <span class="font-mono text-xs tabular-nums text-text-secondary">{row.progress}%</span>
+    <span class="tabular-nums text-xs text-text-secondary">{row.progress}%</span>
   </span>
 {/snippet}
 
@@ -88,7 +88,7 @@
           {/each}
           <div>
             <dt class="mb-1 text-text-muted">{run.status === JOB_RUN_STATUS.queued ? "In queue" : "Duration"}</dt>
-            <dd class="font-mono">{jobRunDuration(run, now)}</dd>
+            <dd class="tabular-nums">{jobRunDuration(run, now)}</dd>
           </div>
         </dl>
         <div class="flex flex-wrap items-center gap-2">

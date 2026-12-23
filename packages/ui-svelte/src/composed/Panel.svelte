@@ -16,8 +16,8 @@
 <Card
   class={cn(
     "gap-0 py-0",
-    variant === "well" && "bg-muted",
-    variant === "elevated" && "bg-surface-2",
+    variant === "well" && "bg-background shadow-well",
+    variant === "elevated" && "shadow-elevated",
     className,
   )}
   {...rest}

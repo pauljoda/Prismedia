@@ -3,7 +3,7 @@
   import { Button, Checkbox, cn } from "@prismedia/ui-svelte";
   import type { EntityMetadataProposal } from "$lib/api/identify-types";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { aspectRatioForKind, toAspectRatioValue } from "$lib/entities/entity-thumbnail";
   import { childMeta, proposalImageUrl, proposalTitle } from "$lib/components/identify/identify-review-helpers";
 
@@ -40,7 +40,7 @@
     {@const title = proposalTitle(node)}
     {@const entityKind = node.targetKind}
     {@const NodeIcon = entityKindIcon(entityKind)}
-    {@const nodeAccent = entityAccentForKind(entityKind).primary}
+    {@const nodeAccent = entityPaper(entityKind).bright}
     {@const coverUrl = imageUrl(node)}
     {@const meta = childMeta(node) ?? []}
     {@const canSelect = selectionMode && selectable.has(node.proposalId)}
@@ -181,14 +181,13 @@
     border-radius: var(--radius-xs);
     background: var(--color-accent-500);
     color: var(--color-surface-1);
-    box-shadow: var(--shadow-glow-accent);
   }
 
   .proposal-node-title {
     overflow: hidden;
     color: var(--color-text-primary);
     font-family: var(--font-heading);
-    font-size: 0.76rem;
+    font-size: var(--text-caption);
     font-weight: 600;
     line-height: 1.2;
     text-overflow: ellipsis;
@@ -201,8 +200,8 @@
     flex-wrap: wrap;
     gap: 0.25rem;
     color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
   .proposal-node-toggle {
@@ -213,8 +212,8 @@
     padding: 0.4rem 0.5rem;
     color: var(--color-text-muted);
     cursor: pointer;
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
   .proposal-node-toggle.is-disabled {

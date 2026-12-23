@@ -119,7 +119,6 @@
           interactive={false}
           hoverPreviewsEnabled={false}
           showWantedBadge={false}
-          artworkReactive
           imageFetchPriority="high"
         />
       </span>
@@ -221,32 +220,32 @@
 </div>
 
 <style>
-  .group-header { display: flex; min-height: 4.8rem; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--color-border-subtle); background: rgb(255 255 255 / 0.012); }
+  .group-header { display: flex; min-height: 4.8rem; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--color-border-subtle); background: var(--color-surface-2); }
   .group-identity { display: flex; min-width: 0; align-items: center; gap: 0.7rem; }
-  .group-artwork { flex: 0 0 3.2rem; width: 3.2rem; overflow: hidden; border-radius: var(--radius-xs, 4px); box-shadow: 0 0 0 1px var(--color-border-default), 0 7px 18px rgb(0 0 0 / 0.32); }
-  .group-artwork :global(.media) { border: 0; border-radius: var(--radius-xs, 4px); box-shadow: none; }
+  .group-artwork { flex: 0 0 3.2rem; width: 3.2rem; overflow: hidden; border-radius: var(--radius-xs); box-shadow: var(--shadow-card); }
+  .group-artwork :global(.media) { border: 0; border-radius: var(--radius-xs); box-shadow: none; }
   .group-copy { display: flex; min-width: 0; flex-direction: column; gap: 0.08rem; }
-  .group-copy strong { overflow: hidden; color: var(--color-text-primary); font-family: var(--font-heading, "Geist", sans-serif); font-size: 1rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-  .group-copy > span:last-child { color: var(--color-text-muted); font-size: 0.7rem; }
-  .group-kicker { color: var(--color-text-muted); font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.58rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .group-copy strong { overflow: hidden; color: var(--color-text-primary); font-family: var(--font-heading); font-size: 1rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .group-copy > span:last-child { color: var(--color-text-muted); font-size: var(--text-caption); }
+  .group-kicker { color: var(--color-text-muted); font-variant-numeric: tabular-nums; font-size: var(--text-caption); }
   .group-detail { min-width: 0; min-height: 0; flex: 1 1 auto; overflow: auto; padding: 0.8rem; }
-  .group-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--color-border-subtle); background: rgb(255 255 255 / 0.012); }
+  .group-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--color-border-subtle); background: var(--color-surface-2); }
   .group-metrics > span { display: flex; min-width: 0; flex-direction: column; gap: 0.16rem; padding: 0.58rem 0.7rem; border-right: 1px solid var(--color-border-subtle); }
   .group-metrics > span:last-child { border-right: 0; }
-  .group-metrics small, .transfer-header small, .transfer-identity small, .transfer-progress small { color: var(--color-text-muted); font-size: 0.62rem; }
-  .group-metrics strong { overflow: hidden; color: var(--color-text-secondary); font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.74rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .group-metrics small, .transfer-header small, .transfer-identity small, .transfer-progress small { color: var(--color-text-muted); font-size: var(--text-caption); }
+  .group-metrics strong { overflow: hidden; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; font-size: var(--text-caption); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
   .transfer-section { margin-top: 0.7rem; border: 1px solid var(--color-border-subtle); }
-  .transfer-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.65rem; border-bottom: 1px solid var(--color-border-subtle); background: rgb(255 255 255 / 0.012); }
-  .transfer-header > span { display: flex; align-items: center; gap: 0.4rem; color: var(--color-text-secondary); font-family: var(--font-heading, "Geist", sans-serif); font-size: 0.72rem; font-weight: 600; }
+  .transfer-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.5rem 0.65rem; border-bottom: 1px solid var(--color-border-subtle); background: var(--color-surface-2); }
+  .transfer-header > span { display: flex; align-items: center; gap: 0.4rem; color: var(--color-text-secondary); font-family: var(--font-heading); font-size: var(--text-caption); font-weight: 600; }
   .transfer-list { display: flex; flex-direction: column; }
   :global(.group-transfer-row) { display: grid; width: 100%; min-height: 2.75rem; grid-template-columns: minmax(12rem, 1fr) minmax(8rem, 0.45fr) minmax(7rem, auto) 6rem 1rem; align-items: center; gap: 0.7rem; padding: 0.42rem 0.65rem; border-bottom: 1px solid var(--color-border-subtle); border-radius: 0; text-align: left; }
   :global(.group-transfer-row:last-child) { border-bottom: 0; }
   .transfer-identity { display: flex; min-width: 0; flex-direction: column; gap: 0.08rem; }
-  .transfer-identity strong { overflow: hidden; color: var(--color-text-primary); font-size: 0.74rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .transfer-identity strong { overflow: hidden; color: var(--color-text-primary); font-size: var(--text-caption); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .transfer-progress { display: flex; min-width: 0; align-items: center; gap: 0.45rem; }
   .mini-track { height: 0.25rem; flex: 1 1 auto; overflow: hidden; background: var(--color-surface-4); }
   .mini-track > span { display: block; height: 100%; background: var(--color-accent-400); }
-  .transfer-speed { color: var(--color-text-muted); font-family: var(--font-mono, "JetBrains Mono", monospace); font-size: 0.65rem; text-align: right; }
+  .transfer-speed { color: var(--color-text-muted); font-variant-numeric: tabular-nums; font-size: var(--text-caption); text-align: right; }
 
   @media (max-width: 760px) {
     .group-header { align-items: flex-start; flex-direction: column; }

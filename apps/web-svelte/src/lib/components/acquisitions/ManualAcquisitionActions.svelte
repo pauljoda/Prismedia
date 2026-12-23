@@ -115,12 +115,12 @@
       <div class="upload-progress" role="status" aria-label={`Uploading ${Math.round(uploadProgress * 100)}%`}>
         <div class="flex items-center justify-between gap-3 text-xs">
           <span class="flex items-center gap-2 text-text-secondary"><Loader2 class="h-3.5 w-3.5 animate-spin" />Uploading content</span>
-          <span class="font-mono text-text-accent">{Math.round(uploadProgress * 100)}%</span>
+          <span class="tabular-nums text-text-accent">{Math.round(uploadProgress * 100)}%</span>
         </div>
         <Progress value={uploadProgress * 100} aria-label="Upload progress" />
       </div>
     {/if}
-    {#if error && !reviewOpen}<p role="alert" class="text-[0.72rem] text-error-text">{error}</p>{/if}
+    {#if error && !reviewOpen}<p role="alert" class="text-caption text-error-text">{error}</p>{/if}
   </div>
 {/if}
 {/snippet}
@@ -131,7 +131,7 @@
         <div class="flex items-center justify-between gap-3">
           <div>
             <h3 class="text-sm font-semibold text-text-primary">Choose a replacement</h3>
-            <p class="text-[0.72rem] text-text-muted">Nothing changes until you select a release.</p>
+            <p class="text-caption text-text-muted">Nothing changes until you select a release.</p>
           </div>
           <Button type="button" size="sm" variant="ghost" aria-label="Close replacement review" onclick={closeReview}>
             <X class="h-3.5 w-3.5" />
@@ -163,7 +163,7 @@
         {:else if review}
           <StatePlaceholder icon={Search} title="No replacement releases found" description="Adjust the search term or upload content directly." />
         {/if}
-        {#if error}<p role="alert" class="text-[0.72rem] text-error-text">{error}</p>{/if}
+        {#if error}<p role="alert" class="text-caption text-error-text">{error}</p>{/if}
       </section>
     {/if}
 {/snippet}

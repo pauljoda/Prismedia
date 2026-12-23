@@ -66,8 +66,8 @@
   );
   const orderedNodes = $derived.by(() => orderNodes(detail?.nodes ?? []));
 
-  function statusTone(status: string): "idle" | "phosphor" | "warning" | "error" | "active" {
-    if (status === JOB_GRAPH_STATUS.running) return "phosphor";
+  function statusTone(status: string): "idle" | "running" | "warning" | "error" | "active" {
+    if (status === JOB_GRAPH_STATUS.running) return "running";
     if (status === JOB_GRAPH_STATUS.waiting || status === JOB_GRAPH_STATUS.completedWithWarnings) return "warning";
     if (status === JOB_GRAPH_STATUS.failed) return "error";
     if (status === JOB_GRAPH_STATUS.completed) return "active";
@@ -143,12 +143,12 @@
         <Badge variant={graph.origin === JOB_GRAPH_ORIGIN.interactive ? "accent" : "default"}>
           {graph.origin}
         </Badge>
-        <span class="text-[0.65rem] uppercase tracking-[0.12em] text-text-disabled">
+        <span class="text-caption text-text-disabled">
           {statusLabel(graph.status)}
         </span>
       </div>
 
-      <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.7rem] text-text-muted">
+      <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-text-muted">
         <span>{jobLabelForType(graph.currentNodeType, graph.status)}</span>
         <span>{terminalCount}/{nodeCount} steps</span>
         {#if graph.rootEntityKind}
@@ -176,7 +176,7 @@
 
       <div class="mt-2 flex items-center gap-3">
         <Meter value={progress} class="min-w-0 flex-1" />
-        <span class="font-mono text-xs text-text-secondary">{progress}%</span>
+        <span class="tabular-nums text-xs text-text-secondary">{progress}%</span>
       </div>
     </div>
 
@@ -205,7 +205,7 @@
         {#if openSignals.length > 0}
           <div class="mb-3 space-y-1.5">
             {#each openSignals as signal (signal.id)}
-              <div class="flex items-center gap-2 rounded-xs border border-status-warning/25 bg-status-warning/5 px-2.5 py-2 text-[0.72rem] text-status-warning-text">
+              <div class="flex items-center gap-2 rounded-xs border border-status-warning/25 bg-status-warning/5 px-2.5 py-2 text-caption text-status-warning-text">
                 <CirclePause class="h-3.5 w-3.5" />
                 <span class="min-w-0 [overflow-wrap:anywhere]">{signal.message ?? statusLabel(signal.kind)}</span>
               </div>
@@ -228,7 +228,7 @@
                 <div class={cn("[overflow-wrap:anywhere] text-sm font-medium", nodeTone(node.status))}>
                   {jobLabelForType(node.type)}
                   {#if node.importance === JOB_NODE_IMPORTANCE.bestEffort}
-                    <span class="ml-1 text-[0.6rem] font-normal uppercase tracking-[0.1em] text-text-disabled">best effort</span>
+                    <span class="ml-1 text-caption font-normal text-text-disabled">best effort</span>
                   {/if}
                 </div>
                 <div class="mt-0.5 text-xs text-text-muted [overflow-wrap:anywhere]">

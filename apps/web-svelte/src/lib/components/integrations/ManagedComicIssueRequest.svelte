@@ -132,7 +132,7 @@
         <div class="space-y-1">
           <p class="text-text-muted">Destination</p>
           <p class="text-text-primary">{scope.mount.label}</p>
-          <p class="break-all font-mono text-xs text-text-muted">{scope.mount.localPath}</p>
+          <p class="break-all tabular-nums text-xs text-text-muted">{scope.mount.localPath}</p>
         </div>
         <label class="flex items-start gap-3">
           <Checkbox aria-label="Monitor this issue" checked={monitored}

@@ -90,15 +90,15 @@
     </Button>
   </div>
   <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-2" aria-live="polite">
-    {#each cards as card, i (card.title)}
-      <Button variant="outline" style="--assistant-hue: var(--color-material-spectrum-{['red', 'yellow', 'cyan'][i]})"
-        class="assistant-suggestion group h-auto min-w-0 flex-col items-stretch justify-start gap-2 rounded-lg bg-surface-2/85 px-4 py-3 text-left whitespace-normal backdrop-blur-sm"
+    {#each cards as card (card.title)}
+      <Button variant="outline"
+        class="assistant-suggestion group h-auto min-w-0 flex-col items-stretch justify-start gap-2 rounded-lg px-4 py-3 text-left whitespace-normal"
         onclick={() => onpick(card.prompt)}>
         <span class="flex items-center gap-2 font-heading text-sm font-semibold text-text-primary">
           <card.icon class="size-4 shrink-0 text-text-secondary" />{card.title}
           <ArrowUpRight class="ml-auto size-3.5 shrink-0 text-text-muted group-hover:text-text-primary" />
         </span>
-        <span class="text-[0.8125rem] leading-5 font-normal whitespace-normal text-text-secondary [overflow-wrap:anywhere]">{card.prompt}</span>
+        <span class="text-[0.75rem] leading-5 font-normal whitespace-normal text-text-secondary [overflow-wrap:anywhere]">{card.prompt}</span>
       </Button>
     {/each}
   </div>

@@ -1,8 +1,5 @@
 // Design tokens
-export { colors } from "./tokens/colors";
-export { typography } from "./tokens/typography";
-export { animation } from "./tokens/animation";
-export { spacing } from "./tokens/spacing";
+export { Paper } from "./tokens/papers";
 
 // Utilities
 export { cn } from "./lib/utils";
@@ -53,7 +50,6 @@ export { buttonVariants, type ButtonVariant, type ButtonSize } from "./primitive
 export { default as Badge } from "./primitives/Badge.svelte";
 export { badgeVariants, type BadgeVariant } from "./primitives/Badge.svelte";
 export { default as Checkbox } from "./primitives/Checkbox.svelte";
-export { default as ColorInput } from "./primitives/ColorInput.svelte";
 export { default as Dialog } from "./primitives/Dialog.svelte";
 export { default as SearchInput } from "./primitives/SearchInput.svelte";
 export { default as ResizeHandle } from "./primitives/ResizeHandle.svelte";
@@ -66,23 +62,8 @@ export { default as Toggle } from "./primitives/Toggle.svelte";
 export { toggleVariants, type ToggleSize } from "./primitives/Toggle.svelte";
 
 // Motion
-export {
-  ease,
-  dur,
-  fadeIn,
-  fadeOut,
-  fadeQuick,
-  flyUp,
-  flyDown,
-  slideUp,
-  sheetUp,
-  scaleIn,
-  scaleChip,
-  slideX,
-  sendThumb,
-  receiveThumb,
-  prefersReducedMotion,
-} from "./motion/transitions";
+export { dur, ease, prefersReducedMotion } from "./motion/transitions";
+export { SelectionGlide } from "./motion/selection-glide";
 
 // Composed
 export { default as ChoiceGroup, type ChoiceOption } from "./composed/ChoiceGroup.svelte";
@@ -91,3 +72,5 @@ export { default as StatusLed } from "./composed/StatusLed.svelte";
 export { type LedStatus, type LedSize } from "./composed/StatusLed.svelte";
 export { default as Meter } from "./composed/Meter.svelte";
 export { default as Panel } from "./composed/Panel.svelte";
+export { default as PaperCut } from "./composed/PaperCut.svelte";
+export { default as PaperFan } from "./composed/PaperFan.svelte";

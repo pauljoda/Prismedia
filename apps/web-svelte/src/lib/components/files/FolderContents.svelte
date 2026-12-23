@@ -138,7 +138,7 @@
                 <Badge>{entry.excluded ? "Excluded" : "Read-only"}</Badge>
               {:else}<span></span>{/if}
               <span class="text-xs font-normal text-text-muted">{entry.modifiedAt ? date.format(new Date(entry.modifiedAt)) : ""}</span>
-              <span class="text-right font-mono text-xs font-normal text-text-muted">{entry.sizeBytes != null ? formatFileSize(Number(entry.sizeBytes)) : ""}</span>
+              <span class="text-right tabular-nums text-xs font-normal text-text-muted">{entry.sizeBytes != null ? formatFileSize(Number(entry.sizeBytes)) : ""}</span>
             </span>
             {#if folder}<ChevronRight class="text-text-muted" />{:else}<span class="size-4 shrink-0"></span>{/if}
           </Button>

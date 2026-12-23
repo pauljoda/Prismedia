@@ -1,11 +1,10 @@
 <script lang="ts">
-  import type { Attachment } from "svelte/attachments";
   import type { Component, Snippet } from "svelte";
   import { usePageSnapshots } from "$lib/stores/page-snapshots.svelte";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { Badge, Button, cn } from "@prismedia/ui-svelte";
   import EntityThumbnail from "$lib/components/thumbnails/EntityThumbnail.svelte";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { toAspectRatioNumeric, type EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
 
   /**
@@ -39,13 +38,11 @@
     home?: boolean;
     headerAccessory?: Snippet;
     item?: Snippet<[EntityThumbnailCard]>;
-    /** Observe individual cards without replacing the shared thumbnail renderer. */
-    itemAttachment?: Attachment<HTMLDivElement>;
   }
 
-  const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, restoreKey, compact = false, home = false, headerAccessory, item, itemAttachment }: Props = $props();
+  const { label, icon: Icon, cards, href = null, sizing = "width", itemWidth, restoreKey, compact = false, home = false, headerAccessory, item }: Props = $props();
   const snapshots = usePageSnapshots();
-  const shelfAccent = $derived(entityAccentForKind(cards[0]?.entity.kind));
+  const shelfAccent = $derived(entityPaper(cards[0]?.entity.kind));
   const singleKind = $derived(cards.every(card => card.entity.kind === cards[0]?.entity.kind));
   const shelfId = $props.id();
   let scroller: HTMLDivElement | undefined;
@@ -127,14 +124,11 @@
 
 <section
   aria-label={label}
-  class={cn("min-w-0", compact && "compact-shelf", home && "home-shelf")}
-  class:single-kind={home && singleKind}
-  style:--entity-accent={shelfAccent.primary}
-  style:--entity-accent-secondary={shelfAccent.secondary}
+  class={cn("min-w-0", compact && "compact-shelf", singleKind && "single-kind")}
+  style={shelfAccent.style}
 >
   <div class="shelf-header">
     <h2 class="shelf-title">
-      {#if !compact && !home}<span class="shelf-marker" aria-hidden="true"></span>{/if}
       {#if Icon}
         <span class="shelf-icon"><Icon class="w-4.5 h-4.5" /></span>
       {/if}
@@ -169,8 +163,8 @@
     class="shelf-items flex gap-3 overflow-x-auto pt-1 pb-3 snap-x snap-proximity"
     style:--shelf-h={sizing === "height" ? "clamp(216px, 16vw, 228px)" : undefined}
   >
-    {#each cards as card (`${card.entity.kind}:${card.entity.id}:${card.subtitle ?? ""}`)}
-      <div {@attach itemAttachment} class="flex-none snap-start" style:width={itemWidthStyle(card)}>
+    {#each cards as card, index (`${card.entity.kind}:${card.entity.id}:${card.subtitle ?? ""}`)}
+      <div class="deal flex-none snap-start" style:width={itemWidthStyle(card)} style:--deal={index}>
         {#if item}
           {@render item(card)}
         {:else}
@@ -182,45 +176,28 @@
 </section>
 
 <style>
-  .shelf-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2rem; margin-bottom: 0.75rem; padding-inline: 0.75rem; }
-  .shelf-title { display: flex; min-width: 0; align-items: center; gap: 0.5rem; margin: 0; font-family: var(--font-heading); font-size: 1.125rem; font-weight: 600; }
-  .shelf-items { padding-inline: 0.75rem; scrollbar-width: thin; scroll-padding-inline: 0.75rem; }
-  .compact-shelf .shelf-header, .compact-shelf .shelf-items { padding-inline: 0; }
-  .compact-shelf .shelf-title { font-size: 0.875rem; }
-  .shelf-marker {
-    width: 0.8rem;
-    height: 2px;
-    flex: 0 0 auto;
-    background: color-mix(in srgb, var(--entity-accent) 74%, #c7c9cc);
-  }
+  section { container-type: inline-size; }
+  .shelf-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.25rem; margin-bottom: 0.4rem; padding-inline: 0.75rem; }
+  .shelf-title { display: flex; min-width: 0; align-items: center; gap: 0.55rem; font-size: 1.25rem; }
+  .shelf-icon { flex-shrink: 0; color: var(--color-text-secondary); }
+  .single-kind .shelf-icon { color: var(--entity-accent); }
 
-  .shelf-icon {
-    flex-shrink: 0;
-    color: var(--color-text-muted);
-  }
+  /* The row clips sideways, so it keeps room above and below for a lifted card and its shadow. */
+  .shelf-items { margin-block: -0.4rem -1rem; padding: 0.7rem 0.75rem 1.6rem; gap: 1rem; scroll-padding-inline: 0.75rem; scrollbar-width: none; --home-height: clamp(12.5rem, calc(22cqi - 1rem), 17rem); }
+  .compact-shelf .shelf-title { font-size: 1rem; }
+  .compact-shelf .shelf-header { padding-inline: 0; }
+  .compact-shelf .shelf-items { margin-inline: -0.75rem; }
 
-  .shelf-link:hover {
-    color: var(--color-text-primary);
-  }
-  .home-shelf { container-type: inline-size; }
-  .home-shelf .shelf-header { justify-content: flex-start; gap: var(--spacing-control-gap); margin-bottom: .5rem; }
-  .home-shelf .shelf-title { font-size: clamp(1.4rem,2.3cqi,2rem); line-height: 1.2; letter-spacing: -.025em; }
-  .home-shelf .shelf-icon { color: var(--color-text-secondary); }
-  .home-shelf.single-kind .shelf-icon { color: var(--entity-accent); }
-  @container (width > 24rem) {
-    .home-shelf .shelf-link.with-arrows :global(svg) { display: none; }
-  }
-  .home-shelf .shelf-link { font-size: var(--text-control); color: var(--color-text-secondary); min-height: var(--spacing-control); }
-  .home-shelf .shelf-items { --home-height: clamp(13.5rem, calc(25cqi - 1.5rem), 22rem); scrollbar-width: none; }
-  .home-shelf :global(.thumbnail-caption h3) {
-    font-size: 1rem; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty;
-  }
-  .home-shelf :global(.thumbnail-caption .subtitle) { font-size: var(--text-control); color: var(--color-text-secondary); }
-  @container (max-width: 24rem) {
-    .home-shelf .shelf-arrows { display: none; }
-  }
+  .shelf-link { min-height: var(--spacing-control); color: var(--color-text-secondary); font-size: var(--text-control); font-weight: 600; }
+  .shelf-link :global(svg) { transition: transform var(--duration-fast) var(--ease-default); }
+  .shelf-link:hover { color: var(--color-text-primary); }
+  .shelf-link:hover :global(svg) { transform: translateX(3px); }
+
   @container (max-width: 35rem) {
-    .home-shelf .shelf-items { --home-height: clamp(12.5rem, 57cqi, 16rem); }
-    .home-shelf .shelf-link { min-height: var(--spacing-detail-action); }
+    .shelf-items { --home-height: clamp(11.5rem, 50cqi, 14rem); }
+    .shelf-link { min-height: var(--spacing-detail-action); }
+  }
+  @container (max-width: 24rem) {
+    .shelf-arrows { display: none; }
   }
 </style>

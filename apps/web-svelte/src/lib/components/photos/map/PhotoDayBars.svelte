@@ -126,7 +126,7 @@
     inset-block: -3px;
     min-width: 8px;
     border: 2px solid var(--color-accent-300);
-    border-radius: var(--radius-xs, 4px);
+    border-radius: var(--radius-xs);
     background: none;
     pointer-events: none;
   }
@@ -136,7 +136,7 @@
     height: 0.7rem;
     overflow: hidden;
     color: var(--color-text-muted);
-    font: 400 11px/1 var(--font-mono);
+    font: 400 11px/1 var(--font-body);
   }
 
   .labels span {

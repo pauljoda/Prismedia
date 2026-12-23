@@ -69,7 +69,7 @@
               <div class="min-w-0 space-y-1 [overflow-wrap:anywhere]">
                 <h3 class="font-heading text-lg font-semibold">{session.user.displayName}</h3>
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-mono text-xs text-text-muted">{session.user.username}</span>
+                  <span class="tabular-nums text-xs text-text-muted">{session.user.username}</span>
                   <Badge>{session.isAdmin ? "Administrator" : "Member"}</Badge>
                 </div>
               </div>

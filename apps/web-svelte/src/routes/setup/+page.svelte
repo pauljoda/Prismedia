@@ -65,7 +65,7 @@
   subtitle={subtitles[step]}
   wide={step === "existing-accounts"}
 >
-  <p class="mb-6 text-center font-mono text-[0.65rem] tracking-[0.35em] text-text-disabled">
+  <p class="mb-6 text-center tabular-nums text-caption text-text-disabled">
     {String(stepNumber).padStart(2, "0")} / {String(stepCount).padStart(2, "0")}
   </p>
 

@@ -66,7 +66,7 @@
                 {:else if check.passed}<Check class="size-3.5" /><span class="sr-only">Passed</span>
                 {:else}<CircleAlert class="size-3.5" /><span class="sr-only">Review</span>{/if}
                 {check.label}
-                {#if check.seconds != null}<span class="font-mono text-text-muted">{timestamp(Number(check.seconds))}</span>{/if}
+                {#if check.seconds != null}<span class="tabular-nums text-text-muted">{timestamp(Number(check.seconds))}</span>{/if}
               </dt>
               <dd class="min-w-36 flex-1 text-text-primary">{check.detail}</dd>
             </div>

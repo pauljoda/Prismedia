@@ -4,18 +4,17 @@
   import ContinueMenu from "$lib/components/stats/ContinueMenu.svelte";
   import { resolve } from "$app/paths";
   import { BookOpen, Headphones, Info, Play } from "@lucide/svelte";
-  import { Button, Progress } from "@prismedia/ui-svelte";
-  import type { HomeGlow } from "$lib/entities/home-glow";
+  import { Button, PaperCut, PaperFan, Progress } from "@prismedia/ui-svelte";
   import { activityContext, describeActivity, type HomeActivity } from "$lib/entities/home-activity";
   import { resumeFromHome } from "$lib/entities/home-resume";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
 
-  let { entries, hideNsfw, onChange, shortcuts, glow }: {
+  let { entries, hideNsfw, onChange, shortcuts }: {
     entries: HomeActivity[];
     hideNsfw: boolean;
     onChange: () => void;
     shortcuts: Snippet;
-    glow: HomeGlow;
   } = $props();
   type Activity = ReturnType<typeof describeActivity>;
   let context = $state.raw<Awaited<ReturnType<typeof activityContext>>>();
@@ -52,14 +51,12 @@
   {@const { coverUrl, coverThumbUrl } = card.item}
   {@const sources = large ? [coverUrl, coverThumbUrl] : [coverThumbUrl, coverUrl]}
   {@const src = sources.find(url => url && !unavailableCovers.has(url))}
-  {@const Icon = entityKindIcon(card.item.kind)}
   <span class="art" class:large class:unavailable={!src}>
     {#if src}
       <img src={src} alt="" decoding="async" fetchpriority={large ? "high" : "auto"}
-        onerror={() => unavailableCovers.add(src)}
-        {@attach glow(large ? "cover" : "companion")} />
+        onerror={() => unavailableCovers.add(src)} />
     {:else}
-      <Icon class="size-1/2 text-text-muted" />
+      <PaperFan title={card.title} />
     {/if}
   </span>
 {/snippet}
@@ -87,150 +84,141 @@
 {/snippet}
 
 <section aria-label="Continue" class="activity">
-  <div class="feature" class:cinema={!!wide} class:solo={cards.length === 1}>
-    {#if wide}
-      {@const url = wide}
-      <img {@attach glow("backdrop")} class="backdrop" src={url} fetchpriority="high" alt="" onerror={() => failedBackdrop = url} />
-    {:else}
-      <a class="portrait" href={resolve(lead.href as "/")} aria-label={`Details for ${lead.title}`}>
-        {@render artwork(lead, true)}
-      </a>
-    {/if}
-    <div class="focus-copy">
-      <div class="description">
-        <p class="eyebrow">{lead.eyebrow}</p>
-        <h1><a href={resolve(lead.href as "/")}>{lead.title}</a></h1>
-        {#if lead.subtitle}<p class="byline">{lead.subtitle}</p>{/if}
-        {#if lead.position && lead.position !== `${lead.percent}%`}<p class="position">{lead.position}</p>{/if}
-        <div class="progress-stack">{@render meters(lead)}</div>
-      </div>
-      <div class="actions">
-        <Button variant="primary" size="detail" class="resume-primary" disabled={!!opening} onclick={() => resume(lead)}>
-          {#if lead.detailsOnly}<Info />{:else if lead.reading}<BookOpen />{:else if lead.listening}<Headphones />{:else}<Play />{/if}
-          {opening === lead.item.id ? "Opening…" : lead.action}
-        </Button>
-        {@render menu(lead)}
-        {#if cards.length === 1}{@render shortcuts()}{/if}
+  {#key lead.item.id}
+    {@const KindIcon = entityKindIcon(lead.item.kind)}
+    <div class="feature" class:cinema={!!wide} style={entityPaper(lead.item.kind).style}>
+      {#if wide}
+        {@const url = wide}
+        <img class="backdrop" src={url} fetchpriority="high" alt="" onerror={() => failedBackdrop = url} />
+      {/if}
+      <div class="title-sheet">
+        <PaperCut at="var(--cut-at)" sheets={wide ? 2 : 4} />
+        {#if !wide}
+          <a class="portrait" href={resolve(lead.href as "/")} aria-label={`Details for ${lead.title}`}>
+            {@render artwork(lead, true)}
+          </a>
+        {/if}
+        <div class="focus-copy">
+          <h1><a href={resolve(lead.href as "/")}>{lead.title}</a></h1>
+          <p class="facts">
+            <KindIcon class="size-[1.15rem] shrink-0" color="var(--entity-accent)" aria-hidden="true" />
+            <span class="sr-only">{lead.eyebrow}</span>
+            {#if lead.subtitle}<span>{lead.subtitle}</span>{/if}
+            {#if lead.position && lead.position !== `${lead.percent}%`}<span>{lead.position}</span>{/if}
+          </p>
+          <div class="actions">
+            <Button variant="primary" size="detail" class="resume-primary" disabled={!!opening} onclick={() => resume(lead)}>
+              {#if lead.detailsOnly}<Info />{:else if lead.reading}<BookOpen />{:else if lead.listening}<Headphones />{:else}<Play />{/if}
+              {opening === lead.item.id ? "Opening…" : lead.action}
+            </Button>
+            {@render menu(lead)}
+          </div>
+          <div class="progress-stack">{@render meters(lead)}</div>
+        </div>
       </div>
     </div>
-    {#if cards.length > 1}
-      <div class="companions">
-        {#each cards.slice(1) as card (card.item.id)}
-          <div class="companion-row">
-            <Button variant="ghost" class="companion" disabled={!!opening} onclick={() => resume(card)}
-              aria-label={[card.action, card.title, card.subtitle, card.position].filter(Boolean).join(", ")}>
-              {@render artwork(card)}
-              <span class="context">
-                <strong>{card.title}</strong>
-                <span class="summary">
-                  {#if card.subtitle}<span>{card.subtitle}</span>{/if}
-                  {#if card.position && card.position !== `${card.percent}%`}<span>{card.position}</span>{/if}
-                </span>
-                {@render meters(card)}
-              </span>
-            </Button>
-            {@render menu(card)}
-          </div>
-        {/each}
-        {@render shortcuts()}
+  {/key}
+  <div class="companions">
+    {#each cards.slice(1) as card, index (card.item.id)}
+      <div class="companion-row deal" style={`${entityPaper(card.item.kind).style}--deal:${index + 4}`}>
+        <Button variant="ghost" class="companion" disabled={!!opening} onclick={() => resume(card)}
+          aria-label={[card.action, card.title, card.subtitle, card.position].filter(Boolean).join(", ")}>
+          {@render artwork(card)}
+          <span class="context">
+            <strong>{card.title}</strong>
+            <span class="summary">
+              {#if card.subtitle}<span>{card.subtitle}</span>{/if}
+              {#if card.position && card.position !== `${card.percent}%`}<span>{card.position}</span>{/if}
+            </span>
+            {@render meters(card)}
+          </span>
+        </Button>
+        {@render menu(card)}
       </div>
-    {/if}
+    {/each}
+    {@render shortcuts()}
   </div>
   {#if error}<p role="alert" class="px-5 text-sm text-error-text">{error}</p>{/if}
 </section>
 
 <style>
-  .activity { container-type: inline-size; margin: -1.25rem -.5rem 0; }
+  .activity { container-type: inline-size; margin: calc(-1 * (var(--prismedia-canvas-header-height, 0px) + var(--spacing-gutter))) calc(0.75rem - var(--spacing-gutter)) 0; }
+
   .feature {
-    position: relative; isolation: isolate; display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
-    align-items: center; column-gap: 5cqi; row-gap: 1.75rem;
-    padding: 2rem var(--home-inset) 0;
+    --cut-at: 100%;
+    position: relative;
+    isolation: isolate;
+    background: var(--paper-grain) 0 0 / 256px var(--entity-deep);
+    box-shadow: var(--shadow-panel);
+    overflow: hidden;
   }
-  .cinema { display: flex; flex-direction: column; align-items: stretch; background: none; padding-top: 0; }
-  .backdrop, .cinema::before { position: absolute; inset: 0; width: 100%; height: clamp(21rem, 75cqi, 25rem); z-index: -2; object-fit: cover; }
-  .backdrop { mask-image: linear-gradient(black 41%, transparent 99%); }
-  .cinema::before {
-    mask-image: linear-gradient(black 63%, transparent);
-    content: ""; z-index: -1;
-    background: linear-gradient(to top, #000 2%, #000c 30%, transparent 75%),
-      linear-gradient(to right, #0005, transparent 90%);
-  }
-  .focus-copy, .description { min-width: 0; }
-  .cinema .focus-copy { padding-top: clamp(8rem, 28cqi, 11rem); }
-  .portrait, .art { display: block; min-width: 0; }
-  .art { width: 3.5rem; flex: none; height: 5rem; display: grid; place-items: center; }
-  .art.large { width: 100%; height: auto; max-height: 25rem; }
-  .art.unavailable { background: var(--color-surface-2); border-radius: var(--radius-md); }
-  .art.large.unavailable { aspect-ratio: 2/3; }
-  .art img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; border-radius: var(--radius-md); }
-  .large img { height: auto; max-height: 25rem; }
-  .eyebrow { color: var(--color-text-primary); font-size: var(--text-caption-compact); font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
-  h1 { font: 700 clamp(1.6rem, 5.2cqi, 4rem)/1.06 var(--font-heading); letter-spacing: -.035em; margin: .55rem 0; text-wrap: balance; overflow-wrap: anywhere; }
-  .cinema h1 { font-size: clamp(2.6rem, 5.2cqi, 4rem); }
-  .byline, .position { color: var(--color-text-accent); overflow-wrap: anywhere; font-size: clamp(.94rem, 1.65cqi, 1.35rem); }
-  .position { margin-top: .4rem; }
-  .cinema .byline, .cinema .position { display: inline; }
-  .cinema .byline + .position::before { content: " · "; }
-  .progress-stack:not(:empty) { margin-top: .75rem; }
-  .companion-row { display: flex; align-items: center; gap: var(--spacing-control-gap); min-width: 0; }
-  .meter {
-    display: flex; align-items: center; gap: var(--spacing-control-gap);
-    --progress-fill: var(--color-text-primary);
-    color: var(--color-text-secondary);
-    font: 500 var(--text-caption)/1.4 var(--font-body);
-    font-variant-numeric: tabular-nums;
-  }
-  .meter :global([data-slot="progress"]) { flex: 1; min-width: 0; }
-  .meter + .meter, .context .meter { margin-top: .375rem; }
+
+  .title-sheet { position: relative; isolation: isolate; padding: 1.25rem var(--home-inset) 1.5rem; }
+  .title-sheet > :global(.paper-cut) { z-index: -1; }
+  .feature:not(.cinema) { --cut-at: calc(100% - 9rem); }
+  .feature:not(.cinema) .title-sheet { padding-top: calc(var(--prismedia-canvas-header-height, 0px) + 1.5rem); }
+
+  .backdrop { display: block; width: 100%; height: clamp(13rem, 54cqi, 24rem); object-fit: cover; object-position: 50% 30%; animation: fade-in var(--duration-slow) linear; }
+  .cinema::before { content: ""; position: absolute; inset: 0 0 auto; height: 7rem; background: linear-gradient(rgb(0 0 0 / 0.55), transparent); }
+  .cinema .title-sheet { --cut-at: calc(100% - 5.5rem); box-shadow: 0 -3px 6px rgb(0 0 0 / 0.3), 0 -10px 24px rgb(0 0 0 / 0.26); background: var(--paper-grain) 0 0 / 256px var(--entity-mid); }
+
+  .focus-copy { min-width: 0; animation: reveal var(--duration-slow) var(--ease-enter) 120ms backwards; }
+  h1 { font-size: clamp(2rem, 4.6cqi, 3.5rem); overflow-wrap: anywhere; }
+  .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; margin-top: 0.75rem; font-weight: 500; color: var(--color-text-secondary); font-size: 1rem; overflow-wrap: anywhere; }
   .actions { display: flex; gap: var(--spacing-detail-gap); align-items: center; margin-top: 1.25rem; }
-  .solo .actions { flex-wrap: wrap; }
-  .actions :global(.resume-primary) {
-    min-width: 0; height: auto; min-height: var(--spacing-detail-action);
-    font-size: 1rem; white-space: normal; padding-block: .5rem; padding-inline: var(--spacing-control-pad-lg); font-weight: 600;
+  .actions :global(.resume-primary) { min-width: 0; height: auto; min-height: var(--spacing-detail-action); padding-block: 0.5rem; padding-inline: 1.25rem; font-size: 1rem; white-space: normal; }
+  .progress-stack { max-width: 24rem; }
+  .progress-stack:not(:empty) { margin-top: 1.25rem; }
+
+  .portrait { display: block; width: 8.5rem; margin-bottom: 1.25rem; animation: sheet-land var(--duration-slow) var(--ease-enter) backwards; }
+  .art { position: relative; display: block; width: 3.5rem; height: 5rem; flex: none; overflow: hidden; border-radius: var(--radius-sm); }
+  .art.large { width: 100%; height: auto; border-radius: var(--radius-lg); box-shadow: var(--shadow-elevated); }
+  .art.large.unavailable { aspect-ratio: 2/3; }
+  .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .large img { height: auto; }
+
+  .meter { display: flex; align-items: center; gap: 0.75rem; color: var(--color-text-secondary); font-size: var(--text-label); font-weight: 500; }
+  .meter :global([data-slot="progress"]) { flex: 1; min-width: 0; height: 4px; background: rgb(20 20 22 / 0.62); }
+  .meter :global([data-slot="progress-indicator"]) { background: var(--entity-accent); }
+  .meter + .meter, .context .meter { margin-top: 0.375rem; }
+
+  .companions { display: grid; gap: 1rem; min-width: 0; padding: 1.5rem var(--home-inset) 0; }
+  .companion-row {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.5rem;
+    border-radius: var(--radius-lg);
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-1);
+    box-shadow: var(--shadow-panel);
+    transition: transform var(--duration-normal) var(--ease-enter), box-shadow var(--duration-normal) var(--ease-default), background-color var(--duration-fast);
   }
-  .companions { display: grid; align-content: end; gap: 1rem; grid-column: 1/-1; min-width: 0; }
-  .companions :global(.companion) {
-    height: auto; padding: 0; gap: var(--spacing-thumbnail-gap); justify-content: start;
-    text-align: left; white-space: normal; min-width: 0; flex: 1;
-  }
+  .companion-row:hover { transform: translateY(-3px); background-color: var(--color-surface-2); box-shadow: var(--shadow-elevated); }
+  .companions :global(.companion) { flex: 1; min-width: 0; height: auto; padding: 0; gap: 0.75rem; justify-content: start; text-align: left; white-space: normal; background: none; }
   .context { display: block; min-width: 0; flex: 1; overflow-wrap: anywhere; }
-  .context strong { font: 600 clamp(1rem, 1.4cqi, 1.2rem)/1.25 var(--font-heading); text-wrap: balance; }
-  .summary { display: block; font-weight: 400; font-size: var(--text-control); line-height: 1.4; color: var(--color-text-secondary); margin-top: .25rem; text-wrap: pretty; }
+  .context strong { display: block; color: var(--color-text-primary); font: 600 1rem/1.25 var(--font-heading); letter-spacing: -0.015em; }
+  .summary { display: block; margin-top: 0.2rem; color: var(--color-text-secondary); font-weight: 500; font-size: var(--text-control); line-height: 1.4; }
   .summary span + span::before { content: " · "; }
-  @container (max-width: 35rem) {
-    .feature:not(.cinema) { row-gap: 1.25rem; }
-    .feature:not(.cinema) .focus-copy { display: contents; }
-    .feature:not(.cinema) .actions { grid-column: 1/-1; margin-top: 0; }
-    .feature:not(.cinema) .actions :global(.resume-primary) { flex: 1; }
-    .solo .actions :global(nav) { flex-basis: 100%; }
-  }
+
   @container (min-width: 40rem) {
-    .feature { padding-top: 2.5rem; column-gap: 2rem; }
-    .companions { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem; }
+    .companions { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
     .companions :global(nav) { grid-column: 1/-1; }
-    .art.large img { max-height: 21rem; }
-    .cinema .focus-copy { padding-top: 7rem; }
+    .feature:not(.cinema) { --cut-at: calc(100% - 11rem); }
+    .feature:not(.cinema) .title-sheet { display: flex; align-items: flex-end; gap: 2rem; padding-bottom: 2.25rem; }
+    .feature:not(.cinema) .focus-copy { flex: 1; padding-right: 5rem; }
+    .portrait { width: clamp(11rem, 18cqi, 15rem); flex: none; margin: 0; }
   }
-  @container (min-width: 54rem) {
-    .feature {
-      grid-template-columns: 21% minmax(0,1fr) 36%; min-height: clamp(24rem, 38cqi, 32rem);
-      padding-block: 2.75rem 1rem; column-gap: 3cqi;
-    }
-    .feature.solo { grid-template-columns: 21% minmax(0,1fr); }
-    .art { width: clamp(4rem, 5.5cqi, 5rem); height: clamp(5rem, 7.5cqi, 7rem); }
-    .art.large img { max-height: 25rem; }
-    .companions { grid-template-columns: minmax(0, 1fr); grid-column: auto; }
-    .cinema { flex-direction: row; align-items: flex-end; justify-content: space-between; }
-    .cinema .focus-copy { flex: 1; }
-    .cinema .progress-stack { width: 72%; }
-    .solo .progress-stack { width: 56%; }
-    .cinema:not(.solo) .companions { width: 38%; }
-    .cinema .actions :global(.resume-primary) { padding-inline: 2rem; }
-    .backdrop, .cinema::before { height: 100%; }
-    .cinema::before {
-      background: linear-gradient(to right,#000b,transparent 54%,#0009),
-        linear-gradient(to top,#000 0%,#000c 18%,transparent 68%),linear-gradient(#000,transparent 15%);
-    }
+
+  /* With room beside it, the title sheet lies over the picture's left side and is cut along the first ray. */
+  @container (min-width: 50rem) {
+    .feature:not(.cinema) { --cut-at: calc(100% - 21rem); }
+    .feature:not(.cinema) .focus-copy { max-width: calc(100% - 21rem); padding-right: 0; }
+    .cinema { display: grid; min-height: clamp(24rem, 40cqi, 34rem); }
+    .cinema > * { grid-area: 1 / 1; }
+    .cinema .backdrop { justify-self: end; width: 62%; height: 100%; min-height: 0; position: absolute; }
+    .cinema::before { content: ""; position: absolute; inset: 0 0 auto; height: 7rem; background: linear-gradient(rgb(0 0 0 / 0.55), transparent); }
+    .cinema .title-sheet { --cut-at: 40%; display: flex; align-items: flex-end; padding-bottom: 2.25rem; background: none; box-shadow: none; }
+    .cinema .focus-copy { width: calc(40% - 1rem); }
   }
 </style>

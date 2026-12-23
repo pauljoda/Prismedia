@@ -337,8 +337,8 @@
   <title>Jobs · Prismedia</title>
 </svelte:head>
 
-<div class="jobs flex min-w-0 flex-col gap-4">
-  <ManagePageHeader icon={Activity} title="Jobs" class="gap-3 pb-4">
+<div class="flex min-w-0 flex-col gap-4">
+  <ManagePageHeader icon={Activity} title="Jobs">
     {#snippet actions()}
       <Button variant="secondary" size="icon-sm" aria-label="Refresh jobs" title="Refresh jobs" onclick={refreshNow} disabled={refreshing}>
         <RefreshCw class={cn(refreshing && "animate-spin motion-reduce:animate-none")} />
@@ -373,10 +373,10 @@
     <StatePlaceholder icon={Activity} title="Loading jobs" busy />
   {:else}
     <Tabs.Root value={view} onValueChange={chooseView} class="min-w-0 gap-4">
-      <Tabs.List variant="line" aria-label="Jobs views">
+      <Tabs.List aria-label="Jobs views">
         <Tabs.Trigger value={views.runs}><List />Recent runs</Tabs.Trigger>
-        <Tabs.Trigger value={views.graphs}><GitBranch />Workflows{#if liveGraphs.length}<span class="font-mono text-xs">{liveGraphs.length}</span>{/if}</Tabs.Trigger>
-        <Tabs.Trigger value={views.errors}><AlertTriangle />Failures{#if visibleFailedGroups.length}<span class="font-mono text-xs text-error-text">{visibleFailedGroups.length}</span>{/if}</Tabs.Trigger>
+        <Tabs.Trigger value={views.graphs}><GitBranch />Workflows{#if liveGraphs.length}<span class="tabular-nums text-xs">{liveGraphs.length}</span>{/if}</Tabs.Trigger>
+        <Tabs.Trigger value={views.errors}><AlertTriangle />Failures{#if visibleFailedGroups.length}<span class="tabular-nums text-xs text-error-text">{visibleFailedGroups.length}</span>{/if}</Tabs.Trigger>
         <Tabs.Trigger value={views.activity}><ChartColumn />Activity</Tabs.Trigger>
       </Tabs.List>
       <Tabs.Content value={views.runs} class="min-w-0">
@@ -418,7 +418,7 @@
         <section class="flex flex-col gap-2" aria-labelledby="jobs-failures">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="jobs-failures" class="font-heading text-base font-semibold text-text-primary">
-              Failures <span class="ml-1 font-mono text-caption font-normal text-error-text">{visibleFailedGroups.length}</span>
+              Failures <span class="ml-1 tabular-nums text-caption font-normal text-error-text">{visibleFailedGroups.length}</span>
             </h2>
             <div class="flex flex-wrap items-center gap-2">
               {#if dismissedErrors.count}
@@ -463,7 +463,7 @@
               <span>{totals.running} running</span><span>{totals.queued} queued</span>
               <span>{compact.format(totals.failed)} failed</span><span>{compact.format(totals.completed)} completed</span>
             </span>
-            <span class="font-mono text-[0.68rem] text-text-disabled">24h · per hour</span>
+            <span class="tabular-nums text-caption text-text-disabled">24h · per hour</span>
             <ul class="flex flex-wrap gap-x-4 gap-y-1">
               <li class="flex items-center gap-1.5">
                 <span class="h-2.5 w-1.5 rounded-[1px] bg-[color-mix(in_oklab,var(--color-text-muted)_62%,transparent)]"></span>
@@ -484,7 +484,7 @@
             <section class="flex flex-col gap-2" aria-labelledby="lane-section-{section.id}">
               <h2 id="lane-section-{section.id}" class="font-heading text-base font-semibold text-text-primary">
                 {section.title}
-                <span class="ml-1 font-mono text-caption font-normal text-text-muted">{section.total}</span>
+                <span class="ml-1 tabular-nums text-caption font-normal text-text-muted">{section.total}</span>
               </h2>
               <div class="flex flex-col gap-2">
                 {#each section.live as lane (lane.type)}
@@ -505,21 +505,3 @@
 {#if confirmation}
   <ConfirmDialog open {...confirmation} onClose={() => confirmation = null} />
 {/if}
-
-<style>
-  .jobs { container-type: inline-size; }
-  @container (max-width: 38rem) {
-    .jobs :global([data-slot="tabs-list"]) {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0;
-      padding: 0;
-    }
-    .jobs :global([data-slot="tabs-trigger"]) {
-      gap: 0.375rem;
-      padding-inline: 0.25rem;
-      min-height: 2.625rem;
-      font-size: 0.8125rem;
-    }
-  }
-</style>

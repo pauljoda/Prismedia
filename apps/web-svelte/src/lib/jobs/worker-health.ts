@@ -32,7 +32,7 @@ export function describeWorkerHealth(
       status: "online",
       label: "Worker online",
       tooltip: lastSeenTooltip("Worker heartbeat is fresh.", health.lastSeenAt),
-      led: "phosphor",
+      led: "running",
       pulse: false,
     };
   }

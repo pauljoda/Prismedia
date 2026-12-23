@@ -9,7 +9,7 @@
 <div aria-hidden="true" class={poster ? "w-10 shrink-0" : "w-20 shrink-0 sm:w-24"}>
   {#if card}
     <EntityThumbnail card={{ ...card, aspectRatio: poster ? "poster" : "video" }} mediaOnly interactive={false}
-      showBadges={false} showWantedBadge={false} artworkReactive={false} hoverPreviewsEnabled={false}
+      showBadges={false} showWantedBadge={false} hoverPreviewsEnabled={false}
       imageSizes={poster ? "40px" : "96px"} />
   {:else}
     <div class="grid place-items-center rounded-sm bg-surface-2 text-text-muted" class:aspect-video={!poster} style:aspect-ratio={poster ? "2 / 3" : undefined}>

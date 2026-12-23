@@ -669,7 +669,7 @@
 <div class="space-y-4">
   <a
     href={resolve(backHref as "/")}
-    class="inline-flex items-center gap-1 text-[0.78rem] font-medium text-text-muted transition-colors hover:text-text-primary"
+    class="inline-flex items-center gap-1 text-caption font-medium text-text-muted transition-colors hover:text-text-primary"
   >
     <ChevronLeft class="h-4 w-4" />
     Back to search
@@ -680,7 +680,7 @@
       <Loader2 class="h-5 w-5 animate-spin" />
     </div>
   {:else if error && !review}
-    <div class="surface-panel p-6 text-[0.82rem] leading-relaxed text-error-text">{error}</div>
+    <div class="surface-panel p-6 text-[0.75rem] leading-relaxed text-error-text">{error}</div>
   {:else if review && proposal && selection}
     {#if proposalPath.length > 1 && activeParent}
       <Button
@@ -737,7 +737,7 @@
     {#snippet requestOptions()}
     <section class="space-y-3 rounded-sm border border-border-accent bg-surface-1 p-4">
       <div>
-        <h3 class="flex items-center gap-1.5 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.04em] text-text-secondary">
+        <h3 class="flex items-center gap-1.5 tabular-nums text-caption font-semibold text-text-secondary">
           {#if managerOwnership}<Clock3 class="h-3.5 w-3.5 text-text-muted" />{:else}<Send class="h-3.5 w-3.5 text-text-accent" />{/if}
           {managerOwnership
             ? "Request status"
@@ -750,7 +750,7 @@
               : `Request this ${kindInfo?.label.toLowerCase() ?? "item"}`}
         </h3>
         {#if selectsChildren}
-          <p class="mt-1 text-[0.78rem] leading-relaxed text-text-muted">
+          <p class="mt-1 text-caption leading-relaxed text-text-muted">
             {#if managedSeriesSelected}
               Choose seasons and episodes in the metadata review. Only the present selected episodes are sent to the manager; future episodes are not included.
             {:else}
@@ -763,7 +763,7 @@
 
       {#if selectsChildren && !managedSeriesSelected}
         <label class="flex max-w-64 flex-col gap-1">
-          <span class="font-mono text-[0.66rem] font-semibold uppercase tracking-[0.04em] text-text-secondary">Monitor</span>
+          <span class="tabular-nums text-caption font-semibold text-text-secondary">Monitor</span>
           <Select
             options={presetOptions}
             value={presetDisplay}
@@ -810,7 +810,7 @@
 
       {#if canChooseBookRenditions && !managerSelected && !bookManagerSelected}
         <div class="space-y-2" aria-label="Book formats to request">
-          <p class="font-mono text-[0.66rem] font-semibold uppercase tracking-[0.04em] text-text-secondary">Formats</p>
+          <p class="tabular-nums text-caption font-semibold text-text-secondary">Formats</p>
           <label class="flex items-center gap-2 text-sm text-text-secondary">
             <Checkbox checked={selectedBookRenditions.includes(BOOK_RENDITION.ebook)}
               disabled={submitting} onchange={(checked) => setBookRendition(BOOK_RENDITION.ebook, checked)} />
@@ -850,7 +850,7 @@
       {/if}
 
       {#if enrichmentRunning}
-        <p class="flex items-center gap-1.5 font-mono text-[0.7rem] text-text-muted" aria-live="polite">
+        <p class="flex items-center gap-1.5 tabular-nums text-caption text-text-muted" aria-live="polite">
           <Loader2 class="h-3.5 w-3.5 animate-spin" />
           Identifying children and relationships… Request unlocks when finished.
         </p>
@@ -858,7 +858,7 @@
 
       {#if error || enrichmentError}
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xs border border-error/30 bg-error/5 p-3">
-          <p class="text-[0.75rem] leading-relaxed text-error-text">{error ?? enrichmentError}</p>
+          <p class="text-caption leading-relaxed text-error-text">{error ?? enrichmentError}</p>
           {#if reviewChanged}
             <Button type="button" variant="secondary" size="sm" class="gap-1.5" onclick={reloadReview}>
               <RefreshCw class="h-3.5 w-3.5" />

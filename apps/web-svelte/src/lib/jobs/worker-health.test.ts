@@ -21,7 +21,7 @@ describe("worker health presentation", () => {
     ).toMatchObject({
       status: "online",
       label: "Worker online",
-      led: "phosphor",
+      led: "running",
     });
   });
 

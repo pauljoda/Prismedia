@@ -4,12 +4,9 @@
     ENTITY_KIND_DEFINITIONS,
     THUMBNAIL_HOVER_KIND,
   } from "$lib/api/generated/codes";
-  import { paletteFromImage, type ArtworkPalette } from "$lib/entities/artwork-palette";
   import {
     getThumbnailAsset,
     hasHoverPreview,
-    iconForKind,
-    placeholderGradient,
     toAspectRatioNumeric,
     toAspectRatioValue,
     type EntityThumbnailAsset,
@@ -19,13 +16,11 @@
     lazyHoverAssetsFor,
     requestLazyHoverAssets,
   } from "$lib/entities/hover-image-loader.svelte";
-  import { loadTrickplayFrames, type TrickplayFrame } from "@prismedia/ui-svelte";
+  import { loadTrickplayFrames, PaperFan, type TrickplayFrame } from "@prismedia/ui-svelte";
   import { onDestroy } from "svelte";
-  import EntityThumbnailIcon from "./EntityThumbnailIcon.svelte";
   import EntityThumbnailOverlays from "./EntityThumbnailOverlays.svelte";
 
   interface Props {
-    artworkReactive: boolean;
     card: EntityThumbnailCard;
     density: "default" | "compact";
     focusActive: boolean;
@@ -38,7 +33,6 @@
     mediaOnly: boolean;
     onActivationSuppressed: () => void;
     onArtworkLoad?: (image: HTMLImageElement) => void;
-    onArtworkPalette: (entityId: string, palette: ArtworkPalette) => void;
     onHoverChange: (hovering: boolean) => void;
     onSelectedChange?: (selected: boolean) => void;
     selectable: boolean;
@@ -48,7 +42,6 @@
   }
 
   let {
-    artworkReactive,
     card: cardProp,
     density,
     focusActive,
@@ -61,7 +54,6 @@
     mediaOnly,
     onActivationSuppressed,
     onArtworkLoad,
-    onArtworkPalette,
     onHoverChange,
     onSelectedChange,
     selectable,
@@ -121,12 +113,10 @@
     ENTITY_KIND_DEFINITIONS[card.entity.kind].presentation.artworkSurface ===
       ENTITY_ARTWORK_SURFACE.brandPlate,
   );
-  const placeholderIcon = $derived(iconForKind(card.entity.kind));
   const sequenceRestCover = $derived(
     isImageSequenceHover && !card.cover && sequenceAssets.length > 0 ? sequenceAssets[0] : null,
   );
   const showPlaceholder = $derived(isSpriteHover ? !card.cover : sequenceRestCover ? false : !asset || imageFailed);
-  const gradient = $derived(placeholderGradient(card.entity.title));
   const hoverable = $derived(hasHoverPreview(card) && !hoverBroken && !spriteError);
   const activeSequenceIndex = $derived.by(() => {
     if (!isImageSequenceHover || hoverBroken || pointerRatio === null || sequenceAssets.length === 0) return -1;
@@ -316,10 +306,6 @@
   function markImageLoaded(event: Event) {
     imageLoaded = true;
     const image = event.currentTarget as HTMLImageElement;
-    if (artworkReactive && pointerRatio === null) {
-      const palette = paletteFromImage(image);
-      if (palette) onArtworkPalette(card.entity.id, palette);
-    }
     onArtworkLoad?.(image);
   }
 
@@ -364,7 +350,6 @@
 <div
   bind:this={mediaEl}
   class="media"
-  class:has-placeholder={showPlaceholder}
   class:has-logo-art={usesBrandPlate && !showPlaceholder}
   class:is-compact={density === "compact"}
   class:is-image-loading={showImageLoading}
@@ -374,7 +359,6 @@
   role="presentation"
   style:--thumbnail-art-ratio={layout === "list" ? toAspectRatioNumeric(card.aspectRatio) : undefined}
   style:aspect-ratio={layout === "list" ? undefined : aspectRatio}
-  style:background={showPlaceholder ? gradient : undefined}
   onpointerenter={handlePointerEnter}
   onpointerdown={handlePointerDown}
   onpointermove={handlePointerMove}
@@ -387,16 +371,12 @@
   {:else if sequenceRestCover}
     <img src={sequenceRestCover.src} alt={sequenceRestCover.alt} decoding="async" loading={imageLoading} fetchpriority={imageFetchPriority} referrerpolicy="no-referrer" style:object-fit={imageFit} onload={markImageLoaded} onerror={() => { imageFailed = true; }} />
   {:else if isSpriteHover && card.cover}
-    <img src={card.cover.thumbSrc ?? card.cover.src} srcset={coverSrcset(card.cover)} sizes={card.cover.thumbSrc ? imageSizes : undefined} alt={card.cover.alt} decoding="async" loading={imageLoading} fetchpriority={imageFetchPriority} referrerpolicy="no-referrer" style:object-fit={imageFit} class:sprite-active={activeSpriteFrame !== null} onload={markImageLoaded} onerror={() => { imageFailed = true; }} />
+    <img src={card.cover.thumbSrc ?? card.cover.src} srcset={coverSrcset(card.cover)} sizes={card.cover.thumbSrc ? imageSizes : undefined} alt={card.cover.alt} decoding="async" loading={imageLoading} fetchpriority={imageFetchPriority} referrerpolicy="no-referrer" style:object-fit={imageFit} onload={markImageLoaded} onerror={() => { imageFailed = true; }} />
   {:else if asset && !showPlaceholder}
     <img src={asset.thumbSrc ?? asset.src} srcset={coverSrcset(asset)} sizes={asset.thumbSrc ? imageSizes : undefined} alt={asset.alt} decoding="async" loading={imageLoading} fetchpriority={imageFetchPriority} referrerpolicy="no-referrer" style:object-fit={imageFit} onload={markImageLoaded} onerror={() => { imageFailed = true; if (pointerRatio !== null) { hoverBroken = true; pointerRatio = null; } }} />
   {:else}
-    <div class="placeholder-glow" aria-hidden="true"></div>
-    <div class="placeholder" aria-hidden="true">
-      <EntityThumbnailIcon icon={placeholderIcon} variant="placeholder" />
-    </div>
+    <PaperFan title={card.entity.title} />
   {/if}
-  {#if showImageLoading}<div class="image-loading-skeleton" aria-hidden="true"></div>{/if}
   {#if activeSpriteFrame && card.hover.kind === THUMBNAIL_HOVER_KIND.sprite && spriteDims.width > 0}
     <div class="sprite-overlay" aria-hidden="true" style:background-image="url({card.hover.spriteUrl ?? activeSpriteFrame.url})" style:background-size="{(spriteDims.width / activeSpriteFrame.width) * 100}% {(spriteDims.height / activeSpriteFrame.height) * 100}%" style:background-position="{spriteDims.width <= activeSpriteFrame.width ? 0 : (activeSpriteFrame.x / (spriteDims.width - activeSpriteFrame.width)) * 100}% {spriteDims.height <= activeSpriteFrame.height ? 0 : (activeSpriteFrame.y / (spriteDims.height - activeSpriteFrame.height)) * 100}%" style:background-repeat="no-repeat"></div>
   {/if}
@@ -407,25 +387,47 @@
 </div>
 
 <style>
-  .media { position: relative; z-index: 2; box-sizing: border-box; width: 100%; min-height: 0; overflow: hidden; touch-action: pan-x pan-y; border: 1px solid var(--color-border-subtle, rgb(255 255 255 / 0.08)); border-radius: var(--radius-sm, 6px); background: radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.08), transparent 34%), linear-gradient(135deg, rgb(15 16 18 / 0.96), rgb(28 25 20 / 0.92)), #111; box-shadow: var(--shadow-card); transition: transform 200ms var(--ease-default, cubic-bezier(0.4, 0, 0.2, 1)), border-color 200ms var(--ease-default, cubic-bezier(0.4, 0, 0.2, 1)), box-shadow 200ms var(--ease-default, cubic-bezier(0.4, 0, 0.2, 1)); }
-  .media.is-list { flex: 0 0 auto; width: var(--thumbnail-row-width, clamp(5.5rem, 30%, 7.5rem)); border: 0; border-right: 1px solid rgb(255 255 255 / 0.1); border-radius: 5px 0 0 5px; box-shadow: none; transition: none; }
+  .media {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    min-height: 0;
+    overflow: hidden;
+    touch-action: pan-x pan-y;
+    border-radius: var(--radius-md);
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-2);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.36), 0 4px 10px rgb(0 0 0 / 0.26);
+    transition:
+      transform var(--duration-normal) var(--ease-enter),
+      box-shadow var(--duration-normal) var(--ease-default);
+  }
+
+  /* The lit top edge of the sheet; the selection outline replaces it. */
+  .media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    border-radius: inherit;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+    pointer-events: none;
+    transition: box-shadow var(--duration-fast) var(--ease-default);
+  }
+
+  .media.is-list { flex: 0 0 auto; width: var(--thumbnail-row-width, clamp(5.5rem, 30%, 7.5rem)); border-radius: 0; box-shadow: none; transition: none; }
   .media.is-list.is-compact { width: 3.25rem; }
-  .media.is-image-only { border-radius: var(--radius-sm, 6px); }
-  .media.is-image-loading { background: linear-gradient(110deg, rgb(255 255 255 / 0.035) 8%, rgb(255 255 255 / 0.085) 18%, rgb(255 255 255 / 0.035) 33%), radial-gradient(circle at 50% 45%, rgb(255 255 255 / 0.08), transparent 34%), linear-gradient(135deg, rgb(15 16 18 / 0.96), rgb(28 25 20 / 0.92)), #111; background-size: 220% 100%, auto, auto, auto; }
-  .media.has-logo-art { background: radial-gradient(circle at 34% 24%, rgb(255 255 255 / 0.32), transparent 34%), linear-gradient(135deg, rgb(232 221 190 / 0.92) 0%, rgb(150 134 96 / 0.72) 45%, rgb(22 25 29 / 0.94) 100%), #b7aa86; }
-  .media img, .placeholder { width: 100%; height: 100%; }
-  .media img { position: relative; z-index: 1; display: block; object-fit: cover; object-position: center; transition: filter 160ms ease; }
-  .media.is-list img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* Logos come in any colour, so they sit on the kind's middle paper, which suits both dark and light ones. */
+  .media.has-logo-art { background-color: var(--entity-mid); }
+
+  .media img { position: relative; z-index: 1; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; transition: opacity var(--duration-moderate) var(--ease-default); }
+  .media.is-image-loading img { opacity: 0; }
+  .media.is-list img { position: absolute; inset: 0; }
   .media.has-logo-art img { padding: clamp(0.85rem, 12%, 1.5rem); object-fit: contain !important; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.42)); }
-  .media.is-hovering img, :global(.entity-thumbnail:is(:hover, :focus-visible)) .media img { filter: brightness(0.98) contrast(1.02); }
-  .media img.sprite-active { opacity: 0; }
-  .image-loading-skeleton { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(110deg, transparent 0%, rgb(255 255 255 / 0.075) 42%, transparent 68%), linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(0 0 0 / 0.08)); background-size: 220% 100%, auto; animation: thumbnail-skeleton-shimmer 1.2s ease-in-out infinite; }
   .sprite-overlay { position: absolute; inset: 0; z-index: 1; }
-  .sequence-rail { position: absolute; z-index: 3; right: 0.55rem; bottom: 0.45rem; left: 0.55rem; display: flex; gap: 0.18rem; pointer-events: none; }
-  .sequence-rail span { flex: 1 1 0; min-width: 0; height: 0.16rem; background: rgb(255 255 255 / 0.24); box-shadow: 0 0 8px rgb(0 0 0 / 0.38); transition: background 120ms ease, box-shadow 120ms ease, transform 120ms ease; }
-  .sequence-rail span.is-active { background: var(--entity-accent); box-shadow: none; transform: scaleY(1.35); }
-  .placeholder-glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at top, rgb(245 239 213 / 0.16), transparent 38%), linear-gradient(180deg, rgb(7 8 11 / 0.06) 0%, rgb(7 8 11 / 0.55) 100%); }
-  .placeholder { position: relative; display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; }
-  @keyframes thumbnail-skeleton-shimmer { from { background-position: 180% 0, 0 0; } to { background-position: -80% 0, 0 0; } }
-  @media (prefers-reduced-motion: reduce) { .media { transition: none; } .image-loading-skeleton { animation: none; } }
+
+  .sequence-rail { position: absolute; z-index: 3; right: 0.55rem; bottom: 0.55rem; left: 0.55rem; display: flex; gap: 0.18rem; pointer-events: none; opacity: 0; transition: opacity var(--duration-fast) var(--ease-default); }
+  .media.is-hovering .sequence-rail { opacity: 1; }
+  .sequence-rail span { flex: 1 1 0; min-width: 0; height: 3px; border-radius: 1px; background: rgb(20 20 22 / 0.62); transition: background var(--duration-fast) var(--ease-default), transform var(--duration-fast) var(--ease-default); }
+  .sequence-rail span.is-active { background: var(--color-text-primary); transform: scaleY(1.35); }
 </style>

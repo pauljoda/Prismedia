@@ -24,7 +24,7 @@
 </script>
 
 <div class="overflow-hidden rounded-md border border-border-subtle bg-surface-2">
-  <div class="flex items-center justify-between gap-2 border-b border-border-subtle px-3 py-1.5 font-mono text-mono-sm text-text-muted">
+  <div class="flex items-center justify-between gap-2 border-b border-border-subtle px-3 py-1.5 tabular-nums text-mono-sm text-text-muted">
     <span class="truncate">{items[0]?.parentTitle ?? items[0]?.seriesTitle ?? ""}</span>
     <span class="shrink-0">{owned} / {items.length} in library</span>
   </div>
@@ -35,7 +35,7 @@
       <li class="flex min-w-0 items-center gap-2.5 px-3 py-1.5">
         <span class={cn("size-1.5 shrink-0 rounded-full", item.owned ? "bg-text-secondary" : "border border-text-disabled")}
           aria-label={item.owned ? "In library" : "Missing"} role="img"></span>
-        {#if code}<span class="w-14 shrink-0 font-mono text-mono-sm text-text-muted">{code}</span>{/if}
+        {#if code}<span class="w-14 shrink-0 tabular-nums text-mono-sm text-text-muted">{code}</span>{/if}
         <a {href} class={cn("min-w-0 flex-1 truncate text-sm hover:underline", item.owned ? "text-text-primary" : "text-text-muted")}
           onclick={() => onnavigate?.()}>{episodeTitle(item.title, item.seriesTitle, code)}</a>
         {#if item.owned && href?.startsWith("/videos/")}

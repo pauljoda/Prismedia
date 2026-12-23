@@ -87,7 +87,7 @@
   <div class="space-y-2">
     <div class="space-y-0.5">
       <span class="text-label text-text-muted">Custom format scores</span>
-      <p class="text-[0.72rem] leading-relaxed text-text-muted">100 points equals one preferred term. A score below the minimum rejects the release, including negative totals at a zero minimum.</p>
+      <p class="text-caption leading-relaxed text-text-muted">100 points equals one preferred term. A score below the minimum rejects the release, including negative totals at a zero minimum.</p>
     </div>
     <div class="space-y-1.5">
       {#each formatsForKind as f (f.id)}

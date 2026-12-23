@@ -22,7 +22,7 @@
   <p class="text-xs leading-relaxed text-text-muted">Named audio wins in this order. Unspecified MULTI is a fallback, followed by unmarked releases. Subtitle labels never confirm audio. Leave this empty to control ranking entirely with weighted rules.</p>
   {#each languages as language, index (index)}
     <div class="flex items-center gap-2 rounded-sm border border-border-subtle px-3 py-1.5">
-      <span class="font-mono text-xs text-text-muted">{index + 1}</span>
+      <span class="tabular-nums text-xs text-text-muted">{index + 1}</span>
       <span class="flex-1 text-sm text-text-primary">{options.find((option) => option.value.toLowerCase() === language.toLowerCase())?.label ?? language}</span>
       <Button size="sm" variant="ghost" disabled={index === 0} aria-label={`Move ${language} earlier`} onclick={() => move(index, -1)}>Earlier</Button>
       <Button size="sm" variant="ghost" disabled={index === languages.length - 1} aria-label={`Move ${language} later`} onclick={() => move(index, 1)}>Later</Button>

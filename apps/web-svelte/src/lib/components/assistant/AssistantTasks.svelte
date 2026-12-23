@@ -119,7 +119,7 @@
     <Popover.Root>
       <Popover.Trigger>
         {#snippet child({ props })}
-          <Button {...props} size="xs" variant="ghost" class="gap-1 font-mono text-mono-sm font-normal text-text-muted" aria-label={`Chat usage, ${total}`}>
+          <Button {...props} size="xs" variant="ghost" class="gap-1 tabular-nums text-mono-sm font-normal text-text-muted" aria-label={`Chat usage, ${total}`}>
             {total}<ChevronDown class="size-3" />
           </Button>
         {/snippet}
@@ -198,7 +198,7 @@
                       {:else}<RefreshCw class="size-3.5 shrink-0 motion-safe:animate-spin" />{/if}
                       <span class="flex-1">{TOOL_LABELS[step.tool] ?? step.tool.replaceAll("_", " ")}
                         {step.failed ? " · Failed" : !step.finishedAt ? live ? " · Working" : " · Interrupted" : ""}</span>
-                      {#if step.finishedAt || live}<span class="font-mono text-text-muted">{duration(step.startedAt, step.finishedAt)}</span>{/if}
+                      {#if step.finishedAt || live}<span class="tabular-nums text-text-muted">{duration(step.startedAt, step.finishedAt)}</span>{/if}
                     </li>
                   {/each}
                 </ol>

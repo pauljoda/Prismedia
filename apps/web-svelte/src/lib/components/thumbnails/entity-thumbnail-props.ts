@@ -9,9 +9,9 @@ export type EntityThumbnailTitleSize = "default" | "compact";
 
 /** Shared presentation contract for every Entity thumbnail surface. */
 export interface EntityThumbnailProps {
-  /** Whether this focused surface should derive accent colors from decoded artwork. Disable in bulk grids. */
-  artworkReactive?: boolean;
   card: EntityThumbnailCard;
+  /** Place in the row it is dealt into; the card slides onto the page a moment after the one before it. */
+  deal?: number;
   density?: EntityThumbnailDensity;
   /** Applies host-owned active-result emphasis without changing selection state. */
   highlighted?: boolean;

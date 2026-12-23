@@ -44,7 +44,6 @@
   card={row ? { ...resultCard, fit: "contain" } : resultCard}
   layout={row ? "list" : "grid"}
   hoverPreviewsEnabled={false}
-  artworkReactive={false}
   selectable={!!onSelectedChange}
   selectMode={!!onSelectedChange}
   {selected}

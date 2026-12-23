@@ -2,7 +2,7 @@
   import { cn } from "@prismedia/ui-svelte";
   import EntityThumbnail from "$lib/components/thumbnails/EntityThumbnail.svelte";
   import type { ConsumptionStatisticsEvent } from "$lib/api/generated/model";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import {
     CONSUMPTION_EVENT_KIND,
     labelForEntityKind,
@@ -72,7 +72,6 @@
         {#each group.events as event (event.id)}
           {@const skipped = event.kind === CONSUMPTION_EVENT_KIND.skipped}
           {@const accessed = event.kind === CONSUMPTION_EVENT_KIND.accessed}
-          {@const accent = entityAccentForKind(event.entityKind)}
           {@const href = resolveEntityHref(event.entityKind, event.entityId)}
           {@const card = thumbnailFor(event)}
           {@const ratio = progressRatio(event)}
@@ -81,7 +80,7 @@
               this={href ? "a" : "div"}
               href={href ?? undefined}
               class={cn("event-row", href && "event-row-link")}
-              style:--band-primary={accent.primary}
+              style={entityPaper(event.entityKind).style}
             >
               <span class="event-time">{timeFormatter.format(new Date(event.occurredAt))}</span>
               <span class={cn("event-node", skipped && "event-node-skipped")} aria-hidden="true"></span>
@@ -132,11 +131,9 @@
     padding: 0.4rem 0.75rem 0.35rem;
     border-top: 1px solid var(--color-border-subtle);
     background: var(--color-surface-1);
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
     color: var(--color-text-muted);
   }
 
@@ -158,7 +155,7 @@
     gap: 0.6rem;
     padding: 0.35rem 0.75rem;
     text-decoration: none;
-    transition: background var(--duration-fast, 120ms) var(--ease-default, ease);
+    transition: background var(--duration-fast) var(--ease-default);
   }
 
   .event-row-link:hover {
@@ -177,8 +174,8 @@
   }
 
   .event-time {
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
     text-align: right;
     color: var(--color-text-disabled);
@@ -191,14 +188,14 @@
     width: 0.42rem;
     height: 0.42rem;
     border-radius: 50%;
-    background: var(--band-primary);
+    background: var(--entity-accent);
     box-shadow: 0 0 0 3px var(--color-surface-1);
   }
 
   .event-node-skipped {
     background: var(--color-surface-4);
     box-shadow:
-      0 0 0 1px var(--band-primary),
+      0 0 0 1px var(--entity-accent),
       0 0 0 3px var(--color-surface-1);
   }
 
@@ -208,7 +205,7 @@
 
   .event-row-link:hover .event-node-skipped {
     box-shadow:
-      0 0 0 1px var(--band-primary),
+      0 0 0 1px var(--entity-accent),
       0 0 0 3px var(--color-surface-2);
   }
 
@@ -234,7 +231,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     color: var(--color-text-primary);
   }
 
@@ -242,8 +239,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     color: var(--color-text-disabled);
   }
 
@@ -272,8 +269,6 @@
 
   .event-state {
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--color-text-muted);
   }
 

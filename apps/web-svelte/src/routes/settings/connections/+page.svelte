@@ -20,7 +20,6 @@
   import ConnectionEditor from "./ConnectionEditor.svelte";
 
   const session = useSession();
-  const accent = settingsSectionById(SETTING_SECTION.connections)?.accent;
   let connections = $state<ConnectionResponse[]>([]);
   let plugins = $state<PluginProvider[]>([]);
   let loading = $state(true);
@@ -209,7 +208,7 @@
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div class="flex flex-col gap-2">
         <BackLink fallback="/settings" label="Settings" class="self-start" />
-        <h1 class="flex items-center gap-2.5"><Plug class="size-5" style={`color: ${accent}`} />Connections</h1>
+        <h1 class="flex items-center gap-2.5"><Plug class="size-5" />Connections</h1>
         <p class="max-w-2xl text-sm text-text-muted">Connect your catalogs and media applications. Use several instances of the same plugin, each with its own settings.</p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -248,13 +247,13 @@
                   <div class="flex min-w-0 flex-col gap-1">
                     <h2 class="text-base font-semibold">{connection.name}</h2>
                     <p class="text-sm text-text-muted">{plugin?.name ?? connection.pluginId}</p>
-                    <p class="break-all font-mono text-xs text-text-muted">{connection.baseUrl}</p>
+                    <p class="break-all tabular-nums text-xs text-text-muted">{connection.baseUrl}</p>
                   </div>
                 </div>
                 <Badge>{connectionStatusLabels[connection.status]}</Badge>
               </div>
               <div class="flex flex-col gap-2" aria-label="Configured capabilities">
-                <p class="text-xs font-medium uppercase tracking-[0.12em] text-text-muted">Configured for</p>
+                <p class="text-xs font-medium text-text-muted">Configured for</p>
                 <div class="flex flex-wrap gap-2">
                   {#each connection.enabledCapabilities as capability (capability)}<Badge>{capabilityLabels[capability]}</Badge>{/each}
                 </div>

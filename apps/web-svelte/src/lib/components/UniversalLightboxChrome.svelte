@@ -55,7 +55,7 @@
     <Button variant="ghost" size="detail-icon" onclick={onZoomOut} aria-label="Zoom out" title="Zoom out (-)">
       <Minus />
     </Button>
-    <Button variant="ghost" size="detail" class="px-1 min-w-16 font-mono text-label" onclick={onResetZoom}
+    <Button variant="ghost" size="detail" class="px-1 min-w-16 tabular-nums text-label" onclick={onResetZoom}
       aria-label="Reset zoom" title="Fit to screen (0)">
       {zoomPercent}%
     </Button>
@@ -167,7 +167,7 @@
   .counter {
     display: block;
     color: var(--color-text-secondary);
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
   }

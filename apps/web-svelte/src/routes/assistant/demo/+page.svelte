@@ -62,21 +62,21 @@
   <header class="flex h-12 shrink-0 items-center gap-2 border-b border-border-subtle px-3">
     <AssistantMark size={20} working={streaming} />
     <h1 class="font-heading text-sm font-semibold text-text-primary">Demo conversation</h1>
-    <span class="rounded-xs border border-border-subtle px-1.5 font-mono text-[0.65rem] text-text-muted">DEV</span>
+    <span class="rounded-xs border border-border-subtle px-1.5 tabular-nums text-caption text-text-muted">DEV</span>
   </header>
   <div class="assistant-beam shrink-0" data-active={streaming || undefined} aria-hidden="true"></div>
 {/snippet}
 
-<div class="-m-5 flex h-[calc(100dvh-var(--prismedia-canvas-header-height)-var(--prismedia-mobile-nav-height))] min-h-0 flex-col md:h-[calc(100dvh-var(--prismedia-canvas-header-height))] md:flex-row">
+<div class="-m-gutter flex h-[calc(100dvh-var(--prismedia-canvas-header-height)-var(--prismedia-mobile-nav-height))] min-h-0 flex-col md:h-[calc(100dvh-var(--prismedia-canvas-header-height))] md:flex-row">
   <aside class="flex shrink-0 gap-1 overflow-x-auto border-b border-border-subtle bg-surface-1 p-2 md:w-56 md:flex-col md:border-r md:border-b-0 md:p-3">
-    <p class="hidden px-2 pb-1 font-mono text-mono-sm text-text-disabled md:block">Scene</p>
+    <p class="hidden px-2 pb-1 tabular-nums text-mono-sm text-text-disabled md:block">Scene</p>
     {#each SCENES as item (item.id)}
       <Button variant={scene === item.id ? "secondary" : "ghost"} size="sm" class="shrink-0 justify-start"
         aria-pressed={scene === item.id} onclick={() => (scene = item.id)}>
         {item.label}
       </Button>
     {/each}
-    <p class="hidden px-2 pt-3 pb-1 font-mono text-mono-sm text-text-disabled md:block">Width</p>
+    <p class="hidden px-2 pt-3 pb-1 tabular-nums text-mono-sm text-text-disabled md:block">Width</p>
     <Button variant={narrow ? "secondary" : "ghost"} size="sm" class="hidden justify-start md:inline-flex" aria-pressed={narrow}
       onclick={() => (narrow = !narrow)}>
       Panel width

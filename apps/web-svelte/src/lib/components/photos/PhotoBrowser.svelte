@@ -9,7 +9,7 @@
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import DeleteMediaDialog from "$lib/components/entities/DeleteMediaDialog.svelte";
   import { clearEntityIndexPageCache } from "$lib/components/entities/entity-index-page.svelte";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
   import type { EntityGridBulkAction } from "$lib/entities/entity-grid";
   import { elementSize } from "$lib/hooks/element-size.svelte";
@@ -111,7 +111,7 @@
 
   const snapshots = usePageSnapshots();
   const session = useSession();
-  const accent = entityAccentForKind(ENTITY_KIND.image);
+  const accent = entityPaper(ENTITY_KIND.image);
   const weekStart = firstWeekday();
   // Matches the width at which the app's sidebar gives way to the bottom navigation.
   const compact = new MediaQuery("max-width: 767px", false);
@@ -402,8 +402,7 @@
 <section
   class="photo-page"
   class:is-compact={compact.current}
-  style:--entity-accent={accent.primary}
-  style:--entity-accent-secondary={accent.secondary}
+  style={accent.style}
 >
   <div class="photo-page-main space-y-3">
     <PhotoPageHeader count={showsPhotos && !heading && store.loadState === "ready" ? store.total : undefined} />
@@ -574,7 +573,7 @@
     padding: var(--edit-padding);
     --edit-padding: 1rem;
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md, 10px);
+    border-radius: var(--radius-md);
     background: var(--color-surface-1);
   }
 
@@ -627,7 +626,7 @@
   }
 
   .timeline.is-compact {
-    margin-inline: -1.25rem;
+    margin-inline: calc(-1 * var(--spacing-gutter));
   }
 
   .is-compact.shows-months .timeline-main {

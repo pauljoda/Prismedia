@@ -111,7 +111,7 @@
             <div class="min-w-0 flex-1">
               <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <p class="truncate text-label font-medium text-text-primary">{plugin.name}</p>
-                <span class="font-mono text-[0.64rem] text-text-disabled">v{plugin.version}</span>
+                <span class="tabular-nums text-caption text-text-disabled">v{plugin.version}</span>
                 {#if hasAuth}
                   <KeyRound class="size-3 self-center text-text-disabled" aria-label="Requires credentials" />
                 {/if}
@@ -122,7 +122,7 @@
               </p>
             </div>
             <FamilyBandStrip
-              bands={families.map((support) => ({ key: support.family.key, label: support.family.label, accent: support.family.accent }))}
+              bands={families.map((support) => ({ key: support.family.key, label: support.family.label, paper: support.family.paper }))}
               height={4}
               label="Families"
               class="hidden w-24 shrink-0 md:flex"

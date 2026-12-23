@@ -88,7 +88,7 @@
         {#each [false, true] as next}
           {#if !enlarged || next === showNew}
             <figure class="min-w-0">
-              <img class="w-full rounded-sm bg-black" src={"data:image/jpeg;base64," + (next ? picture.candidate : picture.original)}
+              <img class="w-full rounded-sm bg-surface-3" src={"data:image/jpeg;base64," + (next ? picture.candidate : picture.original)}
                 alt={(next ? label : "Original") + " frame at " + time(Number(picture.seconds))} />
               {#if !enlarged}<figcaption class="mt-1 text-text-secondary">{next ? label : "Original"}</figcaption>{/if}
             </figure>

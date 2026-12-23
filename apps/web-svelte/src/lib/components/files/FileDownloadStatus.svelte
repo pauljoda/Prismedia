@@ -27,8 +27,7 @@
     <PrismediaLoadingMark
       compact
       label={message}
-      height={34}
-      markSize={22}
+      markSize={30}
       class="preparation-mark"
     />
   {:else}
@@ -47,7 +46,7 @@
     width: min(22rem, calc(100vw - 2rem));
     gap: 0.7rem;
     padding: 0.9rem 1rem;
-    border-left: 2px solid var(--color-border-accent);
+    animation: sheet-land var(--duration-slow) var(--ease-enter);
   }
 
   .status-heading {
@@ -78,27 +77,25 @@
 
   .status-kicker {
     color: var(--color-text-muted);
-    font: 600 0.65rem/1.2 var(--font-inter, Inter), sans-serif;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: 600 var(--text-caption)/1.2 var(--font-body);
   }
 
   h2 {
     overflow: hidden;
     color: var(--color-text-primary);
-    font: 600 0.9rem/1.35 var(--font-geist, Geist), sans-serif;
+    font: 600 0.875rem/1.35 var(--font-heading);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .status-message {
     color: var(--color-text-secondary);
-    font: 500 0.8rem/1.4 var(--font-inter, Inter), sans-serif;
+    font: 500 0.75rem/1.4 var(--font-body);
   }
 
   .status-detail {
     color: var(--color-text-muted);
-    font: 500 0.7rem/1.35 var(--font-jetbrains-mono, "JetBrains Mono"), monospace;
+    font: 500 var(--text-caption)/1.35 var(--font-body);
   }
 
   .download-status :global(.preparation-mark) {

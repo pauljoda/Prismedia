@@ -58,12 +58,12 @@
       zIndex: "2147483647",
       display: "grid",
       minWidth: "10rem",
-      border: "1px solid var(--color-border-default, rgba(164, 172, 185, 0.12))",
-      borderRadius: "var(--radius-sm, 6px)",
-      background: "var(--color-surface-2, #11161d)",
-      boxShadow: "0 12px 40px rgba(0, 0, 0, 0.6)",
+      border: "1px solid var(--color-border-default)",
+      borderRadius: "var(--radius-sm)",
+      background: "var(--color-surface-2)",
+      boxShadow: "var(--shadow-elevated)",
       backdropFilter: "blur(20px)",
-      fontFamily: "var(--font-inter, Inter), system-ui, sans-serif",
+      fontFamily: "var(--font-body), system-ui, sans-serif",
       overflow: "hidden",
       transform: "translateZ(0)",
     });
@@ -85,11 +85,11 @@
       button.textContent = action.label;
       button.dataset.action = action.id;
       const defaultColor = action.destructive
-        ? "var(--color-error-text, #ff9f92)"
-        : "var(--color-text-secondary, #c8ccd4)";
+        ? "var(--color-error-text)"
+        : "var(--color-text-secondary)";
       const hoverColor = action.destructive
-        ? "var(--color-error-text, #ff9f92)"
-        : "var(--color-text-primary, #f0ede3)";
+        ? "var(--color-error-text)"
+        : "var(--color-text-primary)";
       Object.assign(button.style, {
         display: "block",
         width: "100%",
@@ -99,11 +99,11 @@
         color: defaultColor,
         padding: "0.5rem 0.75rem",
         textAlign: "left",
-        font: "500 0.8rem var(--font-inter, Inter), system-ui, sans-serif",
+        font: "500 0.8rem var(--font-body), system-ui, sans-serif",
         cursor: "pointer",
       });
       button.addEventListener("mouseenter", () => {
-        button.style.background = "var(--color-surface-3, #202734)";
+        button.style.background = "var(--color-surface-3)";
         button.style.color = hoverColor;
       });
       button.addEventListener("mouseleave", () => {
@@ -166,15 +166,15 @@
 
   const treeCSS = `
     :host {
-      --trees-fg-override: var(--color-text-primary, #f0ede3);
-      --trees-muted-fg-override: var(--color-text-muted, #a4acb9);
-      --trees-border-color-override: var(--color-border-subtle, rgba(164, 172, 185, 0.07));
-      --trees-selected-bg-override: var(--color-surface-2, #11161d);
-      --trees-focus-ring-color-override: var(--color-border-accent-strong, rgba(199, 201, 204, 0.52));
-      --trees-selected-focused-border-color-override: var(--color-border-accent, rgba(199, 201, 204, 0.24));
-      background: var(--color-surface-1, #0b0e12) !important;
-      color: var(--color-text-primary, #f0ede3);
-      font-family: var(--font-body, Inter), sans-serif;
+      --trees-fg-override: var(--color-text-primary);
+      --trees-muted-fg-override: var(--color-text-muted);
+      --trees-border-color-override: var(--color-border-subtle);
+      --trees-selected-bg-override: var(--color-surface-2);
+      --trees-focus-ring-color-override: var(--color-border-accent-strong);
+      --trees-selected-focused-border-color-override: var(--color-border-accent);
+      background: var(--color-surface-1) !important;
+      color: var(--color-text-primary);
+      font-family: var(--font-body);
     }
     [data-file-tree-virtualized-wrapper],
     [data-file-tree-virtualized-root],
@@ -182,38 +182,38 @@
     [data-file-tree-virtualized-list],
     [data-file-tree-virtualized-sticky],
     [data-truncate-marker] {
-      background: var(--color-surface-1, #0b0e12) !important;
-      color: var(--color-text-primary, #f0ede3);
+      background: var(--color-surface-1) !important;
+      color: var(--color-text-primary);
     }
     input[data-file-tree-search-input] {
-      border: 1px solid var(--color-border-default, rgba(164, 172, 185, 0.12));
-      border-radius: var(--radius-xs, 4px);
-      background: var(--color-surface-1, #0b0e12) !important;
-      color: var(--color-text-primary, #f0ede3);
-      font-family: var(--font-body, Inter), sans-serif;
-      font-size: 0.85rem;
+      border: 1px solid var(--color-border-default);
+      border-radius: var(--radius-xs);
+      background: var(--color-surface-1) !important;
+      color: var(--color-text-primary);
+      font-family: var(--font-body);
+      font-size: 0.8125rem;
       box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
       padding: 0.45rem 0.6rem;
     }
     input[data-file-tree-search-input]:focus {
-      border-color: var(--color-border-accent-strong, rgba(199, 201, 204, 0.52));
+      border-color: var(--color-border-accent-strong);
       box-shadow: 0 0 0 2px rgba(199, 201, 204, 0.20);
       outline: none;
     }
     input[data-file-tree-search-input]::placeholder {
-      color: var(--color-text-disabled, #5a6070);
+      color: var(--color-text-disabled);
     }
     button[data-type='item'] {
-      border-radius: var(--radius-xs, 4px);
+      border-radius: var(--radius-xs);
       background: transparent !important;
-      color: var(--color-text-secondary, #c8ccd4);
-      font-family: var(--font-body, Inter), sans-serif;
-      font-size: 0.8rem;
+      color: var(--color-text-secondary);
+      font-family: var(--font-body);
+      font-size: 0.75rem;
       transition: background 100ms ease, color 100ms ease;
     }
     button[data-type='item']:hover {
-      background: var(--color-surface-2, #11161d) !important;
-      color: var(--color-text-primary, #f0ede3);
+      background: var(--color-surface-2) !important;
+      color: var(--color-text-primary);
     }
     button[data-type='item']:focus-visible {
       outline: 1px solid var(--color-border-accent-strong) !important;
@@ -221,33 +221,33 @@
     }
     button[data-type='item'][data-item-selected] {
       background: rgba(199, 201, 204, 0.06) !important;
-      box-shadow: inset 0 0 0 1px var(--color-border-accent, rgba(199, 201, 204, 0.24));
-      color: var(--color-text-primary, #f0ede3);
+      box-shadow: inset 0 0 0 1px var(--color-border-accent);
+      color: var(--color-text-primary);
     }
     button[data-type='item'][data-item-drag-target='true'] {
       background: rgba(199, 201, 204, 0.08) !important;
-      box-shadow: inset 2px 0 0 var(--color-accent-500, #c7c9cc);
-      color: var(--color-text-primary, #f0ede3);
+      box-shadow: inset 2px 0 0 var(--color-accent-500);
+      color: var(--color-text-primary);
     }
     button[data-type='item'][data-item-dragging='true'] {
       opacity: 0.4;
     }
     button[data-type='item'][data-file-excluded='true'] {
-      color: var(--color-text-disabled, #5a6070);
+      color: var(--color-text-disabled);
       opacity: 0.58;
     }
     button[data-type='item'][data-file-excluded='true']:hover,
     button[data-type='item'][data-file-excluded='true'][data-item-selected] {
-      color: var(--color-text-muted, #a4acb9);
+      color: var(--color-text-muted);
     }
     /* Context menu trigger button */
     button[data-type='item'] [data-context-menu-trigger] {
-      color: var(--color-text-disabled, #5a6070);
+      color: var(--color-text-disabled);
       transition: color 100ms ease;
     }
     button[data-type='item']:hover [data-context-menu-trigger],
     button[data-type='item'][data-item-selected] [data-context-menu-trigger] {
-      color: var(--color-text-muted, #a4acb9);
+      color: var(--color-text-muted);
     }
   `;
 

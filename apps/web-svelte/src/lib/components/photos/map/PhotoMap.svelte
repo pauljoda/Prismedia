@@ -208,7 +208,7 @@
     position: absolute;
     inset: 0;
     overflow: clip;
-    background: #07090d;
+    background: var(--color-bg);
   }
 
   .markers {

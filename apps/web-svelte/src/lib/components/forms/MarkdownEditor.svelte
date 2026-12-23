@@ -247,17 +247,17 @@
 
 <style>
   .markdown-editor {
-    border: 1px solid var(--color-border-subtle, rgba(164, 172, 185, 0.06));
-    border-radius: var(--radius-sm, 6px);
-    background: var(--color-surface-2, #11151c);
-    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.30);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+    box-shadow: var(--shadow-well);
     overflow: hidden;
     transition: border-color 0.18s, box-shadow 0.18s;
   }
 
   .markdown-editor.is-focused {
-    border-color: var(--color-border-accent, rgba(199, 155, 92, 0.24));
-    box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.30), 0 0 0 1px rgba(199, 201, 204, 0.35), 0 0 8px rgba(199, 201, 204, 0.15);
+    border-color: var(--color-border-accent);
+    box-shadow: var(--shadow-well);
   }
 
   .markdown-editor.is-disabled {
@@ -275,8 +275,8 @@
     justify-content: space-between;
     gap: 0.25rem;
     padding: 0.35rem 0.5rem;
-    border-bottom: 1px solid var(--color-border-subtle, rgba(164, 172, 185, 0.06));
-    background: var(--color-surface-3, #181d27);
+    border-bottom: 1px solid var(--color-border-subtle);
+    background: var(--color-surface-3);
   }
 
   .toolbar-group {
@@ -291,8 +291,8 @@
 
   .editor-content {
     padding: 0.65rem 0.75rem;
-    color: var(--color-text-primary, #f5f2ea);
-    font-size: 0.86rem;
+    color: var(--color-text-primary);
+    font-size: 0.8125rem;
     line-height: 1.65;
     cursor: text;
   }
@@ -306,7 +306,7 @@
     content: attr(data-placeholder);
     float: left;
     height: 0;
-    color: var(--color-text-disabled, #5a6070);
+    color: var(--color-text-disabled);
     pointer-events: none;
   }
 
@@ -320,7 +320,7 @@
 
   .editor-content :global(.tiptap strong) {
     font-weight: 600;
-    color: var(--color-text-primary, #f5f2ea);
+    color: var(--color-text-primary);
   }
 
   .editor-content :global(.tiptap em) {
@@ -334,18 +334,18 @@
 
   .editor-content :global(.tiptap h2) {
     margin: 0.75rem 0 0.35rem;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 1.05rem;
+    font-family: var(--font-heading);
+    font-size: 1rem;
     font-weight: 600;
-    color: var(--color-text-primary, #f5f2ea);
+    color: var(--color-text-primary);
   }
 
   .editor-content :global(.tiptap h3) {
     margin: 0.65rem 0 0.3rem;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 0.95rem;
+    font-family: var(--font-heading);
+    font-size: 0.875rem;
     font-weight: 600;
-    color: var(--color-text-primary, #f5f2ea);
+    color: var(--color-text-primary);
   }
 
   .editor-content :global(.tiptap ul),
@@ -362,26 +362,26 @@
     margin: 0.5rem 0;
     padding: 0.35rem 0.75rem;
     border-left: 3px solid rgba(199, 155, 92, 0.35);
-    color: var(--color-text-muted, #a4acb9);
+    color: var(--color-text-muted);
     font-style: italic;
   }
 
   .editor-content :global(.tiptap code) {
     padding: 0.1em 0.3em;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
+    font-variant-numeric: tabular-nums;
     font-size: 0.82em;
-    color: var(--color-text-primary, #f5f2ea);
-    background: var(--color-surface-3, #181d27);
-    border: 1px solid var(--color-border-subtle, rgba(164, 172, 185, 0.06));
+    color: var(--color-text-primary);
+    background: var(--color-surface-3);
+    border: 1px solid var(--color-border-subtle);
     border-radius: 3px;
   }
 
   .editor-content :global(.tiptap pre) {
     margin: 0.5rem 0;
     padding: 0.65rem 0.85rem;
-    background: var(--color-surface-3, #181d27);
-    border: 1px solid var(--color-border-subtle, rgba(164, 172, 185, 0.06));
-    border-radius: var(--radius-xs, 4px);
+    background: var(--color-surface-3);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-xs);
     overflow-x: auto;
   }
 
@@ -393,7 +393,7 @@
 
   .editor-content :global(.tiptap a),
   .editor-content :global(.editor-link) {
-    color: var(--color-text-accent, #c79b5c);
+    color: var(--color-text-accent);
     text-decoration: underline;
     text-decoration-color: rgba(199, 155, 92, 0.35);
     text-underline-offset: 2px;
@@ -401,7 +401,7 @@
 
   .editor-content :global(.tiptap hr) {
     border: none;
-    border-top: 1px solid var(--color-border-subtle, rgba(164, 172, 185, 0.06));
+    border-top: 1px solid var(--color-border-subtle);
     margin: 0.75rem 0;
   }
 </style>

@@ -299,7 +299,7 @@
           <div class="space-y-2">
             <p class="text-sm">{preview.selections.length} existing {preview.selections.length === 1 ? "item matches" : "items match"} the reported files and numbering.</p>
             <div class="max-h-48 space-y-1 overflow-y-auto">
-              {#each [...new Set(preview.sources.map(source => source.localPath))] as path (path)}<p class="break-all font-mono text-xs text-text-muted">{path}</p>{/each}
+              {#each [...new Set(preview.sources.map(source => source.localPath))] as path (path)}<p class="break-all tabular-nums text-xs text-text-muted">{path}</p>{/each}
             </div>
             <p class="text-xs text-text-muted">Review these matches before Prismedia starts following file changes from {connectionName}. This mapped library will use reviewed holdings for future scans; other unscanned titles and new episode coverage still require review.</p>
             {#if combinesBookWorks}

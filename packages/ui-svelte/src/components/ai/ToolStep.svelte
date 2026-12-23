@@ -22,7 +22,7 @@
 
 <Collapsible.Root bind:open class={cn("text-mono-sm", className)}>
   <Collapsible.Trigger
-    class="group flex w-full min-w-0 items-center gap-2 rounded-xs py-1 text-left text-text-muted transition-colors duration-fast hover:text-text-primary focus-visible:outline-none focus-visible:shadow-focus-accent disabled:cursor-default"
+    class="group flex w-full min-w-0 items-center gap-2 rounded-xs py-1 text-left text-text-muted transition-colors duration-fast hover:text-text-primary focus-visible:shadow-focus-accent disabled:cursor-default"
     disabled={!children}
   >
     {#if status === "running"}

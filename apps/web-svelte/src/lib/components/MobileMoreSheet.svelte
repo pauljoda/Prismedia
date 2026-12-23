@@ -20,7 +20,7 @@
   } from "@lucide/svelte";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { Button, Sheet, cn, ColorInput } from "@prismedia/ui-svelte";
+  import { Button, Sheet, cn } from "@prismedia/ui-svelte";
   import { useNavCustomization } from "$lib/stores/nav-customization.svelte";
   import { useSession } from "$lib/stores/session.svelte";
   import UserAvatar from "./auth/UserAvatar.svelte";
@@ -128,7 +128,7 @@
 
 <Sheet.Root open={mounted} onOpenChange={next => { if (!next) onClose(); }}>
   <Sheet.Content side="bottom" showCloseButton={false}
-    class="max-h-[82dvh] gap-0 rounded-t-2xl border p-0 md:hidden"
+    class="max-h-[82dvh] gap-0 rounded-t-2xl p-0 md:hidden"
     style={`animation: none; transform: translateY(${translateY}); pointer-events: ${interactive ? "auto" : "none"}; transition: ${useTransition ? "transform 280ms var(--ease-mechanical)" : "none"};`}
     overlayProps={{
       class: "md:hidden",
@@ -145,9 +145,8 @@
       </div>
       <div class="flex items-start justify-between gap-3 px-4 pb-3 pt-3">
         <div class="min-w-0">
-          <p class="text-kicker text-text-accent">{editing ? "Customize" : "Navigate"}</p>
-          <h2 class="font-heading text-base font-semibold tracking-wide text-text-primary">
-            {editing ? "Edit navigation" : "All sections"}
+                    <h2 class="font-heading text-xl font-semibold text-text-primary">
+            {editing ? "Edit navigation" : "Library"}
           </h2>
         </div>
         <div class="flex shrink-0 items-center gap-1">
@@ -193,7 +192,7 @@
             {@const FavIcon = appShellNavIconMap[fav.icon]}
             <div class="fav-cell">
               {#if FavIcon}
-                <FavIcon class="h-4 w-4 text-text-accent" />
+                <FavIcon class="size-5" color={fav.color} />
               {/if}
               <span class="fav-label">{fav.label}</span>
               <div class="flex items-center gap-0.5">
@@ -230,20 +229,14 @@
       {#each sections as section, sectionIndex (section.id)}
         {@const visibleItems = editing ? section.items : section.items.filter((i) => !i.hidden)}
         {#if editing || visibleItems.length > 0}
-          <div class="nav-section mb-3 last:mb-0" style:--section-accent={section.accent}>
+          <div class="nav-section mb-3 last:mb-0">
             <!-- Section header -->
             <div class="flex items-center justify-between gap-2 px-1.5 pb-1">
               <span class="section-heading">
-                <span class="section-marker" aria-hidden="true"></span>
-                <span class="section-label text-kicker truncate">{section.label}</span>
+                                <span class="text-kicker truncate">{section.label}</span>
               </span>
               {#if editing}
                 <div class="flex shrink-0 items-center gap-0.5">
-                  <ColorInput
-                    value={section.accent}
-                    aria-label={`Color for ${section.label}`}
-                    onValueChange={(accent) => nav.setSectionAccent(section.id, accent)}
-                  />
                   <Button variant="ghost"
                     type="button"
                     size="icon" class="size-8"
@@ -283,7 +276,7 @@
               {/if}
             </div>
 
-            <ul class="space-y-0.5">
+            <ul class={editing ? "space-y-0.5" : "grid grid-cols-2 gap-1"}>
               {#each visibleItems as item, itemIndex (item.href)}
                 {@const Icon = appShellNavIconMap[item.icon]}
                 {@const active = isActive(item.href)}
@@ -297,7 +290,7 @@
                       )}
                     >
                       {#if Icon}
-                        <Icon class="h-4 w-4 shrink-0 text-text-muted" />
+                        <Icon class="size-5 shrink-0" color={item.color} />
                       {/if}
                       <span class="min-w-0 flex-1 truncate text-sm text-text-primary">{item.label}</span>
 
@@ -360,23 +353,13 @@
                       href={resolve(item.href as "/")}
                       aria-current={active ? "page" : undefined}
                       class={cn(
-                        "group relative flex items-center gap-3 rounded-sm px-2.5 py-2.5 text-sm transition-colors",
-                        active ? "nav-item-active text-text-primary" : "text-text-muted active:bg-surface-2",
+                        "glide-item flex items-center gap-3 rounded-md px-2.5 py-2.5 text-base font-medium transition-[color,transform] active:scale-[0.985]",
+                        active ? "font-semibold text-text-primary" : "text-text-secondary",
                       )}
                       onclick={onClose}
                     >
-                      {#if active}
-                        <span class="active-rail absolute bottom-1.5 left-0 top-1.5 w-[3px] rounded-l-full"></span>
-                      {/if}
                       {#if Icon}
-                        <Icon
-                          class={cn(
-                            "h-4 w-4 shrink-0",
-                            active
-                              ? "nav-item-icon-active"
-                              : "text-text-muted group-hover:text-text-primary",
-                          )}
-                        />
+                        <Icon class="size-5 shrink-0" color={item.color} strokeWidth={1.9} />
                       {/if}
                       <span class="flex-1 truncate">{item.label}</span>
                       {#if favorite}
@@ -415,7 +398,7 @@
                 v{releaseStatus?.localVersion ?? APP_VERSION}
                 {#if channelLabel}
                   <span
-                    class="ml-1 rounded-xs bg-surface-2 px-1 text-mono-sm text-[0.6rem] uppercase tracking-wide text-text-muted"
+                    class="ml-1 rounded-xs bg-surface-2 px-1 text-mono-sm text-caption text-text-muted"
                   >{channelLabel}</span>
                 {/if}
               </span>
@@ -441,7 +424,7 @@
                 <UserAvatar displayName={session.user.displayName} username={session.user.username} size="md" />
                 <span class="flex min-w-0 flex-col">
                   <span class="truncate text-text-primary">{session.user.displayName}</span>
-                  <span class="font-mono text-[0.6rem] uppercase tracking-wide text-text-disabled">
+                  <span class="tabular-nums text-caption text-text-disabled">
                     {session.isAdmin ? "Administrator" : "Member"}
                   </span>
                 </span>
@@ -482,10 +465,6 @@
 
 <style>
 
-  .section-label {
-    color: color-mix(in srgb, var(--section-accent) 62%, white);
-    font-weight: 600;
-  }
 
   .section-heading {
     display: inline-flex;
@@ -494,43 +473,15 @@
     gap: 0.4rem;
   }
 
-  .section-marker {
-    width: 0.7rem;
-    height: 2px;
-    flex: 0 0 auto;
-    background: color-mix(in srgb, var(--section-accent) 74%, #c7c9cc);
-    opacity: 0.82;
-  }
 
-  .nav-item-active {
-    background: color-mix(in srgb, var(--section-accent) 19%, var(--color-surface-1));
-    box-shadow: inset 0 0 0 1px var(--color-border-subtle);
-  }
 
-  .active-rail {
-    background: color-mix(in srgb, var(--section-accent) 80%, white);
-    opacity: 0.9;
-  }
 
-  .nav-item-active :global(.nav-item-icon-active) {
-    color: color-mix(in srgb, var(--section-accent) 58%, white);
-  }
-  .sheet-backdrop {
-    will-change: opacity;
-  }
 
   .drag-zone {
     touch-action: none;
     cursor: grab;
   }
 
-  .icon-btn:hover {
-    color: var(--color-text-primary);
-    background: var(--color-surface-2);
-  }
-  .icon-btn-active {
-    color: var(--color-accent-500);
-  }
 
   /* Bottom-bar preview cells */
   .fav-cell {
@@ -548,7 +499,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.62rem;
+    font-size: var(--text-caption);
     color: var(--color-text-secondary);
   }
   .fav-arrow:hover {

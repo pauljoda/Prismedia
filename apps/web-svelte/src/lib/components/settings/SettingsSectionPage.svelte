@@ -317,7 +317,7 @@
     description="Ask an administrator to manage this settings section."
   />
 {:else}
-<div class="settings-editor min-w-0 space-y-5" style:--settings-accent={section.accent}>
+<div class="settings-editor min-w-0 space-y-5">
   <div class="space-y-2">
     <BackLink fallback="/settings" label="Settings" variant="text" />
     <SettingsHeader
@@ -389,7 +389,7 @@
           <Captions class="settings-section-icon h-4 w-4" />
           <div>
             <h2 class="text-kicker text-text-primary">Subtitles</h2>
-            <p class="text-[0.68rem] text-text-muted">
+            <p class="text-caption text-text-muted">
               Caption behavior and appearance defaults for video playback
             </p>
           </div>
@@ -421,11 +421,11 @@
                 <ToggleGroup.Root type="single" bind:value={() => valueAsString(subtitleStyleSetting.value), value => { if (value) handleSettingCommit(subtitleStyleSetting.key, value); }} aria-label={subtitleStyleSetting.label} variant="outline" class="grid grid-cols-3 gap-2">
                   {#each subtitleStyleSetting.options as option (option.value)}
                     <ToggleGroup.Item value={option.value} class="h-auto flex-col items-start whitespace-normal p-2.5 text-left">
-                      <span class="block text-[0.72rem] font-medium uppercase tracking-wider">
+                      <span class="block text-caption font-medium">
                         {option.label}
                       </span>
                       {#if option.description}
-                        <span class="mt-0.5 block text-[0.62rem] leading-snug text-text-muted">
+                        <span class="mt-0.5 block text-caption leading-snug text-text-muted">
                           {option.description}
                         </span>
                       {/if}
@@ -446,15 +446,10 @@
           <!-- Right: live preview -->
           <div class="space-y-2">
             <div class="text-label text-text-muted">Preview</div>
-            <div class="relative aspect-video w-full overflow-hidden rounded-sm border border-border-subtle bg-black">
+            <div class="relative aspect-video w-full overflow-hidden rounded-md shadow-card">
               <div
-                class="absolute inset-0 bg-[linear-gradient(135deg,#1a1f2b_0%,#0e1118_45%,#2a1f14_100%)]"
+                class="absolute inset-0 bg-paper-sky-mid"
               ></div>
-              <div
-                class="absolute inset-0 opacity-[0.08]"
-                style:background-image="repeating-linear-gradient(90deg, rgba(255,255,255,0.6) 0, rgba(255,255,255,0.6) 1px, transparent 1px, transparent 32px), repeating-linear-gradient(0deg, rgba(255,255,255,0.6) 0, rgba(255,255,255,0.6) 1px, transparent 1px, transparent 32px)"
-              ></div>
-              <div class="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/80 to-transparent"></div>
               <SubtitleCaptionOverlay
                 text="This is how your subtitles will look."
                 appearance={subtitleAppearance}
@@ -509,7 +504,7 @@
       <h3 class="text-base font-heading font-semibold text-text-primary">
         Relocate existing video assets?
       </h3>
-      <p class="text-[0.78rem] leading-relaxed text-text-muted">
+      <p class="text-caption leading-relaxed text-text-muted">
         You changed where new thumbnails, preview clips, sprites, and trickplay files are
         stored. Move files that are already on disk to the new location, or leave them in place.
       </p>
@@ -519,7 +514,7 @@
           variant="primary"
           disabled={metadataStorageBusy}
           onclick={() => void confirmMetadataStorageMoveFiles()}
-          class="w-full gap-2 px-3.5 py-2.5 text-[0.8rem]"
+          class="w-full gap-2 px-3.5 py-2.5 text-[0.75rem]"
         >
           {#if metadataStorageBusy}
             <StatusLed status="accent" size="sm" pulse />
@@ -534,7 +529,7 @@
           variant="secondary"
           disabled={metadataStorageBusy}
           onclick={() => void confirmMetadataStorageLeaveInPlace()}
-          class="no-lift w-full border-border-subtle bg-surface-2/40 px-3.5 py-2.5 text-[0.8rem] text-text-secondary hover:border-border-accent/25"
+          class="no-lift w-full border-border-subtle bg-surface-2/40 px-3.5 py-2.5 text-[0.75rem] text-text-secondary hover:border-border-accent/25"
         >
           Leave files in place
         </Button>
@@ -543,7 +538,7 @@
           variant="ghost"
           disabled={metadataStorageBusy}
           onclick={closeMetadataStorageDialogCancel}
-          class="h-auto w-full px-3.5 py-2 text-[0.75rem]"
+          class="h-auto w-full px-3.5 py-2 text-caption"
         >
           Cancel
         </Button>
@@ -556,8 +551,8 @@
   .settings-editor :global([data-setting-target]) {
     position: relative;
     border-radius: var(--radius-sm);
-    background-color: color-mix(in srgb, var(--settings-accent) 8%, var(--color-surface-1));
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--settings-accent) 8%, var(--color-surface-1));
+    background-color: var(--color-surface-2);
+    box-shadow: 0 0 0 4px var(--color-surface-2);
     outline-offset: 4px;
   }
 
@@ -568,10 +563,10 @@
     inset-inline-start: -0.625rem;
     width: 3px;
     border-radius: var(--radius-xs);
-    background: color-mix(in srgb, var(--settings-accent) 70%, var(--color-text-secondary));
+    background: var(--color-text-primary);
   }
 
   .settings-editor :global(.settings-section-icon) {
-    color: color-mix(in srgb, var(--settings-accent) 78%, var(--color-text-secondary));
+    color: var(--color-text-secondary);
   }
 </style>

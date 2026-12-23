@@ -1,6 +1,5 @@
 <script lang="ts">
   import { Button, cn } from "@prismedia/ui-svelte";
-  import { bandGradient } from "$lib/entities/media-families";
   import type { FamilyCoverage } from "$lib/plugins/plugin-families";
 
   interface Props {
@@ -29,7 +28,7 @@
 >
   <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
     <h2 id="plugin-coverage-title" class="font-heading text-sm font-semibold text-text-primary">Coverage</h2>
-    <p class="font-mono text-[0.72rem] text-text-muted">
+    <p class="tabular-nums text-caption text-text-muted">
       <span class="text-text-secondary">{lit}</span>/{coverage.length} families
     </p>
   </div>
@@ -55,16 +54,16 @@
         >
           <span
             class="h-1 w-full rounded-[2px]"
-            style:background={covered ? bandGradient(entry.family.accent) : "var(--color-surface-3)"}
+            style:background={covered ? entry.family.paper.bright : "var(--color-surface-3)"}
             aria-hidden="true"
           ></span>
           <span class="flex min-w-0 items-baseline justify-between gap-2">
             <span class={cn("truncate text-caption", covered ? "text-text-secondary" : "text-text-disabled")}>
               {entry.family.label}
             </span>
-            <span class="font-mono text-[0.66rem] text-text-muted">{entry.sources.length}</span>
+            <span class="tabular-nums text-caption text-text-muted">{entry.sources.length}</span>
           </span>
-          <span class="hidden w-full truncate text-[0.66rem] text-text-disabled sm:block">
+          <span class="hidden w-full truncate text-caption text-text-disabled sm:block">
             {covered ? entry.sources.join(", ") : "—"}
           </span>
         </Button>

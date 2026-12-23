@@ -35,9 +35,5 @@
     display: grid;
     min-height: clamp(18rem, 48vh, 32rem);
     place-items: center;
-    overflow: hidden;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg);
-    background: rgb(0 0 0 / 0.42);
   }
 </style>

@@ -101,10 +101,9 @@
                 <div>
                   <a
                     href={destination(section.href)}
-                    style:--settings-accent={section.accent}
                     class="group flex items-center gap-3 p-3.5"
                   >
-                    <span class="settings-section-icon grid size-9 shrink-0 place-items-center rounded-sm border shadow-well">
+                    <span class="settings-section-icon grid size-9 shrink-0 place-items-center rounded-sm shadow-card">
                       <SectionIcon class="size-4" aria-hidden="true" />
                     </span>
                     <span class="min-w-0 flex-1">
@@ -144,9 +143,9 @@
   }
 
   .settings-section-icon {
-    border-color: color-mix(in srgb, var(--settings-accent) 22%, var(--color-border-subtle));
-    background: color-mix(in srgb, var(--settings-accent) 7%, var(--color-surface-1));
-    color: color-mix(in srgb, var(--settings-accent) 78%, var(--color-text-secondary));
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-3);
+    color: var(--color-text-primary);
+    transition: transform var(--duration-normal) var(--ease-enter);
   }
 
   a {
@@ -154,6 +153,8 @@
     border-radius: var(--radius-sm);
     transition: background-color var(--duration-fast);
   }
+
+  a:hover .settings-section-icon { transform: translateY(-2px) rotate(-3deg); }
 
   a:hover, a:focus-visible {
     background: var(--color-surface-2);

@@ -12,6 +12,6 @@
 <div
 	bind:this={ref}
 	data-slot="skeleton"
-	class={cn("rounded-md bg-muted animate-pulse", className)}
+	class={cn("skeleton-sheet paper rounded-md bg-surface-2", className)}
 	{...restProps}
 ></div>

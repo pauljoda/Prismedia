@@ -30,12 +30,11 @@ describe("NavCustomizationStore", () => {
     expect(store.resolvedFavorites.map(item => item.href)).toEqual(["/movies", "/books", "/tracks", "/videos"]);
   });
 
-  it("shares visible groups and their colors between Browse and the sidebar", () => {
+  it("shares visible groups between Browse and the sidebar", () => {
     const store = new NavCustomizationStore(href => href === "/books" || href === "/movies");
-    store.setSectionAccent("books", "#0ab3e6");
     store.toggleHidden("/movies");
     expect(store.visibleSections).toMatchObject([
-      { id: "books", accent: "#0ab3e6", items: [{ href: "/books" }] },
+      { id: "books", items: [{ href: "/books" }] },
     ]);
   });
 
@@ -56,18 +55,6 @@ describe("NavCustomizationStore", () => {
     await vi.runAllTimersAsync();
     expect(saveNavLayout).toHaveBeenCalledTimes(1);
     expect(saveNavLayout.mock.calls[0][0].hidden).toContain("/images");
-  });
-
-  it("persists validated section accent colors", async () => {
-    const store = new NavCustomizationStore();
-    store.setSectionAccent("books", "#0AB3E6");
-    store.setSectionAccent("video", "not-a-color");
-
-    expect(store.prefs.sections.find((section) => section.id === "books")?.accent).toBe("#0ab3e6");
-    expect(store.prefs.sections.find((section) => section.id === "video")?.accent).not.toBe("not-a-color");
-
-    await vi.runAllTimersAsync();
-    expect(saveNavLayout).toHaveBeenCalledTimes(1);
   });
 
   it("hydrates from the server without re-persisting", async () => {

@@ -143,7 +143,7 @@
       {#if cards.length}
         <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-2">
           {#each cards as card (card.entity.id)}
-            <EntityThumbnail {card} layout="list" density="compact" artworkReactive={false} hoverPreviewsEnabled={false} showBadges={false} />
+            <EntityThumbnail {card} layout="list" density="compact" hoverPreviewsEnabled={false} showBadges={false} />
           {/each}
         </div>
       {/if}
@@ -168,7 +168,7 @@
   <div class="@container flex min-w-0 flex-col gap-6 pb-12">
     <ManagePageHeader icon={ListChecks} title="Needs attention">
       {#snippet actions()}
-        <span class="mr-2 font-mono text-xs text-text-muted" role="status">
+        <span class="mr-2 tabular-nums text-xs text-text-muted" role="status">
           {checked ? `Checked ${clock.format(checked)}` : "Checking…"}
         </span>
         <a href={librariesHref} class={buttonVariants({ variant: "ghost", size: "sm" })}>
@@ -257,7 +257,7 @@
         {#if work && reviewCount}
           <section aria-label="Pending reviews" class="@container min-w-0 flex-[2_1_35rem] space-y-3">
             <h2 class="flex items-baseline gap-2 font-heading text-lg font-semibold">
-              Pending reviews <span class="font-mono text-sm font-normal text-text-muted">{format.format(reviewCount)}</span>
+              Pending reviews <span class="tabular-nums text-sm font-normal text-text-muted">{format.format(reviewCount)}</span>
             </h2>
             <Panel class="divide-y divide-border-subtle">
               {#if matches}

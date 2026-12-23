@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ENTITY_KIND } from "$lib/entities/entity-codes";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import type { Snippet } from "svelte";
   import { ArrowDown, ArrowUp, Ellipsis, ListMusic, ListStart, Minus, X } from "@lucide/svelte";
   import { Button, DialogBase, DropdownMenu, buttonVariants } from "@prismedia/ui-svelte";
@@ -13,12 +15,11 @@
     onClose: () => void;
     transport: Snippet;
     preferences: Snippet;
-    accent: string;
     title: string;
     subtitle: string;
   }
 
-  let { onJumpTo, onClose, transport, preferences, accent, title, subtitle }: Props = $props();
+  let { onJumpTo, onClose, transport, preferences, title, subtitle }: Props = $props();
   const playback = useAudioPlayback()!;
   const upcoming = $derived(playback.upNextEntries);
   const earlier = $derived(playback.canEditQueue ? playback.order.slice(0, playback.position).map((index, orderIndex) => ({
@@ -56,7 +57,7 @@
 </script>
 
 <DialogBase.Content showCloseButton={false} class="queue-dialog z-[80] gap-0 overflow-hidden p-0 sm:max-w-none"
-  style={`--player-accent: ${accent}`}>
+  style={entityPaper(ENTITY_KIND.audioLibrary).style}>
   <div class="queue-view">
     <div class="now">
       <div class="now-head">
@@ -125,7 +126,7 @@
                   <span class="block text-sm font-medium">{name}</span>
                   {#if artist && !entry.chapter}<span class="block text-xs text-text-muted">{artist}</span>{/if}
                 </span>
-                <span class="font-mono text-xs text-text-muted tabular-nums">{formatDuration(duration(entry)) ?? ""}</span>
+                <span class="tabular-nums text-xs text-text-muted">{formatDuration(duration(entry)) ?? ""}</span>
               </Button>
               {#if playback.canEditQueue && !showEarlier}
                 <DropdownMenu.Root>
@@ -195,7 +196,8 @@
     grid-template-columns: minmax(0, 1fr);
     gap: .65rem;
     padding: .65rem 1.25rem 1rem;
-    background: linear-gradient(155deg, color-mix(in srgb, var(--player-accent) 22%, #090909), #090909 95%);
+    background: var(--paper-grain) 0 0 / 256px var(--entity-deep);
+    box-shadow: var(--shadow-elevated);
   }
   .now-head, .queue-head, .feature, li {
     display: flex;
@@ -214,7 +216,7 @@
   .labels { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
   h2 {
     margin-bottom: .25rem;
-    font: 600 1.25rem/1.15 var(--font-heading);
+    font: 600 1.125rem/1.15 var(--font-heading);
     letter-spacing: -.025em;
   }
   .now-controls :global(.transport) {
@@ -242,7 +244,7 @@
     font-weight: 600;
     background: var(--color-surface-2);
   }
-  .queue-head :global(.queue-tab span) { font: 500 .75rem/1 var(--font-mono); color: var(--color-text-muted); }
+  .queue-head :global(.queue-tab span) { font: 500 var(--text-caption)/1 var(--font-body); color: var(--color-text-muted); }
   .entries { overflow-y: auto; overscroll-behavior: contain; padding: 0 .75rem; }
   li + li { border-top: 1px solid var(--color-border-subtle); }
   li { padding-block: .25rem; }
@@ -277,7 +279,7 @@
       text-align: center;
     }
     .feature .labels { flex: none; width: 100%; }
-    h2 { font-size: 1.6rem; }
+    h2 { font-size: 1.5rem; }
     .cover { width: min(92%, 41dvh); flex-shrink: 0; border-radius: var(--radius-lg); }
   }
   @media (min-width: 50rem) and (min-height: 35rem) {

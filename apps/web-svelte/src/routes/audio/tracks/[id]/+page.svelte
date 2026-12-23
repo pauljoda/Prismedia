@@ -168,7 +168,6 @@
       peopleLabel="Performers"
       defaultCreditRole={CREDIT_ROLE.artist}
       posterSize="large"
-      groupHeroControls
       tabs={detailTabs}
       sections={detailSections}
     >

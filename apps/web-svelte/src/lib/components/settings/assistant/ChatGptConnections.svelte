@@ -206,7 +206,7 @@
           {#if account?.paused}<Badge>Paused</Badge>{:else if account && !account.connected}<Badge>Signed out</Badge>{/if}
         </p>
         {#if account?.label}<p class="mt-0.5 break-all text-text-secondary">{account.label}</p>{/if}
-        <p class="mt-0.5 font-mono text-mono-sm text-text-muted">
+        <p class="mt-0.5 tabular-nums text-mono-sm text-text-muted">
           ChatGPT plan · {account?.connected ? (provider.allowAutomation ? "Chat and background work" : "Personal chat only") : "Signed out"}
           · <a class="underline underline-offset-4" href={CHATGPT_USAGE} target="_blank" rel="noopener noreferrer">Usage</a>
         </p>

@@ -34,9 +34,9 @@
         frame.episode != null && "Episode " + frame.episode].filter(Boolean).join(" · ")}
       <li class="flex items-baseline gap-3 py-2">
         {#if row.stale}
-          <span class="font-mono text-xs">{at}</span>
+          <span class="tabular-nums text-xs">{at}</span>
         {:else}
-          <Button size="sm" variant="secondary" class="shrink-0 font-mono" aria-label={"Play " + row.title + " at " + at}
+          <Button size="sm" variant="secondary" class="shrink-0 tabular-nums" aria-label={"Play " + row.title + " at " + at}
             onclick={() => playVideoMoment(row.kind, row.entityId, Number(frame.seconds))}>{at}</Button>
         {/if}
         <div class="min-w-0 space-y-1">

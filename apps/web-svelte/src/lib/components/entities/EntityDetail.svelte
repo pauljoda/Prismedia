@@ -39,7 +39,7 @@
     Play,
     Users,
   } from "@lucide/svelte";
-  import { Badge, Button, Tabs, buttonVariants, Dialog } from "@prismedia/ui-svelte";
+  import { Badge, Button, Tabs, buttonVariants, Dialog, PaperCut } from "@prismedia/ui-svelte";
   import EntityDetailEditLayout from "./EntityDetailEditLayout.svelte";
   import EntityDetailArtworkEditor from "./EntityDetailArtworkEditor.svelte";
   import type { EntityDetailCard, EntityDetailCardFull } from "$lib/entities/entity-detail";
@@ -78,8 +78,8 @@
     EntityDetailSection,
     EntityDetailTab,
   } from "./entity-detail-types";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
-  import { paletteFromImage, type ArtworkPalette } from "$lib/entities/artwork-palette";
+  import { entityPaper } from "$lib/entities/entity-paper";
+  import { entityKindIcon } from "$lib/entities/entity-kind-icons";
   import { EntityDetailArtworkController } from "./entity-detail-artwork-controller.svelte";
   import EntityDetailDirtyTabDialog from "./EntityDetailDirtyTabDialog.svelte";
   import UnsavedChangesGuard from "$lib/components/forms/UnsavedChangesGuard.svelte";
@@ -92,6 +92,8 @@
 
   const artworkTransition = useEntityArtworkTransition();
   const session = useSession();
+
+  const PORTRAIT_KINDS: ReadonlySet<string> = new Set<string>([ENTITY_KIND.person, ENTITY_KIND.bookAuthor, ENTITY_KIND.musicArtist]);
 
   type Props = EntityDetailProps;
 
@@ -116,12 +118,10 @@
     onMetadataSave,
     onImageAssetUpload,
     onImageAssetClear,
-    onArtworkPaletteChange,
     sections = [],
     heroMeta,
     heroBadges,
     heroPrimary,
-    groupHeroControls = false,
     actionButtons = [],
     managementMenuLabel,
     beforeBody,
@@ -131,7 +131,6 @@
   }: Props = $props();
 
   let activeTabId = $state("");
-  let paletteState = $state<{ entityId: string; palette: ArtworkPalette } | null>(null);
 
   const isFavorite = $derived(card.flags.find((f) => f.code === "favorite")?.active ?? false);
   const isNsfw = $derived(
@@ -140,17 +139,10 @@
   );
   const isOrganized = $derived(card.flags.find((f) => f.code === "organized")?.active ?? false);
   const nsfw = useNsfw();
-  const entityAccent = $derived(entityAccentForKind(card.entity.kind));
-  const artworkPalette = $derived(
-    paletteState?.entityId === card.entity.id ? paletteState.palette : null,
-  );
-  const activePalette = $derived(
-    artworkPalette ?? {
-      primary: entityAccent.primary,
-      secondary: entityAccent.secondary,
-      background: "#000000",
-    },
-  );
+  const paper = $derived(entityPaper(card.entity.kind));
+  const KindIcon = $derived(entityKindIcon(card.entity.kind));
+  /** People are shown as round portraits; everything else keeps the shape of its cover. */
+  const portrait = $derived(PORTRAIT_KINDS.has(card.entity.kind));
   const externalLibraryProvenance = $derived(card.externalLibraryProvenance ?? null);
   const externalLibraryLink = $derived.by(() => {
     if (!session.isAdmin || !externalLibraryProvenance) return null;
@@ -169,20 +161,13 @@
     };
   });
 
-  function captureArtworkPalette(image: HTMLImageElement) {
-    const palette = paletteFromImage(image);
-    if (!palette) return;
-    paletteState = { entityId: card.entity.id, palette };
-    onArtworkPaletteChange?.(palette);
-  }
-
   $effect(() => {
     if (nsfw.mode === "off" && isNsfw) {
       void goto(resolve("/"), { replaceState: true });
     }
   });
 
-  type HeroMode = "image" | "poster-blur" | "gradient";
+  type HeroMode = "image" | "paper";
   const managementTab: EntityDetailTab = {
     id: "ai-management", label: "AI Management", icon: Sparkles, sections: [], readOnly: true,
   };
@@ -290,15 +275,9 @@
   const isEditingActiveTab = $derived(edit.isEditingActiveTab);
   const pendingTabId = $derived(edit.pendingTabId);
   const savingEdit = $derived(edit.saving);
-  const effectiveShowHero = $derived(showHero || isEditingActiveTab);
   const displayHero = $derived(artwork.displayHeader);
   const displayPoster = $derived(artwork.displayPoster);
-  const heroMode = $derived.by((): HeroMode => {
-    if (isEditingActiveTab || !effectiveShowHero) return "gradient";
-    if (displayHero) return "image";
-    if (displayPoster) return "poster-blur";
-    return "gradient";
-  });
+  const heroMode = $derived<HeroMode>(displayHero && showHero && !isEditingActiveTab ? "image" : "paper");
   const effectivePosterSize = $derived(isEditingActiveTab && posterSize === "none" ? "medium" : posterSize);
   const posterCard = $derived.by(() => posterCardForDisplay());
   const posterFrameAspectRatio = $derived(posterCard ? toAspectRatioValue(posterCard.aspectRatio) : undefined);
@@ -642,13 +621,11 @@
   class="entity-detail"
   class:has-primary={Boolean(heroPrimary) && !isEditingActiveTab}
   class:editing={isEditingActiveTab}
-  class:grouped-controls={groupHeroControls}
   class:compact-hero={compactHero && !isEditingActiveTab}
+  class:leads={showHero && !isEditingActiveTab}
   data-poster-size={effectivePosterSize}
   data-hero-mode={heroMode}
-  style:--detail-accent={activePalette.primary}
-  style:--detail-secondary={activePalette.secondary}
-  style:--detail-background={activePalette.background}
+  style={paper.style}
 >
   <!-- Hero -->
   <div
@@ -666,7 +643,7 @@
         {#if posterVisible}
           <div
             class="poster-frame"
-            class:is-empty={!posterHasAsset}
+            class:portrait
             role="group"
             aria-label="Poster artwork"
             style:aspect-ratio={posterFrameAspectRatio}
@@ -699,11 +676,10 @@
           </div>
 
           {#if !isEditingActiveTab}
-            {#if heroMeta}
-              <div class="meta-row">
-                {@render heroMeta()}
-              </div>
-            {/if}
+            <div class="meta-row">
+              <KindIcon class="kind-icon" aria-hidden="true" />
+              {@render heroMeta?.()}
+            </div>
 
             {#if heroPrimary}
               <div class="hero-primary">{@render heroPrimary()}</div>
@@ -717,7 +693,6 @@
               {editActionLabel}
               editing={isEditingActiveTab}
               {heroBadges}
-              {groupHeroControls}
               {isFavorite}
               {isNsfw}
               {isOrganized}
@@ -737,51 +712,20 @@
 
 
     {#if heroMode === "image"}
-      <!-- Sharp banner, mask fades bottom 10%; the page's LCP image, loaded at high priority. -->
-      <div class="hero-banner">
-        <img
-          src={displayHero!.src}
-          alt="Banner"
-          decoding="async"
-          fetchpriority="high"
-          referrerpolicy="no-referrer"
-          onload={(event) => captureArtworkPalette(event.currentTarget as HTMLImageElement)}
-        />
-      </div>
-      {#if compactHero}
-        {@render heroContent()}
-      {:else}
-        <!-- Lower zone: reflection bg + content on top (same URL as the banner, so it reuses the fetch) -->
-        <div class="hero-lower">
-          <div class="hero-reflection">
-            <img src={displayHero!.src} alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer" />
-          </div>
-          <div class="hero-blur-overlay"></div>
-          {@render heroContent()}
-        </div>
-      {/if}
-    {:else if heroMode === "poster-blur"}
-      <div class="hero-backdrop poster-mode" aria-hidden="true">
-        <div class="hero-backdrop-thumbnail">
-          {#if posterCard}
-            <EntityThumbnail
-              card={posterCard}
-              linkable={false}
-              mediaOnly={true}
-              interactive={false}
-              showBadges={false}
-              hoverPreviewsEnabled={false}
-              onArtworkLoad={captureArtworkPalette}
-            />
-          {/if}
-        </div>
-        <div class="hero-backdrop-blur"></div>
-      </div>
-      {@render heroContent()}
-    {:else}
-      <div class="hero-gradient-bg"></div>
-      {@render heroContent()}
+      <!-- The page's largest picture, so it is fetched first. -->
+      <img
+        class="backdrop"
+        src={displayHero!.src}
+        alt=""
+        decoding="async"
+        fetchpriority="high"
+        referrerpolicy="no-referrer"
+      />
     {/if}
+    <div class="title-sheet">
+      <PaperCut at="var(--cut-at)" sheets={heroMode === "image" ? 2 : 4} />
+      {@render heroContent()}
+    </div>
   </div>
 
   {#if isEditingActiveTab && canManageImages && editableArtwork.length}
@@ -795,13 +739,12 @@
   {#if hasTabs}
     <div class="detail-tabs">
       <Tabs.Root class="gap-0" activationMode="manual" bind:value={() => activeTab?.id ?? "", requestTab}>
-      <Tabs.List variant="line" class="max-w-full justify-start overflow-x-auto rounded-none" aria-label="Detail sections">
+      <Tabs.List class="max-w-full justify-start overflow-x-auto" aria-label="Detail sections">
         {#each visibleTabs as tab (tab.id)}
           {@const TabIcon = tab.icon}
           <Tabs.Trigger
             value={tab.id}
             id={`entity-detail-tab-${tab.id}`}
-            class="max-sm:group-data-[variant=line]/tabs-list:px-2"
           >
             {#if TabIcon}
               <TabIcon class="detail-tab-icon h-3.5 w-3.5" />
@@ -904,507 +847,162 @@
 <EntityDetailDirtyTabDialog open={Boolean(pendingTabId)} onStay={stayOnDirtyTab} onDiscard={discardDirtyTab} />
 
 <style>
-  /* ── Layout ─────────────────────────────────────────────── */
+  .entity-detail { display: grid; gap: 1.5rem; min-width: 0; }
+  .entity-detail > * { min-width: 0; }
 
-  .entity-detail {
-    --detail-accent-muted: color-mix(in srgb, var(--detail-accent) 24%, transparent);
-    --detail-surface: var(--color-surface-2, #101420);
-    --detail-surface-raised: var(--color-surface-3, #151a28);
-    --detail-border: var(--color-border, #1c2235);
-    --detail-text: var(--color-text-primary, #f2eed8);
-    --detail-text-secondary: var(--color-text-secondary, #c4c9d4);
-    --detail-text-muted: var(--color-text-muted, #8a93a6);
-    --detail-text-disabled: var(--color-text-disabled, #4a5260);
-    --detail-glass: rgba(12, 15, 21, 0.72);
-    --detail-glass-blur: var(--glass-blur-sm);
-    --hero-banner-max-height: clamp(13rem, 36vw, 20rem);
-    --hero-lower-overlap: clamp(-3.75rem, -6vw, -2rem);
-
-    display: grid;
-    gap: 0;
-    min-width: 0;
-    overflow: hidden;
-    border-radius: var(--radius-lg);
-    background:
-      radial-gradient(circle at 8% 2%, color-mix(in srgb, var(--detail-accent) 10%, transparent), transparent 38rem),
-      radial-gradient(circle at 96% 32%, color-mix(in srgb, var(--detail-secondary) 7%, transparent), transparent 34rem),
-      linear-gradient(180deg, color-mix(in srgb, var(--detail-background) 88%, #000 12%), #000 45rem);
-    transition: background 180ms var(--ease-default);
-  }
-
-  .entity-detail > * {
-    min-width: 0;
-  }
-
-  /* ── Hero ────────────────────────────────────────────────── */
-
+  /* ── Header ──────────────────────────────────────────────
+     The title sheet carries the artwork, name and actions. With a wide picture the picture shows past
+     its cut; without one the kind's own papers fan out at the far side. */
 
   .hero {
     position: relative;
-    z-index: 1;
+    isolation: isolate;
+    container-type: inline-size;
     overflow: hidden;
-    border-radius: var(--radius-md, 10px);
+    border-radius: var(--radius-lg);
+    background: var(--paper-grain) 0 0 / 256px var(--entity-deep);
+    box-shadow: var(--shadow-panel);
   }
 
-  /* ── Sharp banner (mask fades bottom 10% into reflection) ── */
-
-  .hero-banner {
-    position: relative;
-    z-index: 2;
-    line-height: 0;
-    mask-image: linear-gradient(to bottom, black 92%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, black 92%, transparent 100%);
-  }
-
-  .hero-banner img {
-    width: 100%;
-    height: auto;
-    display: block;
-    max-height: min(var(--hero-banner-max-height), var(--detail-banner-limit, var(--hero-banner-max-height)));
-    object-fit: cover;
-    filter: brightness(0.85) saturate(0.9);
-  }
-
-  .compact-hero .hero-banner {
-    position: absolute;
-    inset: 0;
-    mask-image: none;
-    -webkit-mask-image: none;
-  }
-
-  .compact-hero .hero-banner img {
-    height: 100%;
-    max-height: none;
-  }
-
-  .compact-hero .hero-banner::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(90deg, rgb(0 0 0 / .68), rgb(0 0 0 / .6) 36%, rgb(0 0 0 / .12)),
-      linear-gradient(0deg, rgb(0 0 0 / .74), transparent);
-  }
-
-  /* ── Lower zone: reflection bg + content ──────────────── */
-
-  .hero-lower {
-    position: relative;
-    margin-top: var(--hero-lower-overlap);
-    overflow: hidden;
-  }
-
-  /* Reflection: blurred flipped copy of the banner as a color-wash background */
-  .hero-reflection {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-  }
-
-  .hero-reflection img {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transform: scaleY(-1) scale(1.25);
-    filter: blur(15px) saturate(0.82) brightness(0.42);
-    will-change: transform;
-  }
-
-  .hero-blur-overlay {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background:
-      radial-gradient(circle at 16% 10%, color-mix(in srgb, var(--detail-accent) 18%, transparent), transparent 52%),
-      radial-gradient(circle at 88% 40%, color-mix(in srgb, var(--detail-secondary) 12%, transparent), transparent 48%),
-      linear-gradient(180deg, rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.72));
-  }
-
-
-  /* ── Poster-blur backdrop (no banner) ──────────────────── */
-
-  .hero-backdrop {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-  }
-
-  .hero-backdrop-thumbnail {
-    position: absolute;
-    inset: -40px;
-    transform: scale(1.42);
-    filter: blur(36px) saturate(0.78) brightness(0.4);
-    opacity: 0.48;
-    will-change: transform;
-  }
-
-  .hero-backdrop-thumbnail :global(.entity-thumbnail) {
-    width: 100%;
-    height: 100%;
-    border: 0;
+  /* A header that leads its page runs up under the see-through top bar and out to the page's edges. */
+  .leads .hero {
+    --bar: calc(var(--prismedia-canvas-header-height, 0px) + var(--spacing-gutter));
+    margin: calc(-1 * var(--bar)) calc(-1 * var(--spacing-gutter)) 0;
     border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    transform: none;
   }
 
-  .hero-backdrop-thumbnail :global(.entity-thumbnail::after) {
-    display: none;
+  .title-sheet { --cut-at: calc(100% - 4.5rem); position: relative; isolation: isolate; padding: 1.25rem var(--spacing-gutter) 1.5rem; }
+  .title-sheet > :global(.paper-cut) { z-index: -1; }
+  .leads .hero[data-hero-mode="paper"] .title-sheet { padding-top: calc(var(--bar) + 0.75rem); }
+
+  .backdrop { display: block; width: 100%; height: clamp(12rem, 48cqi, 22rem); object-fit: cover; animation: fade-in var(--duration-slow) linear; }
+  /* Shades only the strip under the see-through top bar, so its text stays readable over any picture. */
+  .leads .hero[data-hero-mode="image"]::before { content: ""; position: absolute; z-index: 0; inset: 0 0 auto; height: 7rem; background: linear-gradient(rgb(0 0 0 / 0.55), transparent); }
+
+  .hero[data-hero-mode="image"] .title-sheet {
+    background: var(--paper-grain) 0 0 / 256px var(--entity-mid);
+    box-shadow: 0 -3px 6px rgb(0 0 0 / 0.3), 0 -10px 24px rgb(0 0 0 / 0.26);
   }
 
-  .hero-backdrop-thumbnail :global(.media) {
-    width: 100%;
-    height: 100%;
-    border-bottom: 0;
-  }
-
-  .hero-backdrop-blur {
-    position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(circle at top left, color-mix(in srgb, var(--detail-accent) 28%, transparent), transparent 58%),
-      radial-gradient(circle at right, color-mix(in srgb, var(--detail-secondary) 18%, transparent), transparent 54%),
-      linear-gradient(180deg, rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.82));
-  }
-
-
-  /* Gradient background when no images exist */
-  .hero-gradient-bg {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    background:
-      radial-gradient(circle at 14% 18%, color-mix(in srgb, var(--detail-accent) 26%, transparent), transparent 56%),
-      radial-gradient(circle at 90% 42%, color-mix(in srgb, var(--detail-secondary) 16%, transparent), transparent 54%),
-      #000;
-    background-size: cover;
-  }
-
-  /* ── Hero content (poster + text) ──────────────────────── */
-
-  .hero-content {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 1.25rem;
-    padding: 1.5rem;
-    padding-top: 3rem;
-    z-index: 3;
-  }
-
-  .hero[data-hero-mode="image"] .hero-content {
-    /* The lower hero overlaps the banner; add that overlap back so the poster
-       keeps the same visible breathing room above and below. */
-    padding-top: calc(1.5rem - var(--hero-lower-overlap));
-  }
-
-  .has-primary .hero-content {
-    gap: clamp(1rem, 2.4vw, 2.25rem);
-    padding: clamp(1rem, 2.4vw, 2.25rem);
-  }
-  .has-primary .hero-text { align-self: center; gap: .5rem; }
-  .has-primary .hero-title {
-    font-size: clamp(1.55rem, 3.2vw, 3rem);
-    letter-spacing: -.035em;
-    text-wrap: balance;
-  }
-  .has-primary .hero-content .poster-frame { max-width: clamp(10rem, 15vw, 14rem); }
-  .hero-primary { min-width: 0; margin-block: .5rem; }
-  .hero-primary:empty { display: none; }
-  :is(.has-primary, .compact-hero) .hero-text :global(.position-badges:empty) { display: none; }
-  :is(.has-primary, .compact-hero) .hero-text :global(.action-group) { justify-content: flex-start; }
-  @media (max-width: 767px) {
-    .has-primary .hero-content { row-gap: .45rem; }
-    .grouped-controls .hero-content .poster-frame { grid-row: 1 / span 2; }
-    .grouped-controls .hero-primary {
-      grid-row: 3;
-      margin-block: var(--spacing-control-pad-lg) var(--spacing-detail-gap);
-    }
-    .grouped-controls .hero-text :global(.position-badges) { grid-column: 1 / -1; }
-    .grouped-controls.has-primary .hero-text :global(.action-row) { grid-row: 5; }
-    .grouped-controls .hero-content { row-gap: 0; }
-    .grouped-controls .hero-content .meta-row { margin-top: var(--spacing-control-gap-sm); }
-    .has-primary .hero-heading { align-self: end; }
-    .hero-primary { grid-column: 1 / -1; grid-row: 5; }
-    :is(.has-primary, .compact-hero) .hero-text :global(.action-row) {
-      grid-row: 6;
-      flex-direction: row;
-      align-items: center;
-      margin-top: 0;
-    }
-    :is(.has-primary, .compact-hero) .hero-text :global(.action-group) { display: flex; width: auto; }
-    /* Keep named icon actions aligned with the flag buttons below primary playback. */
-    :is(.has-primary, .compact-hero) .hero-text :global(.action-group .entity-detail-action:has(svg)),
-    :is(.has-primary, .compact-hero) .hero-text :global(.action-group .entity-action-flyout-host:has(svg)) {
-      width: var(--spacing-detail-action);
-      padding-inline: 0;
-    }
-    :is(.has-primary, .compact-hero) .hero-text :global(.action-group .entity-detail-action:has(svg) > .truncate) {
-      display: none;
-    }
-  }
-
-  /* ── Poster / cover ────────────────────────────────────── */
+  /* Phones: the cover sits beside the name, and everything to press takes the full width below. */
+  .hero-content { display: grid; gap: 0.35rem 1rem; align-content: start; }
+  .hero-content.has-poster { grid-template-columns: var(--poster-width) minmax(0, 1fr); }
+  .hero-text { display: contents; }
+  .hero-text > :global(*) { grid-column: 1 / -1; min-width: 0; animation: reveal var(--duration-slow) var(--ease-enter) 100ms backwards; }
+  .has-poster .hero-text > :is(.hero-heading, .meta-row) { grid-column: 2; }
+  .has-poster .hero-heading { align-self: end; }
 
   .poster-frame {
     position: relative;
-    flex-shrink: 0;
-    width: var(--poster-width, 7rem);
-    border-radius: var(--radius-sm, 6px);
-    background: #050505;
-    box-shadow:
-      0 8px 32px rgba(0, 0, 0, 0.6),
-      0 0 0 1px rgba(199, 201, 204, 0.2);
-    overflow: hidden;
-  }
-
-  .poster-frame.is-empty {
-    display: grid;
-    place-items: center;
-    background-image: linear-gradient(135deg, rgba(199, 201, 204, 0.12), rgba(255, 255, 255, 0.04));
-  }
-
-  [data-poster-size="small"] .poster-frame { --poster-width: 5rem; }
-  [data-poster-size="medium"] .poster-frame { --poster-width: 7rem; }
-  [data-poster-size="large"] .poster-frame { --poster-width: 10rem; }
-
-  .poster-frame :global(.entity-thumbnail) {
+    grid-row: 1 / span 2;
     width: 100%;
-    height: 100%;
-    border: 0;
-    background: #050505;
-    box-shadow: none;
-    transform: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-elevated);
+    animation: sheet-land var(--duration-slow) var(--ease-enter) backwards;
   }
+  /* The cover lies across the edge of the picture, which ties the two sheets together and saves a phone its height. */
+  .hero[data-hero-mode="image"] .poster-frame:not(.portrait) { margin-top: -3.5rem; }
+  .poster-frame.portrait { aspect-ratio: 1 !important; border-radius: 50%; }
+  .poster-frame :global(.entity-thumbnail) { width: 100%; height: 100%; border-radius: inherit; }
+  .poster-frame :global(.media) { height: 100%; aspect-ratio: auto !important; border-radius: inherit; box-shadow: none; }
+  .poster-frame.portrait :global(:is(.entity-thumbnail, .media)) { border-radius: 50%; }
 
-  .poster-frame :global(.entity-thumbnail::after) {
-    display: none;
-  }
-
-  .poster-frame :global(.media) {
-    height: 100%;
-    border-bottom: 0;
-  }
-
-
-
-
-
-  [data-asset-dropzone="poster"],
-  [data-asset-dropzone="backdrop"] {
-    outline: 1px dashed color-mix(in srgb, var(--detail-accent) 42%, transparent);
-    outline-offset: -0.35rem;
-  }
-
-  .hero-text {
-    display: grid;
-    gap: 0.4rem;
-    min-width: 0;
-    flex: 1;
-    align-self: flex-end;
-  }
-
-  @media (max-width: 767px) {
-    .hero-content {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-      align-items: start;
-      column-gap: var(--spacing-control-pad-lg);
-      row-gap: var(--spacing-control-gap);
-    }
-
-    .hero[data-hero-mode="image"] .hero-content {
-      padding-top: calc(1.25rem - var(--hero-lower-overlap));
-    }
-
-    .poster-frame {
-      grid-column: 1;
-      grid-row: 1 / span 4;
-      align-self: center;
-      width: 100%;
-    }
-
-    .hero-text {
-      display: contents;
-    }
-
-    .hero-content:not(.has-poster) {
-      grid-template-columns: minmax(0, 1fr);
-      --detail-text-column: 1;
-    }
-
-    .hero-heading {
-      grid-column: var(--detail-text-column, 2);
-      grid-row: 1;
-    }
-
-    .meta-row {
-      grid-column: var(--detail-text-column, 2);
-      grid-row: 2;
-    }
-
-  }
-
-  @media (max-width: 400px) {
-    .poster-frame { grid-row: 1 / span 2; }
-  }
+  [data-poster-size="small"] .hero-content { --poster-width: 5.5rem; }
+  [data-poster-size="medium"] .hero-content { --poster-width: 6.5rem; }
+  [data-poster-size="large"] .hero-content { --poster-width: 7.5rem; }
 
   .hero-heading { min-width: 0; }
+  .hero-title { margin: 0; font-size: clamp(1.7rem, 4.2cqi, 3.5rem); text-wrap: balance; overflow-wrap: anywhere; }
 
-  .hero-title {
-    margin: 0;
-    max-width: 100%;
-    min-width: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: clamp(1.4rem, 3vw, 2rem);
-    font-weight: 700;
-    line-height: 1.15;
-    color: var(--detail-text);
-    overflow-wrap: anywhere;
-    word-break: normal;
+  .meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.875rem; min-width: 0; color: var(--color-text-accent); font-size: 1rem; font-weight: 500; line-height: 1.5rem; overflow-wrap: anywhere; }
+  .has-poster .meta-row { align-self: start; }
+  .meta-row :global(.kind-icon) { flex: none; width: 1.15rem; height: 1.15rem; color: var(--entity-accent); }
+  .meta-row :global(.meta-item) { min-width: 0; max-width: 100%; }
+  .meta-row :global(.meta-item .meta-item-label) { margin-right: 0.3rem; color: var(--color-text-muted); }
+  .meta-row :global(a.meta-item) { color: var(--color-text-primary); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 0.25em; transition: text-decoration-color var(--duration-fast) var(--ease-default); }
+  .meta-row :global(a.meta-item:hover) { text-decoration-color: currentColor; }
+  .meta-row :global(.meta-sep) { display: none; }
+
+  .hero-primary { margin-top: 0.85rem; }
+  .hero-primary:empty, .hero-text :global(.position-badges:empty) { display: none; }
+
+  [data-asset-dropzone="poster"],
+  [data-asset-dropzone="backdrop"] { outline: 1px dashed var(--color-border-strong); outline-offset: -0.35rem; }
+
+  @container (min-width: 44rem) {
+    .hero[data-hero-mode="paper"] .title-sheet { --cut-at: calc(100% - 19rem); }
+    .title-sheet { padding: 2rem var(--spacing-gutter); }
+    .leads .hero[data-hero-mode="paper"] .title-sheet { padding-top: calc(var(--bar) + 1.5rem); }
+
+    .hero-content { display: flex; align-items: flex-end; gap: clamp(1.5rem, 2.6cqi, 2.25rem); }
+    .hero-text { display: grid; flex: 1; gap: 0.7rem; min-width: 0; }
+    .hero-content.has-poster .hero-text > :global(*) { grid-column: 1; }
+    .hero-content:not(.has-poster) .hero-text { max-width: calc(100% - 13rem); }
+    .poster-frame { flex: none; width: var(--poster-width); }
+    .hero[data-hero-mode="image"] .poster-frame:not(.portrait) { margin-top: -5rem; }
+    .poster-frame.portrait { width: 11rem; }
+    .hero-primary { margin-top: 0.35rem; }
+
+    [data-poster-size="small"] .hero-content { --poster-width: 9rem; }
+    [data-poster-size="medium"] .hero-content { --poster-width: 11rem; }
+    [data-poster-size="large"] .hero-content { --poster-width: clamp(11rem, 17cqi, 14rem); }
+    .compact-hero .hero-content { align-items: center; }
   }
 
-  /* ── Meta row (studio · date · count) ─────────────────── */
-
-  .meta-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.15rem 0;
-    min-width: 0;
-    max-width: 100%;
-    font-size: var(--text-label);
-    color: var(--detail-text-muted);
-    overflow-wrap: anywhere;
+  @container (min-width: 62rem) {
+    .hero[data-hero-mode="image"] .title-sheet { --cut-at: 52%; display: flex; align-items: flex-end; min-height: clamp(26rem, 38cqi, 34rem); background: none; box-shadow: none; }
+    .leads .hero[data-hero-mode="image"] .title-sheet { padding-top: calc(var(--bar) + 1rem); }
+    .hero[data-hero-mode="image"] .hero-content { width: calc(52% - var(--spacing-gutter)); }
+    .hero[data-hero-mode="image"] .hero-text { max-width: none; }
+    .hero[data-hero-mode="image"] .poster-frame:not(.portrait) { margin-top: 0; }
+    .backdrop { position: absolute; top: 0; right: 0; z-index: -2; width: 54%; height: 100%; }
+    .hero[data-hero-mode="image"] .hero-title { font-size: clamp(2rem, 3.4cqi, 3.2rem); }
   }
 
-  .meta-row :global(.meta-item) {
-    min-width: 0;
-    max-width: 100%;
-    white-space: normal;
-    font-size: var(--text-label);
-    overflow-wrap: anywhere;
-    word-break: normal;
-  }
+  /* While editing, the header steps back but keeps its drop targets. */
+  .entity-detail.editing { scroll-margin-top: calc(var(--prismedia-canvas-header-height, 3.5rem) + 1rem); }
+  .editing .backdrop { display: none; }
+  .editing .hero .title-sheet { min-height: 0; padding: 1rem 1.25rem; background: none; box-shadow: none; }
+  .editing .hero-content { display: flex; align-items: center; gap: 1rem; width: 100%; }
+  .editing .poster-frame { flex: none; width: 3.25rem; }
+  .editing .hero-text { display: grid; gap: 0.1rem; }
+  .editing .hero-text > :global(*) { grid-column: 1 !important; }
+  .editing .hero-title { font-size: 1.25rem; }
 
-  .meta-row :global(.meta-item *) {
-    min-width: 0;
-    max-width: 100%;
-    white-space: inherit;
-    overflow-wrap: inherit;
-  }
+  /* ── Body ──────────────────────────────────────────────── */
 
-  .meta-row :global(.meta-item .meta-item-label) {
-    margin-right: var(--spacing);
-    font-size: var(--text-caption);
-    color: var(--detail-text-muted);
-  }
-
-  .meta-row :global(.meta-item.is-studio) {
-    color: var(--color-text-accent, #c7c9cc);
-    text-decoration: none;
-    transition: opacity 0.15s;
-  }
-
-  .meta-row :global(.meta-item.is-studio:hover) {
-    opacity: 0.8;
-  }
-
-  .meta-row :global(.meta-sep) {
-    display: inline-block;
-    flex: 0 0 auto;
-    width: 3px;
-    height: 3px;
-    margin: 0 0.5rem;
-    border-radius: 999px;
-    background: var(--color-text-muted, #8a93a6);
-    opacity: 0.5;
-  }
-
-  /* ── Detail Body ────────────────────────────────────────── */
-
-  .detail-tabs {
-    --tabs-indicator: var(--detail-accent);
-    position: relative;
-    z-index: 0;
-    min-width: 0;
-  }
-
-  /* Attached sections continue behind the hero's lower corners. */
-  .hero + .detail-tabs,
-  .hero + .detail-content-card--standalone {
-    margin-top: calc(-1 * var(--radius-md));
-    padding-top: var(--radius-md);
-    background: var(--color-surface-1);
-  }
-
-  .detail-tabs :global(.detail-tab-panel) {
-    min-width: 0;
-  }
+  .detail-tabs { min-width: 0; }
+  .detail-tabs :global(.detail-tab-panel) { min-width: 0; margin-top: 1rem; }
 
   .entity-detail :global(.detail-content-card) {
     min-width: 0;
-    border: 1px solid var(--detail-border);
-    border-top: 0;
-    border-radius: 0 0 var(--radius-md, 10px) var(--radius-md, 10px);
-    background: var(--detail-surface);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
-    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-1);
+    box-shadow: var(--shadow-panel);
   }
 
-  .entity-detail :global(.detail-content-card--tabbed) {
-    position: relative;
-    z-index: 1;
-    margin-top: 0;
-  }
+  /* A list or grid is already a sheet of its own; a second one around it would only cost it width. */
+  .entity-detail :global(.detail-content-card:has(.track-list, .toolbar-shell)) { background: none; box-shadow: none; }
+  .entity-detail :global(.detail-content-card:has(.track-list, .toolbar-shell) .detail-tab-sections) { padding: 0; }
 
-  .detail-content-card--standalone {
-    margin-top: -1px;
-  }
+  .detail-tab-sections, .detail-body, .detail-after-body, .metadata-sections { min-width: 0; padding: 1rem; }
+  .detail-body { display: grid; }
+  .detail-body + .detail-after-body { padding-top: 0; }
+  .metadata-sections { display: grid; gap: 0.75rem; }
+  .detail-tab-sections .detail-body { padding: 0; }
+  .detail-section { min-width: 0; }
 
-  .detail-tab-sections {
-    min-width: 0;
-    padding: 1rem 1.5rem 1.5rem;
-  }
-
-  .detail-tab-sections .detail-body {
-    padding: 0;
-  }
-
-  .detail-tab-sections .detail-section {
-    padding: 0;
-    border-bottom: none;
-  }
-
-  .detail-body {
-    display: grid;
-    gap: 0;
-    padding: 1rem 1.5rem 1.5rem;
-  }
-
-  /* Page-supplied content (afterBody) inset to match the standard body padding. */
-  .detail-after-body {
-    padding: 1rem 1.5rem 1.5rem;
-  }
-
-  /* When the description/tags body renders above, its bottom padding already
-     provides the separation — don't double it up. */
-  .detail-body + .detail-after-body {
-    padding-top: 0;
+  @media (min-width: 640px) {
+    .detail-tab-sections, .detail-body, .detail-after-body, .metadata-sections { padding: 1.5rem; }
   }
 
   /* ── Description (markdown) ─────────────────────────────── */
 
   .description-content {
-    max-width: 80ch;
-    color: var(--detail-text-secondary);
-    font-size: 0.9375rem;
-    line-height: 1.7;
+    max-width: 68ch;
+    color: var(--color-text-secondary);
+    font-size: 1rem;
+    line-height: 1.65;
     padding: 0.5rem 0 1rem;
   }
 
@@ -1417,18 +1015,18 @@
   }
 
   .description-content :global(a) {
-    color: var(--detail-accent);
+    color: var(--entity-accent);
     text-decoration: underline;
-    text-decoration-color: var(--detail-accent-muted);
+    text-decoration-color: color-mix(in srgb, var(--entity-accent) 40%, transparent);
     text-underline-offset: 2px;
   }
 
   .description-content :global(a:hover) {
-    text-decoration-color: var(--detail-accent);
+    text-decoration-color: var(--entity-accent);
   }
 
   .description-content :global(strong) {
-    color: var(--detail-text);
+    color: var(--color-text-primary);
     font-weight: 600;
   }
 
@@ -1438,20 +1036,20 @@
 
   .description-content :global(code) {
     padding: 0.1em 0.35em;
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
+    font-variant-numeric: tabular-nums;
     font-size: 0.82em;
-    color: var(--detail-text);
-    background: var(--detail-surface-raised);
-    border: 1px solid var(--detail-border);
+    color: var(--color-text-primary);
+    background: var(--color-surface-3);
+    border: 1px solid var(--color-border-subtle);
     border-radius: 3px;
   }
 
   .description-content :global(pre) {
     margin: 0.65rem 0;
     padding: 0.75rem 1rem;
-    background: var(--detail-surface-raised);
-    border: 1px solid var(--detail-border);
-    border-radius: var(--radius-xs, 4px);
+    background: var(--color-surface-3);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-xs);
     overflow-x: auto;
   }
 
@@ -1474,8 +1072,8 @@
   .description-content :global(blockquote) {
     margin: 0.65rem 0;
     padding: 0.5rem 1rem;
-    border-left: 3px solid var(--detail-accent-muted);
-    color: var(--detail-text-muted);
+    border-left: 3px solid color-mix(in srgb, var(--entity-accent) 40%, transparent);
+    color: var(--color-text-muted);
     font-style: italic;
   }
 
@@ -1484,41 +1082,18 @@
   .description-content :global(h3),
   .description-content :global(h4) {
     margin: 1rem 0 0.5rem;
-    font-family: var(--font-heading, Geist, sans-serif);
-    color: var(--detail-text);
+    font-family: var(--font-heading);
+    color: var(--color-text-primary);
   }
 
-  .description-content :global(h1) { font-size: 1.2rem; }
-  .description-content :global(h2) { font-size: 1.05rem; }
-  .description-content :global(h3) { font-size: 0.95rem; }
+  .description-content :global(h1) { font-size: 1.125rem; }
+  .description-content :global(h2) { font-size: 1rem; }
+  .description-content :global(h3) { font-size: 0.875rem; }
 
   .description-content :global(hr) {
     border: none;
-    border-top: 1px solid var(--detail-border);
+    border-top: 1px solid var(--color-border-subtle);
     margin: 1rem 0;
-  }
-
-  /* ── Metadata sections ──────────────────────────────────── */
-
-  .metadata-sections {
-    display: grid;
-    gap: 0.75rem;
-    padding: 1rem 1.5rem 1.5rem;
-  }
-
-  .metadata-sections .detail-section {
-    padding: 0;
-    border-bottom: none;
-  }
-
-  .detail-section {
-    padding: 1rem 0;
-    border-bottom: 1px solid var(--detail-border);
-  }
-
-  .detail-section:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
   }
 
   .edit-section {
@@ -1551,98 +1126,4 @@
   }
 
 
-  /* ── Shared ─────────────────────────────────────────────── */
-
-  /* ── Responsive ─────────────────────────────────────────── */
-
-  @media (min-width: 640px) {
-    .entity-detail {
-      --hero-banner-max-height: clamp(14rem, 32vw, 22rem);
-      --hero-lower-overlap: clamp(-4.25rem, -6vw, -2.5rem);
-    }
-
-    .hero-content {
-      padding: 2rem;
-      padding-top: 3rem;
-    }
-
-    .hero[data-hero-mode="image"] .hero-content {
-      padding-top: calc(2rem - var(--hero-lower-overlap));
-    }
-
-    [data-poster-size="small"] .poster-frame { --poster-width: 6rem; }
-    [data-poster-size="medium"] .poster-frame { --poster-width: 9rem; }
-    [data-poster-size="large"] .poster-frame { --poster-width: 13rem; }
-
-    .detail-body {
-      padding: 1.25rem 2rem 2rem;
-    }
-
-    .detail-after-body {
-      padding: 1.25rem 2rem 2rem;
-    }
-
-    .metadata-sections {
-      padding: 1rem 2rem 2rem;
-    }
-
-    .detail-tab-sections {
-      padding: 1.25rem 2rem 2rem;
-    }
-  }
-
-  @media (min-width: 1024px) {
-    .entity-detail {
-      --hero-banner-max-height: clamp(15rem, 26vw, 24rem);
-      --hero-lower-overlap: clamp(-4.75rem, -5vw, -3rem);
-    }
-
-    [data-poster-size="small"] .poster-frame { --poster-width: 7rem; }
-    [data-poster-size="medium"] .poster-frame { --poster-width: 11rem; }
-    [data-poster-size="large"] .poster-frame { --poster-width: 16rem; }
-
-    h1 {
-      font-size: 2.2rem;
-    }
-  }
-
-  .compact-hero .hero .hero-content {
-    padding: 1.5rem;
-    gap: 1.5rem;
-  }
-
-  .compact-hero .hero-text {
-    align-self: center;
-    gap: var(--spacing-detail-gap);
-  }
-
-  .compact-hero .hero-title { letter-spacing: -.035em; }
-  .compact-hero .meta-row { color: var(--detail-text-secondary); }
-  .compact-hero .hero-text :global(.action-row) { margin-top: var(--spacing-detail-gap); }
-
-  @media (max-width: 767px) {
-    .compact-hero .hero .hero-content {
-      padding: 1rem;
-      column-gap: var(--spacing-control-pad-lg);
-      row-gap: 0;
-    }
-    .compact-hero .hero-content.has-poster {
-      grid-template-columns: min(28%, 6rem) minmax(0, 1fr);
-    }
-    .compact-hero .hero-heading { align-self: end; }
-    .compact-hero .hero-text :global(.action-row) { grid-row: 3; }
-  }
-  /* Keep the original artwork drop targets while giving the form priority. */
-  .entity-detail.editing {
-    overflow: clip;
-    scroll-margin-top: calc(var(--prismedia-canvas-header-height, 3.5rem) + 1rem);
-  }
-  .editing .hero-content {
-    display: flex;
-    padding: 1rem 1.5rem;
-    gap: 1rem;
-  }
-  .editing .poster-frame { width: 3.25rem; flex: none; }
-  .editing .hero-text { display: grid; align-self: center; }
-  .editing .hero-title { font-size: 1.25rem; }
 </style>

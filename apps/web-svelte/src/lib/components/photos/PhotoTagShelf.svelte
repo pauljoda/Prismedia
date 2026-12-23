@@ -75,15 +75,15 @@
   }
 
   .shelf :global(.shelf-title) {
-    font-family: var(--font-heading, Geist, sans-serif);
+    font-family: var(--font-heading);
     font-size: 1rem;
     font-weight: 600;
   }
 
   .shelf-count {
     color: var(--color-text-muted);
-    font-family: var(--font-mono, "JetBrains Mono", monospace);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-weight: 400;
   }
 
@@ -106,7 +106,7 @@
   /* Narrow pages run the strip to the edges, so that it reads as scrollable. */
   @container (max-width: 720px) {
     .shelf-strip {
-      margin-inline: -1.25rem;
+      margin-inline: calc(-1 * var(--spacing-gutter));
       padding-inline: 1.25rem;
     }
   }

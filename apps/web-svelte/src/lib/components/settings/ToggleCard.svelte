@@ -27,5 +27,5 @@
     </p>
     <Toggle {id} {checked} ariaLabel={label} ariaDescribedby={`${id}-description`} onchange={onChange} />
   </div>
-  <p id={`${id}-description`} class="text-[0.72rem] text-text-muted leading-relaxed">{description}</p>
+  <p id={`${id}-description`} class="text-caption text-text-muted leading-relaxed">{description}</p>
 </label>

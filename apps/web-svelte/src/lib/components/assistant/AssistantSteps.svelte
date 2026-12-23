@@ -45,7 +45,7 @@
     <span class={cn("min-w-0 truncate", running && "assistant-working-text")}>{headline.label}</span>
     {#if !running && headline.view.state === "done" && headline.detail}<span class="shrink-0 text-text-disabled">{headline.detail}</span>{/if}
     {#if steps.length > 1}
-      <span class="shrink-0 rounded-xs border border-border-subtle px-1 text-[0.65rem] text-text-disabled">{steps.length} steps</span>
+      <span class="shrink-0 rounded-xs border border-border-subtle px-1 text-caption text-text-disabled">{steps.length} steps</span>
     {/if}
     <ChevronRight class="ml-auto size-3.5 shrink-0 transition-transform duration-fast group-data-[state=open]:rotate-90" aria-hidden="true" />
   </Collapsible.Trigger>

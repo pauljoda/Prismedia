@@ -21,7 +21,6 @@
   },
   "dependencies": {
     "@ai-sdk/svelte": "5.0.205",
-    "@fontsource/cinzel": "^5.2.8",
     "@pierre/trees": "1.0.0-beta.4",
     "@prismedia/ui-svelte": "workspace:*",
     "@tiptap/core": "^3.35.3",
@@ -39,9 +38,9 @@
     "vidstack": "^1.12.13"
   },
   "devDependencies": {
-    "@fontsource-variable/inter": "^5.2.8",
-    "@fontsource-variable/jetbrains-mono": "^5.2.8",
-    "@fontsource/geist-sans": "^5.2.5",
+    "@fontsource-variable/geologica": "^5.3.1",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/literata": "^5.3.1",
     "@lucide/svelte": "^1.16.0",
     "@sveltejs/adapter-static": "4.0.1",
     "@sveltejs/kit": "^3.5.3",

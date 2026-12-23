@@ -124,19 +124,10 @@ export function pluginServesFamily(plugin: PluginProvider, familyKey: string): b
   return pluginFamilies(plugin).some((support) => support.family.key === familyKey);
 }
 
-/**
- * The hairline across the top of a plugin card: neutral light on the left dispersing into exactly
- * the families this plugin serves.
- */
+/** The edge across the top of a plugin card: one strip of each family's paper it serves. */
 export function pluginBeam(families: readonly PluginFamilySupport[]): string {
-  const neutral = "color-mix(in oklab, var(--color-text-primary) 26%, transparent)";
-  if (families.length === 0) return `linear-gradient(90deg, ${neutral}, transparent)`;
-  const start = 46;
-  const span = 100 - start;
-  const stops = families.flatMap((support, index) => {
-    const from = start + (span * index) / families.length;
-    const to = start + (span * (index + 1)) / families.length;
-    return [`${support.family.accent.primary} ${from.toFixed(1)}%`, `${support.family.accent.secondary} ${to.toFixed(1)}%`];
-  });
-  return `linear-gradient(90deg, ${neutral} 0%, color-mix(in oklab, var(--color-text-primary) 12%, transparent) ${start - 8}%, ${stops.join(", ")})`;
+  if (families.length === 0) return "var(--color-surface-4)";
+  const width = 100 / families.length;
+  const strips = families.map(({ family }, index) => `${family.paper.bright} ${index * width}% ${(index + 1) * width}%`);
+  return `linear-gradient(90deg, ${strips.join(", ")})`;
 }

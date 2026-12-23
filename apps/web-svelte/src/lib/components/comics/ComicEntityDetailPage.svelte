@@ -444,32 +444,9 @@
     padding: 0;
   }
 
-  :global(.meta-item) {
-    white-space: nowrap;
-    font-size: 0.82rem;
-  }
 
-  :global(.meta-item.is-parent) {
-    color: var(--color-text-accent, #c7c9cc);
-  }
 
-  :global(.meta-sep) {
-    display: inline-block;
-    width: 3px;
-    height: 3px;
-    margin: 0 0.5rem;
-    border-radius: 50%;
-    background: var(--color-text-muted, #8a93a6);
-    opacity: 0.5;
-  }
 
-  .comic-detail-page :global(.entity-detail > .detail-tabs),
-  .comic-detail-page :global(.detail-content-card--tabbed) {
-    background: #000;
-    border: none;
-  }
-  .comic-detail-page :global(.detail-tab-sections) { padding: 1rem 0; }
-  .comic-detail-page :global(.entity-detail > .hero + .detail-tabs) { margin-top: 0; padding-top: .5rem; background: #000; }
 
   .empty-children {
     display: grid;

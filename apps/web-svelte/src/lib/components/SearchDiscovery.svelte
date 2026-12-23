@@ -126,7 +126,7 @@
   }
   .stack img:nth-child(2):not(:last-child) { z-index:1; }
   strong { font:600 clamp(1.1rem,1.65cqi,1.5rem)/1.2 var(--font-heading); letter-spacing:-.015em; }
-  .description { display:block; font-size:.96rem; color:var(--color-text-secondary); margin-top:.32rem; text-wrap:pretty; }
+  .description { display:block; font-size:0.875rem; color:var(--color-text-secondary); margin-top:.32rem; text-wrap:pretty; }
   @container (max-width: 56rem) {
     .stack { width:5.5rem; height:5rem; }
     .stack img { height:4.5rem; }
@@ -137,6 +137,6 @@
     .presets { grid-template-columns:1fr; gap:.55rem; }
     .preset { flex-direction:row; align-items:center; gap:1rem; padding:.2rem 0; }
     .preset > :global(svg) { display:block; }
-    .description { font-size:.9rem; }
+    .description { font-size:0.875rem; }
   }
 </style>

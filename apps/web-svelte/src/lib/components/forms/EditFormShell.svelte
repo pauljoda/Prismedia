@@ -49,7 +49,7 @@
           <h2 class="text-kicker">{title}</h2>
         {/if}
         {#if description}
-          <p class="text-[0.78rem] text-text-muted">{description}</p>
+          <p class="text-caption text-text-muted">{description}</p>
         {/if}
       </div>
       {#if headerEnd}

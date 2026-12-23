@@ -80,9 +80,9 @@
 
 <div class="py-3">
   <div>
-    <div class="text-[0.82rem] font-medium text-text-primary">{setting.label}</div>
-    <p class="mt-0.5 text-[0.68rem] leading-relaxed text-text-muted">{setting.description}</p>
-    <p class="mt-2 border-l-2 border-border-accent bg-surface-2/45 px-3 py-2 text-[0.68rem] leading-relaxed text-text-secondary">
+    <div class="text-[0.75rem] font-medium text-text-primary">{setting.label}</div>
+    <p class="mt-0.5 text-caption leading-relaxed text-text-muted">{setting.description}</p>
+    <p class="mt-2 border-l-2 border-border-accent bg-surface-2/45 px-3 py-2 text-caption leading-relaxed text-text-secondary">
       Every term is checked separately against the track language and label, ignoring case. Matching
       weights add together. Positive weights promote matching tracks; negative weights demote matching
       tracks, so English can be preferred while Forced is made less likely.
@@ -91,14 +91,14 @@
 
   <div class="mt-3 overflow-hidden rounded-xs border border-border-subtle bg-surface-1/60">
     {#if terms.length === 0}
-      <p class="px-3 py-4 text-center text-[0.7rem] text-text-muted">
+      <p class="px-3 py-4 text-center text-caption text-text-muted">
         No terms yet. With no terms configured, the first available subtitle is selected.
       </p>
     {:else}
       <div class="divide-y divide-border-subtle">
         {#each terms as item (item.term)}
           <div class="grid grid-cols-[minmax(0,1fr)_5.5rem_auto] items-center gap-2 px-3 py-2">
-            <span class="truncate text-[0.76rem] font-medium text-text-primary">{item.term}</span>
+            <span class="truncate text-caption font-medium text-text-primary">{item.term}</span>
             <TextInput
               type="number"
               min={minimumWeight}
@@ -108,7 +108,7 @@
               value={String(item.weight)}
               oninput={(event) => updateWeight(item.term, event.currentTarget.value)}
               aria-label={`Weight for ${item.term}`}
-              class="text-center font-mono"
+              class="text-center tabular-nums"
             />
             <Button
               type="button"
@@ -150,7 +150,7 @@
       value={newWeight}
       oninput={(event) => (newWeight = event.currentTarget.value)}
       aria-label="New term weight"
-      class="text-center font-mono"
+      class="text-center tabular-nums"
     />
     <Button
       type="button"
@@ -166,7 +166,7 @@
   </div>
 
   <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-    <p class="text-[0.64rem] text-text-muted">
+    <p class="text-caption text-text-muted">
       Weights range from {minimumWeight} to {maximumWeight}. Highest positive total wins; ties keep track order.
     </p>
     <Button
@@ -183,6 +183,6 @@
   </div>
 
   {#if errorMessage}
-    <p role="alert" class="mt-2 text-[0.68rem] text-status-error-text">{errorMessage}</p>
+    <p role="alert" class="mt-2 text-caption text-status-error-text">{errorMessage}</p>
   {/if}
 </div>

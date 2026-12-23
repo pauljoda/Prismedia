@@ -2,7 +2,7 @@
   import { cn } from "@prismedia/ui-svelte";
   import EntityThumbnail from "$lib/components/thumbnails/EntityThumbnail.svelte";
   import type { ConsumptionStatisticsEntity } from "$lib/api/generated/model";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { labelForEntityKind, resolveEntityHref } from "$lib/entities/entity-codes";
   import type { EntityThumbnailCard } from "$lib/entities/entity-thumbnail";
   import { formatActiveDuration, statNumber } from "$lib/stats/consumption-stats";
@@ -38,7 +38,6 @@
     {@const accessed = statNumber(entity.accessedCount)}
     {@const completed = statNumber(entity.completedCount)}
     {@const skipped = statNumber(entity.skippedCount)}
-    {@const accent = entityAccentForKind(entity.kind)}
     {@const href = resolveEntityHref(entity.kind, entity.id)}
     {@const card = thumbnailFor(entity)}
     <li>
@@ -46,8 +45,7 @@
         this={href ? "a" : "div"}
         href={href ?? undefined}
         class={cn("board-row", href && "board-row-link")}
-        style:--band-primary={accent.primary}
-        style:--band-secondary={accent.secondary}
+        style={entityPaper(entity.kind).style}
       >
         <span class="board-rank">{index + 1}</span>
 
@@ -91,7 +89,7 @@
     padding: 0.45rem 0.75rem;
     border-top: 1px solid var(--color-border-subtle);
     text-decoration: none;
-    transition: background var(--duration-fast, 120ms) var(--ease-default, ease);
+    transition: background var(--duration-fast) var(--ease-default);
   }
 
   .board > li:first-child .board-row {
@@ -103,8 +101,8 @@
   }
 
   .board-rank {
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
     text-align: right;
     color: var(--color-text-disabled);
@@ -136,14 +134,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.82rem;
+    font-size: 0.75rem;
     font-weight: 500;
     color: var(--color-text-primary);
   }
 
   .board-meta {
-    font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     color: var(--color-text-disabled);
   }
 
@@ -161,7 +159,7 @@
     height: 100%;
     min-width: 2px;
     border-radius: 1px;
-    background: linear-gradient(90deg, var(--band-primary), var(--band-secondary));
+    background: var(--entity-accent);
   }
 
   .board-figures {
@@ -174,15 +172,15 @@
   }
 
   .board-watch {
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
     color: var(--color-text-primary);
   }
 
   .board-counts {
-    font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
     color: var(--color-text-disabled);
   }

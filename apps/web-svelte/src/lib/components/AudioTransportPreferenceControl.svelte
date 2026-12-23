@@ -38,7 +38,7 @@
       onclick={() => onPlaybackRate(nextAudioPlaybackRate(playbackRate))}
       title={`Playback speed: ${formatAudioPlaybackRate(playbackRate)}`}
       aria-label={`Playback speed: ${formatAudioPlaybackRate(playbackRate)}`}
-      class="min-w-9 font-mono text-xs tabular-nums"
+      class="min-w-9 tabular-nums text-xs"
     >
       {formatAudioPlaybackRate(playbackRate)}
     </Button>

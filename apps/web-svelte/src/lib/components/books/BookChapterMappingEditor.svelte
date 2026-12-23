@@ -384,10 +384,8 @@
   .eyebrow,
   .field-label,
   .first-chapter-control label {
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     color: var(--color-text-muted);
   }
 
@@ -402,7 +400,7 @@
   .mapping-intro {
     max-width: 48rem;
     margin: 0.45rem 0 0;
-    font-size: 0.86rem;
+    font-size: 0.8125rem;
     line-height: 1.55;
     color: var(--color-text-secondary);
   }
@@ -410,7 +408,7 @@
   .mapping-coverage {
     margin: 0.6rem 0 0;
     color: var(--color-text-muted);
-    font-size: 0.76rem;
+    font-size: var(--text-caption);
     line-height: 1.5;
   }
 
@@ -426,14 +424,14 @@
   }
 
   .mapping-count strong {
-    font-family: var(--font-mono);
-    font-size: 1.15rem;
+    font-variant-numeric: tabular-nums;
+    font-size: 1.125rem;
     color: var(--color-text-primary);
   }
 
   .mapping-count span {
     margin-top: -0.65rem;
-    font-size: 0.67rem;
+    font-size: var(--text-caption);
     color: var(--color-text-muted);
   }
 
@@ -444,9 +442,7 @@
     padding: 1rem;
     border: 1px solid var(--color-border-accent);
     border-radius: var(--radius-lg);
-    background:
-      linear-gradient(110deg, color-mix(in srgb, var(--color-accent-500) 8%, transparent), transparent 52%),
-      var(--color-surface-1);
+    background: var(--color-surface-2);
   }
 
   .first-file {
@@ -507,7 +503,7 @@
   .fill-review-header h3 {
     margin: 0;
     font-family: var(--font-heading);
-    font-size: 0.95rem;
+    font-size: 0.875rem;
     font-weight: 600;
     color: var(--color-text-primary);
   }
@@ -515,7 +511,7 @@
   .fill-review-header p {
     max-width: 40rem;
     margin: 0.3rem 0 0;
-    font-size: 0.78rem;
+    font-size: var(--text-caption);
     line-height: 1.5;
     color: var(--color-text-secondary);
   }
@@ -543,7 +539,7 @@
     align-items: center;
     padding: 0.45rem 0.1rem;
     border-bottom: 1px solid var(--color-border-subtle);
-    font-size: 0.78rem;
+    font-size: var(--text-caption);
   }
 
   .pair-audio,
@@ -555,7 +551,7 @@
   }
 
   .pair-arrow {
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     color: var(--color-text-muted);
   }
 
@@ -597,14 +593,14 @@
   }
 
   .track-number {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     color: var(--color-text-disabled);
   }
 
   .track-title span {
     margin-top: 0.2rem;
-    font-size: 0.7rem;
+    font-size: var(--text-caption);
     color: var(--color-text-muted);
   }
 
@@ -615,7 +611,7 @@
 
   .mapping-status {
     min-width: 0;
-    font-size: 0.75rem;
+    font-size: var(--text-caption);
     color: var(--color-text-muted);
   }
 

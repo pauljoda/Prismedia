@@ -8,7 +8,7 @@
     icon: Component;
     title: string;
     description?: string;
-    /** Renders a spinning accent ring around the icon to signal active work. */
+    /** Shows the loading mark in place of the icon. */
     busy?: boolean;
     /** Optional action row rendered beneath the explanatory copy. */
     children?: Snippet;
@@ -19,7 +19,7 @@
 </script>
 
 <Empty.Root
-  class="min-h-36 rounded-md border border-dashed border-border bg-card/50 p-6"
+  class="min-h-36 p-6"
   role={busy ? undefined : "status"}
   aria-busy={busy || undefined}
 >

@@ -162,7 +162,7 @@
   {/if}
 
   <div class="index-cell flex items-center justify-end gap-1">
-    <span class="track-number text-right font-mono text-[0.72rem] tabular-nums text-muted-foreground">
+    <span class="track-number text-right tabular-nums text-caption text-muted-foreground">
       {displayTrackNumber}
     </span>
     {#if !isMissing}
@@ -218,13 +218,13 @@
         </Button>
       </div>
       {#if renameError}
-        <p class="mt-0.5 truncate text-[0.68rem] text-error-text">{renameError}</p>
+        <p class="mt-0.5 truncate text-caption text-error-text">{renameError}</p>
       {/if}
     {:else if trackHref}
       <a
         href={trackHref}
         class={cn(
-          "track-title block text-[0.86rem] font-medium leading-tight transition-colors",
+          "track-title block text-[0.8125rem] font-medium leading-tight transition-colors",
           isActive
             ? "text-text-accent hover:text-accent-200"
             : "text-text-primary hover:text-text-accent",
@@ -235,7 +235,7 @@
     {:else}
       <span
         class={cn(
-          "track-title block text-[0.86rem] font-medium leading-tight",
+          "track-title block text-[0.8125rem] font-medium leading-tight",
           isActive ? "text-text-accent" : "text-text-primary",
         )}
       >
@@ -248,7 +248,7 @@
       </p>
     {/if}
     {#if !renaming && showTrackContext && (track.embeddedArtist || track.embeddedAlbum)}
-      <p class="track-subtitle mt-0.5 text-[0.72rem] text-text-muted">
+      <p class="track-subtitle mt-0.5 text-caption text-text-muted">
         {track.embeddedArtist ?? ""}
         {#if track.embeddedArtist && track.embeddedAlbum} <span class="text-text-disabled">·</span> {/if}
         {#if track.embeddedAlbum}<span class="text-text-disabled">{track.embeddedAlbum}</span>{/if}
@@ -261,7 +261,7 @@
     isMissing ? "opacity-50" : onRatingChange ? "opacity-80 hover:opacity-100 focus-within:opacity-100" : "opacity-60",
   )}>
     {#if isMissing}
-      <span class="font-mono text-[0.66rem] text-text-disabled">—</span>
+      <span class="tabular-nums text-caption text-text-disabled">—</span>
     {:else}
       <StarRatingPicker
         size="sm"
@@ -273,10 +273,10 @@
     {/if}
   </div>
 
-  <div class="time-cell flex flex-col items-end gap-0.5 font-mono text-[0.72rem] tabular-nums text-text-muted">
+  <div class="time-cell flex flex-col items-end gap-0.5 tabular-nums text-caption text-text-muted">
     {#if track.accessCount > 0}
       <span
-        class="inline-flex items-center gap-0.5 text-[0.66rem] text-text-disabled"
+        class="inline-flex items-center gap-0.5 text-caption text-text-disabled"
         title={track.accessCount === 1 ? "Opened once" : `Opened ${track.accessCount} times`}
       >
         <Play size={10} class="fill-current opacity-70" aria-hidden="true" />
@@ -346,7 +346,7 @@
   }
 
   .track-row.is-missing {
-    background: color-mix(in srgb, var(--color-warning, #f59e0b) 3%, transparent);
+    background: color-mix(in srgb, var(--color-warning) 3%, transparent);
   }
 
   .track-row.has-selection {

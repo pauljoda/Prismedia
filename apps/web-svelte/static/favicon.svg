@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 590" role="img" aria-labelledby="title">
-  <title id="title">Prismedia colored prism mark</title>
-  <image href="/brand/prismedia-prism-color.png" width="640" height="590" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="21.4 10 80 80"><defs><clipPath id="o"><path d="M22.4 17.3A6.5 6.5 0 0 1 32.1 11.6L88.9 44.4A6.5 6.5 0 0 1 88.9 55.6L32.1 88.4A6.5 6.5 0 0 1 22.4 82.7Z"/></clipPath><filter id="s" x="-25%" y="-25%" width="160%" height="160%"><feDropShadow dx=".6" dy="1.7" stdDeviation="1.6" flood-color="#000" flood-opacity=".44"/></filter></defs><g><path d="M22.4 17.3A6.5 6.5 0 0 1 32.1 11.6L88.9 44.4A6.5 6.5 0 0 1 88.9 55.6L32.1 88.4A6.5 6.5 0 0 1 22.4 82.7Z" fill="#56aed9" filter="url(#s)"/></g><g clip-path="url(#o)"><path d="M10.4 113L-85 -129L181.7 -82.6Z" fill="#7ac085" filter="url(#s)"/></g><g clip-path="url(#o)"><path d="M10.4 113L-85 -129L143.5 -110.3Z" fill="#f4c358" filter="url(#s)"/></g><g clip-path="url(#o)"><path d="M10.4 113L-85 -129L100.5 -130.9Z" fill="#e76556" filter="url(#s)"/></g></svg>

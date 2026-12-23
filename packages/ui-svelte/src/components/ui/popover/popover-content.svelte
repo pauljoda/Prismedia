@@ -32,7 +32,7 @@
 		{collisionPadding}
 		{align}
 		class={cn(
-			"z-50 flex w-80 max-w-[calc(100vw-1rem)] max-h-[var(--bits-popover-content-available-height)] flex-col gap-3 overflow-y-auto rounded-md border border-input bg-popover p-4 text-sm text-popover-foreground shadow-elevated outline-none",
+			"z-50 flex w-80 max-w-[calc(100vw-1rem)] max-h-[var(--bits-popover-content-available-height)] flex-col gap-3 overflow-y-auto paper rounded-lg bg-popover p-4 text-sm text-popover-foreground shadow-elevated outline-none",
 			className
 		)}
 		{...restProps}

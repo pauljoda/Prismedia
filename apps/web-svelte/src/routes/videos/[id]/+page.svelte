@@ -936,38 +936,18 @@
 
   .player-skeleton {
     aspect-ratio: 16 / 9;
-    background: #050508;
+    background: var(--color-surface-1);
     animation: pulse 1.2s ease-in-out infinite;
   }
 
   .player-surface {
     scroll-margin-top: var(--prismedia-canvas-header-height, 3.5rem);
-    background: #050508;
+    background: var(--color-surface-1);
   }
 
-  :global(.meta-item) {
-    white-space: nowrap;
-    font-size: 0.82rem;
-  }
 
-  :global(.meta-item.is-studio) {
-    color: var(--color-text-accent, #c7c9cc);
-    text-decoration: none;
-    transition: opacity 0.15s;
-  }
 
-  :global(.meta-item.is-studio:hover) {
-    opacity: 0.8;
-  }
 
-  :global(.meta-sep) {
-    display: inline-block;
-    width: 3px;
-    height: 3px;
-    margin: 0 0.5rem;
-    background: var(--color-text-muted, #8a93a6);
-    opacity: 0.5;
-  }
 
   @keyframes pulse {
     0%, 100% { opacity: 0.45; }

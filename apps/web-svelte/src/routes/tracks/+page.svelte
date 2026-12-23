@@ -4,7 +4,7 @@
   import AudioTrackList from "$lib/components/AudioTrackList.svelte";
   import MusicPlaybackActions from "$lib/components/MusicPlaybackActions.svelte";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { loadAudioTrackLibrary } from "$lib/entities/audio-track-library";
   import type { AudioTrackListItemDto } from "$lib/entities/media-view-models";
   import { useNsfw } from "$lib/nsfw/store.svelte";
@@ -15,7 +15,7 @@
 
   const nsfw = useNsfw();
   const playback = useAudioPlayback()!;
-  const pageAccent = entityAccentForKind(ENTITY_KIND.audioTrack);
+  const pageAccent = entityPaper(ENTITY_KIND.audioTrack);
 
   let tracks = $state.raw<AudioTrackListItemDto[]>([]);
   let albumCoverUrls = $state.raw<Record<string, string | null>>({});
@@ -82,8 +82,7 @@
 
 <section
   class="flex flex-col gap-5"
-  style:--entity-accent={pageAccent.primary}
-  style:--entity-accent-secondary={pageAccent.secondary}
+  style={pageAccent.style}
 >
   <header class="tracks-page-head">
     <div class="tracks-title-group">
@@ -176,8 +175,8 @@
     align-items: center;
     gap: 0.6rem;
     margin: 0;
-    font-family: var(--font-heading, Geist, sans-serif);
-    font-size: 1.55rem;
+    font-family: var(--font-heading);
+    font-size: 1.5rem;
     font-weight: 600;
     letter-spacing: -0.025em;
     line-height: 1.05;

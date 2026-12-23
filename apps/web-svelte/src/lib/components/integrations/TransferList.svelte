@@ -49,7 +49,7 @@
 
 {#if transfers.length}
   <section class="flex min-w-0 flex-col gap-3" aria-label="Media imports">
-    {#if title}<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-base font-semibold">{title}</h2>{#if description}<p class="mt-1 text-sm text-text-muted">{description}</p>{/if}</div><span class="font-mono text-xs text-text-muted">{transfers.length}</span></div>{/if}
+    {#if title}<div class="flex flex-wrap items-end justify-between gap-3"><div><h2 class="text-base font-semibold">{title}</h2>{#if description}<p class="mt-1 text-sm text-text-muted">{description}</p>{/if}</div><span class="tabular-nums text-xs text-text-muted">{transfers.length}</span></div>{/if}
     {#if error}<Alert.Root variant="destructive"><Alert.Description>{error}</Alert.Description></Alert.Root>{/if}
     {#each transfers as transfer (transfer.id)}
       <Panel class="transfer-row min-w-0 p-4">

@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
-  import type { ArtworkPalette } from "$lib/entities/artwork-palette";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { resolveEntityThumbnailHref, toAspectRatioValue } from "$lib/entities/entity-thumbnail";
   import EntityThumbnailArtwork from "./EntityThumbnailArtwork.svelte";
   import EntityThumbnailInfo from "./EntityThumbnailInfo.svelte";
@@ -10,8 +9,8 @@
   const artworkTransition = useEntityArtworkTransition();
 
   let {
-    artworkReactive = true,
     card,
+    deal,
     density = "default",
     highlighted = false,
     imageFetchPriority = "low",
@@ -37,16 +36,11 @@
     titleSize = "default",
   }: EntityThumbnailProps = $props();
 
-  let artworkPaletteState = $state<{ entityId: string; palette: ArtworkPalette } | null>(null);
   let focusActive = $state(false);
   let isHovering = $state(false);
   let suppressNextActivation = false;
 
-  const entityAccent = $derived(entityAccentForKind(card.entity.kind));
-  const artworkPalette = $derived(
-    artworkPaletteState?.entityId === card.entity.id ? artworkPaletteState.palette : null,
-  );
-  const activeAccent = $derived(artworkPalette ?? entityAccent);
+  const paper = $derived(entityPaper(card.entity.kind));
   const imageOnly = $derived(mediaOnly);
   const aspectRatio = $derived(toAspectRatioValue(card.aspectRatio));
   const href = $derived(interactive && linkable ? resolveEntityThumbnailHref(card) : undefined);
@@ -61,9 +55,6 @@
   );
   const selectionTabIndex = $derived(interactive && !effectiveHref ? 0 : undefined);
 
-  function handleArtworkPalette(entityId: string, palette: ArtworkPalette) {
-    if (artworkPaletteState?.entityId !== entityId) artworkPaletteState = { entityId, palette };
-  }
   function toggleSurfaceSelection() {
     if (!selectable || (!inSelectMode && href)) return;
     onSelectedChange?.(!selected);
@@ -104,6 +95,7 @@
   role={selectionRole}
   tabindex={selectionTabIndex}
   class="entity-thumbnail"
+  class:deal={deal !== undefined}
   class:is-hovering={isHovering}
   class:is-highlighted={highlighted}
   class:is-compact={density === "compact"}
@@ -113,8 +105,7 @@
   class:is-select-mode={inSelectMode}
   class:is-static={!interactive}
   style:aspect-ratio={layout === "list" || !imageOnly ? undefined : aspectRatio}
-  style:--entity-accent={activeAccent.primary}
-  style:--entity-accent-secondary={activeAccent.secondary}
+  style={deal === undefined ? paper.style : `${paper.style}--deal:${deal % 15};`}
   aria-label={card.entity.title}
   aria-checked={interactive && !onActivate && (inSelectMode || (!href && selectable)) ? selected : undefined}
   onblur={() => (focusActive = false)}
@@ -123,7 +114,6 @@
   onkeydown={handleSurfaceKeydown}
 >
   <EntityThumbnailArtwork
-    {artworkReactive}
     {card}
     {density}
     {focusActive}
@@ -136,7 +126,6 @@
     {mediaOnly}
     onActivationSuppressed={() => (suppressNextActivation = true)}
     {onArtworkLoad}
-    onArtworkPalette={handleArtworkPalette}
     onHoverChange={(hovering) => (isHovering = hovering)}
     {onSelectedChange}
     {selectable}
@@ -152,22 +141,51 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: 0.65rem;
     container-type: inline-size;
     min-width: 0;
-    color: var(--color-text, #f4efe6);
+    color: var(--color-text-primary);
     text-decoration: none;
   }
-  .entity-thumbnail:not(.is-list):is(:hover, :focus-visible) :global(.media) { border-color: var(--color-border-default); box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
-  .entity-thumbnail:not(.is-list).is-selected :global(.media) { border-color: var(--color-border-default); box-shadow: inset 2px 0 0 var(--entity-accent), var(--shadow-card-hover); }
-  .entity-thumbnail:not(.is-list).is-highlighted :global(.media) { border-color: color-mix(in srgb, var(--entity-accent) 62%, var(--color-border-default)); box-shadow: inset 2px 0 0 var(--entity-accent), var(--shadow-card-hover); }
+
+  .entity-thumbnail:focus-visible { outline: none; }
+  .entity-thumbnail:focus-visible :global(.media) { outline: 2px solid var(--color-text-primary); outline-offset: 3px; }
+
+  /* Picking a card up lifts its picture off the page; pressing sets it back down. */
+  .entity-thumbnail:not(.is-list):is(:hover, :focus-visible) :global(.media) {
+    transform: translateY(-4px) scale(1.03);
+    box-shadow: var(--shadow-elevated);
+  }
+  .entity-thumbnail:not(.is-list):active :global(.media) {
+    transform: translateY(1px) scale(0.985);
+    box-shadow: var(--shadow-card);
+    transition-duration: var(--duration-press);
+  }
+
+  .entity-thumbnail.is-selected :global(.media)::after { box-shadow: inset 0 0 0 3px var(--color-text-primary); }
+  .entity-thumbnail:not(.is-list).is-selected :global(.media) { transform: scale(0.965); }
+  .entity-thumbnail:not(.is-list).is-highlighted :global(.media)::after { box-shadow: inset 0 0 0 3px var(--entity-accent); }
+
   .entity-thumbnail.is-static { pointer-events: none; }
-  .entity-thumbnail.is-static:not(.is-list):is(:hover, :focus-visible) :global(.media) { border-color: var(--color-border-subtle, rgb(255 255 255 / 0.08)); box-shadow: var(--shadow-card); transform: none; }
   .entity-thumbnail.is-image-only { gap: 0; }
-  .entity-thumbnail.is-list { flex-direction: row; gap: 0; inline-size: 100%; min-block-size: 5.25rem; overflow: hidden; border: 1px solid var(--color-border-subtle, rgb(255 255 255 / 0.08)); border-radius: var(--radius-sm, 6px); background: var(--color-surface-1, rgb(12 12 13 / 0.92)); box-shadow: var(--shadow-card); transition: transform 200ms var(--ease-default, cubic-bezier(0.4, 0, 0.2, 1)), border-color 200ms var(--ease-default, cubic-bezier(0.4, 0, 0.2, 1)), box-shadow 200ms var(--ease-default, cubic-bezier(0.4, 0, 0.2, 1)); }
-  .entity-thumbnail.is-list:is(:hover, :focus-visible) { border-color: var(--color-border-default); box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
-  .entity-thumbnail.is-list.is-selected { border-color: var(--color-border-default); box-shadow: inset 2px 0 0 var(--entity-accent), var(--shadow-card-hover); }
-  .entity-thumbnail.is-list.is-highlighted { border-color: color-mix(in srgb, var(--entity-accent) 62%, var(--color-border-default)); background: color-mix(in srgb, var(--entity-accent) 10%, rgb(12 12 13 / 0.98)); box-shadow: inset 2px 0 0 var(--entity-accent), var(--shadow-card-hover); }
-  .entity-thumbnail.is-list.is-compact { min-block-size: 3.25rem; }
-  @media (prefers-reduced-motion: reduce) { .entity-thumbnail.is-list { transition: none; } .entity-thumbnail:is(:hover, :focus-visible), .entity-thumbnail:not(.is-list):is(:hover, :focus-visible) :global(.media) { transform: none; } }
+
+  .entity-thumbnail.is-list {
+    flex-direction: row;
+    gap: 0;
+    inline-size: 100%;
+    min-block-size: 5.25rem;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    background: var(--paper-grain) 0 0 / 256px var(--color-surface-1);
+    box-shadow: var(--shadow-card);
+    transition:
+      transform var(--duration-fast) var(--ease-default),
+      background-color var(--duration-fast) var(--ease-default),
+      box-shadow var(--duration-fast) var(--ease-default);
+  }
+  .entity-thumbnail.is-list:is(:hover, :focus-visible) { background-color: var(--color-surface-2); box-shadow: var(--shadow-panel); transform: translateY(-2px); }
+  .entity-thumbnail.is-list:active { transform: translateY(1px) scale(0.995); transition-duration: var(--duration-press); }
+  .entity-thumbnail.is-list.is-selected { background-color: var(--color-surface-3); }
+  .entity-thumbnail.is-list.is-highlighted { background-color: var(--color-surface-3); box-shadow: inset 3px 0 0 var(--entity-accent), var(--shadow-card); }
+  .entity-thumbnail.is-list.is-compact { min-block-size: 3.25rem; border-radius: var(--radius-md); }
 </style>

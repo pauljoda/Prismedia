@@ -245,7 +245,7 @@
     flex: 0 0 60px;
     align-self: flex-start;
     z-index: 3;
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
   .scrubber.is-compact {
@@ -257,7 +257,7 @@
     /* Move the handle to the screen edge without widening the timeline or clipping the final column. */
     margin-left: var(--page-padding);
     margin-right: calc(-1 * var(--page-padding));
-    transition: opacity var(--duration-fast, 120ms);
+    transition: opacity var(--duration-fast);
   }
 
   .scrubber.is-hidden {
@@ -274,14 +274,14 @@
     position: absolute;
     left: 0;
     width: 14px;
-    border-radius: var(--radius-xs, 4px);
+    border-radius: var(--radius-xs);
   }
 
   .scrubber-year {
     position: absolute;
     right: 0;
     color: var(--color-text-muted);
-    font-size: 0.7rem;
+    font-size: var(--text-caption);
     line-height: 1;
   }
 
@@ -294,7 +294,7 @@
   }
 
   .scrubber-control:focus-visible {
-    border-radius: var(--radius-xs, 4px);
+    border-radius: var(--radius-xs);
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
   }
@@ -315,10 +315,10 @@
     gap: 0.5rem;
     padding: 0 6px;
     border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-xs, 4px);
+    border-radius: var(--radius-xs);
     background: var(--color-surface-3);
     color: var(--color-text-primary);
-    font-size: 0.72rem;
+    font-size: var(--text-caption);
     white-space: nowrap;
     pointer-events: none;
   }
@@ -357,10 +357,10 @@
     padding: 0 0.6rem;
     border: 1px solid var(--color-border-default);
     border-right: 0;
-    border-radius: var(--radius-md, 10px) 0 0 var(--radius-md, 10px);
+    border-radius: var(--radius-md) 0 0 var(--radius-md);
     background: var(--color-surface-3);
     color: var(--color-text-primary);
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     white-space: nowrap;
   }
 </style>

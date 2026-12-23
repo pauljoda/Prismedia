@@ -6,7 +6,7 @@
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
   import { entityCardToDetailCard, REFERENCE_STANDALONE_METADATA_SECTION_IDS } from "$lib/entities/entity-detail";
   import { entityKindIcon } from "$lib/entities/entity-kind-icons";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { relationshipSearchAction } from "$lib/search/relationship-search-action";
   import MetadataCard from "$lib/components/MetadataCard.svelte";
@@ -93,13 +93,9 @@
       posterSize="small"
       actionButtons={actions}
       extraSections={bioRows.length ? profileDetails : undefined}
-      groupHeroControls
     >
       {#snippet heroMeta()}
-        <span class="meta-item inline-flex items-center gap-1.5">
-          <span class="[&>svg]:size-icon" style:color={entityAccentForKind(kind).primary}><KindIcon /></span>
-          {destination.noun}
-        </span>
+        <span class="meta-item">{destination.noun}</span>
         {#each [profile?.gender, profile?.country, tagPolicy?.ignoreAutoTag && "Auto-tag ignored"].filter(Boolean) as value}
           <span class="meta-sep"></span>
           <span class="meta-item">{value}</span>

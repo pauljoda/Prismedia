@@ -679,9 +679,6 @@
 </svelte:head>
 
 <div class="detail-page">
-  {#if detail.loadState === "loading"}
-    <div class="player-skeleton" aria-hidden="true"></div>
-  {/if}
   <EntityDetailPageState
     loadState={detail.loadState}
     errorMessage={detail.errorMessage}
@@ -906,7 +903,6 @@
 
 <style>
   .detail-page {
-    --detail-banner-limit: clamp(12rem, 36svh, 24rem);
     display: grid;
     gap: 1.25rem;
     padding: 0;
@@ -914,24 +910,9 @@
     margin: 0;
   }
 
-  .player-skeleton {
-    aspect-ratio: 16 / 9;
-    background: #050508;
-    animation: pulse 1.2s ease-in-out infinite;
-  }
-
   .player-surface {
     scroll-margin-top: var(--prismedia-canvas-header-height, 3.5rem);
-    background: #050508;
+    background: var(--color-surface-1);
   }
 
-  @media (max-width: 767px) {
-    .detail-page :global(.meta-row) { column-gap: .65rem; }
-    .detail-page :global(.meta-row .meta-sep) { display: none; }
-  }
-
-  @keyframes pulse {
-    0%, 100% { opacity: 0.45; }
-    50% { opacity: 0.85; }
-  }
 </style>

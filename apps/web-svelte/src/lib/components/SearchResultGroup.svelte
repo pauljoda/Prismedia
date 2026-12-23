@@ -2,7 +2,7 @@
   import { Badge, Button, buttonVariants, cn } from "@prismedia/ui-svelte";
   import { ChevronDown } from "@lucide/svelte";
   import { aspectRatioForKind, toAspectRatioNumeric } from "$lib/entities/entity-thumbnail";
-  import { entityAccentForKind } from "$lib/entities/entity-accent";
+  import { entityPaper } from "$lib/entities/entity-paper";
   import type { SearchResultGroup } from "$lib/search/models";
   import { SEARCH_KIND_CONFIG } from "./search-kind-config";
   import SearchResultCard from "./SearchResultCard.svelte";
@@ -24,7 +24,7 @@
   style:--thumbnail-row-ratio={compact ? aspectRatio : undefined}>
   <header class="flex items-center justify-between gap-3">
     <h2 id={titleId} class="flex items-center gap-2 font-heading text-xl font-semibold tracking-tight">
-      <Icon class="size-5" color={entityAccentForKind(group.kind).primary} aria-hidden="true" />
+      <Icon class="size-5" color={entityPaper(group.kind).bright} aria-hidden="true" />
       {config.label} <Badge variant="secondary">{group.total}{incomplete ? "+" : ""}</Badge>
     </h2>
     <a href={config.href} class={buttonVariants({ variant: "ghost", size: "sm" })} aria-label={`Browse all ${config.label.toLowerCase()}`}>Browse all</a>

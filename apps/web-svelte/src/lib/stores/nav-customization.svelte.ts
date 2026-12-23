@@ -14,7 +14,6 @@ import {
 import { useSession } from "./session.svelte";
 import { navItemVisible } from "$lib/nav/nav-visibility";
 import { fetchNavLayout, saveNavLayout } from "$lib/api/nav-layout";
-import { colors } from "@prismedia/ui-svelte";
 
 const ctx = createContext<NavCustomizationStore>("NavCustomization");
 
@@ -53,7 +52,7 @@ export class NavCustomizationStore {
   /** In-memory tab choices are scoped to this navigation session and never synced to another account. */
   readonly lastLibraryTabs = new Map<string, string>();
 
-  /** The visible sidebar group owns both the tab order and the library accent. */
+  /** The visible sidebar group owns the tab order. */
   sectionFor(path: string) {
     return this.visibleSections.find(section => section.items.some(item => item.href === path));
   }
@@ -130,14 +129,6 @@ export class NavCustomizationStore {
     this.mapSections((s) => (s.id === id ? { ...s, label } : s));
   }
 
-  /** Set the user-selected spectrum color for a navigation section. */
-  setSectionAccent(id: string, accent: string) {
-    if (!/^#[0-9a-f]{6}$/i.test(accent)) return;
-    this.mapSections((section) =>
-      section.id === id ? { ...section, accent: accent.toLowerCase() } : section,
-    );
-  }
-
   /** Toggle whether a section is collapsed (items hidden) in the expanded sidebar; persists. */
   toggleSectionCollapsed(id: string) {
     this.mapSections((s) => (s.id === id ? { ...s, collapsed: !s.collapsed } : s));
@@ -149,7 +140,7 @@ export class NavCustomizationStore {
     const id = uniqueSectionId(this.prefs.sections, trimmed);
     this.commit({
       ...this.prefs,
-      sections: [...this.prefs.sections, { id, label: trimmed, accent: colors.accent[500], items: [] }],
+      sections: [...this.prefs.sections, { id, label: trimmed, items: [] }],
     });
     return id;
   }

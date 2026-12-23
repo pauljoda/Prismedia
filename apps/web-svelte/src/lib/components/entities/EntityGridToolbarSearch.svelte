@@ -33,7 +33,7 @@
 
 <div class="search-row">
   <SearchInput value={query} ariaLabel="Search the library" placeholder="Search…"
-    class="grid-search min-w-0 flex-1 min-h-10 bg-black" inputClass="text-base" oninput={(event) => onQueryChange(event.currentTarget.value)} onClear={() => onQueryChange("")} />
+    class="grid-search min-w-0 flex-1 min-h-10" inputClass="text-base" oninput={(event) => onQueryChange(event.currentTarget.value)} onClear={() => onQueryChange("")} />
   <div class="search-sort">
     <Select size="sm" class="w-auto max-w-36" {options} value={sortBy} ariaLabel="Sort by" onchange={(next) => {
       const option = options.find((option) => option.value === next);

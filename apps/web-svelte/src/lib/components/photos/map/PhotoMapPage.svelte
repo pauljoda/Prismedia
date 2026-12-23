@@ -391,8 +391,8 @@
     isolation: isolate;
     overflow: clip;
     border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg, 14px);
-    background: #07090d;
+    border-radius: var(--radius-lg);
+    background: var(--color-bg);
   }
 
   .controls,
@@ -421,8 +421,8 @@
 
   .count {
     color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
   }
 
   .zoom {
@@ -430,7 +430,7 @@
     left: 14px;
     display: grid;
     border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-base, 8px);
+    border-radius: var(--radius-base);
     background: var(--color-surface-1);
   }
 
@@ -462,14 +462,14 @@
     inset: 14px 14px 14px auto;
     overflow: hidden;
     border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-lg, 14px);
+    border-radius: var(--radius-lg);
     background: var(--color-surface-1);
   }
 
   .is-compact .panel {
     inset: auto 0 0;
     border-width: 1px 0 0;
-    border-radius: var(--radius-xl, 18px) var(--radius-xl, 18px) 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   }
 
   .no-map,
@@ -487,7 +487,7 @@
   @media (max-width: 767px) {
     .stage {
       --stage-gap: 0;
-      margin: 0 -1.25rem -1.25rem;
+      margin: 0 calc(-1 * var(--spacing-gutter)) calc(-1 * var(--spacing-gutter));
       border-width: 1px 0 0;
       border-radius: 0;
     }

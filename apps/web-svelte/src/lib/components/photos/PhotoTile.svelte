@@ -63,7 +63,6 @@
 >
   <EntityThumbnail
     {card}
-    artworkReactive={false}
     hoverPreviewsEnabled={false}
     imageSizes={`${width}px`}
     linkable={false}
@@ -95,7 +94,7 @@
     position: absolute;
     inset: 0;
     z-index: 5;
-    border-radius: var(--radius-sm, 6px);
+    border-radius: var(--radius-sm);
     box-shadow: inset 0 0 0 3px var(--color-accent-300);
     pointer-events: none;
   }
@@ -115,11 +114,11 @@
     align-items: center;
     height: 1.2rem;
     padding: 0 0.3rem;
-    border-radius: var(--radius-xs, 4px);
-    background: rgb(0 0 0 / 0.6);
+    border-radius: var(--radius-xs);
+    background: var(--color-surface-1);
     color: var(--color-text-primary);
-    font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-caption);
     line-height: 1;
   }
 </style>

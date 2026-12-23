@@ -16,7 +16,7 @@
     onTogglePlay,
   }: Props = $props();
 
-  const skipLabelClass = "absolute mt-px text-[0.48rem] font-semibold";
+  const skipLabelClass = "absolute mt-px text-caption font-semibold";
 </script>
 
 <div class="flex items-center gap-1">

@@ -793,7 +793,7 @@
     overflow: hidden;
     isolation: isolate;
     background: #000;
-    color: var(--color-text-primary, #f2eed8);
+    color: var(--color-text-primary);
   }
 
   .stage-row {
@@ -823,9 +823,7 @@
     min-height: 0;
     flex: 1;
     overflow-y: auto;
-    background:
-      radial-gradient(circle at top left, rgb(199 201 204 / 0.1), transparent 34rem),
-      var(--color-bg, #050508);
+    background: #000;
   }
 
   .details-back-page :global(.entity-detail) {
@@ -959,10 +957,10 @@
   }
 
   .unsupported {
-    border: 1px solid var(--color-border, #1c2235);
-    background: var(--color-surface-2, #101420);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-2);
     padding: 1rem 1.25rem;
-    color: var(--color-text-muted, #8a93a6);
-    font-size: 0.85rem;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
   }
 </style>
