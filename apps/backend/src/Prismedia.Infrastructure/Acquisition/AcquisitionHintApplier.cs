@@ -67,12 +67,11 @@ public sealed partial class AcquisitionHintApplier(
 
         // Multipart audiobook hints name the exact import folder. Match that durable key exactly:
         // ancestor overlap would let a flat custom template's root-folder hint claim every root-level
-        // audiobook. Path lengths bound the database projection while host-filesystem equality stays
-        // in memory where the database collation cannot change its meaning.
-        var requestedPathLengths = requestedPaths.Select(path => path.Length).Distinct().ToArray();
+        // audiobook.
         var bookCode = EntityKind.Book.ToCode();
-        var candidates = await db.AcquisitionImportHints.AsNoTracking()
-            .Where(hint => hint.EntityId != null && requestedPathLengths.Contains(hint.SourcePath.Length))
+        var candidates = await new StoredPathLookup(requestedPaths)
+            .Candidates(db.AcquisitionImportHints.AsNoTracking(), hint => hint.SourcePath)
+            .Where(hint => hint.EntityId != null)
             .Join(
                 db.Entities.AsNoTracking().Where(entity => entity.KindCode == bookCode),
                 hint => hint.EntityId,

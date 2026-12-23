@@ -8,7 +8,7 @@ description: The dark cut-paper system used across Prismedia.
 
 ## The idea
 
-Prismedia is a dark room full of coloured paper. Every kind of media owns one sheet of paper, and the prism fans all of them out from a single point. The interface is flat paper with a slight grain. Depth comes from shadow, never from glass, glow or gradients.
+Prismedia is a dark room full of coloured paper. Every kind of media owns one sheet of paper, and the prism fans all of them out. The interface is flat paper with a slight grain. Depth comes from shadow, never from glass, glow or gradients. The one soft picture is the mirror image behind the text of a detail header.
 
 `/design-language` in a running app shows every paper, cut and control live.
 
@@ -16,7 +16,7 @@ Prismedia is a dark room full of coloured paper. Every kind of media owns one sh
 
 - **Colour names a kind.** A bright paper always means one kind of media. App state (selected, focused, primary) is cream or neutral, plus a shape.
 - **Depth is a shadow.** A sheet that sits higher casts a longer shadow. Wells are sunken; the chosen item in a well is raised.
-- **One geometry.** Every diagonal is one of the mark's four rays.
+- **One geometry.** Every diagonal opens from the mark's steepest ray and turns in equal steps.
 - **Artwork comes first.** Sheets frame the picture and stay off it. Colours are never sampled from artwork.
 - **Things move like paper.** Sheets slide, lift, stack and settle. Nothing moves while it rests.
 - **Phone first.** Desktop has more room for the same parts. Nothing depends on hover alone.
@@ -37,11 +37,11 @@ The mark is a prism on its side, which is also a play button, cut into slices of
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--color-bg` | `#18181b` | The room, and sunken wells |
-| `--color-surface-1` | `#212125` | Panels, sidebar, dialogs |
-| `--color-surface-2` | `#27272c` | Rows and cards on a panel |
-| `--color-surface-3` | `#2e2e34` | Raised controls and the chosen item |
-| `--color-surface-4` | `#38383e` | The highest sheet |
+| `--color-bg` | `#121214` | The room, and sunken wells |
+| `--color-surface-1` | `#19191c` | Panels, sidebar, dialogs |
+| `--color-surface-2` | `#1f1f23` | Rows and cards on a panel |
+| `--color-surface-3` | `#27272c` | Raised controls and the chosen item |
+| `--color-surface-4` | `#313137` | The highest sheet |
 | `--color-text-primary` | `#f7f2e7` | Cream ink, and the main action's paper |
 
 Pure black is only for the stage behind a playing video, a photo or a comic page.
@@ -72,16 +72,17 @@ Red, yellow and green outcomes (`--color-error`, `--color-warning`, `--color-suc
 
 ## Cuts
 
-Rays lean 18.1°, 26.6°, 35.0° and 43.3° from vertical. `PaperCut` draws them.
+A stack always fills its space. Its rays start at the mark's 18.1° from vertical and turn in equal steps to 52°, with their feet spread along the bottom so they never meet in a point. The first sheet is bright and each one after it is deeper. `paperRays` has the geometry; `PaperCut` and `PaperFan` draw it.
 
-| Where | Sheets |
+| Where | What it shows |
 | --- | --- |
-| Hero over a wide picture | 2: the title sheet covers the left side and the picture shows past the cut |
-| Library header | 3 |
-| Detail or hero without a wide picture | 4, opening at the far right |
-| Pages for no single kind (Settings, Request, Stats) | `spectrum`: a neutral sheet over the mark's own papers |
+| Detail header with a wide picture | None. The picture runs full width and fades into its own dark, blurred mirror image, which holds the poster, name and actions |
+| Home hero with a wide picture | Rays on the title sheet below. The picture runs full width and is never cut or covered by paper |
+| Library header | Rays from the title to the far edge |
+| Detail or hero without a wide picture | Rays opening at the far right |
+| Pages for no single kind (Settings, Request, Stats) | `spectrum`: a neutral sheet, then the mark's own five papers. Controls lie on a dark tray |
 
-`PaperFan` stands in for missing artwork: four sheets fanned in the kind's papers behind a title sheet. The same title always gets the same fan.
+`PaperFan` stands in for missing artwork: rays across the whole cover in the kind's papers, behind a title sheet. The same title always gets the same fan.
 
 ## Surfaces
 
@@ -129,13 +130,16 @@ Use sentence case, without letter-spaced capitals. Interface text is 12, 13, 14 
 | --- | --- | --- |
 | `--duration-press` | 70 ms | A press |
 | `--duration-fast` | 140 ms | Colour, hover, closing |
-| `--duration-normal` | 180 ms | Lifting, menus opening |
-| `--duration-moderate` | 260 ms | Tabs, folds, pages |
-| `--duration-slow` | 320 ms | Dialogs, cuts, dealing cards |
+| `--duration-normal` | 180 ms | Lifting, menus opening, cards arriving |
+| `--duration-moderate` | 260 ms | Tabs, folds |
+| `--duration-slow` | 320 ms | Dialogs, artwork travelling to its page |
 
-- **Deal:** cards land one after another (`.deal` with `--deal`).
+- **Pages:** a page is complete on its first frame. Headers, papers, titles and actions never fade, slide or fan in, and going back shows the page exactly as it was.
+- **Deal:** new cards arrive together, 10 ms apart (`.deal` with `--deal`).
 - **Lift:** a card rises 4 px and grows 3% under the pointer, and presses back down.
-- **Cut:** header sheets slide out from under the title sheet.
+- **Wait:** a loading mark or placeholder appears only after 180 ms, so a quick load never flashes one.
+- **Hold:** anything that arrives after the first frame has its space kept, so nothing on the page moves to make room.
+- **Fold:** folds, tabs and ticks move only when someone works them, never because a page was drawn with them open.
 - **Glide:** the raised sheet slides between choices.
 - **Grow:** menus open from the control that opened them.
 - **Stack:** the mark's slices stack while something loads. This is the only loop.

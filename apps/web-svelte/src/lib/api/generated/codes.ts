@@ -412,6 +412,68 @@ export const ACQUISITION_TEARDOWN_INTENT = {
 
 export type AcquisitionTeardownIntentCode = (typeof ACQUISITION_TEARDOWN_INTENT)[keyof typeof ACQUISITION_TEARDOWN_INTENT];
 
+// source: enum ActivityReviewArchetype
+export const ACTIVITY_REVIEW_ARCHETYPE = {
+  nightOwl: "night-owl",
+  earlyBird: "early-bird",
+  weekender: "weekender",
+  devotee: "devotee",
+  explorer: "explorer",
+  finisher: "finisher",
+  regular: "regular",
+  allRounder: "all-rounder",
+  watcher: "watcher",
+  listener: "listener",
+  reader: "reader",
+} as const;
+
+export type ActivityReviewArchetypeCode = (typeof ACTIVITY_REVIEW_ARCHETYPE)[keyof typeof ACTIVITY_REVIEW_ARCHETYPE];
+
+// source: enum ActivityReviewCardKind
+export const ACTIVITY_REVIEW_CARD_KIND = {
+  opening: "opening",
+  first: "first",
+  total: "total",
+  timeline: "timeline",
+  favorite: "favorite",
+  ranking: "ranking",
+  marathon: "marathon",
+  onRepeat: "on-repeat",
+  people: "people",
+  tags: "tags",
+  finished: "finished",
+  revisited: "revisited",
+  streak: "streak",
+  busiestDay: "busiest-day",
+  rhythm: "rhythm",
+  discoveries: "discoveries",
+  comparison: "comparison",
+  archetype: "archetype",
+  summary: "summary",
+} as const;
+
+export type ActivityReviewCardKindCode = (typeof ACTIVITY_REVIEW_CARD_KIND)[keyof typeof ACTIVITY_REVIEW_CARD_KIND];
+
+// source: enum ActivityReviewMeasure
+export const ACTIVITY_REVIEW_MEASURE = {
+  time: "time",
+  opened: "opened",
+  completed: "completed",
+  skipped: "skipped",
+} as const;
+
+export type ActivityReviewMeasureCode = (typeof ACTIVITY_REVIEW_MEASURE)[keyof typeof ACTIVITY_REVIEW_MEASURE];
+
+// source: enum ActivityReviewSpan
+export const ACTIVITY_REVIEW_SPAN = {
+  day: "day",
+  week: "week",
+  month: "month",
+  year: "year",
+} as const;
+
+export type ActivityReviewSpanCode = (typeof ACTIVITY_REVIEW_SPAN)[keyof typeof ACTIVITY_REVIEW_SPAN];
+
 // source: enum AlignmentBasis
 export const ALIGNMENT_BASIS = {
   exact: "exact",

@@ -27,6 +27,20 @@ Open **Stats** in Overview. **Your Activity** brings together three views.
 
 Your History and Continue follow your account. Choosing a different viewer for an administrator’s Stats report leaves both personal lists unchanged.
 
+### Activity reviews
+
+A review turns your stats into a full-screen story: your first title, your time, your favorites, longest streak, busiest day and more, ending in a picture you can save.
+
+<DocScreenshot src="/img/screenshots/activity-review.webp" alt="A review card showing the five most active series in 2026." width={2560} height={1920} />
+
+- **Year in review** appears at the top of **Stats** in November and December for the current year, and in January for the year that just ended.
+- **Earlier years** lists other years with recorded activity, all year round.
+- **Create review** uses the period and filters you are looking at, such as movies in the last 30 days.
+
+Tap or click anywhere to go on. Press and hold to pause, and let go to resume. Swipe right or use the back button to see the previous card, and swipe down to close. On a keyboard, use the arrow keys, **Space** to pause and **Escape** to close. With Reduce Motion on, a review starts paused and you turn the cards yourself.
+
+Cards appear only when there is enough activity behind them, so a quiet month gives a shorter review. Comparisons use your own earlier activity. A review covers only your account and follows your library access and hidden content setting. **Save image** makes the picture on your device. **Share** appears when your browser can share files, which needs HTTPS.
+
 ### Pin a search to Home
 
 1. Open **Search** and choose **Movie night**, enter a title, or set your own filters.

@@ -58,6 +58,9 @@
     .actions { padding: 0.3rem; border-radius: var(--radius-md); background: var(--paper-grain) 0 0 / 256px var(--color-surface-1); box-shadow: var(--shadow-card); }
   }
 
+  /* A page may have no controls for this person or section; an empty tray would leave a dot on the paper. */
+  .actions:not(:has(:global(*))) { display: none; }
+
   /* On phones the sheet holds only the title; the controls sit on the page below it. */
   @media (max-width: 640px) {
     .manage-head { --cut-at: 62%; gap: 1.75rem; margin-bottom: 1.25rem; }

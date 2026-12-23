@@ -9,6 +9,7 @@ using Prismedia.Contracts.Media;
 using Prismedia.Domain.Entities;
 using Prismedia.Domain.Integrations;
 using Prismedia.Infrastructure.Persistence.Entities;
+using Prismedia.Infrastructure.Persistence;
 
 namespace Prismedia.Infrastructure.Integrations;
 
@@ -67,10 +68,9 @@ public sealed partial class EfManagedRequestStore {
         }
 
         var partPaths = parts.Select(part => part.Path).ToArray();
-        var pathLengths = partPaths.Select(path => path.Length).Distinct().ToArray();
-        var existingPaths = await db.EntityFiles.AsNoTracking()
+        var existingPaths = await new StoredPathLookup(partPaths)
+            .Candidates(db.EntityFiles.AsNoTracking(), source => source.Path)
             .Where(source => source.Role == EntityFileRole.Source || source.Role == EntityFileRole.UnavailableSource)
-            .Where(source => pathLengths.Contains(source.Path.Length))
             .Select(source => new { source.Id, source.EntityId, source.Path })
             .ToArrayAsync(token);
         var lifecycleIds = new List<Guid> { state.EntityId };

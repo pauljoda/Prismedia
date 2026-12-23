@@ -68,6 +68,9 @@ public sealed class ComicInstallmentEntityKindDefinition() : EntityKindDefinitio
         EntityKind.ComicSeries);
 
     /// <inheritdoc />
+    public override EntityReviewPolicy Review => EntityReviewPolicy.FinishablePart;
+
+    /// <inheritdoc />
     public override EntityStructurePolicy StructurePolicy { get; } =
         EntityStructurePolicy.ChildOf(EntityKind.ComicSeries, EntityKind.ComicVolume);
 

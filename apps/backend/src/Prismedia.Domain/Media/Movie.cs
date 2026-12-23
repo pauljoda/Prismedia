@@ -58,6 +58,9 @@ public sealed class MovieEntityKindDefinition() : PlayableVideoEntityKindDefinit
     public override EntityProgressTopology ProgressTopology => EntityProgressTopology.Direct;
 
     /// <inheritdoc />
+    public override EntityReviewPolicy Review => EntityReviewPolicy.FinishableWork;
+
+    /// <inheritdoc />
     public override EntityStructurePolicy StructurePolicy => EntityStructurePolicy.RootOnly;
 
     /// <inheritdoc />

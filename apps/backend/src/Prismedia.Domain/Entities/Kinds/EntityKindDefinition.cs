@@ -200,6 +200,9 @@ public abstract class EntityKindDefinition {
     /// </summary>
     public virtual string? SiblingNumberPositionCode => null;
 
+    /// <summary>How activity on this kind is told in an activity review.</summary>
+    public virtual EntityReviewPolicy Review => EntityReviewPolicy.Part;
+
     /// <summary>
     /// Whether metadata relationships applied to this kind belong directly to it. When false,
     /// metadata import scopes relationships to the nearest structural ancestor with this trait.

@@ -74,3 +74,4 @@ export { default as Meter } from "./composed/Meter.svelte";
 export { default as Panel } from "./composed/Panel.svelte";
 export { default as PaperCut } from "./composed/PaperCut.svelte";
 export { default as PaperFan } from "./composed/PaperFan.svelte";
+export { paperRays, paperTone, type PaperRay } from "./composed/paper-rays";

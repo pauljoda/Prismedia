@@ -5,6 +5,7 @@ using Prismedia.Application.Files;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Media.Processing;
 using Prismedia.Infrastructure.Persistence.Entities;
+using Prismedia.Infrastructure.Persistence;
 
 namespace Prismedia.Infrastructure.Acquisition;
 
@@ -118,9 +119,9 @@ public sealed partial class AcquisitionHintApplier {
                     }
 
                     var normalizedSourcePath = Normalize(sourcePath);
-                    var sourceCandidates = await db.EntityFiles
-                        .Where(file => file.Role == EntityFileRole.Source
-                            && file.Path.Length == normalizedSourcePath.Length)
+                    var sourceCandidates = await new StoredPathLookup(normalizedSourcePath)
+                        .Candidates(db.EntityFiles, file => file.Path)
+                        .Where(file => file.Role == EntityFileRole.Source)
                         .ToArrayAsync(leaseCancellationToken);
                     var matchingSources = sourceCandidates.Where(file =>
                         FileSystemPathComparison.Equals(Normalize(file.Path), normalizedSourcePath)).ToArray();

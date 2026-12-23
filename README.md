@@ -23,7 +23,18 @@
 
 Movies, series, music, books, audiobooks, comics, images, and galleries share a common flow: find the right item, identify it, organize its files, then watch, read, or listen. Prismedia keeps that flow in one app, with an experience suited to each medium.
 
-The shared foundation is the **Entity**: a library item that holds its identity, metadata, artwork, files, relationships, and personal progress. A requested title becomes the same item you eventually play or read. The prism represents that idea: one light enters, and the different media experiences take their own colors.
+The shared foundation is the **Entity**: a library item that holds its identity, metadata, artwork, files, relationships, and personal progress. A requested title becomes the same item you eventually play or read. The prism represents that idea: each kind of media has its own color of paper, and together they make one mark.
+
+<table>
+  <tr>
+    <td width="50%"><img src="documentation-site/static/img/showcase/web-book-live.webp" alt="A book with reading and listening progress on teal paper" /></td>
+    <td width="50%"><img src="documentation-site/static/img/showcase/web-album-live.webp" alt="An album with its tracks and the music player on blue paper" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="documentation-site/static/img/showcase/web-playback-live.webp" alt="A film paused in the web player" /></td>
+    <td width="50%"><img src="documentation-site/static/img/showcase/web-gallery-live.webp" alt="A gallery of images on olive paper" /></td>
+  </tr>
+</table>
 
 Run the server on your own computer or NAS. The web app is the complete management workspace; the native apps connect to the same server and account. Download Prismedia for iPhone, iPad, and Apple TV from the [App Store](https://apps.apple.com/us/app/prismedia/id6792944211).
 
@@ -36,6 +47,8 @@ Run the server on your own computer or NAS. The web app is the complete manageme
 | Read and listen | Read EPUBs, PDFs, and comics; play audiobooks; use the native reader's typography and page settings. Titles with both text and audio can use approximate chapter alignment. [Reading and listening](https://pauljoda.github.io/Prismedia/docs/using/read-and-listen). |
 | Play music | Browse artists, albums, and tracks, then use the web or native player and queue. Playback sessions are separate on each device. [Music players](https://pauljoda.github.io/Prismedia/docs/using/music-player). |
 | Find metadata | Use provider plugins to review matches, artwork, and relationships before applying them. [Identify walkthrough](https://pauljoda.github.io/Prismedia/docs/getting-started/identify-walkthrough). |
+| Keep photos | Browse a timeline and map, organize images into galleries, and back up photos from an iPhone or iPad. [Photos and galleries](https://pauljoda.github.io/Prismedia/docs/using/browsing#photos). |
+| Ask about your library | Connect a model of your choice and ask the assistant about your own titles, such as which episode a scene is in. This is a preview in 4.0. [Assistant guide](https://pauljoda.github.io/Prismedia/docs/using/assistant). |
 | Request media | Search metadata sources, use your existing indexers and download clients, and follow a request through acquisition and import. [Request setup](https://pauljoda.github.io/Prismedia/docs/using/requests). |
 | Manage the library | Use the browser file manager, household accounts, background jobs, and database backups. [Start with the guides](https://pauljoda.github.io/Prismedia/docs/intro). |
 
@@ -172,7 +185,7 @@ See [CHANGELOG.md](CHANGELOG.md) for user-facing release notes.
 See [LICENSE](LICENSE).
 
 ## AI Usage
-AI tools assist with Crest's development, audits, testing, documentation, and project maintenance. Maintainers direct product design and architecture, review generated changes, and remain responsible for everything that ships.
+AI tools assist with Prismedia's development, audits, testing, documentation, and project maintenance. Maintainers direct product design and architecture, review generated changes, and remain responsible for everything that ships.
 
 Contributors are welcome to use AI tools. You must understand, review, and validate what you submit, explain your decisions, and address feedback. The same quality standards apply regardless of how a contribution was produced.
 

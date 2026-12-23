@@ -33,6 +33,7 @@ public static class EndpointRouteBuilderExtensions {
         routes.MapBrowserSessionEndpoints();
         routes.MapMusicPlayerEndpoints();
         routes.MapConsumptionStatisticsEndpoints();
+        routes.MapActivityReviewEndpoints();
         routes.MapJobEndpoints();
         routes.MapSettingsEndpoints();
         routes.MapNavLayoutEndpoints();

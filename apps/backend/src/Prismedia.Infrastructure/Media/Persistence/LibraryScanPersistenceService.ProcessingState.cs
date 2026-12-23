@@ -616,17 +616,13 @@ public sealed partial class LibraryScanPersistenceService {
         CancellationToken cancellationToken) {
         if (sourcePaths.Count == 0) return [];
 
-        var paths = sourcePaths
-            .Distinct(FileSystemPathComparison.Comparer)
-            .ToHashSet(FileSystemPathComparison.Comparer);
-        var pathLengths = paths.Select(path => path.Length).Distinct().ToArray();
-        var sourceCandidates = await _db.EntityFiles.AsNoTracking()
-            .Where(file => file.Role == EntityFileRole.Source &&
-                pathLengths.Contains(file.Path.Length))
+        var requested = new StoredPathLookup(sourcePaths);
+        var sourceCandidates = await requested.Candidates(_db.EntityFiles.AsNoTracking(), file => file.Path)
+            .Where(file => file.Role == EntityFileRole.Source)
             .Select(file => new { file.EntityId, file.Path })
             .ToArrayAsync(cancellationToken);
         return sourceCandidates
-            .Where(file => paths.Contains(file.Path))
+            .Where(file => requested.Contains(file.Path))
             .Select(file => file.EntityId)
             .Distinct()
             .ToArray();

@@ -8,9 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Docs
 
-- The website and guides use the new cut-paper look, with new web screenshots throughout. The browsing guide explains the actions on a detail page, and the navigation guide lists the current sidebar.
+- The browsing guide explains activity reviews, when the yearly one appears and how to move through one.
+
+- The website and guides use the new cut-paper look, with new web, iPhone and iPad screenshots throughout. The browsing guide explains the actions on a detail page, and the navigation guide lists the current sidebar.
 
 - The assistant guide explains the side panel and full page, approving and undoing changes, asking for anything in the app, choosing a model in chat, finding moments by dialogue, connecting OpenRouter or a local or hosted model, choosing a model for each kind of work, and what each provider may receive.
+
+- The reading and listening guide covers reading and listening together on the web, and uses the current button names.
 
 - The browsing guide explains how to filter credits and find people, studios and tags on Apple TV.
 
@@ -27,6 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Documented the executor protocol for durable jobs, sealed output manifests, retained artifacts, and independently retryable import acknowledgements.
 
 ### Added
+
+- See your year in review: a full-screen story of your time, favorites, streaks, busiest day and more, ending in a picture you can save or share. It appears at the top of Stats in November, December and January. Earlier years are always available, and **Create review** makes one for the period and filters you are viewing.
 
 - Ask the assistant for something to watch, read or play by genre, length, year, people, rating or what you have not seen. It also finds books, comics, music and people by name, and knows release dates, running times, cast and your progress.
 
@@ -430,6 +436,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Audio-track detail and saved-queue payloads no longer duplicate embedded artist and album fields outside the Entity's `embedded-audio-metadata` capability.
 
 ### Fixed
+
+- Files and folders with an emoji or another rare character in their name are recognized on every scan. They could be added again as duplicates, or treated as new after a move. Imports and connected sources recognize them too.
 
 - Scanning two libraries at the same time, or identifying and editing titles during a scan, no longer creates the same person, studio or tag twice. Names that contain accented capitals, such as "Ángel", are recognized instead of being added again on every scan.
 

@@ -9,6 +9,7 @@ using Prismedia.Infrastructure.Diagnostics;
 using Prismedia.Infrastructure.Places;
 using Prismedia.Application.Collections;
 using Prismedia.Application.Consumption;
+using Prismedia.Application.Consumption.Reviews;
 using Prismedia.Domain.Entities;
 using Prismedia.Application.Entities;
 using Prismedia.Application.Files;
@@ -487,6 +488,7 @@ public static class DependencyInjection {
         services.AddScoped<IConsumptionActivityStore, EfConsumptionActivityStore>();
         services.AddScoped<IConsumptionStatisticsService, EfConsumptionStatisticsService>();
         services.AddScoped<IPersonalActivityService, EfConsumptionStatisticsService>();
+        services.AddScoped<IActivityReviewStore, EfActivityReviewStore>();
         services.AddScoped<ITrickplayService, TrickplayService>();
         services.AddScoped<IVideoSubtitleAssetService>(provider =>
             new VideoSubtitleAssetService(

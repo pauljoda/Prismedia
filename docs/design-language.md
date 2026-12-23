@@ -2,7 +2,7 @@
 
 ## The idea
 
-Prismedia is a dark room full of coloured paper. Every kind of media owns one sheet of paper, and the prism fans all of them out from a single point. The interface is flat paper with a slight grain. Depth comes from shadow, never from glass, glow or gradients. The one soft picture is the mirror image behind the text of a detail header.
+Prismedia is a dark room full of coloured paper. Every kind of media owns one sheet of paper, and the prism fans all of them out. The interface is flat paper with a slight grain. Depth comes from shadow, never from glass, glow or gradients. The one soft picture is the mirror image behind the text of a detail header.
 
 `/design-language` in a running app shows every paper, cut and control live.
 
@@ -129,6 +129,7 @@ Use sentence case, without letter-spaced capitals. Interface text is 12, 13, 14 
 | `--duration-slow` | 320 ms | Dialogs, artwork travelling to its page |
 
 - **Pages:** a page is complete on its first frame. Headers, papers, titles and actions never fade, slide or fan in, and going back shows the page exactly as it was.
+- **Review:** the activity review is the one place that performs. Each card's sheets sweep in from the left and its contents land after them; going back slides the top sheet away.
 - **Deal:** new cards arrive together, 10 ms apart (`.deal` with `--deal`).
 - **Lift:** a card rises 4 px and grows 3% under the pointer, and presses back down.
 - **Wait:** a loading mark or placeholder appears only after 180 ms, so a quick load never flashes one.

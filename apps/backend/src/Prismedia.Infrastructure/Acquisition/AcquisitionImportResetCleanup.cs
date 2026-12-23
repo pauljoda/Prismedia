@@ -136,9 +136,9 @@ public sealed class AcquisitionImportResetCleanup(
             return;
         }
 
-        var targetLengths = changes.RemovedTargets.Select(path => path.Length).Distinct().ToArray();
-        var sourceRows = await db.EntityFiles
-            .Where(file => file.Role == EntityFileRole.Source && targetLengths.Contains(file.Path.Length))
+        var removed = new StoredPathLookup(changes.RemovedTargets);
+        var sourceRows = await removed.Candidates(db.EntityFiles, file => file.Path)
+            .Where(file => file.Role == EntityFileRole.Source)
             .ToArrayAsync(cancellationToken);
         foreach (var row in sourceRows) {
             var target = changes.RemovedTargets.FirstOrDefault(path =>
@@ -156,8 +156,7 @@ public sealed class AcquisitionImportResetCleanup(
             }
         }
 
-        var snapshotRows = await db.ScannedFiles
-            .Where(file => targetLengths.Contains(file.Path.Length))
+        var snapshotRows = await removed.Candidates(db.ScannedFiles, file => file.Path)
             .ToArrayAsync(cancellationToken);
         db.ScannedFiles.RemoveRange(snapshotRows.Where(row =>
             changes.RemovedTargets.Contains(row.Path)));
@@ -168,10 +167,11 @@ public sealed class AcquisitionImportResetCleanup(
                 var retainedSource = sourceRows.Any(row =>
                     row.EntityId == id && db.Entry(row).State != EntityState.Deleted);
                 if (!retainedSource) {
+                    var reviewedIds = sourceRows.Where(row => row.EntityId == id).Select(row => row.Id).ToArray();
                     retainedSource = await db.EntityFiles.AnyAsync(row =>
                         row.EntityId == id
                         && row.Role == EntityFileRole.Source
-                        && !targetLengths.Contains(row.Path.Length),
+                        && !reviewedIds.Contains(row.Id),
                         cancellationToken);
                 }
 

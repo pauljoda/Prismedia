@@ -61,6 +61,9 @@ public sealed class ComicSeriesEntityKindDefinition() : EntityKindDefinition<Com
         AcquisitionAncestorContextRole.Series;
 
     /// <inheritdoc />
+    public override EntityReviewPolicy Review => EntityReviewPolicy.Work;
+
+    /// <inheritdoc />
     public override EntityStructurePolicy StructurePolicy => EntityStructurePolicy.RootOnly;
 
     /// <inheritdoc />
