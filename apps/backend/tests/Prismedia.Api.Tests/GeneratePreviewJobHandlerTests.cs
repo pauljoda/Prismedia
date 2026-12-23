@@ -22,6 +22,61 @@ public sealed class GeneratePreviewJobHandlerTests : IDisposable {
         Directory.CreateDirectory(_tempDir);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0)]
+    public async Task TrickplayJobTilesOnlyItsOwnFramesAndLeavesNoneBehind(int composedTiles) {
+        var entityId = Guid.NewGuid();
+        var sourcePath = Path.Combine(_tempDir, "movie.mkv");
+        await File.WriteAllTextAsync(sourcePath, "video");
+        var assets = new RecordingMediaAssetGenerator(_tempDir) { ComposedTiles = composedTiles };
+        var frameDir = assets.TrickplayFrameDir(entityId);
+        Directory.CreateDirectory(frameDir);
+        await File.WriteAllTextAsync(Path.Combine(frameDir, "frame-99999.jpg"), "interrupted run");
+        var persistence = new PreviewPersistence(sourcePath) {
+            Technical = new EntityTechnicalData(
+                DurationSeconds: 60,
+                Width: 1920,
+                Height: 1080,
+                FrameRate: 24,
+                BitRate: null,
+                SampleRate: null,
+                Channels: null,
+                Codec: "hevc",
+                Container: "mkv")
+        };
+        persistence.Settings = persistence.Settings with { GenerateTrickplay = true };
+        var handler = new GenerateTrickplayJobHandler(
+            NullLogger<GenerateTrickplayJobHandler>.Instance,
+            assets,
+            persistence,
+            persistence);
+        var job = new JobRunSnapshot(
+            Guid.NewGuid(),
+            JobType.GenerateTrickplay,
+            JobRunStatus.Running,
+            Progress: 0,
+            Message: null,
+            PayloadJson: "{}",
+            TargetEntityKind: "video",
+            TargetEntityId: entityId.ToString(),
+            TargetLabel: "Movie",
+            CreatedAt: DateTimeOffset.UtcNow,
+            StartedAt: DateTimeOffset.UtcNow,
+            FinishedAt: null);
+
+        var run = () => handler.HandleAsync(new JobContext(job, new NoopJobQueue()), CancellationToken.None);
+        if (composedTiles > 0) {
+            await run();
+            Assert.True(File.Exists(Path.Combine(assets.TrickplayTileDir(entityId, 280), "0.jpg")));
+        } else {
+            await Assert.ThrowsAsync<InvalidOperationException>(run);
+        }
+
+        Assert.Equal(["frame-00001.jpg"], assets.TiledFrames);
+        Assert.False(Directory.Exists(frameDir));
+    }
+
     [Fact]
     public async Task TrickplayJobDoesNotGenerateThumbnailPreviewAssets() {
         var entityId = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -231,6 +286,8 @@ public sealed class GeneratePreviewJobHandlerTests : IDisposable {
 
     private sealed class RecordingMediaAssetGenerator(string tempDir) : IMediaAssetGenerator {
         public bool GeneratedThumbnailAndPreview { get; private set; }
+        public int ComposedTiles { get; init; } = 1;
+        public IReadOnlyList<string> TiledFrames { get; private set; } = [];
 
         public Task<bool> GenerateVideoThumbnailAsync(string inputPath, string outputPath, double seekSeconds, int width, int height, int quality, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
@@ -243,6 +300,7 @@ public sealed class GeneratePreviewJobHandlerTests : IDisposable {
 
         public Task<int> ExtractTrickplayFramesBatchAsync(string inputPath, string outputDir, double duration, int intervalSeconds, int width, int height, int jpegQuality, CancellationToken cancellationToken) {
             Directory.CreateDirectory(outputDir);
+            File.WriteAllText(Path.Combine(outputDir, "frame-00001.jpg"), "frame");
             return Task.FromResult(25);
         }
 
@@ -250,9 +308,10 @@ public sealed class GeneratePreviewJobHandlerTests : IDisposable {
             throw new NotSupportedException();
 
         public async Task<int> ComposeTiledJpegSheetsAsync(string frameDir, string outputDir, int columns, int rows, int frameWidth, int frameHeight, int jpegQuality, CancellationToken cancellationToken) {
+            TiledFrames = [.. Directory.GetFiles(frameDir).Select(path => Path.GetFileName(path))];
             Directory.CreateDirectory(outputDir);
             await File.WriteAllTextAsync(Path.Combine(outputDir, "0.jpg"), "tile", cancellationToken);
-            return 1;
+            return ComposedTiles;
         }
 
         public Task<(bool Thumbnail, bool Preview)> GenerateThumbnailAndPreviewAsync(
@@ -306,7 +365,7 @@ public sealed class GeneratePreviewJobHandlerTests : IDisposable {
     }
 
     private sealed class PreviewPersistence(string sourcePath) : IMediaProcessingStatePersistence, ILibraryScanRootPersistence {
-        public LibrarySettingsData Settings { get; init; } = new(
+        public LibrarySettingsData Settings { get; set; } = new(
             AutoGenerateMetadata: false,
             AutoGenerateOshash: false,
             AutoGenerateMd5: false,

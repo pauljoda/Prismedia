@@ -61,16 +61,22 @@ public sealed class GenerateTrickplayJobHandler(
         var timer = new JobPhaseTimer();
         using (timer.Phase("trickplay")) {
             await context.ReportProgressAsync(10, "Generating trickplay tiles", cancellationToken);
-            var generated = await GenerateTrickplayBatchAsync(
-                entityId,
-                filePath,
-                settings,
-                duration.Value,
-                width,
-                height,
-                cancellationToken);
-            if (!generated) {
-                throw new InvalidOperationException($"Failed to generate trickplay tiles for {entityId}.");
+            // Frames left by an interrupted run would be tiled again as part of this one.
+            DeleteExtractedFrames(entityId);
+            try {
+                var generated = await GenerateTrickplayBatchAsync(
+                    entityId,
+                    filePath,
+                    settings,
+                    duration.Value,
+                    width,
+                    height,
+                    cancellationToken);
+                if (!generated) {
+                    throw new InvalidOperationException($"Failed to generate trickplay tiles for {entityId}.");
+                }
+            } finally {
+                DeleteExtractedFrames(entityId);
             }
         }
 
@@ -156,6 +162,21 @@ public sealed class GenerateTrickplayJobHandler(
             null,
             cancellationToken);
         return true;
+    }
+
+    /// <summary>
+    /// Removes the frames extracted for tiling. Players only read the finished tiles and every run
+    /// extracts its frames again, so a folder that can't be removed is logged and never fails the job.
+    /// </summary>
+    private void DeleteExtractedFrames(Guid entityId) {
+        var frameDir = assets.TrickplayFrameDir(entityId);
+        try {
+            if (Directory.Exists(frameDir)) {
+                Directory.Delete(frameDir, recursive: true);
+            }
+        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+            logger.LogWarning(exception, "Could not remove extracted trickplay frames for {EntityId}", entityId);
+        }
     }
 
     /// <summary>
