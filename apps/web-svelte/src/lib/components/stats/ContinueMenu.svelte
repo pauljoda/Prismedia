@@ -5,11 +5,13 @@
   import type { EntityCard } from "$lib/api/entities";
   import { changeContinueVisibility, completeActivity } from "$lib/stats/personal-activity";
 
-  let { item, href, hideNsfw, canComplete, onChange, onError }: {
+  let { item, href, hideNsfw, canComplete, corner = false, onChange, onError }: {
     item: EntityCard;
     href?: string;
     hideNsfw: boolean;
     canComplete: boolean;
+    /** A small button for the corner of a card, where the card itself is the main action. */
+    corner?: boolean;
     onChange: () => void;
     onError: (message: string) => void;
   } = $props();
@@ -33,7 +35,7 @@
 
 <DropdownMenu.Root>
   <DropdownMenu.Trigger disabled={busy} aria-label={`More actions for ${item.title}`}
-    class={buttonVariants({ variant: "outline", size: "detail-icon" })}>
+    class={buttonVariants(corner ? { variant: "ghost", size: "icon-xs" } : { variant: "outline", size: "detail-icon" })}>
     <Ellipsis />
   </DropdownMenu.Trigger>
   <DropdownMenu.Content align="end">

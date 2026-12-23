@@ -69,8 +69,8 @@
   {/if}
 {/snippet}
 
-{#snippet menu(card: Activity)}
-  <ContinueMenu item={card.item} href={card.href} {hideNsfw} canComplete={!card.detailsOnly}
+{#snippet menu(card: Activity, corner = false)}
+  <ContinueMenu item={card.item} href={card.href} {hideNsfw} canComplete={!card.detailsOnly} {corner}
     {onChange} onError={message => error = message} />
 {/snippet}
 
@@ -124,7 +124,7 @@
             {@render meters(card)}
           </span>
         </Button>
-        {@render menu(card)}
+        <div class="corner">{@render menu(card, true)}</div>
       </div>
     {/each}
     {@render shortcuts()}
@@ -175,9 +175,9 @@
 
   .companions { display: grid; gap: 1rem; min-width: 0; padding: 1.5rem var(--home-inset) 0; }
   .companion-row {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.25rem;
     min-width: 0;
     padding: 0.5rem;
     border-radius: var(--radius-lg);
@@ -187,8 +187,9 @@
   }
   .companion-row:hover { transform: translateY(-3px); background-color: var(--color-surface-2); box-shadow: var(--shadow-elevated); }
   .companions :global(.companion) { flex: 1; min-width: 0; height: auto; padding: 0; gap: 0.75rem; justify-content: start; text-align: left; white-space: normal; background: none; }
+  .corner { position: absolute; top: 0.375rem; right: 0.375rem; }
   .context { display: block; min-width: 0; flex: 1; overflow-wrap: anywhere; }
-  .context strong { display: block; color: var(--color-text-primary); font: 600 1rem/1.25 var(--font-heading); letter-spacing: -0.015em; }
+  .context strong { display: block; padding-right: 1.5rem; color: var(--color-text-primary); font: 600 1rem/1.25 var(--font-heading); letter-spacing: -0.015em; }
   .summary { display: block; margin-top: 0.2rem; color: var(--color-text-secondary); font-weight: 500; font-size: var(--text-control); line-height: 1.4; }
   .summary span + span::before { content: " · "; }
 
