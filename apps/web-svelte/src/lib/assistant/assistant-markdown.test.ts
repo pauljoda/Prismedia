@@ -32,6 +32,15 @@ describe("assistant answers", () => {
     expect(html).toContain("missing");
   });
 
+  it("links a title when the model writes its kind before the id", () => {
+    const id = "ad000000-1111-2222-3333-444444444444";
+    const links = new Map([[id, { title: "Otter Space", href: "/movies/" + id }]]);
+    const { html, linked } = renderAssistantMarkdown(`[Otter Space](movie:${id}) [out](https://evil.example/${id})`, lookup, links);
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).toContain(`href="/movies/${id}"`);
+    expect([...linked]).toEqual([id]);
+  });
+
   it("splits citation groups and formats clocks", () => {
     expect(splitCitations("a [e1,e2] b")).toEqual([{ text: "a " }, { refs: ["e1", "e2"] }, { text: " b" }]);
     expect(clock(64)).toBe("1:04");

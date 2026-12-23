@@ -38,7 +38,8 @@ export function renderAssistantMarkdown(text: string, citationNumber: (ref: stri
   renderer.html = ({ text: raw }) => escapeHtml(raw);
   renderer.link = ({ href, tokens: inner }) => {
     // Only the app's own route and catalog title may become clickable. Never emit the model's URL.
-    const id = /^entity:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(href)?.[1]?.toLowerCase();
+    // Some models put the kind of item before the id instead of "entity", so any plain word is accepted.
+    const id = /^[a-z-]+:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(href)?.[1]?.toLowerCase();
     const item = id && entities?.get(id);
     if (!item || !item.href || !/^\/(?![\/\\])/.test(item.href)) return renderer.parser.parseInline(inner);
     linked.add(id);
