@@ -9,6 +9,7 @@
     padding: calc(var(--review-tray) + 1.5rem) 1.25rem calc(env(safe-area-inset-bottom) + 1.5rem);
     color: var(--review-ink);
     user-select: none;
+    -webkit-touch-callout: none;
     -webkit-user-select: none;
   }
 

@@ -91,9 +91,9 @@ export class ReviewMeasure {
 
   private static readonly all: Record<ActivityReviewMeasureCode, ReviewMeasure> = {
     [ACTIVITY_REVIEW_MEASURE.time]: new ReviewMeasure("got the most of your time", "of your time", "hour", spokenTime),
-    [ACTIVITY_REVIEW_MEASURE.opened]: new ReviewMeasure("you opened most", "of everything you opened", "open", (count) => counted(count, "open")),
-    [ACTIVITY_REVIEW_MEASURE.completed]: new ReviewMeasure("you finished most", "of everything you finished", "finish", (count) => counted(count, "finish", "finishes")),
-    [ACTIVITY_REVIEW_MEASURE.skipped]: new ReviewMeasure("you skipped most", "of everything you skipped", "skip", (count) => counted(count, "skip")),
+    [ACTIVITY_REVIEW_MEASURE.opened]: new ReviewMeasure("did you open most", "of everything you opened", "open", (count) => counted(count, "open")),
+    [ACTIVITY_REVIEW_MEASURE.completed]: new ReviewMeasure("did you finish most", "of everything you finished", "finish", (count) => counted(count, "finish", "finishes")),
+    [ACTIVITY_REVIEW_MEASURE.skipped]: new ReviewMeasure("did you skip most", "of everything you skipped", "skip", (count) => counted(count, "skip")),
   };
 
   // #endregion

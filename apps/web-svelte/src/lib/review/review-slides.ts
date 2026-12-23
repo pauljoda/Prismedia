@@ -1,6 +1,6 @@
 import type { Component } from "svelte";
 import type { Paper } from "@prismedia/ui-svelte";
-import { ACTIVITY_REVIEW_CARD_KIND, ACTIVITY_REVIEW_SPAN, type ActivityReviewCardKindCode, type ActivityReviewSpanCode } from "$lib/api/generated/codes";
+import { ACTIVITY_REVIEW_CARD_KIND, ACTIVITY_REVIEW_MEASURE, ACTIVITY_REVIEW_SPAN, type ActivityReviewCardKindCode, type ActivityReviewSpanCode } from "$lib/api/generated/codes";
 import { entityPaper } from "$lib/entities/entity-paper";
 import { formatDayKey } from "$lib/stats/consumption-stats";
 import ArchetypeSlide from "$lib/components/review/slides/ArchetypeSlide.svelte";
@@ -24,7 +24,7 @@ import TimelineSlide from "$lib/components/review/slides/TimelineSlide.svelte";
 import TotalSlide from "$lib/components/review/slides/TotalSlide.svelte";
 import type { Review, ReviewCard, ReviewTitle } from "./review";
 import type { ReviewPlayer } from "./review-player.svelte";
-import { ARCHETYPES, clockHour, counted, inDays, kindNoun, listed, percent, spokenAmount, spokenDay, spokenRange, spokenTime, weekdayName } from "./review-words";
+import { ARCHETYPES, clockHour, counted, inDays, kindNoun, listed, percent, spokenAmount, spokenDay, spokenRange, weekdayName } from "./review-words";
 
 /** What every slide is given. */
 export interface SlideProps<Kind extends ActivityReviewCardKindCode = ActivityReviewCardKindCode> {
@@ -80,10 +80,10 @@ const SLIDES: { [Kind in ActivityReviewCardKindCode]: SlideDefinition<Kind> } = 
   },
   [ACTIVITY_REVIEW_CARD_KIND.total]: {
     component: TotalSlide, seconds: 7, look: brightTurning,
-    say: (card) => [
-      card.activeSeconds ? `${spokenTime(card.activeSeconds)}${inDays(card.activeSeconds) ? `, which is ${inDays(card.activeSeconds)}` : ""}.` : `${counted(card.openedCount, "open")}, ${counted(card.completedCount, "finish", "finishes")}, ${counted(card.skippedCount, "skip")}.`,
-      `${counted(card.titleCount, "title")} on ${counted(card.activeDays, "day")}.`,
-    ].join(" "),
+    say: (card, review) => {
+      const days = inDays(card.activeSeconds);
+      return `${review.measure.say(totalAmount(card, review))}${days ? `, which is ${days}` : ""}. ${counted(card.titleCount, "title")} on ${counted(card.activeDays, "day")}.`;
+    },
   },
   [ACTIVITY_REVIEW_CARD_KIND.timeline]: {
     component: TimelineSlide, seconds: 9, look: turning,
@@ -171,6 +171,16 @@ export function tellReview(review: Review): ReviewSlide[] {
 
 export function sayFavorite(card: ReviewCard<"favorite">, review: Review): string {
   return `${review.title(card.entry.titleId).name}: ${spokenAmount(review.measureCode, card.entry.amount)}, ${percent(card.share)} ${review.measure.share}.`;
+}
+
+/** The period's total in the review's own measure. */
+export function totalAmount(card: ReviewCard<"total">, review: Review): number {
+  return {
+    [ACTIVITY_REVIEW_MEASURE.time]: card.activeSeconds,
+    [ACTIVITY_REVIEW_MEASURE.opened]: card.openedCount,
+    [ACTIVITY_REVIEW_MEASURE.completed]: card.completedCount,
+    [ACTIVITY_REVIEW_MEASURE.skipped]: card.skippedCount,
+  }[review.measureCode];
 }
 
 /** How far some covers spread: the side of the square they would fill at a height of 1. */

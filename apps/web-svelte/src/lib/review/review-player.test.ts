@@ -78,6 +78,31 @@ describe("ReviewPlayer", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it("goes on with a tap anywhere, and a held press only pauses until it is let go", () => {
+    const player = new ReviewPlayer(slides, close);
+    const stage = document.body.appendChild(document.createElement("div"));
+    const release = player.gestures(stage);
+    const pointer = (type: string, target: EventTarget, x: number, y = 100) =>
+      target.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }), { pointerId: 1 }));
+
+    pointer("pointerdown", stage, 5);
+    pointer("pointerup", window, 5);
+    expect(player.index).toBe(1);
+
+    pointer("pointerdown", stage, 200);
+    player.tick(60);
+    vi.advanceTimersByTime(2000);
+    pointer("pointerup", window, 200);
+    expect([player.index, player.elapsed]).toEqual([1, 0]);
+    player.tick(1);
+    expect(player.elapsed).toBe(1);
+
+    pointer("pointerdown", stage, 100);
+    pointer("pointerup", window, 220);
+    expect(player.index).toBe(0);
+    release();
+  });
+
   it("clears away old sheets, however fast the pages turn", () => {
     const player = new ReviewPlayer(slides, close);
     player.next();

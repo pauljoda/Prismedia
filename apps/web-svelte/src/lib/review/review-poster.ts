@@ -92,7 +92,7 @@ export class ReviewPoster {
     const { card, review } = this;
     const amount = review.measure.figure(card.amount);
     const label = review.label.replaceAll("\u00a0", " ");
-    const labelSize = this.fit(label, 760, 300, WIDTH - MARGIN * 2, 88);
+    const labelSize = this.fit(label, 760, 300, WIDTH - MARGIN * 2, 48);
     this.text(label, MARGIN - labelSize * 0.05, 120 + labelSize * 0.74, INK);
 
     const figures: [string, string][] = [
@@ -102,12 +102,17 @@ export class ReviewPoster {
       [card.longestStreak.toLocaleString(), card.longestStreak === 1 ? "day streak" : "days in a row"],
     ];
     const top = 190 + labelSize * 0.74;
+    const [valueFont, unitFont] = [`720 74px ${HEADING}`, `500 32px ${BODY}`];
+    const widths = figures.map(([value, unit]) => Math.max(this.width(value, valueFont), this.width(unit, unitFont)));
+    // Even gaps between the figures themselves, so a long total keeps clear of the next one.
+    const gap = Math.min(110, (WIDTH - MARGIN * 2.6 - widths.reduce((sum, width) => sum + width, 0)) / 3);
+    let x = MARGIN;
     figures.forEach(([value, unit], index) => {
-      const x = MARGIN + index * ((WIDTH - MARGIN * 2) / 4);
-      this.context.font = `720 74px ${HEADING}`;
+      this.context.font = valueFont;
       this.text(value, x, top + 74, INK);
-      this.context.font = `500 32px ${BODY}`;
+      this.context.font = unitFont;
       this.text(unit, x, top + 122, QUIET);
+      x += widths[index] + gap;
     });
   }
 
@@ -190,6 +195,11 @@ export class ReviewPoster {
   private text(words: string, x: number, y: number, color: string): void {
     this.context.fillStyle = color;
     this.context.fillText(words, x, y);
+  }
+
+  private width(words: string, font: string): number {
+    this.context.font = font;
+    return this.context.measureText(words).width;
   }
 
   /** Sets the largest heading size at which a line fits, and returns it. */

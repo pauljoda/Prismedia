@@ -14,12 +14,10 @@ export interface ReviewLayer {
 /** How long a covered or departing sheet stays drawn. */
 const COVERED_MS = 1100;
 const DEPARTED_MS = 420;
-/** A press shorter than this turns the page; a longer one only held the story still. */
+/** A press shorter than this goes on; a longer one only held the story still until it was let go. */
 const TAP_MS = 280;
 const SWIPE_PX = 48;
 const PULL_DOWN_PX = 110;
-/** The part of the stage, from the left, that goes back. */
-const BACK_SHARE = 0.3;
 
 /** Tells a review's slides one after another, at the viewer's pace or its own. */
 export class ReviewPlayer {
@@ -130,7 +128,7 @@ export class ReviewPlayer {
     act();
   };
 
-  /** Tap a side to turn, press to hold, swipe to turn, pull down to leave. */
+  /** Tap or click anywhere to go on, press to hold and let go to resume, swipe either way to turn, pull down to leave. */
   public gestures = (stage: HTMLElement): (() => void) => {
     let start: { x: number; y: number; at: number; id: number } | null = null;
     const down = (event: PointerEvent) => {
@@ -141,22 +139,26 @@ export class ReviewPlayer {
     const up = (event: PointerEvent) => {
       if (!start || event.pointerId !== start.id) return;
       const [x, y, held] = [event.clientX - start.x, event.clientY - start.y, performance.now() - start.at];
-      const box = stage.getBoundingClientRect();
-      const back = (start.x - box.left) / box.width < BACK_SHARE;
       cancel();
       if (y > PULL_DOWN_PX && y > Math.abs(x) * 1.5) this.close();
       else if (Math.abs(x) > SWIPE_PX && Math.abs(x) > Math.abs(y)) (x < 0 ? this.next : this.previous)();
-      else if (held < TAP_MS && Math.hypot(x, y) < 12) (back ? this.previous : this.next)();
+      else if (held < TAP_MS && Math.hypot(x, y) < 12) this.next();
     };
     const cancel = () => {
       start = null;
       this.hold("press", false);
     };
+    // A long press must not open the browser's own menu, which would end the hold.
+    const menu = (event: Event) => {
+      if (start) event.preventDefault();
+    };
     stage.addEventListener("pointerdown", down);
+    stage.addEventListener("contextmenu", menu);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
     return () => {
       stage.removeEventListener("pointerdown", down);
+      stage.removeEventListener("contextmenu", menu);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
     };

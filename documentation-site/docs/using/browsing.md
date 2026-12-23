@@ -37,7 +37,7 @@ A review turns your stats into a full-screen story: your first title, your time,
 - **Earlier years** lists other years with recorded activity, all year round.
 - **Create review** uses the period and filters you are looking at, such as movies in the last 30 days.
 
-Tap or click the right side to go on and the left side to go back, or swipe. Press and hold to stay on a card, and swipe down to close. On a keyboard, use the arrow keys, **Space** to pause and **Escape** to close. With Reduce Motion on, a review starts paused and you turn the cards yourself.
+Tap or click anywhere to go on. Press and hold to pause, and let go to resume. Swipe right or use the back button to see the previous card, and swipe down to close. On a keyboard, use the arrow keys, **Space** to pause and **Escape** to close. With Reduce Motion on, a review starts paused and you turn the cards yourself.
 
 Cards appear only when there is enough activity behind them, so a quiet month gives a shorter review. Comparisons use your own earlier activity. A review covers only your account and follows your library access and hidden content setting. **Save image** makes the picture on your device. **Share** appears when your browser can share files, which needs HTTPS.
 

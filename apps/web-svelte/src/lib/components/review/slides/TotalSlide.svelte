@@ -1,20 +1,14 @@
 <script lang="ts">
   import { BookOpen, Headphones, Tv } from "@lucide/svelte";
-  import { ACTIVITY_REVIEW_MEASURE, ENTITY_KIND } from "$lib/api/generated/codes";
+  import { ENTITY_KIND } from "$lib/api/generated/codes";
   import { entityPaper } from "$lib/entities/entity-paper";
   import { counted, inDays, spokenTime } from "$lib/review/review-words";
-  import type { SlideProps } from "$lib/review/review-slides";
+  import { totalAmount, type SlideProps } from "$lib/review/review-slides";
   import ReviewCount from "../ReviewCount.svelte";
   import ReviewFrame from "../ReviewFrame.svelte";
 
   let { card, review }: SlideProps<"total"> = $props();
-  const amount = $derived({
-    [ACTIVITY_REVIEW_MEASURE.time]: card.activeSeconds,
-    [ACTIVITY_REVIEW_MEASURE.opened]: card.openedCount,
-    [ACTIVITY_REVIEW_MEASURE.completed]: card.completedCount,
-    [ACTIVITY_REVIEW_MEASURE.skipped]: card.skippedCount,
-  }[review.measureCode]);
-  const figure = $derived(review.measure.figure(amount));
+  const figure = $derived(review.measure.figure(totalAmount(card, review)));
   const days = $derived(inDays(card.activeSeconds));
   const modes = $derived([
     { label: "Watching", seconds: card.viewingSeconds, icon: Tv, paper: entityPaper(ENTITY_KIND.movie) },

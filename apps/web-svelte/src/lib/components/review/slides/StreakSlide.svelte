@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { formatDayShort } from "$lib/stats/consumption-stats";
-  import { counted } from "$lib/review/review-words";
+  import { counted, spokenRange } from "$lib/review/review-words";
   import { daysAround, type SlideProps } from "$lib/review/review-slides";
   import ReviewCount from "../ReviewCount.svelte";
   import ReviewFrame from "../ReviewFrame.svelte";
@@ -14,7 +13,7 @@
 <ReviewFrame>
   {#snippet words()}
     <h2 class="arrive"><span class="review-figure"><ReviewCount value={card.length} /></span> <span class="review-unit">days in a row</span></h2>
-    <p class="review-note arrive" style:--d="140">{formatDayShort(card.firstDay)} to {formatDayShort(card.lastDay)}</p>
+    <p class="review-note arrive" style:--d="140">{spokenRange(card.firstDay, card.lastDay)}</p>
     <p class="review-note arrive" style:--d="200">Active on {counted(card.activeDays, "day")} altogether</p>
   {/snippet}
   <div class="days arrive" style="{paper.style}--count:{days.length}" style:--d="120" aria-hidden="true">
