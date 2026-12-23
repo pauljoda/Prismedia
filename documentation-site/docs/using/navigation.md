@@ -14,13 +14,15 @@ The sidebar groups destinations into sections. Out of the box:
 
 | Section | Destinations |
 | --- | --- |
-| **Overview** | Home, [Favorites](./browsing.md#favorites-ratings-and-discovery), Search, Stats |
+| **Overview** | Home, [Favorites](./browsing.md#favorites-ratings-and-discovery), Search, [Assistant](./assistant.md), Stats |
 | **Video** | Movies, Series, Videos |
 | **Images** | Photos, Galleries, Images |
-| **Audio** | Artists, Audio |
-| **Books** | Books, Comics, eBooks |
+| **Audio** | Albums, Artists, Tracks, Playlists |
+| **Books** | Authors, Books, Comics, eBooks |
 | **Browse** | People, Studios, Tags, Collections |
 | **Operate** | Files, Identify, [Needs attention](./jobs.md#needs-attention), Request, Downloads, Calendar, Plugins, Jobs, Settings |
+
+Each library has its own color, so you can tell movies from music at a glance. The same color marks its pages.
 
 Only destinations available to your account appear in the sidebar, layout editor and mobile favorites.
 
@@ -54,7 +56,7 @@ Pin up to **four** favorite destinations to the bottom bar. A **More** button op
 
 | Gesture | Action |
 | --- | --- |
-| **Swipe up** on the bottom bar (or tap the animated chevron) | Open the navigation drawer. |
+| **Swipe up** on the bottom bar (or tap **More**) | Open the navigation drawer. |
 | **Pull down** on the drawer handle | Dismiss the drawer. |
 | In the drawer: **star** a destination | Pin it to the bottom bar (max 4); reorder with a live preview. |
 | In the drawer | Hide, reorder, and regroup destinations, just like desktop edit mode. |

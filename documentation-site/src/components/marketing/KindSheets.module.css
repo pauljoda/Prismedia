@@ -1,0 +1,117 @@
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kind {
+  position: relative;
+  display: flex;
+  aspect-ratio: 16 / 11;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  border-radius: var(--prismedia-radius-xl);
+  background: color-mix(in srgb, var(--entity-deep) 80%, #000);
+  box-shadow: var(--prismedia-shadow-panel);
+  color: var(--prismedia-text-primary);
+  text-decoration: none;
+  transition: box-shadow var(--prismedia-fast) var(--prismedia-ease), transform var(--prismedia-fast) var(--prismedia-ease);
+}
+
+.kind:hover {
+  box-shadow: var(--prismedia-shadow-elevated);
+  color: var(--prismedia-text-primary);
+  text-decoration: none;
+  transform: translateY(-4px);
+}
+
+.kind:active {
+  transform: scale(0.985);
+  transition-duration: var(--prismedia-press);
+}
+
+.kind svg,
+.kind::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.kind::after {
+  content: '';
+  background: var(--paper-grain) 0 0 / 256px;
+}
+
+.kind path {
+  filter: drop-shadow(1px 1.4px 1.6px rgb(0 0 0 / 0.42));
+  transform-origin: 0 110%;
+  transition: transform var(--prismedia-slow) var(--prismedia-ease-enter);
+}
+
+.kind:hover path:nth-child(1) { transform: rotate(5deg); }
+.kind:hover path:nth-child(2) { transform: rotate(3.4deg); }
+.kind:hover path:nth-child(3) { transform: rotate(1.7deg); }
+
+.plate {
+  position: relative;
+  z-index: 1;
+  padding: 12px 16px 14px;
+  background: var(--paper-grain) 0 0 / 256px var(--entity-deep);
+  box-shadow: 0 -2px 5px rgb(0 0 0 / 0.34), 0 -6px 14px rgb(0 0 0 / 0.24);
+  line-height: 1.35;
+}
+
+.plate strong {
+  display: block;
+  font-family: var(--ifm-heading-font-family);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.plate span {
+  color: var(--prismedia-text-secondary);
+  font-size: 14px;
+}
+
+/* The sheets are dealt out in turn as the section comes into view. */
+@supports (animation-timeline: view()) {
+  .kinds li {
+    animation: deal linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry calc(60% + var(--place) * 9%);
+  }
+
+  @keyframes deal {
+    from {
+      opacity: 0;
+      transform: translate(-28px, 48px) rotate(-4deg);
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  .kinds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .kind { aspect-ratio: 4 / 3; }
+  .plate { padding: 10px 12px 12px; }
+  .plate strong { font-size: 16px; }
+  .plate span { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kinds li { animation: none; }
+  .kind:hover,
+  .kind:active,
+  .kind:hover path { transform: none !important; }
+}

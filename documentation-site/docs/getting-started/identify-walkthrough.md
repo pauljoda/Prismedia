@@ -24,7 +24,7 @@ Open **Plugins → Prismedia Community** and install a provider that matches you
 
 One click downloads, verifies, and registers the plugin. For adult-site metadata you can also wrap **Stash community scrapers** — see [Stash Compatibility](../advanced/stash-compatibility.md).
 
-<DocScreenshot src="/img/screenshots/plugins.webp" alt="Installed metadata providers and their supported media types." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/plugins.webp" alt="Installed metadata providers and their supported media types." width={2560} height={1920} />
 
 ## 2. Add credentials (if required)
 
@@ -32,12 +32,12 @@ Some providers need an API key. Expand the installed plugin in **Plugins → Ins
 
 ## 3. Identify an item
 
-Open an on-disk movie, series, artist, or book and use its **Identify** action — or add several on-disk
+Open an on-disk movie, series, artist, or book, then choose **Identify** from the gear on its page — or add several on-disk
 items at once from a browse page's selection toolbar (this runs as a durable background **Bulk Identify**
 job). Wanted and other fileless Entities already carry their request metadata and become eligible only
 after real source files are imported. Items land in the **Identify** queue.
 
-<DocScreenshot src="/img/screenshots/identify.webp" alt="A provider review comparing current and proposed metadata before accepting changes." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/identify.webp" alt="A provider review comparing current and proposed metadata before accepting changes." width={2560} height={1920} />
 
 Each queued item moves through:
 

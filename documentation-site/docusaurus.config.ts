@@ -7,19 +7,19 @@ import {APP_STORE_URL} from './src/components/marketing/links';
 
 const prismediaPrismTheme: PrismTheme = {
   plain: {
-    color: '#c4c9d4',
+    color: '#d3cfc5',
     backgroundColor: 'transparent',
   },
   styles: [
-    {types: ['comment', 'prolog', 'doctype', 'cdata'], style: {color: '#5a6378', fontStyle: 'italic' as const}},
-    {types: ['punctuation'], style: {color: '#8a93a6'}},
-    {types: ['property', 'tag', 'constant', 'symbol', 'deleted'], style: {color: '#b3484d'}},
-    {types: ['boolean', 'number'], style: {color: '#b76337'}},
-    {types: ['selector', 'attr-name', 'string', 'char', 'builtin', 'inserted'], style: {color: '#4d925d'}},
-    {types: ['operator', 'entity', 'url', 'variable'], style: {color: '#c4c9d4'}},
-    {types: ['atrule', 'attr-value', 'function', 'class-name'], style: {color: '#3b869c'}},
-    {types: ['keyword'], style: {color: '#775ca5'}},
-    {types: ['regex', 'important'], style: {color: '#9e873b'}},
+    {types: ['comment', 'prolog', 'doctype', 'cdata'], style: {color: '#97948c', fontStyle: 'italic' as const}},
+    {types: ['punctuation'], style: {color: '#b3afa6'}},
+    {types: ['property', 'tag', 'constant', 'symbol', 'deleted'], style: {color: '#f59a8d'}},
+    {types: ['boolean', 'number'], style: {color: '#eb8f52'}},
+    {types: ['selector', 'attr-name', 'string', 'char', 'builtin', 'inserted'], style: {color: '#a3d9ab'}},
+    {types: ['operator', 'entity', 'url', 'variable'], style: {color: '#d3cfc5'}},
+    {types: ['atrule', 'attr-value', 'function', 'class-name'], style: {color: '#56aed9'}},
+    {types: ['keyword'], style: {color: '#c99ade'}},
+    {types: ['regex', 'important'], style: {color: '#f4c358'}},
   ],
 };
 
@@ -107,7 +107,7 @@ const config: Config = {
     metadata: [
       {name: 'application-name', content: 'Prismedia'},
       {name: 'apple-mobile-web-app-title', content: 'Prismedia'},
-      {name: 'theme-color', content: '#050609'},
+      {name: 'theme-color', content: '#212125'},
       {name: 'color-scheme', content: 'dark'},
       {name: 'robots', content: 'index, follow, max-image-preview:large'},
       {property: 'og:type', content: 'website'},
@@ -129,7 +129,7 @@ const config: Config = {
       title: 'Prismedia',
       logo: {
         alt: 'Prismedia logo',
-        src: 'img/logo.png',
+        src: 'img/logo.svg',
       },
       items: [
         {
@@ -176,7 +176,7 @@ const config: Config = {
           href: APP_STORE_URL,
           label: 'App Store',
           position: 'right',
-          className: 'navbar__app-store marketing-glass',
+          className: 'navbar__app-store paper-button',
         },
       ],
     },
@@ -257,7 +257,22 @@ const config: Config = {
     mermaid: {
       theme: {
         light: 'neutral',
-        dark: 'dark',
+        dark: 'base',
+      },
+      options: {
+        fontFamily: '"Hanken Grotesk Variable", sans-serif',
+        themeVariables: {
+          darkMode: true,
+          background: '#212125',
+          primaryColor: '#2e2e34',
+          primaryTextColor: '#f7f2e7',
+          primaryBorderColor: '#97948c',
+          secondaryColor: '#193e50',
+          tertiaryColor: '#27272c',
+          lineColor: '#b3afa6',
+          textColor: '#d3cfc5',
+          edgeLabelBackground: '#212125',
+        },
       },
     },
   } satisfies Preset.ThemeConfig,

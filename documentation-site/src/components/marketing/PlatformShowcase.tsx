@@ -11,11 +11,10 @@ function Screen({src, alt, width, height, className, sizes, priority = false}: {
   </figure>;
 }
 
-/** A layered view of the real web and native apps, with full-resolution images one tap away. */
+/** The web app on a desktop and a phone, with full-resolution images one tap away. */
 export default function PlatformShowcase() {
-  return <div className={styles.showcase} aria-label="Prismedia on web, iPhone, and Apple TV">
-    <Screen src="tvos-movies-live.webp" alt="Browse a movie collection in the native Apple TV app" width={3840} height={2160} className={styles.tv} sizes="(max-width: 760px) 47vw, (max-width: 1136px) 43vw, 447px" />
-    <Screen src="web-movies-live.webp" alt="Browse a movie collection in the Prismedia web app" width={2880} height={1800} className={styles.web} sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1136px) calc(100vw - 96px), 1040px" priority />
-    <Screen src="ios-book-cover-live.webp" alt="Explore a book in the native iPhone app" width={1206} height={2622} className={styles.phone} sizes="(max-width: 760px) 25vw, (max-width: 1136px) 20vw, 208px" />
+  return <div className={styles.showcase} aria-label="Prismedia on a desktop and a phone">
+    <Screen src="web-movies-live.webp" alt="Browse a movie collection in the Prismedia web app" width={2880} height={1800} className={styles.web} sizes="(max-width: 760px) calc(100vw - 32px), (max-width: 1232px) calc(100vw - 96px), 1120px" priority />
+    <Screen src="web-phone-live.webp" alt="Open a film in Prismedia on a phone" width={1170} height={2532} className={styles.phone} sizes="(max-width: 760px) 30vw, 248px" />
   </div>;
 }

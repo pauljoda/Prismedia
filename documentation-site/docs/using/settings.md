@@ -49,7 +49,7 @@ Playback settings cover direct/stream-copy/HLS behavior, adaptive transcoding (d
 
 ## Subtitles
 
-<DocScreenshot src="/img/screenshots/settings-subtitles.webp" alt="Subtitle style, size, position, and transparency controls beside a caption preview." width={2260} height={868} />
+<DocScreenshot src="/img/screenshots/settings-subtitles.webp" alt="Subtitle preferences and style, size, position, and transparency controls beside a caption preview." width={2560} height={1920} />
 
 Subtitle settings control:
 

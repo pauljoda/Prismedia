@@ -28,9 +28,9 @@ pnpm docs:serve
 pnpm docs:check
 ```
 
-The marketing page's browser checks cover the scroll sequence, reduced motion,
-device previews, keyboard navigation through media branches, mobile
-layout, folder-guide navigation, and the JavaScript-disabled fallback.
+The marketing page's browser checks cover the hero actions, keyboard access to
+the media kinds, reduced motion, phone layout, folder-guide navigation, and the
+JavaScript-disabled page.
 Build the site first with `pnpm docs:check`, then run:
 
 ```bash
@@ -43,21 +43,16 @@ Chrome instead.
 
 ## Marketing design
 
-The homepage uses Prismedia's shared typography and neutral surfaces. Media
-markers and the prism illustration read their colors from the generated entity
-definitions and shared UI color tokens, so the site follows the app's spectrum.
-Keep instructional copy and real product images central. The prism is enhanced
-with scroll motion on larger screens; smaller screens, reduced-motion settings,
-and pages without JavaScript show the complete illustration.
+The site uses the app's dark cut paper; `docs/design-language.md` is the source.
+`src/css/paper.css` holds the tokens and the shared `.paper-button`. `PaperCut`
+lays sheets along the mark's rays, in the paper of a kind or in the mark's five
+papers. Kind colors come from the generated entity definitions, so the site
+follows the app. Keep instructional copy and real product images central.
 
-The spectrum atmosphere follows the app's background treatment. It drifts slowly
-and responds to a mouse or trackpad. Motion stops when the page is hidden, outside
-the viewport, or reduced motion is requested. The main GitHub action carries color
-inside its glass surface; other actions use neutral surfaces and familiar service
-icons. The site has a fixed dark theme.
-The prism illustration uses the published logo artwork, a continuous incoming
-light path, and one consistent color per media branch. The hero layers real web, iPhone,
-and Apple TV views; each screenshot links to the full-resolution image.
+Paper lies still when a page opens. Further down the homepage, sheets slide a
+little with the scroll in browsers that support scroll-driven animation; reduced
+motion turns that off. The page needs no JavaScript to be complete. The site has
+a fixed dark theme.
 
 Deployment is handled by `.github/workflows/documentation-site.yml`.
 The manual publishing workflow validates release metadata, builds the site, and runs the

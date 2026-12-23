@@ -19,7 +19,7 @@ If the album is still **Wanted**, it needs an imported playable file first. For 
 
 The persistent player stays available while you browse. Open **Queue** to see **Up Next** and choose another track. Shuffle creates a fixed order, so the list you see is the order that will play.
 
-<DocScreenshot src="/img/screenshots/audio.webp" alt="The web music player and Up Next queue over an album detail page." width={2430} height={1920} caption="The web queue stays beside the current player while the album remains open." />
+<DocScreenshot src="/img/screenshots/audio.webp" alt="The web music player and Up Next queue over an album detail page." width={2560} height={1920} caption="The web queue stays beside the current player while the album remains open." />
 
 Use the timeline or waveform to seek, and the transport controls to pause or change tracks. You can minimize the player to a compact bubble, move it to a screen edge, and tap its artwork to restore it.
 

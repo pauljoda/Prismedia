@@ -84,7 +84,7 @@ Enable **Books** for EPUBs, PDFs, audiobooks, and comic archives. **Audio** is t
 
 For exact rules and additional formats, see [video](../library/videos.md), [music](../library/audio.md), [books and comics](../library/books.md), and [images](../library/images-galleries.md).
 
-<DocScreenshot src="/img/screenshots/watched-root-setup.webp" alt="A Movies folder selected in the library browser, with Videos and Recursive enabled." width={2260} height={1692} caption="Select the folder inside the container and enable the scan types that belong in it. This example is ready to add as a Movies root." />
+<DocScreenshot src="/img/screenshots/watched-root-setup.webp" alt="A Movies folder selected in the library browser, with Videos and Recursive enabled." width={2560} height={1920} caption="Select the folder inside the container and enable the scan types that belong in it. This example is ready to add as a Movies root." />
 
 ## Why the watched root matters
 

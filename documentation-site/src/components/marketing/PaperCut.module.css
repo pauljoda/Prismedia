@@ -1,0 +1,42 @@
+.cut {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: var(--cut-height, 100%);
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: inherit;
+  container-type: size;
+  pointer-events: none;
+}
+
+.sheet {
+  position: absolute;
+  inset: 0;
+  filter: var(--prismedia-shadow-cut);
+}
+
+.face {
+  --foot: calc(var(--at) + 46px * var(--ray));
+  position: absolute;
+  inset: 0;
+  background: var(--paper-grain) 0 0 / 256px var(--tone);
+  clip-path: polygon(0 0, calc(var(--foot) + 100cqh * var(--ray)) 0, var(--foot) 100%, 0 100%);
+}
+
+/* Sheets lie still when a page opens. Further down, they slide out a little as you scroll to them. */
+@keyframes slide-sheet {
+  from { translate: calc(-12px - var(--sheet) * 14px) 0; }
+}
+
+@supports (animation-timeline: view()) {
+  :global([data-reveal]) .sheet {
+    animation: slide-sheet linear backwards;
+    animation-timeline: view();
+    animation-range: entry 10% entry calc(70% + var(--sheet) * 8%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet { animation: none !important; }
+}

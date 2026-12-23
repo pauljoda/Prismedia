@@ -1,17 +1,17 @@
-import {useEffect, type CSSProperties, type ReactNode} from 'react';
+import {useEffect, type ReactNode} from 'react';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import {useLocation} from '@docusaurus/router';
 import Layout from '@theme/Layout';
 import ArrowIcon from '../components/marketing/ArrowIcon';
-import AmbientLight from '../components/marketing/AmbientLight';
 import BrandLink from '../components/marketing/BrandLink';
+import KindSheets from '../components/marketing/KindSheets';
+import PaperCut from '../components/marketing/PaperCut';
 import PlatformShowcase from '../components/marketing/PlatformShowcase';
 import ProductScreenshot from '../components/marketing/ProductScreenshot';
 import MarketingFooter from '../components/marketing/MarketingFooter';
 import {APP_STORE_URL, GITHUB_URL} from '../components/marketing/links';
-import PrismStory from '../components/marketing/PrismStory';
-import {ENTITY_KIND, familyStyle} from '../components/marketing/media-families';
+import {ENTITY_KIND, familyStyle, type EntityKindCode} from '../components/marketing/media-families';
 import styles from './index.module.css';
 import {SITE_URL, SITE_DESCRIPTION, SOCIAL_IMAGE_PATH} from '../../site-metadata';
 
@@ -62,123 +62,137 @@ function SectionRoute() {
   return null;
 }
 
-function Frame({children, className = ''}: {children: ReactNode; className?: string}) {
-  return <figure className={`${styles.frame} ${className}`}>{children}</figure>;
-}
-
 function Phone({src, alt, className = ''}: {src: string; alt: string; className?: string}) {
-  return <figure className={`${styles.phone} ${className}`}><ProductScreenshot src={src} alt={alt} width={1206} height={2622} sizes="(max-width: 760px) 45vw, 240px" /></figure>;
+  return <figure className={`${styles.phone} ${className}`}><ProductScreenshot src={src} alt={alt} width={1206} height={2622} sizes="(max-width: 760px) 34vw, 240px" /></figure>;
 }
 
-function MediaLabel({children, style}: {children: ReactNode; style?: CSSProperties}) {
-  return <p className={styles.mediaLabel} style={style}>{style && <i aria-hidden="true" />}{children}</p>;
+function More({to, children}: {to: string; children: ReactNode}) {
+  return <Link className={styles.more} to={to}>{children} <ArrowIcon /></Link>;
 }
 
 function Hero() {
-  return <header className={`${styles.wrap} ${styles.hero}`}>
-    <h1>A clear home for <br />all your media.</h1>
-    <p className={styles.lede}>Find, organize, and enjoy your movies, music, and books.<br />Run Prismedia on your own server, then connect from the web or native Apple apps.</p>
-    <div className={styles.actions}>
-      <BrandLink href={GITHUB_URL} icon="/img/brands/github.svg" primary>View on GitHub</BrandLink>
-      <BrandLink href={APP_STORE_URL} icon="/img/brands/app-store.svg" hint="iPhone, iPad & Apple TV">App Store</BrandLink>
-      <Link className={`marketing-glass ${styles.secondaryAction}`} to="/docs/getting-started/install">Read the setup guide <ArrowIcon /></Link>
+  return <header className={styles.hero}>
+    <div className={styles.heroSheet}>
+      <PaperCut spectrum at="var(--cut)" />
+      <div className={styles.wrap}>
+        <h1>A clear home for all your media.</h1>
+        <p className={styles.lede}>Find, organize, and enjoy your movies, music, and books. Run Prismedia on your own server, then connect from the web or native Apple apps.</p>
+        <div className={styles.actions}>
+          <Link className="paper-button paper-button--primary" to="/docs/getting-started/install">Read the setup guide <ArrowIcon /></Link>
+          <BrandLink href={GITHUB_URL} icon="/img/brands/github.svg">View on GitHub</BrandLink>
+          <BrandLink href={APP_STORE_URL} icon="/img/brands/app-store.svg">App Store</BrandLink>
+        </div>
+      </div>
     </div>
-    <PlatformShowcase />
+    <div className={`${styles.wrap} ${styles.showcase}`}><PlatformShowcase /></div>
   </header>;
 }
 
-function FounderStory() {
-  return <section className={`${styles.wrap} ${styles.founder}`} aria-labelledby="founder-title">
-    <div><h2 id="founder-title">The same work,<br />in too many places.</h2></div>
-    <div className={styles.founderCopy}>
-      <p className={styles.storyLead}>“I kept finding the same pattern: discover something, identify it, bring it into the library, then enjoy it.”</p>
-      <p>Movies and TV made that pattern familiar. As I added music and books, I found myself maintaining separate tools that repeated much of the same work. I wanted one place to manage the collection, with an interface that felt considered on every screen.</p>
-      <p>That became Prismedia. Each item is an <strong>Entity</strong>: its identity, files, relationships, and history stay together. The shared foundation gives each medium room for its own experience.</p>
-      <p className={styles.signature}>Paul <span>Creator of Prismedia</span></p>
+function Kinds() {
+  return <section id="product" className={`${styles.wrap} ${styles.section}`} aria-labelledby="kinds-title">
+    <h2 id="kinds-title">Different media.<br />A shared foundation.</h2>
+    <p className={styles.bodyCopy}>Every item keeps its identity, files, people, and history together, whatever kind of media it is. Each kind has its own color, from the sidebar to the page you open.</p>
+    <KindSheets />
+  </section>;
+}
+
+function Experience({kind, title, label, copy, link, to, image, alt, height = 1800, wide = false}: {kind: EntityKindCode; title: string; label: string; copy: string; link: string; to: string; image: string; alt: string; height?: number; wide?: boolean}) {
+  return <article className={`${styles.experience} ${wide ? styles.wide : ''}`} style={familyStyle(kind)} data-reveal>
+    <PaperCut at="var(--cut)" />
+    <div className={styles.experienceCopy}>
+      <p className={styles.kindLabel}>{label}</p>
+      <h3>{title}</h3>
+      <p>{copy}</p>
+      <More to={to}>{link}</More>
+    </div>
+    <figure className={styles.screen}><ProductScreenshot src={`/img/showcase/${image}.webp`} alt={alt} width={2880} height={height} sizes={wide ? '(max-width: 900px) calc(100vw - 64px), 700px' : '(max-width: 900px) calc(100vw - 64px), 540px'} /></figure>
+  </article>;
+}
+
+function Experiences() {
+  return <section id="experiences" className={`${styles.wrap} ${styles.section}`} aria-labelledby="experiences-title">
+    <h2 id="experiences-title">A library is also how you spend time in it.</h2>
+    <div className={styles.experiences}>
+      <Experience wide kind={ENTITY_KIND.movie} label="Movies & series" title="Sit down with a film. Stay for the next episode." copy="Artwork and details help you find something to watch. Subtitles, playback controls, and your place in the story stay close at hand." link="Explore video playback" to="/docs/using/playback" image="web-playback-live" height={1620} alt="A film paused in the Prismedia web player, with subtitles, seek controls, and playback settings" />
+      <Experience kind={ENTITY_KIND.book} label="Books, comics & audiobooks" title="The same book. Two ways into it." copy="Adjust the type and page, or listen to the audiobook. Text and audio stay on one book page." link="Explore reading and listening" to="/docs/library/books" image="web-book-live" alt="A book in Prismedia with Read and Listen side by side above its chapters" />
+      <Experience kind={ENTITY_KIND.audio} label="Artists, albums & tracks" title="Put something on. Let it play." copy="Browse your albums, build a queue, and keep listening as you move through the library." link="Explore your music library" to="/docs/library/audio" image="web-album-live" alt="An album in Prismedia with its track list and the music player along the bottom" />
+      <Experience wide kind={ENTITY_KIND.gallery} label="Photos, images & galleries" title="Bring your images, too." copy="Add individual images or a folder of photos as a gallery. Browse them with people and tags, alongside the rest of your media." link="Organize images and galleries" to="/docs/library/images-galleries" image="web-gallery-live" alt="A gallery of images open in Prismedia" />
     </div>
   </section>;
 }
 
 function Workflow() {
   const steps = [
-    ['01', 'Start with your files', 'Add a media folder and let Prismedia scan it into your library. Begin with a few titles; add the rest when you are ready.'],
-    ['02', 'Give each item its details', 'Review metadata and artwork from your chosen providers. People, series, and collections connect the library.'],
-    ['03', 'Make yourself at home', 'Watch a film, put on an album, or open a book. Return to the things you are enjoying with personal progress.'],
+    ['1', 'Start with your files', 'Add a media folder and let Prismedia scan it into your library. Begin with a few titles; add the rest when you are ready.'],
+    ['2', 'Give each item its details', 'Review metadata and artwork from your chosen providers. People, series, and collections connect the library.'],
+    ['3', 'Make yourself at home', 'Watch a film, put on an album, or open a book. Return to the things you are enjoying with personal progress.'],
   ];
   return <section id="workflow" className={`${styles.wrap} ${styles.section}`} aria-labelledby="workflow-title">
     <h2 id="workflow-title">From a folder to your library.</h2>
-    <div className={styles.steps}>{steps.map(([number, title, copy]) => <article key={number}><span className={styles.stepNumber}>{number}</span><h3>{title}</h3><p>{copy}</p></article>)}</div>
-    <Link className={styles.textLink} to="/docs/getting-started/first-library">Walk through your first library <ArrowIcon /></Link>
-  </section>;
-}
-
-function Experiences() {
-  return <section id="experiences" className={`${styles.wrap} ${styles.section}`} aria-labelledby="experiences-title">
-    <h2 id="experiences-title">A library is also<br />how you spend time in it.</h2>
-    <div className={styles.experiences}>
-      <article className={styles.watchExperience} style={familyStyle(ENTITY_KIND.movie)}>
-        <div className={styles.experienceCopy}><h3>Sit down with a film.<br />Stay for the next episode.</h3><MediaLabel style={familyStyle(ENTITY_KIND.movie)}>Movies &amp; series</MediaLabel><p>Artwork and details help you find something to watch. Subtitles, playback controls, and your place in the story stay close at hand.</p><Link className={styles.textLink} to="/docs/using/playback">Explore video playback <ArrowIcon /></Link></div>
-        <Frame><ProductScreenshot src="/img/showcase/web-playback-live.webp" alt="A film paused in the Prismedia web player, with subtitles, seek controls, and playback settings" width={2338} height={1314} sizes="(max-width: 760px) calc(100vw - 56px), (max-width: 1280px) 55vw, 680px" /></Frame>
-      </article>
-      <article className={styles.readExperience} style={familyStyle(ENTITY_KIND.book)}>
-        <div className={styles.experienceCopy}><h3>The same book.<br />Two ways into it.</h3><MediaLabel style={familyStyle(ENTITY_KIND.book)}>Books, comics &amp; audiobooks</MediaLabel><p>Adjust the type and page appearance, or listen to the audiobook. Keep text and audio on one book page, with separate reading and listening positions.</p><Link className={styles.textLink} to="/docs/library/books">Explore reading and listening <ArrowIcon /></Link></div>
-        <div className={styles.readingPhones}><Phone src="/img/showcase/ios-reader-settings-live.webp" alt="The native reader settings for typography and page appearance" /><Phone src="/img/showcase/ios-book-live.webp" alt="A book with reading, listening, and combined progress in the native app" /></div>
-      </article>
-      <article className={styles.musicExperience} style={familyStyle(ENTITY_KIND.audio)}>
-        <div className={styles.experienceCopy}><h3>Put something on.<br />Let it play.</h3><MediaLabel style={familyStyle(ENTITY_KIND.audio)}>Artists, albums &amp; tracks</MediaLabel><p>Browse your albums, build a queue, and keep listening as you move through the library.</p><Link className={styles.textLink} to="/docs/library/audio">Explore your music library <ArrowIcon /></Link></div>
-        <Phone src="/img/showcase/ios-music-live.webp" alt="Prismedia's native music player with album artwork and playback controls" />
-      </article>
-    </div>
-    <div className={styles.galleryNote} style={familyStyle(ENTITY_KIND.gallery)}>
-      <h3>Bring your images, too.</h3>
-      <div><p>Add individual images or a folder of photos as a gallery. Browse the collection with people and tags, alongside the rest of your media.</p><Link className={styles.textLink} to="/docs/library/images-galleries">Organize images and galleries <ArrowIcon /></Link></div>
-    </div>
+    <ol className={styles.steps}>{steps.map(([number, title, copy]) => <li key={number}><span className={styles.number} aria-hidden="true">{number}</span><h3>{title}</h3><p>{copy}</p></li>)}</ol>
+    <More to="/docs/getting-started/first-library">Walk through your first library</More>
   </section>;
 }
 
 function Acquisition() {
+  const steps = [
+    ['Find a title', 'Your metadata providers'],
+    ['Choose a release', 'Prowlarr, Torznab, or Newznab'],
+    ['Follow the download', 'qBittorrent, Transmission, or SABnzbd'],
+    ['Open it in your library', 'Prismedia verifies and imports the files'],
+  ];
   return <section className={`${styles.wrap} ${styles.section} ${styles.split}`} aria-labelledby="acquisition-title">
-    <div><h2 id="acquisition-title">From finding it<br />to having it here.</h2><p className={styles.bodyCopy}>Connect the indexers and download clients you already use. Search through metadata providers, review a release, and follow it into the library. Prismedia handles acquisition and imports while keeping the item's identity and history together.</p><Link className={styles.textLink} to="/docs/using/requests">Understand requests and acquisition <ArrowIcon /></Link></div>
-    <ol className={styles.acquisitionFlow}>
-      <li><span>01</span><div><h3>Find a title</h3><p>Your metadata providers</p></div></li>
-      <li><span>02</span><div><h3>Choose a release</h3><p>Prowlarr, Torznab, or Newznab</p></div></li>
-      <li><span>03</span><div><h3>Follow the download</h3><p>qBittorrent, Transmission, or SABnzbd</p></div></li>
-      <li><span>04</span><div><h3>Open it in your library</h3><p>Prismedia verifies and imports the files</p></div></li>
-    </ol>
+    <div><h2 id="acquisition-title">From finding it to having it here.</h2><p className={styles.bodyCopy}>Connect the indexers and download clients you already use. Search through metadata providers, review a release, and follow it into the library. The item's identity and history stay together all the way.</p><More to="/docs/using/requests">Understand requests and acquisition</More></div>
+    <ol className={`${styles.sheet} ${styles.flow}`}>{steps.map(([title, detail], index) => <li key={title}><span className={styles.number} aria-hidden="true">{index + 1}</span><div><h3>{title}</h3><p>{detail}</p></div></li>)}</ol>
   </section>;
 }
 
 function Platforms() {
   return <section id="platforms" className={`${styles.wrap} ${styles.section}`} aria-labelledby="platforms-title">
-    <div className={styles.sectionHeading}><div><h2 id="platforms-title">One collection.<br />At home on every screen.</h2></div><p>The responsive web app and native Apple apps connect to your Prismedia server. Each screen has room to work the way it should.</p></div>
-    <div className={styles.platformGrid}>
-      <article><span className={styles.platformLabel}>Web</span><h3>The whole library<br />in your browser.</h3><p>Browse and enjoy your media, manage files, identify titles, and follow background work. The layout adapts from desktop to phone.</p><Link className={styles.textLink} to="/docs/getting-started/install">Set up your server <ArrowIcon /></Link></article>
-      <article><span className={styles.platformLabel}>iPhone &amp; iPad</span><h3>Made for touch.<br />Ready for a good book.</h3><p>Native browsing, playback, reading, and listening, with controls shaped for your device.</p><BrandLink href={APP_STORE_URL} icon="/img/brands/app-store.svg">Download on the App Store</BrandLink></article>
-      <article><span className={styles.platformLabel}>Apple TV</span><h3>Your collection,<br />from the couch.</h3><p>A focus-based interface and native video player for the biggest screen in the house.</p><BrandLink href={APP_STORE_URL} icon="/img/brands/app-store.svg">Download on the App Store</BrandLink></article>
+    <div className={styles.platforms}>
+      <div>
+        <h2 id="platforms-title">One collection.<br />At home on every screen.</h2>
+        <p className={styles.bodyCopy}>The web app adapts from desktop to phone and manages everything. The native apps connect to the same server and account.</p>
+        <dl className={styles.platformList}>
+          <div><dt>Web</dt><dd>Browse and enjoy your media, manage files, identify titles, and follow background work.</dd></div>
+          <div><dt>iPhone &amp; iPad</dt><dd>Native browsing, playback, reading, and listening, with controls shaped for touch.</dd></div>
+          <div><dt>Apple TV</dt><dd>A focus-based interface and native video player for the biggest screen in the house.</dd></div>
+        </dl>
+        <BrandLink href={APP_STORE_URL} icon="/img/brands/app-store.svg" hint="iPhone, iPad & Apple TV">Download on the App Store</BrandLink>
+        <p className={styles.note}>Native apps need a reachable Prismedia server and your account.</p>
+      </div>
+      <div className={styles.devices}>
+        <figure className={styles.tv}><ProductScreenshot src="/img/showcase/tvos-movies-live.webp" alt="Browse a movie collection in the native Apple TV app" width={3840} height={2160} sizes="(max-width: 900px) calc(100vw - 48px), 600px" /></figure>
+        <Phone className={styles.devicePhone} src="/img/showcase/ios-book-live.webp" alt="A book with reading, listening, and combined progress in the native iPhone app" />
+      </div>
     </div>
-    <p className={styles.platformNote}>Available on the App Store for iPhone, iPad, and Apple TV. Native apps need a reachable Prismedia server and your account.</p>
   </section>;
 }
 
-function ProductFilm() {
-  const film = useBaseUrl('/video/prismedia-launch.mp4');
-  const poster = useBaseUrl('/img/showcase/prismedia-launch-poster.webp');
-  return <section id="tour" className={`${styles.wrap} ${styles.filmSection}`} aria-labelledby="film-title">
-    <div><h2 id="film-title">Spend a moment<br />inside the library.</h2><p>See browsing, playback, reading, and listening across the web and Apple apps.</p></div>
-    <video controls muted playsInline preload="none" poster={poster} aria-label="72-second silent Prismedia product tour"><source src={film} type="video/mp4" /><p><a href={film}>Download the product tour.</a></p></video>
+function FounderStory() {
+  return <section className={`${styles.wrap} ${styles.section}`} aria-labelledby="founder-title">
+    <div className={styles.letter}>
+      <h2 id="founder-title">The same work, in too many places.</h2>
+      <div>
+        <p className={styles.storyLead}>“I kept finding the same pattern: discover something, identify it, bring it into the library, then enjoy it.”</p>
+        <p>Movies and TV made that pattern familiar. As I added music and books, I found myself maintaining separate tools that repeated much of the same work. I wanted one place to manage the collection, with an interface that felt considered on every screen.</p>
+        <p>That became Prismedia. Each item is an <strong>Entity</strong>: its identity, files, relationships, and history stay together. The shared foundation gives each medium room for its own experience.</p>
+        <p className={styles.signature}>Paul <span>Creator of Prismedia</span></p>
+      </div>
+    </div>
   </section>;
 }
 
 function SelfHosting() {
   return <section id="self-hosting" className={`${styles.wrap} ${styles.section} ${styles.split}`} aria-labelledby="hosting-title">
-    <div><h2 id="hosting-title">Start with the collection<br />you already have.</h2><p className={styles.bodyCopy}>Run Prismedia with Docker, make your media folders accessible, and add your first watched root. The guide explains which path to enter and what each folder becomes.</p><div className={styles.actions}><Link className="marketing-glass" to="/docs/getting-started/install">Set up Prismedia <ArrowIcon diagonal /></Link><Link className={styles.textLink} to="/docs/getting-started/organize-folders">Understand your folders <ArrowIcon /></Link></div></div>
-    <div className={styles.folderExample}><pre><code>{`/media/
+    <div><h2 id="hosting-title">Start with the collection you already have.</h2><p className={styles.bodyCopy}>Run Prismedia with Docker, make your media folders accessible, and add your first watched root. The guide explains which path to enter and what each folder becomes.</p><div className={styles.actions}><Link className="paper-button paper-button--primary" to="/docs/getting-started/install">Set up Prismedia <ArrowIcon /></Link><Link className="paper-button" to="/docs/getting-started/organize-folders">Understand your folders</Link></div></div>
+    <figure className={`${styles.sheet} ${styles.folders}`}><pre><code>{`/media/
 ├── movies/
 ├── tv/
 ├── music/
 ├── books/
 ├── comics/
-└── images/`}</code></pre><p>Add each media folder as a watched root.<br />Start with the kinds of media you have.</p></div>
+└── images/`}</code></pre><figcaption>Add each media folder as a watched root. Start with the kinds of media you have.</figcaption></figure>
   </section>;
 }
 
@@ -186,9 +200,8 @@ export default function Home(): ReactNode {
   return <Layout title={TITLE} description={SITE_DESCRIPTION} noFooter>
     <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(PRODUCT_SCHEMA)}} />
     <SectionRoute />
-    <div className={styles.page} data-marketing-page>
-      <AmbientLight />
-      <main><Hero /><PrismStory /><Experiences /><ProductFilm /><Workflow /><Acquisition /><Platforms /><FounderStory /><SelfHosting /></main>
+    <div className={styles.page}>
+      <main><Hero /><Kinds /><Experiences /><Workflow /><Acquisition /><Platforms /><FounderStory /><SelfHosting /></main>
       <MarketingFooter />
     </div>
   </Layout>;

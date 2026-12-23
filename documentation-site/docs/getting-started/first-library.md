@@ -20,7 +20,7 @@ Go to **Settings → Watched Libraries** and choose **Browse Folder**. Navigate 
 
 If the folder browser starts elsewhere, choose **Up** until you reach `/`, then open `media` (or the container destination you used in your Docker mount). Check the selected path above the folder list before adding the library.
 
-<DocScreenshot src="/img/screenshots/watched-root-setup.webp" alt="A Movies folder selected in the library browser, with Videos and Recursive enabled." width={2260} height={1692} />
+<DocScreenshot src="/img/screenshots/watched-root-setup.webp" alt="A Movies folder selected in the library browser, with Videos and Recursive enabled." width={2560} height={1920} />
 
 :::tip[Use the path inside the container]
 The root path is the path **inside the container**, not on the host. If you mounted `/srv/movies:/media/movies`, the root path is `/media/movies`.
@@ -54,7 +54,7 @@ A newly added root starts scanning immediately for exactly the media kinds it ha
 - **Settings → Watched Libraries**, for root-level management.
 - **Files**, for a specific root, folder, or file context.
 
-<DocScreenshot src="/img/screenshots/jobs.webp" alt="Job Control with worker status, active execution lanes, and workflows waiting for review." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/jobs.webp" alt="Jobs with the worker status and a searchable list of recent runs." width={2560} height={1920} />
 
 The worker enqueues follow-up jobs for probing, thumbnails, waveforms, sprites, subtitles, HLS assets, and metadata imports as needed. Scans are **incremental** — an unchanged root finishes almost instantly on the next pass, while a changed root does the full work.
 
@@ -65,7 +65,7 @@ Use the browse pages for catalog views:
 - **Movies**, **Series**, and **Videos**
 - **Galleries** and **Images**
 - **Comics** and **eBooks**
-- **Audio** and **Artists**
+- **Albums**, **Artists**, **Tracks**, and **Playlists**
 - **People**, **Studios**, and **Tags**
 - **Collections**
 
@@ -83,7 +83,7 @@ On iPhone, Duo, and iPad, open **Manage → Files**, choose a writable folder, t
 **Upload Files**. Check the destination, selected files and skipped names before uploading.
 If part of the transfer fails, **Retry Failed Files** sends only the outstanding files.
 
-<DocScreenshot src="/img/screenshots/files.webp" alt="Files showing a filtered movie folder, its linked item, and folder properties." width={2430} height={1020} caption="Filter loaded folders, select an item, and inspect its linked media and properties." />
+<DocScreenshot src="/img/screenshots/files.webp" alt="Files showing a movie folder with its files, linked item, and folder properties." width={2560} height={1920} caption="Select a folder to see its files, linked media, and properties." />
 
 ## 5. Open an item
 
@@ -101,6 +101,6 @@ Visibility is enforced across browse pages, search, files, identify, jobs contex
 
 ## 7. Identify metadata
 
-Once your media is scanned, open **Identify** (or use a detail page's Identify action) to fetch provider metadata, review the proposal, and accept the fields and artwork you want.
+Once your media is scanned, open **Identify** (or choose **Identify** from the gear on a detail page) to fetch provider metadata, review the proposal, and accept the fields and artwork you want.
 
 Walk through it in [Identify & Enrich Your Media](./identify-walkthrough.md).

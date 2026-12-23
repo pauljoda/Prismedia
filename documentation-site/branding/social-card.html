@@ -4,40 +4,34 @@
 <meta name="viewport" content="width=1200">
 <title>Prismedia social preview artwork</title>
 <style>
-  @font-face { font-family: Geist; src: url('../node_modules/@fontsource/geist-sans/files/geist-sans-latin-600-normal.woff2'); font-weight: 600; }
-  @font-face { font-family: Inter; src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'); font-weight: 100 900; }
+  @font-face { font-family: Geologica; src: url('../node_modules/@fontsource-variable/geologica/files/geologica-latin-wght-normal.woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Hanken Grotesk'; src: url('../node_modules/@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2'); font-weight: 100 900; }
   * { box-sizing: border-box; }
   html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; }
-  body { position: relative; background: #050609; color: #f5f5f6; font-family: Inter, sans-serif; }
-  .atmosphere { position: absolute; inset: 0; background:
-    radial-gradient(ellipse at 0 0, #b3484d33, transparent 43%),
-    radial-gradient(ellipse at 50% -20%, #b763372b, transparent 48%),
-    radial-gradient(ellipse at 100% 0, #9e873b26, transparent 45%),
-    radial-gradient(ellipse at 110% 60%, #4d925d24, transparent 45%),
-    radial-gradient(ellipse at 95% 110%, #3b869c2b, transparent 45%),
-    radial-gradient(ellipse at 45% 110%, #536fb02b, transparent 48%),
-    radial-gradient(ellipse at 0 100%, #775ca52b, transparent 45%),
-    radial-gradient(ellipse at -15% 50%, #94478f24, transparent 45%); }
-  .brand { position: absolute; left: 52px; top: 44px; display: flex; align-items: center; gap: 14px; font: 600 27px Geist; }
-  .brand img { width: 40px; height: auto; }
-  .copy { position: absolute; left: 52px; top: 194px; width: 474px; }
-  h1 { margin: 0 0 28px; font: 600 55px/1.06 Geist; letter-spacing: -.04em; }
-  p { color: #b6bbc6; font-size: 20px; line-height: 1.65; margin: 0; }
-  .platforms { position: absolute; left: 54px; bottom: 50px; font-size: 15px; color: #abb3c2; }
-  .screen { position: absolute; margin: 0; }
-  .screen img { display: block; width: 100%; border: 1px solid #c7d1e145; border-radius: 10px; box-shadow: 0 18px 44px #000a; }
-  .web { width: 614px; right: 30px; top: 134px; }
-  .tv { width: 266px; left: 526px; bottom: 44px; }
-  .tv img { border: 4px solid #393c43; border-radius: 7px; }
-  .tv::after { content: ''; position: absolute; height: 5px; left: 28%; right: 28%; bottom: -7px; background: #50545c; border-radius: 2px; }
-  .phone { width: 116px; right: 20px; bottom: 36px; }
-  .phone img { border: 3px solid #454b55; border-radius: 18px; }
+  body { --grain: url('../../apps/web-svelte/src/styles/grain.webp') 0 0 / 256px; position: relative; background: var(--grain) #18181b; color: #f7f2e7; font-family: 'Hanken Grotesk', sans-serif; }
+  .sheet { position: absolute; inset: 0; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .34)) drop-shadow(0 7px 14px rgb(0 0 0 / .28)); }
+  /* Each edge follows one of the mark's rays from the same point below the card. */
+  .sheet i { position: absolute; inset: 0; background: var(--grain) var(--tone); clip-path: polygon(0 0, calc(430px + 690px * var(--ray)) 0, calc(430px + 60px * var(--ray)) 100%, 0 100%); }
+  .brand { position: absolute; left: 56px; top: 48px; display: flex; align-items: center; gap: 14px; font: 600 28px Geologica; letter-spacing: -.02em; }
+  .brand img { height: 42px; width: auto; }
+  h1 { position: absolute; left: 56px; top: 168px; width: 460px; margin: 0; font: 600 56px/1.04 Geologica; letter-spacing: -.04em; }
+  .copy { position: absolute; left: 56px; top: 316px; width: 370px; margin: 0; color: #d3cfc5; font-size: 21px; line-height: 1.5; }
+  .platforms { position: absolute; left: 56px; bottom: 48px; margin: 0; color: #b3afa6; font-size: 16px; font-weight: 500; }
+  .screen { position: absolute; margin: 0; overflow: hidden; background: #212125; box-shadow: 0 0 0 1px rgb(255 255 255 / .12), 0 3px 8px rgb(0 0 0 / .36), 0 22px 48px rgb(0 0 0 / .5); }
+  .screen img { display: block; width: 100%; }
+  .web { left: 560px; top: 118px; width: 720px; border-radius: 10px; }
+  .phone { left: 508px; bottom: 40px; width: 164px; border-radius: 16px; }
 </style>
-<div class="atmosphere"></div>
-<div class="brand"><img src="../static/img/logo-mark.png" alt="">Prismedia</div>
-<div class="copy"><h1>A clear home<br>for all your media.</h1><p>Movies, music, books, and more.<br>One library on your own server.</p></div>
-<div class="platforms">Web · iPhone · iPad · Apple TV</div>
+<div class="sheet"><i style="--ray: 1.26; --tone: #b87bd2"></i></div>
+<div class="sheet"><i style="--ray: .9424; --tone: #58b3df"></i></div>
+<div class="sheet"><i style="--ray: .7002; --tone: #7cc184"></i></div>
+<div class="sheet"><i style="--ray: .5008; --tone: #f1c04e"></i></div>
+<div class="sheet"><i style="--ray: .3268; --tone: #ee6a58"></i></div>
+<div class="sheet"><i style="--ray: .16; --tone: #212125"></i></div>
+<div class="brand"><img src="../static/img/logo.svg" alt="">Prismedia</div>
+<h1>A clear home for all your media.</h1>
+<p class="copy">Movies, music, books, and more. One library on your own server.</p>
+<p class="platforms">Web, iPhone, iPad, and Apple TV</p>
 <figure class="screen web"><img src="../static/img/showcase/web-movies-live.webp" alt="Prismedia web movie library"></figure>
-<figure class="screen tv"><img src="../static/img/showcase/tvos-movies-live.webp" alt="Prismedia on Apple TV"></figure>
-<figure class="screen phone"><img src="../static/img/showcase/ios-book-cover-live.webp" alt="Prismedia book detail on iPhone"></figure>
+<figure class="screen phone"><img src="../static/img/showcase/web-phone-live.webp" alt="A film in Prismedia on a phone"></figure>
 </html>

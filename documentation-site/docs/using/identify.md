@@ -8,7 +8,7 @@ description: The Identify queue, provider proposals, cascade, Auto Identify, and
 
 Identify is Prismedia's metadata workflow. It is queue-based, durable, and designed so you can inspect provider suggestions before applying them. For a first run, see [Identify & Enrich Your Media](../getting-started/identify-walkthrough.md).
 
-<DocScreenshot src="/img/screenshots/identify.webp" alt="A provider review comparing current and proposed metadata before accepting changes." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/identify.webp" alt="A provider review comparing current and proposed metadata before accepting changes." width={2560} height={1920} />
 
 ## Finding a match
 
@@ -32,7 +32,7 @@ Plugins are installed and configured in **Plugins**. The deeper model is in the 
 
 ## The Identify queue
 
-Add items from the Identify page, from a detail page's **Identify** action, or in bulk from a browse page's selection toolbar. Queue state survives navigation and backend restarts.
+Add items from the Identify page, from **Identify** on a detail page (behind the gear when there are other actions), or in bulk from a browse page's selection toolbar. Queue state survives navigation and backend restarts.
 
 Identify is offered only for Entities backed by real source media on disk (directly or through their
 structural children). Wanted and other fileless Entities already carry the metadata chosen when they were
@@ -97,7 +97,7 @@ Identifying everything automatically makes scans take longer; enable it delibera
 
 ## Plugin management
 
-<DocScreenshot src="/img/screenshots/plugins.webp" alt="Installed metadata providers and their supported media types." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/plugins.webp" alt="Installed metadata providers and their supported media types." width={2560} height={1920} />
 
 Use **Plugins** to:
 

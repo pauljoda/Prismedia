@@ -22,10 +22,9 @@ const families = [
 export function familyStyle(kind: EntityKindCode): CSSProperties {
   const paper = Paper.named(ENTITY_KIND_DEFINITIONS[kind].presentation.paper)!;
   return {
-    '--family-color': paper.bright,
-    '--family-secondary': paper.mid,
-    '--beam-color': paper.bright,
-    '--beam-secondary': paper.mid,
+    '--entity-accent': paper.bright,
+    '--entity-mid': paper.mid,
+    '--entity-deep': paper.deep,
   } as CSSProperties;
 }
 
@@ -34,4 +33,4 @@ export const MEDIA_FAMILIES = families.map((family) => ({
   style: familyStyle(family.kind),
 }));
 
-export {ENTITY_KIND};
+export {ENTITY_KIND, type EntityKindCode};

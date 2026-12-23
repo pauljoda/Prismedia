@@ -1,0 +1,114 @@
+/* The app's dark cut paper, for pages React renders. Values match apps/web-svelte/src/styles/tokens.css. */
+
+:root {
+  --paper-grain: url('../../../apps/web-svelte/src/styles/grain.webp');
+
+  --prismedia-bg: #18181b;
+  --prismedia-surface-1: #212125;
+  --prismedia-surface-2: #27272c;
+  --prismedia-surface-3: #2e2e34;
+  --prismedia-surface-4: #38383e;
+  --prismedia-text-primary: #f7f2e7;
+  --prismedia-text-secondary: #d3cfc5;
+  --prismedia-text-muted: #b3afa6;
+  --prismedia-text-disabled: #97948c;
+  --prismedia-cream: #f7f2e7;
+  --prismedia-cream-raised: #fffaf0;
+  --prismedia-ink: #1b1a1c;
+
+  --prismedia-border-subtle: rgb(255 255 255 / 0.05);
+  --prismedia-border-default: rgb(255 255 255 / 0.1);
+  --prismedia-border-strong: rgb(247 242 231 / 0.3);
+
+  --prismedia-shadow-well: inset 0 1px 3px rgb(0 0 0 / 0.5);
+  --prismedia-shadow-card: 0 1px 2px rgb(0 0 0 / 0.42), inset 0 1px 0 rgb(255 255 255 / 0.07);
+  --prismedia-shadow-panel: 0 2px 4px rgb(0 0 0 / 0.32), 0 8px 18px rgb(0 0 0 / 0.3);
+  --prismedia-shadow-elevated: 0 3px 8px rgb(0 0 0 / 0.36), 0 22px 48px rgb(0 0 0 / 0.42);
+  --prismedia-shadow-cut: drop-shadow(0 2px 3px rgb(0 0 0 / 0.34)) drop-shadow(0 7px 14px rgb(0 0 0 / 0.28));
+
+  --prismedia-radius-xs: 4px;
+  --prismedia-radius-sm: 6px;
+  --prismedia-radius-md: 8px;
+  --prismedia-radius-lg: 10px;
+  --prismedia-radius-xl: 12px;
+
+  --prismedia-ease: cubic-bezier(0.2, 0, 0, 1);
+  --prismedia-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --prismedia-press: 70ms;
+  --prismedia-fast: 140ms;
+  --prismedia-slow: 320ms;
+
+  --prismedia-font-reading: 'Literata Variable', 'Iowan Old Style', Georgia, serif;
+  --prismedia-gutter: 16px;
+}
+
+@media (min-width: 640px) {
+  :root { --prismedia-gutter: 24px; }
+}
+
+/* One button for the whole site: a neutral sheet, or the cream sheet for the main action. */
+.paper-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: var(--prismedia-radius-md);
+  background: var(--paper-grain) 0 0 / 256px var(--prismedia-surface-3);
+  box-shadow: var(--prismedia-shadow-card);
+  color: var(--prismedia-text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  transition:
+    background-color var(--prismedia-fast) var(--prismedia-ease),
+    box-shadow var(--prismedia-fast) var(--prismedia-ease),
+    transform var(--prismedia-fast) var(--prismedia-ease);
+}
+
+.paper-button:hover {
+  background-color: var(--prismedia-surface-4);
+  box-shadow: var(--prismedia-shadow-panel);
+  color: var(--prismedia-text-primary);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.paper-button:active {
+  transform: scale(0.98);
+  transition-duration: var(--prismedia-press);
+}
+
+.paper-button--primary,
+.paper-button--primary:hover {
+  background-color: var(--prismedia-cream);
+  color: var(--prismedia-ink);
+}
+
+.paper-button--primary:hover {
+  background-color: var(--prismedia-cream-raised);
+}
+
+.paper-button svg,
+.paper-button img {
+  flex-shrink: 0;
+}
+
+.paper-button small {
+  display: block;
+  margin-top: 1px;
+  color: var(--prismedia-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.paper-button--primary small {
+  color: #55534f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-button:hover,
+  .paper-button:active { transform: none; }
+}

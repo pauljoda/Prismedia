@@ -7,7 +7,11 @@ resolution when encoding the source captures as WebP.
 | Asset | Resolution | View |
 | --- | --- | --- |
 | `web-movies-live.webp` | 2880 × 1800 | Web movie library |
-| `web-playback-live.webp` | 2338 × 1314 | Web player with a paused film, subtitles, and playback controls |
+| `web-playback-live.webp` | 2880 × 1620 | Web player with a paused film, subtitles, and playback controls |
+| `web-phone-live.webp` | 1170 × 2532 | Film page on a phone |
+| `web-book-live.webp` | 2880 × 1800 | Book with reading and listening |
+| `web-album-live.webp` | 2880 × 1800 | Album with the music player |
+| `web-gallery-live.webp` | 2880 × 1800 | Image gallery |
 | `tvos-movies-live.webp` | 3840 × 2160 | Native Apple TV movie library |
 | `ios-book-cover-live.webp` | 1206 × 2622 | Native book detail |
 | `ios-book-live.webp` | 1206 × 2622 | Native reading and listening progress |

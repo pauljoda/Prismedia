@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Docs
 
+- The website and guides use the new cut-paper look, with new web screenshots throughout. The browsing guide explains the actions on a detail page, and the navigation guide lists the current sidebar.
+
 - The assistant guide explains the side panel and full page, approving and undoing changes, asking for anything in the app, choosing a model in chat, finding moments by dialogue, connecting OpenRouter or a local or hosted model, choosing a model for each kind of work, and what each provider may receive.
 
 - The browsing guide explains how to filter credits and find people, studios and tags on Apple TV.

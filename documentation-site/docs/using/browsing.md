@@ -15,7 +15,7 @@ Prismedia has two complementary views of your library:
 
 The dashboard opens with **Continue** so you can pick up where you left off. Home also includes your pinned searches, recent activity, personal suggestions and new additions by media type.
 
-<DocScreenshot src="/img/screenshots/dashboard.webp" alt="The web dashboard with a resume action, Continue shelf, and recent media." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/dashboard.webp" alt="Home with a film to resume across the top, more unfinished titles below it, and a shelf of media in progress." width={2560} height={1920} />
 
 ### Find something you started
 
@@ -47,13 +47,24 @@ Open **Favorites** in Overview. The heart saves an item to your account. A star 
 
 Prismedia uses your own library and account for these suggestions. A shelf appears only when there are matches you can access. To hide personal suggestions on Home, turn off **Show on Home** in Discover on the web, or **Show Suggestions on Home** in the Favorites options menu on iPhone, Duo or iPad. Each browser or device remembers this choice for your account. Discover remains available.
 
+## Detail pages
+
+Open a title to see its artwork, description and links. The button to play, read or listen comes first. The row below it holds what you use most often:
+
+- **Stars** set your own rating.
+- The **heart** adds the title to your favorites.
+- The **check mark** marks the title as organized.
+- The **gear** opens **Manage**, with actions such as **Edit**, **Metadata protection** and **Identify**. If there is only one action, you see its button instead of the gear.
+
+Each kind of media has its own color, which you see in the sidebar, on its library and on its detail pages. A title without artwork gets a cover in that color.
+
 ## Movies, series, and videos
 
 - **Movies** are single-file movies in their own folders (see [Videos, Movies & Series](../library/videos.md)). They get their own posters and detail pages.
 - **Series** groups videos into series, seasons, and episodes. Episodes opened from the Videos library link back to their show via a breadcrumb and a series cover in the Details tab.
 - **Videos** is the flat view of standalone videos.
 
-<DocScreenshot src="/img/screenshots/movies.webp" alt="The Movies library with artwork, available files, and a wanted title." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/movies.webp" alt="The Movies library with artwork, running times, and ratings." width={2560} height={1920} />
 
 All three support grid, list, and media-wall browsing, library-wide search, sort, filters, and bulk actions.
 
@@ -73,7 +84,7 @@ Your most recent edit remains available in that browser tab through a refresh wh
 
 **Images** are loose image files. **Galleries** are folders of images and animated clips, and they nest. Gallery details show child galleries, image grids, metadata, ratings, tags, linked people/studios, and artwork.
 
-<DocScreenshot src="/img/screenshots/galleries.webp" alt="An empty Galleries library before scanning an image root." width={2430} height={1000} caption="Add a watched root with Images enabled, then scan it to populate this library." />
+<DocScreenshot src="/img/screenshots/galleries.webp" alt="The Galleries library with cover mosaics and image counts." width={2560} height={1920} caption="Each folder of images becomes a gallery after you scan a root with Images enabled." />
 
 Browse images and galleries as **Grid**, **List**, or **Feed** (a full-width column at each item's real shape, with animated items playing inline). Clicking an item opens the universal lightbox.
 
@@ -143,7 +154,7 @@ A photo you keep is marked as organized, and it no longer appears under Screensh
 
 The **Comics** section narrows the Books library to comics and manga; **eBooks** narrows it to EPUB/PDF books and novels; **Books** lists everything, including audio-only books and Books with both reading and listening renditions. See [Books, Comics, eBooks & Audiobooks](../library/books.md).
 
-<DocScreenshot src="/img/screenshots/books.webp" alt="A book detail page with listening and reading actions." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/books.webp" alt="A book page with buttons to resume reading, listening, or both, above its chapters." width={2560} height={1920} />
 
 Books open in a focused reader with paged/vertical (and PDF scroll) modes, resume state, and chapter/volume navigation. Audiobooks expose ordered listening parts and independent listening progress from the same Book detail page.
 
@@ -151,7 +162,7 @@ Books open in a focused reader with paged/vertical (and PDF scroll) modes, resum
 
 Audio is folder-backed artists, albums, and tracks. Library detail pages show sub-libraries, album-style track lists, cover art, ratings, resume state, and linked metadata. Starting a track opens a persistent player that survives navigation.
 
-<DocScreenshot src="/img/screenshots/audio-library.webp" alt="The Albums library with artwork and track counts." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/audio-library.webp" alt="The Albums library with artwork and track counts." width={2560} height={1920} />
 
 ## People, studios, and tags
 
@@ -163,19 +174,19 @@ On the web, cards show how many titles of each type are linked. You can also sor
 
 On Apple TV, open a title and select a linked person, studio, or tag to see other available videos or music. Press Back to return to the title.
 
-<DocScreenshot src="/img/screenshots/people.webp" alt="People in the library, with artwork and linked-media counts." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/people.webp" alt="People in the library, with artwork and linked-media counts." width={2560} height={1920} />
 
 ## Collections
 
 Collections are simple groupings for browsing and curation — manual, dynamic (rule-driven), or hybrid. See [Collections](./collections.md).
 
-<DocScreenshot src="/img/screenshots/collections.webp" alt="A collection detail page showing a curated set of music." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/collections.webp" alt="A collection with a book, a series, a comic, a movie, and an album." width={2560} height={1920} />
 
 ## Files
 
 The **Files** workspace is the file manager for watched roots.
 
-<DocScreenshot src="/img/screenshots/files.webp" alt="Files showing a filtered movie folder, its linked item, and folder properties." width={2430} height={1020} caption="Filter loaded folders, select an item, and inspect its linked media and properties." />
+<DocScreenshot src="/img/screenshots/files.webp" alt="Files showing a movie folder with its files, linked item, and folder properties." width={2560} height={1920} caption="Select a folder to see its files, linked media, and properties." />
 
 From Files you can:
 
@@ -218,7 +229,7 @@ For a name search, enter at least two characters. Search ranks exact titles and 
 
 On a person or tag page, choose **Open in Search** to see linked items. For example, start with a director and then filter by movies you haven’t watched.
 
-<DocScreenshot src="/img/screenshots/search.webp" alt="Library search results grouped by media type." width={2430} height={1920} />
+<DocScreenshot src="/img/screenshots/search.webp" alt="Library search results grouped by media type." width={2560} height={1920} />
 
 Choose a media type above the results to narrow the list in one step, or open **Filters** to combine several types with a library, progress, minimum rating, favorites, file availability or organization status. **Duration** excludes items whose running time is unknown. **People and tags** requires every selection to be linked to the result. Remove individual filters or use **Reset filters**. The search link keeps the choices.
 
@@ -233,5 +244,5 @@ Mobile keeps primary browse and operate surfaces reachable from touch-first layo
 <DocScreenshotGrid>
 <DocScreenshot src="/img/screenshots/mobile-dashboard.webp" alt="The responsive web dashboard on a phone." width={780} height={1540} />
 <DocScreenshot src="/img/screenshots/mobile-videos.webp" alt="The responsive Movies library on a phone." width={780} height={1540} />
-<DocScreenshot src="/img/screenshots/mobile-files.webp" alt="A movie file and its linked library item, file actions, and properties on a phone." width={780} height={1540} />
+<DocScreenshot src="/img/screenshots/mobile-files.webp" alt="A movie file with its actions, preview, and linked library item on a phone." width={780} height={1540} />
 </DocScreenshotGrid>

@@ -37,7 +37,7 @@ Reading and listening have their own saved positions. Combined continuation uses
 
 Open the book's **Chapter Mapping** tab when both renditions are present. Prismedia stores automatic matches from the scan and distinguishes them from explicit choices you save.
 
-<DocScreenshot src="/img/screenshots/chapter-mapping.webp" alt="Readable chapters paired with audiobook chapters in the Chapter Mapping tab." width={2214} height={1300} caption="Choose where the first audio chapter begins, then check individual chapter pairs." />
+<DocScreenshot src="/img/screenshots/chapter-mapping.webp" alt="Readable chapters paired with audiobook chapters in the Chapter Mapping tab." width={2560} height={1920} caption="Choose where the first audio chapter begins, then check individual chapter pairs." />
 
 1. Compare the readable chapter titles with the audiobook parts.
 2. If the audiobook starts after a foreword or other front matter, select the readable chapter where its first part begins, then choose **Mark first chapter** to fill the map in order.

@@ -2,6 +2,7 @@ import Link from '@docusaurus/Link';
 import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
 
+import PaperCut from '../components/marketing/PaperCut';
 import styles from './legal.module.css';
 
 export default function PrivacyPage() {
@@ -11,17 +12,22 @@ export default function PrivacyPage() {
       description="How Prismedia handles server credentials, library activity, and device data."
     >
       <main className={styles.page}>
-        <div className={styles.shell}>
-          <p className={styles.eyebrow}>Privacy policy</p>
-          <Heading as="h1" className={styles.title}>
-            Your media stays yours.
-          </Heading>
-          <p className={styles.lead}>
-            Prismedia is a client for a server you choose and operate. The app
-            has no advertising, cross-app tracking, or developer analytics.
-          </p>
-          <p className={styles.updated}>Effective July 25, 2026</p>
+        <header className={styles.header}>
+          <PaperCut spectrum at="var(--cut)" />
+          <div className={styles.shell}>
+            <p className={styles.eyebrow}>Privacy policy</p>
+            <Heading as="h1" className={styles.title}>
+              Your media stays yours.
+            </Heading>
+            <p className={styles.lead}>
+              Prismedia is a client for a server you choose and operate. The app
+              has no advertising, cross-app tracking, or developer analytics.
+            </p>
+            <p className={styles.updated}>Effective July 25, 2026</p>
+          </div>
+        </header>
 
+        <div className={styles.shell}>
           <div className={styles.content}>
             <section className={styles.section}>
               <Heading as="h2">Summary</Heading>
