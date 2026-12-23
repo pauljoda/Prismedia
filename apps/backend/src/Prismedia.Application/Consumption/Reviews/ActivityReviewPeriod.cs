@@ -19,10 +19,10 @@ public sealed record ActivityReviewPeriod {
     /// <summary>Calendar year, when the period is one.</summary>
     public int? Year { get; private init; }
 
-    /// <summary>Inclusive first instant.</summary>
+    /// <summary>Inclusive first instant, always in UTC because the database accepts nothing else.</summary>
     public DateTimeOffset From { get; private init; }
 
-    /// <summary>Exclusive last instant.</summary>
+    /// <summary>Exclusive last instant, always in UTC.</summary>
     public DateTimeOffset To { get; private init; }
 
     /// <summary>First local day.</summary>
@@ -62,8 +62,8 @@ public sealed record ActivityReviewPeriod {
 
     /// <summary>Exactly the window a viewer has open.</summary>
     public static ActivityReviewPeriod Between(DateTimeOffset from, DateTimeOffset to, ViewerCalendar calendar) => new() {
-        From = from,
-        To = to,
+        From = from.ToUniversalTime(),
+        To = to.ToUniversalTime(),
         FirstDay = calendar.Day(from),
         LastDay = calendar.Day(to.AddTicks(-1))
     };

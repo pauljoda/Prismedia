@@ -1,4 +1,5 @@
 using Prismedia.Application.Consumption;
+using Prismedia.Application.Consumption.Reviews;
 using Prismedia.Contracts.Consumption;
 using Prismedia.Domain.Entities;
 
@@ -214,6 +215,18 @@ public sealed class ActivityReviewServiceTests {
 
         Assert.Equal(expected, habit.Archetype);
         Assert.Equal(1, habit.Share);
+    }
+
+    [Fact]
+    public void EveryPeriodReachesTheDatabaseInUtc() {
+        var calendar = ViewerCalendar.For("America/New_York");
+        var now = DateTimeOffset.Parse("2026-12-20T12:00:00-05:00");
+        var periods = new[] { ActivityReviewPeriod.ForYear(2026, calendar, now), ActivityReviewPeriod.Between(now.AddDays(-30), now, calendar) };
+
+        Assert.All(periods.Concat(periods.Select(period => period.Previous(calendar))), period => {
+            Assert.Equal(TimeSpan.Zero, period.From.Offset);
+            Assert.Equal(TimeSpan.Zero, period.To.Offset);
+        });
     }
 
     [Fact]

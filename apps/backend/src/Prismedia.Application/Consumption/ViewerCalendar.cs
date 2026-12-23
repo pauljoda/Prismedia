@@ -51,12 +51,12 @@ public sealed class ViewerCalendar {
     /// <summary>The calendar day the viewer was living when the instant passed.</summary>
     public DateOnly Day(DateTimeOffset instant) => DateOnly.FromDateTime(Local(instant).DateTime);
 
-    /// <summary>The first instant of a local day, including days whose midnight is skipped or repeated.</summary>
+    /// <summary>The first instant of a local day in UTC, including days whose midnight is skipped or repeated.</summary>
     public DateTimeOffset StartOf(DateOnly day) {
         var local = day.ToDateTime(TimeOnly.MinValue);
         while (_zone.IsInvalidTime(local)) local = local.AddMinutes(15);
         var offset = _zone.IsAmbiguousTime(local) ? _zone.GetAmbiguousTimeOffsets(local).Max() : _zone.GetUtcOffset(local);
-        return new DateTimeOffset(local, offset);
+        return new DateTimeOffset(local, offset).ToUniversalTime();
     }
 
     #endregion
