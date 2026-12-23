@@ -212,7 +212,8 @@ public sealed class AddToCollectionTool(
 
     /// <inheritdoc />
     protected override string Description =>
-        "Propose adding titles to one of the person's collections by name, or to a new collection. Put every title in one call. Shows an approval card.";
+        "Propose adding titles to one of the person's collections by name, or to a new collection. Put every title in one call. " +
+        $"To take titles out, use {AssistantToolKind.RemoveFromCollection.ToCode()} instead. Shows an approval card.";
 
     /// <inheritdoc />
     protected override AssistantToolRisk Risk => AssistantToolRisk.Personal;
@@ -228,9 +229,22 @@ public sealed class AddToCollectionTool(
             if (match is null) return AssistantToolOutcome.Failed(problem!);
             (collectionId, collectionTitle) = (match.Id, match.Title);
         } else if (arguments.NewCollectionTitle?.Trim() is { Length: > 0 } title) {
-            collectionTitle = title.Length > 120 ? title[..120] : title;
+            // A name they already use means that collection, not a second one called the same.
+            var (existing, several) = await AssistantCollections.FindNamedAsync(collections, title, context.HideNsfw, cancellationToken);
+            if (several is not null) return AssistantToolOutcome.Failed(several);
+            collectionId = existing?.Id;
+            collectionTitle = existing?.Title ?? (title.Length > 120 ? title[..120] : title);
         } else {
             return AssistantToolOutcome.Failed("Give the name of an existing collection, or a newCollectionTitle.");
+        }
+        if (collectionId is { } id) {
+            var present = (await collections.ListItemsAsync(id, context.HideNsfw, cancellationToken)).Items.Select(item => item.EntityId).ToHashSet();
+            var absent = titles.Where(title => !present.Contains(title.Id)).ToArray();
+            if (absent.Length == 0) {
+                return AssistantToolOutcome.Failed(
+                    $"Already in “{collectionTitle}”: {Names(titles)}. No card was created. To take titles out, use {AssistantToolKind.RemoveFromCollection.ToCode()}.");
+            }
+            titles = absent;
         }
         var summary = collectionId is null
             ? $"Create “{collectionTitle}” with {Names(titles)}"
@@ -273,13 +287,24 @@ internal static class AssistantCollections {
     public static async Task<(CollectionMembershipOption? Match, string? Problem)> FindAsync(
         ICollectionItemReadService collections, string name, bool hideNsfw, CancellationToken cancellationToken) {
         var options = (await collections.ListMembershipOptionsAsync(hideNsfw, cancellationToken)).Items;
-        var matches = options.Where(option => string.Equals(option.Title, name, StringComparison.OrdinalIgnoreCase)
-            || Guid.TryParse(name, out var id) && option.Id == id).ToArray();
-        if (matches.Length == 1) return (matches[0], null);
-        if (matches.Length > 1) return (null, $"Several collections are called “{name}”. Pass one of these ids instead: {string.Join(", ", matches.Select(match => match.Id))}.");
+        var (match, several) = Choose(options, name);
+        if (match is not null || several is not null) return (match, several);
         return (null, options.Count == 0
             ? "The person has no collections of their own yet."
             : $"The person has no collection of their own called “{name}”. Theirs are: {string.Join(", ", options.Select(option => $"“{option.Title}”"))}.");
+    }
+
+    /// <summary>Returns the collection already using a name, nothing when the name is free, or a problem when several share it.</summary>
+    public static async Task<(CollectionMembershipOption? Match, string? Several)> FindNamedAsync(
+        ICollectionItemReadService collections, string name, bool hideNsfw, CancellationToken cancellationToken) =>
+        Choose((await collections.ListMembershipOptionsAsync(hideNsfw, cancellationToken)).Items, name);
+
+    private static (CollectionMembershipOption? Match, string? Several) Choose(IReadOnlyList<CollectionMembershipOption> options, string name) {
+        var matches = options.Where(option => string.Equals(option.Title, name, StringComparison.OrdinalIgnoreCase)
+            || Guid.TryParse(name, out var id) && option.Id == id).ToArray();
+        return matches.Length > 1
+            ? (null, $"Several collections are called “{name}”. Pass one of these ids as the collection instead: {string.Join(", ", matches.Select(match => match.Id))}.")
+            : (matches.FirstOrDefault(), null);
     }
 }
 

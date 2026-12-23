@@ -136,6 +136,26 @@ public sealed class AssistantLibraryToolTests {
         Assert.Equal(films, await Order());
     }
 
+    [Fact]
+    public async Task AddingUsesTheCollectionThatAlreadyHasTheNameAndSkipsWhatIsInIt() {
+        await using var library = await Library.CreateAsync();
+        var films = Enumerable.Range(1, 2).Select(number => library.Add(EntityKind.Movie, $"Film {number}")).ToArray();
+        var collection = library.Add(EntityKind.Collection, "Rainy Sundays");
+        library.Db.CollectionDetails.Add(new CollectionDetailRow { EntityId = collection, OwnerUserId = library.User.UserId });
+        await library.Db.SaveChangesAsync();
+        await library.Collections.AddItemsAsync(collection, new CollectionAddItemsRequest([new CollectionItemReference(EntityKind.Movie, films[0])]), default);
+
+        var added = await library.RunAsync(library.AddToCollection, new { entityIds = films, newCollectionTitle = "rainy sundays" });
+        Assert.Null(added.Error);
+        var card = Assert.Single(library.Cards);
+        Assert.Equal(collection, card.Values.CollectionId);
+        Assert.Equal([films[1]], card.Targets.Select(target => target.EntityId));
+
+        var again = await library.RunAsync(library.AddToCollection, new { entityIds = new[] { films[0] }, collection = "Rainy Sundays" });
+        Assert.NotNull(again.Error);
+        Assert.Single(library.Cards);
+    }
+
     /// <summary>A small library with the services the chat tools use.</summary>
     private sealed class Library : IAsyncDisposable {
         private readonly PostgresTestDatabase _database;
@@ -154,12 +174,15 @@ public sealed class AssistantLibraryToolTests {
             var query = new EfEntityCatalogQuery(Db, visibility);
             Collections = new CollectionCommandService(new CollectionCommandPersistence(Db, query), _entities, null!, null!, User);
             Items = new CollectionItemReadService(Db, _entities, User, query);
+            AddToCollection = new AddToCollectionTool(Catalog, _cards, Items, TimeProvider.System);
         }
 
         public PrismediaDbContext Db { get; }
         public Prismedia.Application.Security.ICurrentUserContext User { get; }
         public EfAssistantCatalogReader Catalog { get; }
         public BrowseLibraryTool Browse { get; }
+        public AddToCollectionTool AddToCollection { get; }
+        public IReadOnlyCollection<AssistantProposal> Cards => _cards.Items.Values;
         public CollectionCommandService Collections { get; }
         public CollectionItemReadService Items { get; }
 
@@ -224,7 +247,10 @@ public sealed class AssistantLibraryToolTests {
 
     private sealed class MemoryProposals : IAssistantProposalStore {
         public Dictionary<Guid, AssistantProposal> Items { get; } = [];
-        public Task AddAsync(AssistantProposal proposal, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task AddAsync(AssistantProposal proposal, CancellationToken cancellationToken) {
+            Items[proposal.Id] = proposal;
+            return Task.CompletedTask;
+        }
         public Task<AssistantProposal?> GetAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult(Items.GetValueOrDefault(id));
         public Task<bool> TransitionAsync(Guid id, AssistantProposalStatus from, AssistantProposalStatus to, string? result, CancellationToken cancellationToken,
             AssistantProposalUndo? undo = null, IReadOnlyList<AssistantProposalTarget>? targets = null) {
