@@ -2,7 +2,7 @@
 
 ## The idea
 
-Prismedia is a dark room full of coloured paper. Every kind of media owns one sheet of paper, and the prism fans all of them out from a single point. The interface is flat paper with a slight grain. Depth comes from shadow, never from glass, glow or gradients.
+Prismedia is a dark room full of coloured paper. Every kind of media owns one sheet of paper, and the prism fans all of them out from a single point. The interface is flat paper with a slight grain. Depth comes from shadow, never from glass, glow or gradients. The one soft picture is the mirror image behind the text of a detail header.
 
 `/design-language` in a running app shows every paper, cut and control live.
 
@@ -70,7 +70,8 @@ Rays lean 18.1°, 26.6°, 35.0° and 43.3° from vertical. `PaperCut` draws them
 
 | Where | Sheets |
 | --- | --- |
-| Detail or Home hero with a wide picture | 4, on the title sheet below. The picture runs full width and is never cut or covered by paper |
+| Detail header with a wide picture | None. The picture runs full width and fades into its own dark, blurred mirror image, which holds the poster, name and actions |
+| Home hero with a wide picture | 4, on the title sheet below. The picture runs full width and is never cut or covered by paper |
 | Library header | 3 |
 | Detail or hero without a wide picture | 4, opening at the far right |
 | Pages for no single kind (Settings, Request, Stats) | `spectrum`: a neutral sheet over the mark's own papers |

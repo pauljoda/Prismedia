@@ -723,7 +723,14 @@
       />
     {/if}
     <div class="title-sheet">
-      <PaperCut at="var(--cut-at)" sheets={4} />
+      {#if heroMode === "image"}
+        <!-- The same address as the picture above, so nothing more is fetched. -->
+        <div class="reflection" aria-hidden="true">
+          <img src={displayHero!.src} alt="" decoding="async" referrerpolicy="no-referrer" />
+        </div>
+      {:else}
+        <PaperCut at="var(--cut-at)" sheets={4} />
+      {/if}
       {@render heroContent()}
     </div>
   </div>
@@ -851,8 +858,8 @@
   .entity-detail > * { min-width: 0; }
 
   /* ── Header ──────────────────────────────────────────────
-     The title sheet carries the artwork, name and actions. A wide picture is always shown whole and
-     uncut above it; the kind's own papers fan out at the sheet's far side. */
+     The title sheet carries the artwork, name and actions. A wide picture is shown above it and mirrored
+     behind it. Without one, the kind's own papers fan out at the sheet's far side. */
 
   .hero {
     position: relative;
@@ -875,14 +882,28 @@
   .title-sheet > :global(.paper-cut) { z-index: -1; }
   .leads .hero[data-hero-mode="paper"] .title-sheet { padding-top: calc(var(--bar) + 0.75rem); }
 
-  .backdrop { display: block; width: 100%; height: clamp(12rem, 48cqi, 24rem); object-fit: cover; object-position: 50% 30%; animation: fade-in var(--duration-normal) linear; }
+  .backdrop, .title-sheet { --backdrop-height: clamp(12rem, 48cqi, 24rem); --backdrop-fade: 2.75rem; }
+  .backdrop { position: relative; z-index: 1; display: block; width: 100%; height: var(--backdrop-height); mask: linear-gradient(to top, transparent, rgb(0 0 0 / 0.04) 15%, rgb(0 0 0 / 0.18) 35%, rgb(0 0 0 / 0.5) 58%, rgb(0 0 0 / 0.86) 82%, black) bottom / 100% var(--backdrop-fade) no-repeat, linear-gradient(black, black) top / 100% calc(100% - var(--backdrop-fade)) no-repeat; object-fit: cover; object-position: 50% 30%; animation: fade-in var(--duration-normal) linear; }
   /* Shades only the strip under the see-through top bar, so its text stays readable over any picture. */
-  .leads .hero[data-hero-mode="image"]::before { content: ""; position: absolute; z-index: 0; inset: 0 0 auto; height: 7rem; background: linear-gradient(rgb(0 0 0 / 0.55), transparent); }
+  .leads .hero[data-hero-mode="image"]::before { content: ""; position: absolute; z-index: 2; inset: 0 0 auto; height: 7rem; background: linear-gradient(rgb(0 0 0 / 0.55), transparent); }
 
-  .hero[data-hero-mode="image"] .title-sheet {
-    background: var(--paper-grain) 0 0 / 256px var(--entity-mid);
-    box-shadow: 0 -3px 6px rgb(0 0 0 / 0.3), 0 -10px 24px rgb(0 0 0 / 0.26);
+  .hero[data-hero-mode="image"] .title-sheet { isolation: auto; }
+
+  /* The picture fades into its own mirror image, dark enough to read on. */
+  .reflection { position: absolute; z-index: 0; inset: calc(-1 * var(--backdrop-fade)) 0 0; overflow: hidden; }
+  .reflection img {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    height: max(100%, var(--backdrop-height));
+    object-fit: cover;
+    object-position: 50% 30%;
+    transform: scale(1.05, -1.1);
+    filter: blur(15px) saturate(0.82) brightness(0.42);
+    animation: fade-in var(--duration-normal) linear;
   }
+  .reflection::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.6)); }
+  .hero[data-hero-mode="image"] .hero-content { position: relative; z-index: 2; }
 
   /* Phones: the cover sits beside the name, and everything to press takes the full width below. */
   .hero-content { display: grid; gap: 0.35rem 1rem; align-content: start; }
@@ -929,6 +950,7 @@
   [data-asset-dropzone="backdrop"] { outline: 1px dashed var(--color-border-strong); outline-offset: -0.35rem; }
 
   @container (min-width: 44rem) {
+    .backdrop, .title-sheet { --backdrop-height: clamp(18rem, 31cqi, 28rem); --backdrop-fade: 4rem; }
     /* The cut stays past the poster and the widest action row. */
     .title-sheet { --cut-at: min(100% - 4.5rem, max(100% - 19rem, 48rem)); padding: 2rem var(--spacing-gutter); }
     .leads .hero[data-hero-mode="paper"] .title-sheet { padding-top: calc(var(--bar) + 1.5rem); }
@@ -938,7 +960,6 @@
     .hero-content.has-poster .hero-text > :global(*) { grid-column: 1; }
     .hero-content:not(.has-poster) .hero-text { max-width: calc(100% - 13rem); }
     .poster-frame { flex: none; width: var(--poster-width); }
-    .backdrop { height: clamp(18rem, 31cqi, 28rem); }
     .hero[data-hero-mode="image"] .poster-frame:not(.portrait) { margin-top: -6rem; }
     .poster-frame.portrait { width: 11rem; }
     .hero-primary { margin-top: 0.35rem; }

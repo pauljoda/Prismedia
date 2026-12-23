@@ -93,7 +93,7 @@ docs/                  Architecture and design language docs.
 ## Design System Rules
 
 - Follow the dark cut-paper system in `docs/design-language.md`: flat neutral sheets with a slight grain, one coloured paper per kind of media, and depth from shadow.
-- No glass, blur, glow or decorative gradients. Pure black is only for the stage behind video, photos and comic pages.
+- No glass, blur, glow or decorative gradients, except the mirrored picture behind a detail header. Pure black is only for the stage behind video, photos and comic pages.
 - Radii come from the 4–12 px scale. Only play buttons and portraits are round.
 - Colour names a kind. App state is cream or neutral plus a shape; do not introduce route-local palettes or sample colours from artwork.
 - Get a kind's paper from `entityPaper(kind)`, which reads the backend definition, and pass it down with `paper.style`.
