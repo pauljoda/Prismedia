@@ -411,6 +411,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- The next episode of a large 4K series now starts without a long wait. Its file is prepared in the background while the current episode plays.
+
 - The assistant looks things up by itself instead of asking you to approve a lookup that then did nothing. Older lookup cards now say that nothing changed.
 
 - Assistant replies no longer stall when a lookup takes more than a second or two.

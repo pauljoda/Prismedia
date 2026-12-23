@@ -58,6 +58,7 @@ public sealed partial class HlsAssetService : IHlsAssetService, IRemuxTimelinePr
     private readonly ProcessExecutor? _processes;
     private readonly ILogger<HlsAssetService>? _logger;
     private readonly PrismediaDbContext? _db;
+    private readonly RemuxTimelineReadAhead? _readAhead;
 
     /// <summary>
     /// Creates an HLS asset resolver rooted at the configured cache directory.
@@ -91,17 +92,20 @@ public sealed partial class HlsAssetService : IHlsAssetService, IRemuxTimelinePr
     /// <param name="processes">Process runner used to invoke ffmpeg.</param>
     /// <param name="logger">Logger for generation diagnostics.</param>
     /// <param name="db">Database used to discover generated trickplay resolutions.</param>
+    /// <param name="readAhead">Worker that prepares the following episode once a stream copy completes.</param>
     public HlsAssetService(
         HlsAssetServiceOptions options,
         IVideoSourceService sources,
         ProcessExecutor processes,
         ILogger<HlsAssetService> logger,
-        PrismediaDbContext? db) {
+        PrismediaDbContext? db,
+        RemuxTimelineReadAhead? readAhead = null) {
         _options = options;
         _sources = sources;
         _processes = processes;
         _logger = logger;
         _db = db;
+        _readAhead = readAhead;
     }
 
     /// <inheritdoc />

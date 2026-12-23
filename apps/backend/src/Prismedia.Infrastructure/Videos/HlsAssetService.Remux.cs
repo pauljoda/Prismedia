@@ -353,6 +353,7 @@ public sealed partial class HlsAssetService {
                 (await File.ReadAllTextAsync(indexPath, cancellationToken)).Contains("#EXT-X-ENDLIST", StringComparison.Ordinal)) {
                 // A previous run completed this remux; reuse the cached fMP4 HLS as-is.
                 RemuxGenerations[key] = new RemuxGeneration(Task.CompletedTask, new CancellationTokenSource(), id, DateTimeOffset.UtcNow);
+                _readAhead?.QueueAfter(id);
                 return;
             }
 
@@ -401,6 +402,8 @@ public sealed partial class HlsAssetService {
                     result.StandardError);
                 // Let the next request retry from scratch rather than serving a half-written remux.
                 RemuxGenerations.TryRemove(key, out _);
+            } else {
+                _readAhead?.QueueAfter(id);
             }
         } catch (OperationCanceledException) {
             // The reaper or an explicit stop cancelled this copy; drop the entry so a later request

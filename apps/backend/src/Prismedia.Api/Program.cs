@@ -111,6 +111,7 @@ builder.Services.AddScoped<Prismedia.Application.Assistant.IAssistantCommandExec
 // Reap abandoned transcode/remux ffmpeg jobs (closed tabs, crashed clients, runaway encodes) so they
 // cannot accumulate and saturate the host. Runs in the API process, where playback encodes are spawned.
 builder.Services.AddHostedService<TranscodeReaperService>();
+builder.Services.AddHostedService(services => services.GetRequiredService<RemuxTimelineReadAhead>());
 builder.Services.AddHostedService<Prismedia.Infrastructure.Assistant.AssistantUploadCleanup>();
 
 var app = builder.Build();

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Settings;
@@ -465,6 +466,57 @@ public sealed class HlsAssetServiceTests : IDisposable {
         Assert.Contains("#EXT-X-PLAYLIST-TYPE:VOD", playlist);
         Assert.Contains("#EXT-X-ENDLIST", playlist);
         Assert.DoesNotContain("#EXT-X-PLAYLIST-TYPE:EVENT", playlist);
+    }
+
+    [Fact]
+    public async Task FinishedRemuxPreparesTheNextEpisodeAtLowPriority() {
+        var season = Guid.NewGuid();
+        var sources = await Task.WhenAll(new[] { "first.mkv", "second.mkv" }.Select(async name => {
+            var path = Path.Combine(_cacheRoot, name);
+            await File.WriteAllTextAsync(path, "source");
+            return new VideoSourceFile(
+                Guid.NewGuid(), path, "video/x-matroska", false,
+                DurationSeconds: 18, Width: 3840, Height: 2160,
+                Container: "matroska", VideoCodec: "hevc", AudioCodec: "aac");
+        }));
+        var process = new RemuxPreparationProcessExecutor();
+        var databaseName = $"remux-read-ahead-{Guid.NewGuid():N}";
+        await using var services = new ServiceCollection()
+            .AddLogging()
+            .AddDbContext<PrismediaDbContext>(options => options.UseInMemoryDatabase(databaseName))
+            .AddSingleton(new HlsAssetServiceOptions(_cacheRoot))
+            .AddSingleton<IVideoSourceService>(new FakeVideoSourceService(sources))
+            .AddSingleton<ProcessExecutor>(process)
+            .AddSingleton<RemuxTimelineReadAhead>()
+            .AddScoped<HlsAssetService>()
+            .BuildServiceProvider();
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PrismediaDbContext>();
+        db.Entities.AddRange(sources.Select((source, index) => new EntityRow {
+            Id = source.EntityId,
+            KindCode = EntityKind.VideoEpisode.ToCode(),
+            Title = $"Episode {index + 1}",
+            ParentEntityId = season,
+            SortOrder = index + 1,
+        }));
+        await db.SaveChangesAsync();
+        var readAhead = services.GetRequiredService<RemuxTimelineReadAhead>();
+        await readAhead.StartAsync(CancellationToken.None);
+
+        var playback = scope.ServiceProvider.GetRequiredService<HlsAssetService>();
+        Assert.True(await playback.PrepareAsync(sources[0], CancellationToken.None));
+        Assert.False(process.ProbeWasLowPriority);
+        await playback.GetAssetAsync(sources[0].EntityId, "v/remux/stream.m3u8", null, CancellationToken.None);
+
+        var prepared = Path.Combine(_cacheRoot, "keyframes", $"{sources[1].EntityId}.json");
+        for (var attempt = 0; attempt < 100 && !File.Exists(prepared); attempt++) {
+            await Task.Delay(50);
+        }
+        await readAhead.StopAsync(CancellationToken.None);
+
+        Assert.True(File.Exists(prepared));
+        Assert.True(process.ProbeWasLowPriority);
+        Assert.Equal(2, process.ProbeCount);
     }
 
     private static VideoSourceFile RemuxAudioSource(string audioCodec, int channels = 6) =>
@@ -1416,14 +1468,14 @@ public sealed class HlsAssetServiceTests : IDisposable {
         times.Select(time => new HlsAssetService.RemuxKeyframe(time, time)).ToList();
 
     private sealed class FakeVideoSourceService : IVideoSourceService {
-        private readonly VideoSourceFile _source;
+        private readonly VideoSourceFile[] _sources;
 
-        public FakeVideoSourceService(VideoSourceFile source) {
-            _source = source;
+        public FakeVideoSourceService(params VideoSourceFile[] sources) {
+            _sources = sources;
         }
 
         public Task<VideoSourceFile?> GetSourceAsync(Guid id, CancellationToken cancellationToken) {
-            return Task.FromResult(id == _source.EntityId ? _source : null);
+            return Task.FromResult(_sources.FirstOrDefault(source => source.EntityId == id));
         }
     }
 

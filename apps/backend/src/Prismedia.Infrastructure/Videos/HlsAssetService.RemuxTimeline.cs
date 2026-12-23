@@ -49,8 +49,15 @@ public sealed partial class HlsAssetService {
     private const double IndependenceEpsilonSeconds = 0.001;
 
     /// <inheritdoc />
-    public async Task<bool> PrepareAsync(
+    public Task<bool> PrepareAsync(VideoSourceFile source, CancellationToken cancellationToken) =>
+        PrepareAsync(source, lowPriority: false, cancellationToken);
+
+    /// <summary>
+    /// Prepares the exact timeline, optionally yielding disk and CPU to playback that is already running.
+    /// </summary>
+    internal async Task<bool> PrepareAsync(
         VideoSourceFile source,
+        bool lowPriority,
         CancellationToken cancellationToken) {
         if (_processes is null || source.DurationSeconds is not > 0) {
             return false;
@@ -66,7 +73,7 @@ public sealed partial class HlsAssetService {
                 source.EntityId,
                 source,
                 options,
-                lowPriority: false,
+                lowPriority,
                 cancellationToken);
             return keyframes is { Count: > 1 };
         } finally {
