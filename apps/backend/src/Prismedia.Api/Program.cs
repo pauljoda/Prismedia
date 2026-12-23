@@ -167,8 +167,7 @@ var publishedAssets = new StaticFileOptions {
     },
 };
 app.UseWhen(
-    context => AssetPaths.PublicRoots.Any(root =>
-        context.Request.Path.StartsWithSegments(AssetPaths.AssetsUrlPrefix + root)),
+    context => AssetPaths.IsPublished(context.Request.Path.Value ?? string.Empty),
     assets => assets.UseStaticFiles(publishedAssets));
 
 app.UsePrismediaApiAuthentication();

@@ -89,6 +89,12 @@ public static class AssetPaths {
         $"{Plugins}/{Artwork}"
     ];
 
+    /// <summary>
+    /// Folders nested inside <see cref="PublicRoots"/> that hold working files or authorized
+    /// content, and so are never published.
+    /// </summary>
+    public static readonly string[] PrivateFolders = [TrickplayFrames, Subtitles];
+
     /// <summary>Every cache root that holds per-entity generated output, for id-keyed cleanup.</summary>
     public static readonly string[] GeneratedDirectoryRoots = [
         Videos,
@@ -100,4 +106,13 @@ public static class AssetPaths {
         Hls2,
         Hlsv,
     ];
+
+    /// <summary>Whether a request path names a cache file that may be served without sign-in.</summary>
+    /// <param name="requestPath">Decoded request path, including <see cref="AssetsUrlPrefix"/>.</param>
+    /// <returns>True inside a public root and outside every private folder.</returns>
+    public static bool IsPublished(string requestPath) =>
+        PublicRoots.Any(root =>
+            requestPath.StartsWith($"{AssetsUrlPrefix}{root}/", StringComparison.OrdinalIgnoreCase)) &&
+        !requestPath.Split('/').Any(segment =>
+            PrivateFolders.Contains(segment, StringComparer.OrdinalIgnoreCase));
 }
