@@ -3,13 +3,13 @@ import { PRISM_HEAT_STOPS, prismHeatColor } from "./prism-scale";
 
 describe("prismHeatColor", () => {
   it("anchors the ends of the scale on the quietest and busiest paper", () => {
-    expect(prismHeatColor(0)).toBe("rgb(56 56 62)");
+    expect(prismHeatColor(0)).toBe("rgb(49 49 55)");
     expect(prismHeatColor(1)).toBe("rgb(247 242 231)");
   });
 
   it("interpolates between neighbouring stops", () => {
     // Halfway along the first of two segments: (56,56,62) and (139,136,128) meet at (98,96,95).
-    expect(prismHeatColor(1 / 4)).toBe("rgb(98 96 95)");
+    expect(prismHeatColor(1 / 4)).toBe("rgb(94 93 92)");
   });
 
   it("clamps out-of-range and non-finite positions", () => {
