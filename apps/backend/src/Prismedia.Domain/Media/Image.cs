@@ -38,6 +38,7 @@ public sealed class ImageEntityKindDefinition() : EntityKindDefinition<Image>(
             EntityEngagementMode.None,
             defaultActivityKind: ConsumptionActivityKind.Viewing),
         libraryVisibility: EntityLibraryVisibilityPolicy.AncestorRoot,
+        pictureEditing: EntityPictureEditing.OwnSource(EntityKind.Gallery),
         supportsFileDeletion: true),
     defaultCapabilities: static () => [new CapabilityConsumption()]),
     IIntegrationImportKindDefinition {

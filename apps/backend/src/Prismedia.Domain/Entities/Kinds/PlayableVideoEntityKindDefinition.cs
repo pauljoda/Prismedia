@@ -61,6 +61,7 @@ public abstract class PlayableVideoEntityKindDefinition<TEntity> : RootEntityKin
         EntityIdentificationPolicy? identification,
         EntityManualAcquisitionPolicy? manualAcquisition,
         EntityLibraryVisibilityPolicy libraryVisibility,
+        EntityPictureEditing pictureEditing,
         Func<IReadOnlyList<EntityCapability>>? additionalDefaultCapabilities = null)
         : base(
             kind,
@@ -79,6 +80,7 @@ public abstract class PlayableVideoEntityKindDefinition<TEntity> : RootEntityKin
                 processing: VideoProcessing,
                 engagement: VideoEngagement,
                 libraryVisibility: libraryVisibility,
+                pictureEditing: pictureEditing,
                 supportsFileDeletion: true,
                 mediaQualityFamily: EntityMediaQualityFamily.Video,
                 upgradeMode: EntityUpgradeMode.AtomicMediaFile),

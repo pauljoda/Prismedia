@@ -18,6 +18,7 @@ public sealed record EntityKindBehavior {
         EntityBrowsePolicy? browse = null,
         EntityCatalogVisibilityPolicy? catalogVisibility = null,
         EntityLibraryVisibilityPolicy? libraryVisibility = null,
+        EntityPictureEditing? pictureEditing = null,
         bool supportsFileDeletion = false,
         bool supportsManualManagement = false,
         bool prunesWhenEmpty = false,
@@ -37,6 +38,7 @@ public sealed record EntityKindBehavior {
         Browse = browse ?? EntityBrowsePolicy.Default;
         CatalogVisibility = catalogVisibility ?? EntityCatalogVisibilityPolicy.Default;
         LibraryVisibility = libraryVisibility ?? EntityLibraryVisibilityPolicy.Unscoped;
+        PictureEditing = pictureEditing ?? EntityPictureEditing.None;
         SupportsFileDeletion = supportsFileDeletion;
         SupportsManualManagement = supportsManualManagement;
         PrunesWhenEmpty = prunesWhenEmpty;
@@ -64,6 +66,9 @@ public sealed record EntityKindBehavior {
 
     /// <summary>Library-root visibility topology.</summary>
     public EntityLibraryVisibilityPolicy LibraryVisibility { get; }
+
+    /// <summary>Non-destructive picture-settings behavior.</summary>
+    public EntityPictureEditing PictureEditing { get; }
 
     /// <summary>Whether this kind can safely root managed file deletion.</summary>
     public bool SupportsFileDeletion { get; }

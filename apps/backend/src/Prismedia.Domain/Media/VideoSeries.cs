@@ -29,6 +29,9 @@ public sealed class VideoSeriesEntityKindDefinition() : EntityKindDefinition<Vid
         identification: new(AutoIdentifySelectorKind.Video, enumeratesChildren: true, readsPathIdentityTags: true),
         engagement: new(EntityEngagementMode.Playback),
         libraryVisibility: EntityLibraryVisibilityPolicy.FromDescendants(EntityKind.VideoEpisode, 2),
+        pictureEditing: EntityPictureEditing.Container(
+            EntityKind.VideoEpisode,
+            sourceGroupKind: EntityKind.VideoSeason),
         supportsFileDeletion: true,
         prunesWhenEmpty: true,
         mediaQualityFamily: EntityMediaQualityFamily.Video),
@@ -144,6 +147,10 @@ public sealed class VideoSeasonEntityKindDefinition() : RootEntityKindDefinition
         manualAcquisition: EntityManualAcquisitionPolicy.Upload,
         engagement: new(EntityEngagementMode.Playback),
         libraryVisibility: EntityLibraryVisibilityPolicy.FromDescendants(EntityKind.VideoEpisode, 1),
+        pictureEditing: EntityPictureEditing.Container(
+            EntityKind.VideoEpisode,
+            labelsSources: true,
+            inheritsFrom: EntityKind.VideoSeries),
         supportsFileDeletion: true,
         prunesWhenEmpty: true,
         mediaQualityFamily: EntityMediaQualityFamily.Video),

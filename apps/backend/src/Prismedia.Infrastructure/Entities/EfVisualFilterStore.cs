@@ -12,9 +12,16 @@ namespace Prismedia.Infrastructure.Entities;
 /// <summary>Resolves the nearest profile along a visible structural path. Descendant files are never rewritten.</summary>
 public sealed class EfVisualFilterStore(
     PrismediaDbContext db, ICurrentUserContext user, EfEntityLibraryVisibilityFilter visibility) : IVisualFilterStore {
+    #region Types
+
     private sealed record Owner(Guid Id, string Title, string KindCode, Guid? ParentEntityId) {
         internal EntityKind Kind => KindCode.DecodeAs<EntityKind>();
+        internal EntityPictureEditing Picture => EntityKindRegistry.Describe(Kind).PictureEditing;
     }
+
+    #endregion
+
+    #region Actions - Visibility
 
     private async Task<IQueryable<EntityRow>> VisibleAsync(bool hideNsfw, CancellationToken token, string? kindCode = null) {
         var items = db.Entities.AsNoTracking().Where(row => !row.IsLibraryArchived && row.LifecycleClaimKind == null);
@@ -24,7 +31,11 @@ public sealed class EfVisualFilterStore(
         return visibility.ApplyCatalogNsfwVisibility(items, hideNsfw || !user.AllowNsfw);
     }
 
-    // Only the three supported parent links are followed. A missing or invisible parent must not
+    #endregion
+
+    #region Actions - Profiles
+
+    // Only parent links the kinds declare are followed. A missing or invisible parent must not
     // silently change the requested profile, expose its title, or allow editing its descendants.
     private static async Task<List<Owner>?> LineageAsync(IQueryable<EntityRow> visible, Guid id, CancellationToken token) {
         var owners = new List<Owner>(3);
@@ -32,8 +43,8 @@ public sealed class EfVisualFilterStore(
             var owner = await visible.Where(row => row.Id == id)
                 .Select(row => new Owner(row.Id, row.Title, row.KindCode, row.ParentEntityId))
                 .SingleOrDefaultAsync(token);
-            if (owner is null || !VisualFilter.Supports(owner.Kind) ||
-                owners.Count > 0 && !VisualFilter.InheritsFrom(owners[^1].Kind, owner.Kind)) return null;
+            if (owner is null || !owner.Picture.AcceptsProfile ||
+                owners.Count > 0 && !owners[^1].Picture.InheritsFrom.Contains(owner.Kind)) return null;
             owners.Add(owner);
             if (owner.ParentEntityId is not { } parentId) return owners;
             id = parentId;
@@ -74,6 +85,10 @@ public sealed class EfVisualFilterStore(
             """, token);
     }
 
+    #endregion
+
+    #region Actions - Sources
+
     /// <inheritdoc />
     public async Task<VisualFilterSourcePage?> SourcesAsync(Guid entityId, bool hideNsfw, string? search,
         int offset, int limit, CancellationToken token) {
@@ -81,21 +96,20 @@ public sealed class EfVisualFilterStore(
         var owners = await LineageAsync(visible, entityId, token);
         if (owners is null) return null;
         var owner = owners[0];
-        if (owner.Kind is not (EntityKind.VideoSeries or EntityKind.VideoSeason or EntityKind.Gallery)) return null;
+        if (owner.Picture.SourceKind is not { } sourceKind) return null;
 
-        var sourceCode = (owner.Kind == EntityKind.Gallery ? EntityKind.Image : EntityKind.VideoEpisode).ToCode();
-        var playable = (await VisibleAsync(hideNsfw, token, sourceCode)).Where(item => !item.IsWanted &&
+        var playable = (await VisibleAsync(hideNsfw, token, sourceKind.ToCode())).Where(item => !item.IsWanted &&
             db.EntityFiles.Any(file => file.EntityId == item.Id && file.Role == EntityFileRole.Source && file.Path != ""));
 
-        // Keep both branches keyed by parent, including episodes attached directly to a series.
+        // Keep both branches keyed by parent, including sources attached directly to a grouped container.
         // UNION ALL is safe because a child has only one structural parent.
-        var seasonTitle = owner.Kind == EntityKind.VideoSeason ? owner.Title : null;
+        var seasonTitle = owner.Picture.LabelsSources ? owner.Title : null;
         var sources = playable.Where(item => item.ParentEntityId == entityId).Select(item => new {
             item.Id, item.KindCode, item.Title, item.SortOrder, item.SortName,
             SeasonId = (Guid?)null, SeasonTitle = seasonTitle, SeasonSortOrder = (int?)null, SeasonSortName = (string?)null
         });
-        if (owner.Kind == EntityKind.VideoSeries) {
-            var seasons = await VisibleAsync(hideNsfw, token, EntityKind.VideoSeason.ToCode());
+        if (owner.Picture.SourceGroupKind is { } groupKind) {
+            var seasons = await VisibleAsync(hideNsfw, token, groupKind.ToCode());
             var nested = from season in seasons
                 where season.ParentEntityId == entityId
                 join item in playable on season.Id equals item.ParentEntityId
@@ -124,4 +138,6 @@ public sealed class EfVisualFilterStore(
             .ToArrayAsync(token);
         return new(items, total);
     }
+
+    #endregion
 }

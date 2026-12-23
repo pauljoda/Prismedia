@@ -27,6 +27,7 @@ public sealed class MovieEntityKindDefinition() : PlayableVideoEntityKindDefinit
         readsPathIdentityTags: true),
     manualAcquisition: EntityManualAcquisitionPolicy.UploadAndReplacement,
     libraryVisibility: EntityLibraryVisibilityPolicy.DirectRoot,
+    pictureEditing: EntityPictureEditing.OwnSource(),
     additionalDefaultCapabilities: static () =>
     [
         new CapabilityDescription(),

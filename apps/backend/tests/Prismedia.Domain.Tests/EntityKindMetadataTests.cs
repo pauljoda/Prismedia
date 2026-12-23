@@ -675,6 +675,37 @@ public sealed class EntityKindMetadataTests {
         Assert.Equal(clrType, descriptor.ClrType);
     }
 
+    [Fact]
+    public void PictureProfilesFollowOnlyTheDeclaredMediaHierarchy() {
+        var accepting = EntityKindRegistry.All
+            .Where(definition => definition.PictureEditing.AcceptsProfile)
+            .Select(definition => definition.Kind)
+            .ToHashSet();
+        var inherited = EntityKindRegistry.All
+            .SelectMany(definition => definition.PictureEditing.InheritsFrom.Select(parent => (definition.Kind, parent)))
+            .ToHashSet();
+        var sources = EntityKindRegistry.All
+            .Where(definition => definition.PictureEditing.SourceKind is not null)
+            .Select(definition => (definition.Kind, definition.PictureEditing.SourceKind, definition.PictureEditing.SourceGroupKind))
+            .ToHashSet();
+
+        Assert.True(accepting.SetEquals([
+            EntityKind.Video, EntityKind.Movie, EntityKind.VideoEpisode, EntityKind.VideoSeason,
+            EntityKind.VideoSeries, EntityKind.Image, EntityKind.Gallery
+        ]));
+        Assert.True(inherited.SetEquals([
+            (EntityKind.VideoEpisode, EntityKind.VideoSeason),
+            (EntityKind.VideoEpisode, EntityKind.VideoSeries),
+            (EntityKind.VideoSeason, EntityKind.VideoSeries),
+            (EntityKind.Image, EntityKind.Gallery)
+        ]));
+        Assert.True(sources.SetEquals([
+            (EntityKind.VideoSeries, EntityKind.VideoEpisode, EntityKind.VideoSeason),
+            (EntityKind.VideoSeason, EntityKind.VideoEpisode, null),
+            (EntityKind.Gallery, EntityKind.Image, null)
+        ]));
+    }
+
     private static EntityProcessingInputs ProcessingInputs(
         bool needsProbe = false,
         bool needsPreview = false,

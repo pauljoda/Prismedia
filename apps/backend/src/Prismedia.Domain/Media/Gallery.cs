@@ -34,6 +34,7 @@ public sealed class GalleryEntityKindDefinition() : EntityKindDefinition<Gallery
             defaultActivityKind: ConsumptionActivityKind.Viewing),
         catalogVisibility: new(topLevelOnlySurfaces: EntityCatalogSurface.KindBrowse),
         libraryVisibility: EntityLibraryVisibilityPolicy.DirectRoot,
+        pictureEditing: EntityPictureEditing.Container(EntityKind.Image),
         supportsFileDeletion: true),
     defaultCapabilities: static () => [new CapabilityCredits(), new CapabilityConsumption()]),
     IIntegrationImportKindDefinition {

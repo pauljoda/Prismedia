@@ -162,6 +162,9 @@ public abstract class EntityKindDefinition {
     /// <summary>Library-root visibility topology owned by this kind.</summary>
     public EntityLibraryVisibilityPolicy LibraryVisibility => Behavior.LibraryVisibility;
 
+    /// <summary>Picture-settings behavior owned by this kind.</summary>
+    public EntityPictureEditing PictureEditing => Behavior.PictureEditing;
+
     /// <summary>
     /// Declared structural topology for this kind. The Entity domain and persistence boundary enforce
     /// these parent/child constraints during construction, hydration, and structural mutation.

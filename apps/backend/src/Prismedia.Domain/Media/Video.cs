@@ -23,7 +23,8 @@ public sealed class VideoEntityKindDefinition() : PlayableVideoEntityKindDefinit
     static root => new Video(root.Id, root.Title),
     identification: new(AutoIdentifySelectorKind.Video),
     manualAcquisition: EntityManualAcquisitionPolicy.UploadAndReplacement,
-    libraryVisibility: EntityLibraryVisibilityPolicy.DirectRoot) {
+    libraryVisibility: EntityLibraryVisibilityPolicy.DirectRoot,
+    pictureEditing: EntityPictureEditing.OwnSource()) {
 
     /// <inheritdoc />
     public override EntityProgressTopology ProgressTopology => EntityProgressTopology.Direct;
@@ -72,6 +73,7 @@ public sealed class VideoEpisodeEntityKindDefinition() : PlayableVideoEntityKind
         allowsDirectReconcileChildTarget: true),
     manualAcquisition: EntityManualAcquisitionPolicy.UploadAndReplacement,
     libraryVisibility: EntityLibraryVisibilityPolicy.DirectRoot,
+    pictureEditing: EntityPictureEditing.OwnSource(EntityKind.VideoSeason, EntityKind.VideoSeries),
     additionalDefaultCapabilities: static () => [new CapabilityPosition()]) {
     /// <inheritdoc />
     public override EntityProgressTopology ProgressTopology => EntityProgressTopology.OrderedRollup(
