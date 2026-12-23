@@ -519,6 +519,45 @@ public sealed class HlsAssetServiceTests : IDisposable {
         Assert.Equal(2, process.ProbeCount);
     }
 
+    [Fact]
+    public void RemuxSegmentRunsCoverTheSameSegmentsAsThePlaylist() {
+        var keyframes = new double[] { 0, 19, 20, 25, 31, 33 }
+            .Select(time => new HlsAssetService.RemuxKeyframe(time, time))
+            .ToArray();
+
+        var runs = HlsAssetService.BuildRemuxSegmentRuns(keyframes);
+
+        Assert.Equal(HlsAssetService.BuildRemuxSegmentDurations(keyframes, 40).Count, runs.Count);
+        Assert.Equal([0, 1, 2, 3, 4, 5], runs.Select(run => run.FirstKeyframe));
+        Assert.Equal(keyframes.Length, runs[^1].EndKeyframe);
+    }
+
+    [Fact]
+    public async Task DeepResumeIsServedBeforeTheLinearCopyReachesIt() {
+        var id = Guid.NewGuid();
+        var path = Path.Combine(_cacheRoot, "long.mkv");
+        await File.WriteAllTextAsync(path, "source");
+        var source = new VideoSourceFile(
+            id, path, "video/x-matroska", false,
+            DurationSeconds: 1200, Width: 3840, Height: 2160,
+            Container: "matroska", VideoCodec: "hevc", AudioCodec: "aac");
+        var process = new DeepResumeProcessExecutor();
+        var service = new HlsAssetService(
+            new HlsAssetServiceOptions(_cacheRoot),
+            new FakeVideoSourceService(source),
+            process,
+            NullLogger<HlsAssetService>.Instance);
+        Assert.True(await service.PrepareAsync(source, CancellationToken.None));
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var asset = await service.GetAssetAsync(id, "v/remux/seg_00100.m4s", null, timeout.Token);
+
+        // Keyframes are 3 s apart, so segment 100 spans keyframes 200 and 201.
+        Assert.NotNull(asset);
+        Assert.Equal("[200][201]", await File.ReadAllTextAsync(asset.Path));
+        HlsAssetService.CancelActiveGenerationsForItem(id);
+    }
+
     private static VideoSourceFile RemuxAudioSource(string audioCodec, int channels = 6) =>
         new(
             EntityId: Guid.NewGuid(),
@@ -1577,6 +1616,43 @@ public sealed class HlsAssetServiceTests : IDisposable {
                 "#EXTM3U\n#EXT-X-PLAYLIST-TYPE:EVENT\n",
                 cancellationToken);
             return new ProcessExecutionResult(0, string.Empty, string.Empty);
+        }
+    }
+
+    /// <summary>Never finishes the linear copy; a jump opens one keyframe early, as ffmpeg can.</summary>
+    private sealed class DeepResumeProcessExecutor : ProcessExecutor {
+        private const int Opened = 199;
+
+        public override async Task<ProcessExecutionResult> RunAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            IReadOnlyDictionary<string, string>? environment,
+            CancellationToken cancellationToken,
+            bool lowPriority = false) {
+            static ProcessExecutionResult Output(string text) => new(0, text, string.Empty);
+            if (arguments.Contains("packet=pts_time,flags")) {
+                return Output(string.Concat(Enumerable.Range(0, 400).Select(index => $"{index * 3}.000000,K__\n")));
+            }
+
+            if (arguments.Contains("format=start_time")) {
+                return Output("0.000000\n");
+            }
+
+            if (arguments.Contains("packet=pts_time")) {
+                return Output($"{Opened * 3}.000000\n");
+            }
+
+            if (arguments.Contains("-ss")) {
+                var directory = Path.GetDirectoryName(arguments[^1])!;
+                for (var index = 0; index < 60; index++) {
+                    await File.WriteAllTextAsync(Path.Combine(directory, $"piece_{index:00000}.m4s"), $"[{Opened + index}]", cancellationToken);
+                }
+
+                return Output(string.Empty);
+            }
+
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return Output(string.Empty);
         }
     }
 

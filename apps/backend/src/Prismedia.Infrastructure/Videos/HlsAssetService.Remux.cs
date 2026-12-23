@@ -24,9 +24,7 @@ public sealed partial class HlsAssetService {
     // copy is light on CPU at any rate (it is I/O- and audio-transcode-bound, ~1 core), so we pace it
     // high: high enough that the linear copy reaches a deep resume/seek position within a few seconds
     // (a 28-minute episode copies end-to-end in ~30s), but bounded so it does not saturate disk I/O on a
-    // shared box. This is the trade for keeping a single linear copy instead of a per-seek restart, which
-    // is unreliable for open-GOP HEVC (ffmpeg's input seek lands on a different keyframe phase than the
-    // copy's segment boundaries, so seeked segments would not align with the VOD playlist). The first
+    // shared box. A deep resume or seek does not wait for it: see HlsAssetService.RemuxJump.cs. The first
     // RemuxInitialBurstSeconds are read flat out so the player gets an immediate buffer at startup.
     private const int RemuxReadRate = 60;
     private const int RemuxInitialBurstSeconds = 30;
@@ -118,6 +116,19 @@ public sealed partial class HlsAssetService {
                 audioStreamIndex,
                 copyAudio,
                 remuxDir,
+                options,
+                cancellationToken);
+        }
+
+        if (fileName.StartsWith("seg_", StringComparison.OrdinalIgnoreCase)) {
+            await EnsureRemuxJumpAsync(
+                id,
+                source,
+                $"{id}/{audioCacheKey}",
+                audioStreamIndex,
+                copyAudio,
+                remuxDir,
+                fileName,
                 options,
                 cancellationToken);
         }
@@ -517,14 +528,15 @@ public sealed partial class HlsAssetService {
     internal static IReadOnlyList<string> RemuxAudioArguments(
         VideoSourceFile source,
         int? audioStreamIndex,
-        bool copyAudio = false) =>
+        bool copyAudio = false,
+        double startSeconds = 0) =>
         copyAudio || IsAacCodec(SelectedAudioStreamCodec(source, audioStreamIndex))
             ? ["-c:a", "copy"]
             : TranscodedAudioArguments(
                 source,
                 audioStreamIndex,
                 stereoBitrate: "192k",
-                audioFilter: TranscodedAudioTimestampFilter(startSeconds: 0));
+                audioFilter: TranscodedAudioTimestampFilter(startSeconds));
 
     /// <summary>
     /// Builds AAC encoding arguments that retain as many source channels as Apple playback routes accept.

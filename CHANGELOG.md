@@ -420,6 +420,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Hovering a video card keeps its cover on screen until the preview is ready.
 - EPUB books without their own fonts open in Literata, with more comfortable line spacing.
 
+- Resuming or skipping deep into a large video now starts almost at once instead of waiting for the server to copy everything before that point.
+
+- Subtitle rules now also match words in brackets, so a track named "English (Forced)" is scored as forced.
+
 - The next episode of a large 4K series now starts without a long wait. Its file is prepared in the background while the current episode plays.
 
 - The assistant looks things up by itself instead of asking you to approve a lookup that then did nothing. Older lookup cards now say that nothing changed.
