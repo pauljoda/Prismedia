@@ -12,8 +12,7 @@ resolution when encoding the source captures as WebP.
 | `web-book-live.webp` | 2880 × 1800 | Book with reading and listening |
 | `web-album-live.webp` | 2880 × 1800 | Album with the music player |
 | `web-gallery-live.webp` | 2880 × 1800 | Image gallery |
-| `tvos-movies-live.webp` | 3840 × 2160 | Native Apple TV movie library |
-| `ios-book-cover-live.webp` | 1206 × 2622 | Native book detail |
+| `ipados-movies-live.webp` | 2752 × 2064 | Native iPad movie library |
 | `ios-book-live.webp` | 1206 × 2622 | Native reading and listening progress |
 | `ios-reader-settings-live.webp` | 1206 × 2622 | Native reader appearance and typography |
 | `ios-music-live.webp` | 1206 × 2622 | Native music player |

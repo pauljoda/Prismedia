@@ -162,8 +162,8 @@ function Platforms() {
         <p className={styles.note}>Native apps need a reachable Prismedia server and your account.</p>
       </div>
       <div className={styles.devices}>
-        <figure className={styles.tv}><ProductScreenshot src="/img/showcase/tvos-movies-live.webp" alt="Browse a movie collection in the native Apple TV app" width={3840} height={2160} sizes="(max-width: 900px) calc(100vw - 48px), 600px" /></figure>
-        <Phone className={styles.devicePhone} src="/img/showcase/ios-book-live.webp" alt="A book with reading, listening, and combined progress in the native iPhone app" />
+        <figure className={styles.tablet}><ProductScreenshot src="/img/showcase/ipados-movies-live.webp" alt="Browse a movie collection in the native iPad app" width={2752} height={2064} sizes="(max-width: 900px) calc(100vw - 48px), 600px" /></figure>
+        <Phone className={styles.devicePhone} src="/img/showcase/ios-book-live.webp" alt="A book in the native iPhone app with buttons to resume reading, listening, or both" />
       </div>
     </div>
   </section>;

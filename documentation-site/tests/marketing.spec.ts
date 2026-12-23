@@ -34,7 +34,7 @@ test('the page remains useful without JavaScript', async ({browser}) => {
   await expect(page.getByRole('heading', {level: 1})).toHaveText('A clear home for all your media.');
   await expect(page.getByRole('link', {name: 'Read the setup guide'})).toBeVisible();
   await expect(page.getByRole('link', {name: 'Movies: A place for every film'})).toBeVisible();
-  await expect(page.getByRole('img', {name: 'Browse a movie collection in the native Apple TV app'})).toBeVisible();
+  await expect(page.getByRole('img', {name: 'Browse a movie collection in the native iPad app'})).toBeVisible();
   await context.close();
 });
 

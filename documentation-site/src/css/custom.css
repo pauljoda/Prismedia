@@ -576,6 +576,7 @@ a.card:hover {
   }
 
   .navbar__toggle {
+    align-items: center;
     min-width: 44px;
     min-height: 44px;
     flex-shrink: 0;
@@ -598,9 +599,22 @@ a.card:hover {
     padding-block: 11px;
   }
 
+  /* The drawer's labels and button start on the same 16px edge as its logo. */
+  .navbar-sidebar__item.menu {
+    padding-inline: 6px !important;
+  }
+
+  .navbar-sidebar__back {
+    position: static;
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 11px 10px;
+    border-radius: var(--prismedia-radius-sm);
+  }
+
   .navbar-sidebar .navbar__app-store {
     justify-content: flex-start;
-    margin-top: 8px;
+    margin: 8px 0 0 10px;
   }
 }
 

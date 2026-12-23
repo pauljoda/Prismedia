@@ -22,7 +22,7 @@ A LAN address only works while the device can reach your home network. Use your 
 
 The server must be running and reachable for server-backed browsing and streaming. Installing the native app does not change your network setup.
 
-<DocScreenshot src="/img/showcase/tvos-movies-live.webp" alt="The native Apple TV app browsing a movie library after connecting to a server." width={3840} height={2160} caption="A connected Apple TV app browsing the server&#x27;s Movies library." />
+<DocScreenshot src="/img/showcase/ipados-movies-live.webp" alt="The Movies library in the native iPad app, with the sidebar open." width={2752} height={2064} />
 
 ## What to try first
 

@@ -272,7 +272,7 @@
 
 .devices img { display: block; width: 100%; height: auto; }
 
-.tv,
+.tablet,
 .phone {
   margin: 0;
   overflow: hidden;
@@ -280,7 +280,7 @@
   box-shadow: var(--prismedia-shadow-elevated), 0 0 0 1px rgb(255 255 255 / 0.12);
 }
 
-.tv { border-radius: var(--prismedia-radius-xl); }
+.tablet { border-radius: var(--prismedia-radius-xl); }
 .phone { border-radius: 32px; }
 
 .devicePhone {

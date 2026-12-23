@@ -5,7 +5,7 @@ description: Keep an ebook and audiobook together, check chapter alignment, and 
 
 # Read and Listen to the Same Book
 
-A book can contain both a readable edition and an audiobook. You open one library item, then choose how to continue. The native app also offers **Continue Combined**, which opens the reader and starts the audiobook near your saved book position when chapter alignment is available.
+A book can contain both a readable edition and an audiobook. You open one library item, then choose how to continue. You can also choose **Read & listen**, which opens the reader and starts the audiobook near your saved book position when chapter alignment is available.
 
 ## Put both editions in one title folder
 
@@ -29,9 +29,9 @@ Scan the root, then open the book. Check that it offers both reading and listeni
 | --- | --- |
 | Read / Resume reading | Opens the readable edition at its saved reading position. |
 | Listen / Resume listening | Starts the audiobook, with its audio parts in order and its saved listening position. |
-| Continue Combined in the native app | Opens the reader and starts the aligned audiobook near the saved book position. Available when the book has a usable readable/audio chapter map. |
+| Read & listen / Resume both | Opens the reader and starts the aligned audiobook near the saved book position. Available when the book has a usable readable/audio chapter map. |
 
-Reading and listening have their own saved positions. Combined continuation uses the relationship between chapters to move between formats; it is not a word-by-word transcript alignment. The exact match depends on the editions and their chapter structure.
+When the book's chapters are paired, reading and listening share one position, so either can pick up where the other stopped. Without pairs, each keeps its own. Prismedia uses the relationship between chapters to move between formats; it is not a word-by-word transcript alignment. The exact match depends on the editions and their chapter structure.
 
 ## Check the chapter map
 
@@ -40,7 +40,7 @@ Open the book's **Chapter Mapping** tab when both renditions are present. Prisme
 <DocScreenshot src="/img/screenshots/chapter-mapping.webp" alt="Readable chapters paired with audiobook chapters in the Chapter Mapping tab." width={2560} height={1920} caption="Choose where the first audio chapter begins, then check individual chapter pairs." />
 
 1. Compare the readable chapter titles with the audiobook parts.
-2. If the audiobook starts after a foreword or other front matter, select the readable chapter where its first part begins, then choose **Mark first chapter** to fill the map in order.
+2. If the audiobook starts after a foreword or other front matter, select the readable chapter where its first part begins, then choose **Fill in order from here**. Check the list it shows and choose **Use these pairs**.
 3. Correct individual rows when the editions split chapters differently.
 4. Save the map. Web and native clients use that saved alignment.
 
@@ -48,9 +48,9 @@ M4B files with embedded chapter markers can expose several audio chapters withou
 
 ## Continue in the native app
 
-Open the book and find **Read & Listen**. Tap the **book icon** to continue reading or the **headphones icon** to continue listening. Choose **Continue Combined** to use the reader with audiobook playback. The combined action estimates the audio position within the mapped chapter and starts slightly before that point, giving you time to find the passage.
+Open the book. Choose **Resume Reading** or **Resume Listening** to continue one of them, or **Resume Both** to use the reader with audiobook playback. The combined action estimates the audio position within the mapped chapter and starts slightly before that point, giving you time to find the passage. A **≈** on a button means its position is estimated from the other format.
 
-<DocScreenshot src="/img/showcase/ios-book-live.webp" alt="Read and Listen progress in the native app, with separate reading, listening, and Continue Combined actions." width={1206} height={2622} />
+<DocScreenshot src="/img/showcase/ios-book-live.webp" alt="A book in the native app at chapter 5, with buttons to resume reading, listening, or both." width={1206} height={2622} />
 
 The reader's audiobook controls let you manage playback while the document remains open. For the reading appearance and focus controls, see [Native Reader Settings](./reader-settings.md).
 
