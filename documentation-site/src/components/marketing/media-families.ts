@@ -4,9 +4,9 @@ import {
   ENTITY_KIND_DEFINITIONS,
   type EntityKindCode,
 } from '../../../../apps/web-svelte/src/lib/api/generated/codes';
-import {colors} from '../../../../packages/ui-svelte/src/tokens/colors';
+import {Paper} from '../../../../packages/ui-svelte/src/tokens/papers';
 
-// Editorial labels choose what to show; identity and both palettes come from the app.
+// Editorial labels choose what to show; identity and colour come from the app.
 const families = [
   {kind: ENTITY_KIND.video, label: 'Videos', detail: 'Your own footage', href: '/docs/library/videos'},
   {kind: ENTITY_KIND.movie, label: 'Movies', detail: 'A place for every film', href: '/docs/library/videos'},
@@ -18,14 +18,14 @@ const families = [
   {kind: ENTITY_KIND.collection, label: 'Collections', detail: 'Connections across types', href: '/docs/using/collections'},
 ] as const;
 
-/** Resolves an Entity family's material marker and emitted beam colors from canonical definitions. */
+/** Resolves an Entity family's paper from canonical definitions. */
 export function familyStyle(kind: EntityKindCode): CSSProperties {
-  const {primaryAccent, secondaryAccent} = ENTITY_KIND_DEFINITIONS[kind].presentation;
+  const paper = Paper.named(ENTITY_KIND_DEFINITIONS[kind].presentation.paper)!;
   return {
-    '--family-color': colors.materialSpectrum[primaryAccent],
-    '--family-secondary': colors.materialSpectrum[secondaryAccent],
-    '--beam-color': colors.spectrum[primaryAccent],
-    '--beam-secondary': colors.spectrum[secondaryAccent],
+    '--family-color': paper.bright,
+    '--family-secondary': paper.mid,
+    '--beam-color': paper.bright,
+    '--beam-secondary': paper.mid,
   } as CSSProperties;
 }
 

@@ -1,66 +1,162 @@
 ---
 sidebar_position: 6
-title: Design Language
-description: The prism visual system used across Prismedia.
+title: Design language
+description: The dark cut-paper system used across Prismedia.
 ---
 
-# Design Language
+# Design language
 
-Prismedia uses a literal prism as its visual model: one place for a whole media collection, expressed as white light entering a prism and separating into the spectrum. The app remains dark and content-led; neutral silver represents Prismedia itself, while small, deliberate color cues identify each kind of media.
+## The idea
+
+Prismedia is a dark room full of coloured paper. Every kind of media owns one sheet of paper, and the prism fans all of them out from a single point. The interface is flat paper with a slight grain. Depth comes from shadow, never from glass, glow or gradients.
+
+`/design-language` in a running app shows every paper, cut and control live.
 
 ## Principles
 
-- **Black canvas, restrained atmosphere.** True black and neutral surfaces dominate. Spectrum atmosphere appears on artwork-reactive detail pages and literal prism moments, not across the global shell.
-- **Entity color has meaning.** Video is red/orange, movies orange/yellow, series yellow/green, galleries green/cyan, books cyan/blue, images blue/violet, audio violet/magenta, and collections magenta/red.
-- **Artwork leads on details.** Real artwork can supply a dark background plus primary and secondary accents. Poster art may shape atmosphere without being promoted into a hero; only an explicit backdrop is a hero.
-- **Glass is chrome.** Navigation, sticky toolbars, menus, sheets, dialogs, and floating controls may be frosted. Cards, grids, rows, and content panels stay opaque.
-- **Motion explains state.** Motion reinforces selection and loading, with visible non-color cues and reduced-motion alternatives. Persistent controls do not glow.
-- **Shared components first.** Tokens and shared building blocks own the design language.
+- **Colour names a kind.** A bright paper always means one kind of media. App state (selected, focused, primary) is cream or neutral, plus a shape.
+- **Depth is a shadow.** A sheet that sits higher casts a longer shadow. Wells are sunken; the chosen item in a well is raised.
+- **One geometry.** Every diagonal is one of the mark's four rays.
+- **Artwork comes first.** Sheets frame the picture and stay off it. Colours are never sampled from artwork.
+- **Things move like paper.** Sheets slide, lift, stack and settle. Nothing moves while it rests.
+- **Phone first.** Desktop has more room for the same parts. Nothing depends on hover alone.
 
-## Brand marks
+## The mark
 
-The colored prism is the default app, favicon, and documentation mark. The neutral prism belongs to the responsive loading sequence, where white light enters the mark and separates into the spectrum. The red-tinted prism is reserved for the NSFW visibility control and its active state; it is not a general brand or error mark.
+The mark is a prism on its side, which is also a play button, cut into slices of equal area: coral, butter, green, sky and violet.
 
-## Spectrum
+- `LogoMark` draws it. It uses five slices, four from 28 px down and three from 18 px down, so each colour stays readable.
+- When restricted media is showing, the mark switches to warm papers. That is the only recolouring allowed.
+- `PrismediaLoadingMark` stacks the slices while something loads.
+- App icons place the mark on `surface-1`. The files are in `apps/web-svelte/static`, with the source in `brand/prismedia-mark.svg`.
+- Do not crop it, outline it, or put it in a badge.
 
-| Token | Value |
+## Colour
+
+### Neutral sheets
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--color-bg` | `#18181b` | The room, and sunken wells |
+| `--color-surface-1` | `#212125` | Panels, sidebar, dialogs |
+| `--color-surface-2` | `#27272c` | Rows and cards on a panel |
+| `--color-surface-3` | `#2e2e34` | Raised controls and the chosen item |
+| `--color-surface-4` | `#38383e` | The highest sheet |
+| `--color-text-primary` | `#f7f2e7` | Cream ink, and the main action's paper |
+
+Pure black is only for the stage behind a playing video, a photo or a comic page.
+
+### Kind papers
+
+Each paper has three tones. **Bright** names the kind on icons, progress and the visible edge of a cut. **Mid** and **deep** are the sheets behind it, and are dark enough for cream text.
+
+| Paper | Kinds | Bright | Mid | Deep |
+| --- | --- | --- | --- | --- |
+| Coral | Movies | `#e76556` | `#814941` | `#512e29` |
+| Amber | Series, seasons, episodes | `#eb8f52` | `#7d4e2f` | `#4e311f` |
+| Butter | Videos | `#f4c358` | `#6f5721` | `#44371d` |
+| Moss | Galleries | `#bdc66c` | `#5a6028` | `#393c20` |
+| Green | Images and photos | `#7ac085` | `#3a6741` | `#26412a` |
+| Teal | Books and authors | `#5abdb0` | `#126960` | `#11423c` |
+| Sky | Comics | `#56aed9` | `#24627f` | `#193e50` |
+| Blue | Albums and tracks | `#5f8dd9` | `#415b87` | `#293954` |
+| Periwinkle | Artists | `#8d84d6` | `#595384` | `#383553` |
+| Violet | Collections | `#b27ccd` | `#6b4d79` | `#43314c` |
+| Pink | People | `#da7eb9` | `#794967` | `#4c2e41` |
+| Rose | Studios | `#e3738b` | `#804752` | `#502d34` |
+| Peach | Tags | `#e9a397` | `#814940` | `#512f29` |
+
+The backend decides which kind has which paper (`EntityKindDefinition.Presentation.Paper`). Read it with `entityPaper(kind)` and put `paper.style` on the element. Everything inside then uses `--entity-accent` (bright), `--entity-mid` and `--entity-deep`. Never write a kind's colour by hand.
+
+Red, yellow and green outcomes (`--color-error`, `--color-warning`, `--color-success`) always come with an icon or a word.
+
+## Cuts
+
+Rays lean 18.1°, 26.6°, 35.0° and 43.3° from vertical. `PaperCut` draws them.
+
+| Where | Sheets |
 | --- | --- |
-| Neutral | `#c7c9cc` |
-| Red | `#ff141f` |
-| Orange | `#ff570a` |
-| Yellow | `#ffc71f` |
-| Green | `#1fc247` |
-| Cyan | `#0ab3e6` |
-| Blue | `#0d47ff` |
-| Violet | `#7a14f5` |
-| Magenta | `#d60de0` |
+| Hero over a wide picture | 2: the title sheet covers the left side and the picture shows past the cut |
+| Library header | 3 |
+| Detail or hero without a wide picture | 4, opening at the far right |
+| Pages for no single kind (Settings, Request, Stats) | `spectrum`: a neutral sheet over the mark's own papers |
 
-Use these exact tokens for literal prism light. Persistent entity chrome uses the corresponding muted `materialSpectrum` tokens so color reads like flat paint. Derive transparent borders and material fills with opacity or `color-mix()` rather than inventing similar colors. Reserve emitted-light effects for the prism loading animation, not persistent entity chrome.
+`PaperFan` stands in for missing artwork: four sheets fanned in the kind's papers behind a title sheet. The same title always gets the same fan.
 
-| Material token | Value |
+## Surfaces
+
+| Class or shadow | Use |
 | --- | --- |
-| Red | `#b3484d` |
-| Orange | `#b76337` |
-| Yellow | `#9e873b` |
-| Green | `#4d925d` |
-| Cyan | `#3b869c` |
-| Blue | `#536fb0` |
-| Violet | `#775ca5` |
-| Magenta | `#9a4f9d` |
+| `paper` | Adds the grain to any flat colour |
+| `shadow-card` | A cover or a raised control |
+| `shadow-panel` | A panel or row lifted off the room |
+| `shadow-elevated` | Menus, dialogs, a card being picked up |
+| `shadow-well` | A sunken field |
+| `choice-well` with `glide-item` | A row of choices; the raised sheet slides to the chosen one |
 
-The everyday app should read as roughly 90–95% neutral. Spend entity color on short section markers, thin progress and active rails, selected controls with a second non-color cue, and artwork-derived detail atmosphere. Do not repeat the same color across a label, icon, card border, button, background gradient, and shadow.
+Radii run 4, 6, 8, 10 and 12 px. Only play buttons and portraits are round. Separate things with shadow and space before reaching for a border.
 
-Every page gets one muted accent moment. Library pages use the top edge of the grid toolbar, Settings uses section icons, and detail pages use artwork atmosphere plus the active-tab rail. Prefer one clear location over several competing accents.
+## Type
 
-## Loading
+| Face | Use |
+| --- | --- |
+| Geologica | Headings and titles |
+| Hanken Grotesk | Everything else, with tabular figures for numbers |
+| Literata | Reading books |
+| System monospace | Real code, paths and identifiers |
 
-Blocking states use the responsive prism animation: white light enters from outside the component, hits the neutral mark, and fans into seven bands that expand across the available width and height. The cycle lasts 2.8 seconds. Reduced-motion mode displays a static colored prism and spectrum. Small retained-content operations continue to use compact progress indicators.
+Use sentence case, without letter-spaced capitals. Interface text is 12, 13, 14 or 16 px; headings step through 18, 20, 24, 28, 32, 40 and 48 px. Nothing is smaller than 12 px. Running text stops at about 68 characters a line. Labels name things; the interface has no taglines or explanatory copy that a clear label would make unnecessary.
 
-## Implementation rules
+## Controls
 
-1. Use entity-family colors as sparse markers and states on browse and navigation surfaces; keep surrounding text, icons, cards, and controls neutral.
-2. Sample an already-loaded image for detail palettes; do not fetch artwork a second time.
-3. Keep body text neutral and readable over artwork.
-4. Only apply backdrop blur to chrome or floating functional layers.
-5. Use the shared radii and controls; avoid generic component-library defaults and decorative pills.
-6. Verify mobile, desktop, keyboard focus, contrast, and reduced motion before shipping.
+- One cream button per view, for the main action. Other buttons are raised neutral paper. Use ghost buttons in toolbars.
+- Focus is a 2 px cream outline.
+- Selected media gets a 3 px cream outline and a cream check.
+- Progress bars use the kind's bright paper.
+
+## Proportion and layout
+
+- **Page edges:** `--spacing-gutter`, 16 px on a phone and 24 px from 640 px up. A sheet that bleeds takes the same amount back, so titles, toolbars and lists share one left edge.
+- **Spacing:** space inside a group is smaller than space between groups.
+- **Control heights:** `--spacing-control-xs`, `-sm`, `control` and `-lg` are 28, 32, 40 and 44 px. On touch screens they grow to 32, 40, 44 and 44 px, and small buttons reach past their edge. A pointer target is never under 24 px.
+- **Contrast:** text keeps at least 4.5:1 against its paper, quiet labels included.
+- **One sheet deep:** a list or grid is already a sheet. Do not put it inside another panel.
+- **Headers:** a detail header leads with artwork, name and playing, then one row for rating, favourite and organized. Upkeep such as editing and identifying sits behind that row's menu.
+
+## Motion
+
+| Token | Time | Use |
+| --- | --- | --- |
+| `--duration-press` | 70 ms | A press |
+| `--duration-fast` | 140 ms | Colour, hover, closing |
+| `--duration-normal` | 180 ms | Lifting, menus opening |
+| `--duration-moderate` | 260 ms | Tabs, folds, pages |
+| `--duration-slow` | 320 ms | Dialogs, cuts, dealing cards |
+
+- **Deal:** cards land one after another (`.deal` with `--deal`).
+- **Lift:** a card rises 4 px and grows 3% under the pointer, and presses back down.
+- **Cut:** header sheets slide out from under the title sheet.
+- **Glide:** the raised sheet slides between choices.
+- **Grow:** menus open from the control that opened them.
+- **Stack:** the mark's slices stack while something loads. This is the only loop.
+
+Use `ease-enter` for arriving, `ease-exit` for leaving and `ease-settle` for a small landing. Reduce Motion drops the travel and keeps every state change; `styles/motion.css` does this for the whole app.
+
+## Charts
+
+- A kind's data uses its bright paper.
+- An amount uses one neutral ramp from charcoal to cream, with a key.
+- Never encode a value in colour alone.
+- Group data when bars would become too thin to read, and say so in the key.
+
+## Where things live
+
+| Part | Place |
+| --- | --- |
+| Tokens, paper, motion | `apps/web-svelte/src/styles` |
+| Papers | `packages/ui-svelte/src/tokens/papers.ts` |
+| Primitives, `PaperCut`, `PaperFan` | `packages/ui-svelte/src` |
+| Covers | `apps/web-svelte/src/lib/components/thumbnails` |
+| Library and detail headers | `PageHeader`, `ManagePageHeader`, `EntityDetail` |
+
+Change the shared part before styling a route.

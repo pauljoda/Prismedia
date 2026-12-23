@@ -78,7 +78,7 @@ flowchart TD
   Kind["One EntityKindDefinition"]
   Kind --> Identity["Identity<br/>enum value, stable code, labels, category"]
   Kind --> Storage["Storage<br/>file, folder, archive, or none"]
-  Kind --> Presentation["Presentation<br/>icons, aspect ratio, accents, artwork fit"]
+  Kind --> Presentation["Presentation<br/>icons, aspect ratio, paper, artwork fit"]
   Kind --> Navigation["Client policy<br/>browse route, detail template, search order"]
   Kind --> Behavior["Domain policy<br/>identify, browse, engagement, deletion, pruning"]
   Kind --> Progress["Progress topology<br/>direct, work-owned, ordered rollup, or none"]

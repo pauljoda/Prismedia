@@ -92,15 +92,15 @@ docs/                  Architecture and design language docs.
 
 ## Design System Rules
 
-- Follow the prism visual system in `docs/design-language.md`: neutral Prismedia chrome, spectrum identity for entity families, and artwork-reactive detail atmosphere.
-- Controlled radii from a unified scale (`radius-xs: 4px` through `radius-2xl: 24px`). Tight, subtle softening — never bubbly or pill-shaped containers.
-- Keep true black and opaque neutral content surfaces as the ground layer; reserve frosted glass for navigation, toolbars, menus, sheets, dialogs, and floating controls.
-- Use neutral silver for app-level state and the canonical entity spectrum for sparse media markers and selected-state rails. Keep surrounding text, icons, cards, and controls neutral; do not introduce route-local accent palettes.
-- Give each page one muted accent moment that communicates its identity, such as an EntityGrid toolbar edge, a Settings section icon, or artwork atmosphere on detail pages. Do not repeat that accent across every element.
-- On detail pages, extract background/primary/secondary colors from already-loaded real artwork, preserve readable neutral text, and only render a hero when the API explicitly provides one.
+- Follow the dark cut-paper system in `docs/design-language.md`: flat neutral sheets with a slight grain, one coloured paper per kind of media, and depth from shadow.
+- No glass, blur, glow or decorative gradients. Pure black is only for the stage behind video, photos and comic pages.
+- Radii come from the 4–12 px scale. Only play buttons and portraits are round.
+- Colour names a kind. App state is cream or neutral plus a shape; do not introduce route-local palettes or sample colours from artwork.
+- Get a kind's paper from `entityPaper(kind)`, which reads the backend definition, and pass it down with `paper.style`.
+- Diagonals follow the mark's four rays. Use `PaperCut` for headers and heroes and `PaperFan` for missing artwork.
 - Mobile first. Desktop expands the mobile layout.
-- Font voices: Cinzel for rare display/brand moments, Geist for product headings, Inter for body, JetBrains Mono for utility and metadata.
-- Shape, border, and animation express state. Entity color should read like flat material paint and occupy a small visual budget; reserve emitted-light glow for transient prism/loading energy.
+- Fonts: Geologica for headings, Hanken Grotesk for text, Literata for reading, system monospace for real code only.
+- Things arrive, lift, press and leave with the shared motion tokens. Nothing loops while it rests, and Reduce Motion is always honoured.
 - Avoid generic SaaS styling and unmodified shadcn defaults.
 - Core actions must not depend on hover-only affordances.
 
