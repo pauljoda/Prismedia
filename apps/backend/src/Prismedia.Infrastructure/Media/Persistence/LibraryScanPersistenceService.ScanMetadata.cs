@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Prismedia.Application.Jobs.Ports;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Entities;
@@ -34,6 +35,11 @@ public sealed partial class LibraryScanPersistenceService {
             return;
         }
 
+        await using var taxonomyCreation = await LockNewTaxonomyAsync(
+            items.SelectMany(item => item.Metadata.Tags),
+            items.Select(item => item.Metadata.Studio),
+            items.SelectMany(item => item.Metadata.Performers),
+            cancellationToken);
         var now = DateTimeOffset.UtcNow;
         var ids = items.Select(item => item.EntityId).Distinct().ToArray();
         var entitiesById = await _db.Entities
@@ -176,6 +182,35 @@ public sealed partial class LibraryScanPersistenceService {
         }
 
         await SaveChangesWithLifecycleAsync(cancellationToken);
+        if (taxonomyCreation is not null) {
+            await taxonomyCreation.CommitAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Keeps other jobs from creating the same new tags, studios, and people until this unit of work
+    /// commits. Names this job already resolved need no lock.
+    /// </summary>
+    private Task<IDbContextTransaction?> LockNewTaxonomyAsync(
+        IEnumerable<string?> tags,
+        IEnumerable<string?> studios,
+        IEnumerable<string?> people,
+        CancellationToken cancellationToken) {
+        IEnumerable<(string KindCode, string Title)> Unresolved(EntityKind kind, IEnumerable<string?> titles) {
+            var kindCode = kind.ToCode();
+            return Unique(titles)
+                .Where(title => !_taxonomyByTitle.ContainsKey((kindCode, title.ToLowerInvariant())))
+                .Select(title => (kindCode, title));
+        }
+
+        return TaxonomyCreationLock.AcquireForMissingAsync(
+            _db,
+            [
+                .. Unresolved(EntityKind.Tag, tags),
+                .. Unresolved(EntityKind.Studio, studios),
+                .. Unresolved(EntityKind.Person, people)
+            ],
+            cancellationToken);
     }
 
     /// <summary>
@@ -313,6 +348,8 @@ public sealed partial class LibraryScanPersistenceService {
         string fallbackTitle,
         bool markNsfw,
         CancellationToken cancellationToken) {
+        await using var taxonomyCreation = await LockNewTaxonomyAsync(
+            metadata.Tags, [metadata.Studio], metadata.Performers, cancellationToken);
         var now = DateTimeOffset.UtcNow;
         var entity = await _db.Entities.FirstOrDefaultAsync(row => row.Id == entityId, cancellationToken);
         if (entity is null) {
@@ -334,6 +371,9 @@ public sealed partial class LibraryScanPersistenceService {
 
         entity.UpdatedAt = now;
         await SaveChangesWithLifecycleAsync(cancellationToken);
+        if (taxonomyCreation is not null) {
+            await taxonomyCreation.CommitAsync(cancellationToken);
+        }
     }
 
     public async Task ApplyComicInfoMetadataAsync(
@@ -341,6 +381,8 @@ public sealed partial class LibraryScanPersistenceService {
         ComicInfoMetadata metadata,
         bool markNsfw,
         CancellationToken cancellationToken) {
+        await using var taxonomyCreation = await LockNewTaxonomyAsync(
+            metadata.Tags, [metadata.Publisher], metadata.Creators, cancellationToken);
         var now = DateTimeOffset.UtcNow;
         var entity = await _db.Entities.FirstOrDefaultAsync(row => row.Id == entityId, cancellationToken);
         if (entity is null) {
@@ -365,6 +407,9 @@ public sealed partial class LibraryScanPersistenceService {
 
         entity.UpdatedAt = now;
         await SaveChangesWithLifecycleAsync(cancellationToken);
+        if (taxonomyCreation is not null) {
+            await taxonomyCreation.CommitAsync(cancellationToken);
+        }
     }
 
     public async Task ApplyBookFileMetadataAsync(
@@ -372,6 +417,8 @@ public sealed partial class LibraryScanPersistenceService {
         BookFileMetadata metadata,
         bool markNsfw,
         CancellationToken cancellationToken) {
+        await using var taxonomyCreation = await LockNewTaxonomyAsync(
+            tags: [], studios: [], metadata.Creators, cancellationToken);
         var now = DateTimeOffset.UtcNow;
         var entity = await _db.Entities.FirstOrDefaultAsync(
             row => row.Id == entityId && row.KindCode == EntityKind.Book.ToCode(),
@@ -391,6 +438,9 @@ public sealed partial class LibraryScanPersistenceService {
 
         entity.UpdatedAt = now;
         await SaveChangesWithLifecycleAsync(cancellationToken);
+        if (taxonomyCreation is not null) {
+            await taxonomyCreation.CommitAsync(cancellationToken);
+        }
     }
 
     private static void ApplyTitleIfScannedFallback(
