@@ -165,6 +165,9 @@ public sealed record BookAcquisitionRules(
     /// </summary>
     public bool? OwnedHasSubtitles { get; init; }
 
+    /// <summary>An AI episode trial must prove a local dialogue gain before installation.</summary>
+    public bool RequireDialogueImprovement { get; init; }
+
     /// <summary>
     /// The intended work title for this search, set per search by the runner. Scoring uses it as a soft
     /// relevance signal so a closer title match outranks a release for a similarly named spin-off or subtitle,
@@ -511,6 +514,9 @@ public sealed record UpgradeOwnedQuality(
     /// <summary>True when another entity owns the same physical video source.</summary>
     public bool VideoSourceShared { get; init; }
 
+    /// <summary>An AI episode trial must prove a local dialogue gain before installation.</summary>
+    public bool RequireDialogueImprovement { get; init; }
+
     /// <summary>The owned audiobook's recorded layout for an audiobook upgrade child; null for every other child.</summary>
     public AudiobookReleaseShape? AudiobookShape { get; init; }
 }
@@ -546,6 +552,9 @@ public sealed record UpgradeReplaceTarget(
     bool ParentHasSubtitles = false) {
     /// <summary>Current source coverage requires a multi-entity merge instead of atomic replacement.</summary>
     public bool ParentVideoSourceShared { get; init; }
+
+    /// <summary>An AI episode trial must prove a local dialogue gain before installation.</summary>
+    public bool RequireDialogueImprovement { get; init; }
     /// <summary>Installed file recorded on this child in the same database commit as owned quality and reconciliation.</summary>
     public string? InstalledUpgradePath { get; init; }
     /// <summary>The recorded installation still matches the parent's sole current Source binding.</summary>

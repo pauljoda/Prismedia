@@ -2279,6 +2279,7 @@ export const SETTING_KEYS = {
   subtitlesStyle: "subtitles.style",
   taxonomyRemoveOrphanTags: "taxonomy.removeOrphanTags",
   upgradeSignalsDialogueBalance: "upgradeSignals.dialogueBalance",
+  upgradeSignalsDialogueTrials: "upgradeSignals.dialogueTrials",
   upgradeSignalsLanguageTags: "upgradeSignals.languageTags",
   upgradeSignalsRuntime: "upgradeSignals.runtime",
   upgradeSignalsVideoBitrate: "upgradeSignals.videoBitrate",

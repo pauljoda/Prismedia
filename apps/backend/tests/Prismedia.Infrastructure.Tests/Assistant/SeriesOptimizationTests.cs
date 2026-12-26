@@ -71,7 +71,14 @@ public sealed class SeriesOptimizationTests {
                 SizeBytes = 4, Path = file, Width = 1920, Height = 1080 });
             await db.SaveChangesAsync();
             Assert.Null(await Queue("Test series S01E02 720p"));
-            Assert.NotNull(await Queue("Test series S01E02 1080p"));
+            var trial = await queue.PrepareAsync(claim, episode, new(Guid.NewGuid(),
+                new ScoredRelease(new IndexerRelease("Test series S01E02 1080p", 1024, 1, 1, DownloadProtocol.Torrent,
+                    null, null, null, null, null, null), null, "Test", true, 1, [])), default, requireDialogueImprovement: true);
+            Assert.NotNull(trial);
+            db.ChangeTracker.Clear();
+            var facts = await AcquisitionTestFactory.Store(db).GetUpgradeOwnedQualityAsync(trial.Value, default);
+            Assert.True(facts?.RequireDialogueImprovement);
+            Assert.Equal(1080, facts?.VideoResolutionTier);
         } finally {
             File.Delete(file);
         }
@@ -119,6 +126,8 @@ public sealed class SeriesOptimizationTests {
             Assert.False((await scenes.ReviewAsync(original, captioned, 9, default)).Passed);
             var accessible = await scenes.ReviewAsync(original, captioned, 9, default, checkAddedSubtitles: true);
             Assert.True(accessible.Passed, accessible.Summary);
+            Assert.False((await scenes.ReviewAsync(original, captioned, 9, default,
+                checkAddedSubtitles: true, requireDialogueImprovement: true)).Passed);
             Assert.Contains(accessible.Checks, check => check.Label == "Subtitles" && check.Passed == true);
             var result = await scenes.ReviewAsync(original, native, 9, default);
             Assert.True(result.Passed, result.Summary);
@@ -343,6 +352,11 @@ public sealed class SeriesOptimizationTests {
             pending.ReceiptJson = System.Text.Json.JsonSerializer.Serialize(EpisodeRecovery.Read(pending) with {
                 Review = new(true, "Confirmed", [])
             });
+            await db.SaveChangesAsync();
+            pending.RequireDialogueImprovement = true;
+            await db.SaveChangesAsync();
+            Assert.NotNull(await recovery.ValidateAsync(child, checkpoint, default));
+            pending.RequireDialogueImprovement = false;
             await db.SaveChangesAsync();
             File.WriteAllText(incoming, "tampered");
             Assert.NotNull(await recovery.ValidateAsync(child, checkpoint, default));

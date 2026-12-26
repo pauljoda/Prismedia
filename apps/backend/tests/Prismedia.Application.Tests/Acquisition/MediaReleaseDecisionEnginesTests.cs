@@ -9,6 +9,27 @@ namespace Prismedia.Application.Tests.Acquisition;
 /// the shared acceptance gates.
 /// </summary>
 public sealed class MediaReleaseDecisionEnginesTests {
+    [Fact]
+    public void DialogueTrialsAdmitOnlyComparableEpisodesWithoutWaivingProfileChecks() {
+        var trial = BookAcquisitionRules.Default with {
+            Kind = EntityKind.VideoEpisode, IsUpgradeSearch = true, OwnedMediaQuality = VideoQuality.Webdl1080p.ToCode(),
+            OwnedVideoResolutionTier = 1080, OwnedHasSubtitles = true, RequireDialogueImprovement = true,
+            SeasonNumber = 1, EpisodeNumber = 2, TargetTitle = "Example Show"
+        };
+        bool Eligible(BookAcquisitionRules rules, string title = "Example Show S01E02 1080p WEB-DL") =>
+            Assert.Single(new TvReleaseDecisionEngine(EntityKind.VideoEpisode).Evaluate(
+                [(Release(title, seeders: 10), null, "Indexer")], rules)).Accepted;
+        Assert.True(Eligible(trial));
+        Assert.False(Eligible(trial with { RequireDialogueImprovement = false }));
+        Assert.False(Eligible(trial with { OwnedVideoResolutionTier = null }));
+        Assert.False(Eligible(trial with { OwnedVideoSourceShared = true }));
+        Assert.False(Eligible(trial with { MinSeeders = 20 }));
+        Assert.False(Eligible(trial, "Example Show S01E03 1080p WEB-DL"));
+        Assert.False(Eligible(trial, "Example Show S01E02 1080p HDTV"));
+        Assert.False(Eligible(trial, "Example Show S01E02 720p WEB-DL"));
+        Assert.NotNull(new MediaUpgradeSpecification(EntityKind.Movie).Evaluate(Release("Example 1080p WEB-DL", seeders: 10), trial));
+    }
+
     [Theory]
     [InlineData("Example.Show.S03E03.Rise.and.Bloom.480p.WEB-DL", true)]
     [InlineData("Example.Show.S03E03E04.Rise.and.Bloom.Super.Snow.Day.480p.WEB-DL", true)]

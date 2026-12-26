@@ -59,16 +59,21 @@ public sealed class OptimizeEpisodesSkill(IAssistantSeriesReader reader, Assista
             || targetInfo.Input.SeasonNumber != episode.Season || targetInfo.Input.EpisodeNumber != episode.Episode)
             return new("Check the source and numbering before searching.", report, Cursor: id);
         if (!await store.CurrentAsync(claim, token)) return new("Plan changed.");
+        DialogueMeasurement? balance = null;
         if (signals.DialogueBalance) {
-            var balance = await dialogue.MeasureAsync(id, token);
+            balance = await dialogue.MeasureAsync(id, token);
             if (!await store.CurrentAsync(claim, token)) return new("Plan changed.");
             if (balance != null) {
-                episode = episode with { Reasons = [.. episode.Reasons, balance] };
+                episode = episode with { Reasons = [.. episode.Reasons, balance.Describe()] };
                 findings[findings.FindIndex(item => item.EpisodeId == id)] = episode;
             }
         }
-        var result = await search.RunAsync(targetInfo.Input, token, targetInfo.OwnedQuality);
         var current = assessment.Episodes.Single(item => item.Episode.EpisodeId == id);
+        var trial = signals.TryDialogue(plan.Automatic, balance);
+        var owned = trial ? targetInfo.OwnedQuality with {
+            RequireDialogueImprovement = true, VideoResolutionTier = current.Tier
+        } : targetInfo.OwnedQuality;
+        var result = await search.RunAsync(targetInfo.Input, token, owned);
         var shortlist = result.Candidates.Where(item => Matches(plan, item, current.Tier))
             .OrderByDescending(item => item.Score).Take(5).ToArray();
         var leads = shortlist.Select(item => new EpisodeReleaseLead(item.Release.Title, item.IndexerName,
@@ -87,7 +92,7 @@ public sealed class OptimizeEpisodesSkill(IAssistantSeriesReader reader, Assista
             current.Measurements, current.Tier, plan.Automatic,
             plan.TargetHeight, UserRequest = plan.Tips,
             UpgradePreferences = (await preferences.ReadAsync(token)).UpgradeNotes, Releases = leads });
-        var prompt = new AssistantModelRequest(signals.SystemPrompt(), [new AssistantUserMessage(input)], [], 256) { Work = AssistantWork.SeriesUpgrade };
+        var prompt = new AssistantModelRequest(signals.SystemPrompt(trial), [new AssistantUserMessage(input)], [], 256) { Work = AssistantWork.SeriesUpgrade };
         var answer = new StringBuilder();
         AssistantUsageUpdate? usage = null;
         await foreach (var update in model.Chat.StreamAsync(prompt, token)) {
@@ -102,7 +107,9 @@ public sealed class OptimizeEpisodesSkill(IAssistantSeriesReader reader, Assista
         if (pick == 0) return KeepOriginal("The model found no confident match.");
         var chosen = new ReviewedReleaseCandidate(Guid.NewGuid(), shortlist[pick - 1]);
         report = report with { Summary = $"Selected release {pick} for download and file checks." };
-        var child = await upgrades.PrepareAsync(claim, episode, chosen, token);
+        if (signals != await UpgradeSignals.ReadAsync(settings, token))
+            return new("Upgrade signals changed. Checking again with the new settings.", ContinueSoon: true);
+        var child = await upgrades.PrepareAsync(claim, episode, chosen, token, trial);
         if (child is null || !await store.CurrentAsync(claim, token))
             return new("The plan or acquisition changed. No download started.", report, Cursor: id);
         if (await queue.QueueAsync(child.Value, chosen.Id, token, manualPick: false, requiredStatus: AcquisitionStatus.AwaitingSelection) is null)

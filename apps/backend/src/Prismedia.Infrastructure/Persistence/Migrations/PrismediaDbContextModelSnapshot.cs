@@ -3696,6 +3696,10 @@ namespace Prismedia.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("release");
 
+                    b.Property<bool>("RequireDialogueImprovement")
+                        .HasColumnType("boolean")
+                        .HasColumnName("require_dialogue_improvement");
+
                     b.Property<DateTimeOffset?>("RestoredAt")
                         .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone")

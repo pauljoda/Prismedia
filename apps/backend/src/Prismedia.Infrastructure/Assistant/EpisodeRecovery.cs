@@ -8,6 +8,7 @@ using Prismedia.Application.Files;
 using Prismedia.Application.Jobs;
 using Prismedia.Application.Jobs.Scanning;
 using Prismedia.Application.Security;
+using Prismedia.Application.Settings;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Entities;
@@ -19,7 +20,8 @@ namespace Prismedia.Infrastructure.Assistant;
 /// <summary>The per-attempt original stays beside the source, outside ordinary recycle-bin pruning.</summary>
 public sealed partial class EpisodeRecovery(PrismediaDbContext db, TimeProvider clock, ILibraryFileMutationGuard guard,
     IEntityLifecycleMutationLease lifecycle, VideoScanConcurrencyGate scans, IJobQueueService jobs,
-    ICurrentUserContext user, IAssistantSeriesReader reader, EpisodeSceneCheck scenes, SeriesAssessmentService assessment) : IEpisodeRecovery, IEpisodeEvidence {
+    ICurrentUserContext user, IAssistantSeriesReader reader, EpisodeSceneCheck scenes, SeriesAssessmentService assessment,
+    SettingsService? settings = null) : IEpisodeRecovery, IEpisodeEvidence {
     internal const int RetentionDays = 30;
     internal sealed record Receipt(Guid Attempt, Guid SourceId, string Path, string Original, string Installed,
         string? Quality, int Revision, int Score, double Duration, EpisodeMediaReview? Review = null, string? Incoming = null,
@@ -44,13 +46,17 @@ public sealed partial class EpisodeRecovery(PrismediaDbContext db, TimeProvider 
     public async Task<string?> PrepareAsync(Guid childId, UpgradeReplaceTarget target, AtomicUpgradeCheckpoint checkpoint,
         MediaUpgradePayloadInspection? inspection, CancellationToken token) {
         var row = await db.EpisodeUpgrades.SingleOrDefaultAsync(item => item.ChildId == childId, token);
-        if (row is null) return null;
+        if (row is null) return target.RequireDialogueImprovement ? "The dialogue trial record is missing." : null;
+        if (row.RequireDialogueImprovement != target.RequireDialogueImprovement)
+            return "The dialogue trial changed. Both copies were preserved.";
         var plan = await Active(row).AsNoTracking().SingleOrDefaultAsync(token);
         if (plan is null || !await StillInSeriesAsync(row, plan.HideNsfw, token) || row.EpisodeId != checkpoint.ParentEntityId || row.ParentId != checkpoint.ParentAcquisitionId
             || target.ParentKind != EntityKind.VideoEpisode || target.ChildManualPick || target.ChildSelectedTitle != row.Release
             || checkpoint.Files.OwnedPath != checkpoint.Files.InstallPath)
             return "The series approval, release or container changed. Both copies were preserved.";
         var preferences = JsonSerializer.Deserialize<SeriesOptimizationRequest>(plan.PreferencesJson)!;
+        if (row.RequireDialogueImprovement && (!preferences.Automatic || !await TrialsEnabledAsync(token)))
+            return "Dialogue trials are disabled. Both copies were preserved.";
         if (inspection is not { OwnedDurationSeconds: > 0, CandidateDurationSeconds: > 0, OwnedResolutionTier: > 0 }
             || inspection.CandidateResolutionTier < inspection.OwnedResolutionTier
             || !preferences.Automatic && (preferences.TargetHeight is not { } goal
@@ -78,7 +84,8 @@ public sealed partial class EpisodeRecovery(PrismediaDbContext db, TimeProvider 
         if (row.ReceiptJson is null || Read(row).Attempt != checkpoint.AttemptId) return stale;
         var receipt = Read(row);
         if (!await Active(row).AnyAsync(token)) return "AI Upgrade is inactive.";
-        var review = await scenes.ReviewAsync(checkpoint.Files.OwnedPath, checkpoint.Files.IncomingPath, receipt.Duration, token, receipt.CheckAddedSubtitles);
+        var review = await scenes.ReviewAsync(checkpoint.Files.OwnedPath, checkpoint.Files.IncomingPath, receipt.Duration, token,
+            receipt.CheckAddedSubtitles, row.RequireDialogueImprovement);
         // Sampling happens outside the lease. Do not overwrite a later attempt's evidence.
         var updated = JsonSerializer.Serialize(receipt with { Review = review });
         var changed = await db.EpisodeUpgrades.Where(item => item.ChildId == childId && item.InstalledAt == null
@@ -96,11 +103,19 @@ public sealed partial class EpisodeRecovery(PrismediaDbContext db, TimeProvider 
             return "The approved plan is no longer active.";
         var receipt = Read(row);
         if (receipt.Review is not { Passed: true }) return receipt.Review?.Summary ?? "Local quality checks have not passed.";
-        return receipt.Attempt == checkpoint.AttemptId && receipt.SourceId == checkpoint.SourceFileId
+        if (row.RequireDialogueImprovement && !receipt.Review.Checks.Any(check =>
+            check.Label == DialogueBalance.ImprovementLabel && check.Passed == true))
+            return "The comparison did not establish a dialogue improvement.";
+        var unchanged = receipt.Attempt == checkpoint.AttemptId && receipt.SourceId == checkpoint.SourceFileId
             && receipt.Original == await HashAsync(receipt.Path, token)
-            && receipt.Installed == await HashAsync(checkpoint.Files.IncomingPath, token)
-            ? null : "File contents changed during verification. Both copies were preserved.";
+            && receipt.Installed == await HashAsync(checkpoint.Files.IncomingPath, token);
+        if (!unchanged) return "File contents changed during verification. Both copies were preserved.";
+        return row.RequireDialogueImprovement && !await TrialsEnabledAsync(token)
+            ? "Dialogue trials are disabled. Both copies were preserved." : null;
     }
+
+    private async Task<bool> TrialsEnabledAsync(CancellationToken token) =>
+        settings != null && (await UpgradeSignals.ReadAsync(settings, token)).CanTryDialogue;
 
     /// <inheritdoc />
     public async Task InstalledAsync(Guid childId, AtomicUpgradeCheckpoint checkpoint, CancellationToken token) {

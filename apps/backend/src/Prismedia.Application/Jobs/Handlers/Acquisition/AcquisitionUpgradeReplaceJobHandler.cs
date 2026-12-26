@@ -348,6 +348,12 @@ public sealed class AcquisitionUpgradeReplaceJobHandler(
                 cancellationToken);
         }
 
+        if (recovered is null && target.RequireDialogueImprovement && (recoveryBin is null || target.ChildManualPick
+            || target.ParentKind != EntityKind.VideoEpisode || inspection is null)) {
+            await acquisitions.SetStatusAsync(childId, AcquisitionStatus.ManualImportRequired,
+                "Cannot verify the required dialogue improvement. Both files were preserved.", cancellationToken);
+            return null;
+        }
         if (recovered is null && recoveryBin is not null
             && await recoveryBin.PrepareAsync(childId, target, checkpoint, inspection, cancellationToken) is { } hold) {
             await acquisitions.SetStatusAsync(childId, AcquisitionStatus.ManualImportRequired, hold, cancellationToken);
@@ -415,7 +421,12 @@ public sealed class AcquisitionUpgradeReplaceJobHandler(
                 return null;
             }
 
-            if (!higherQuality && !sameQualityBetterRevision && !sameQualityBetterFormatScore && !sameQualityAddsSubtitles) {
+            // Permit a trial to reach local review, never to bypass it. ValidateAsync requires
+            // the recorded improvement and both file hashes before the atomic swap.
+            var dialogueTrial = target.RequireDialogueImprovement && comparableOwnedLabel
+                && candidatePosition == ownedPosition && ownedPosition > 0
+                && inspection is { OwnedResolutionTier: > 0 } pair && pair.CandidateResolutionTier == pair.OwnedResolutionTier;
+            if (!higherQuality && !sameQualityBetterRevision && !sameQualityBetterFormatScore && !sameQualityAddsSubtitles && !dialogueTrial) {
                 await RejectDownloadedCandidateAsync(
                     context,
                     target,

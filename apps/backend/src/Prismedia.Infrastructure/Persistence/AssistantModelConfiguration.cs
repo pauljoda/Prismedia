@@ -142,6 +142,7 @@ internal static partial class PrismediaModelConfiguration {
             entity.Property(row => row.EpisodeId).HasColumnName("episode_id");
             entity.Property(row => row.Title).HasColumnName("title");
             entity.Property(row => row.Release).HasColumnName("release");
+            entity.Property(row => row.RequireDialogueImprovement).HasColumnName("require_dialogue_improvement");
             entity.Property(row => row.CreatedAt).HasColumnName("created_at");
             entity.Property(row => row.InstalledAt).HasColumnName("installed_at");
             entity.Property(row => row.RestoredAt).HasColumnName("restored_at").IsConcurrencyToken();

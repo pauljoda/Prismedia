@@ -16,7 +16,7 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
 
     /// <summary>Compares five aligned bursts and primary soundtracks under one time limit, retaining only measurements.</summary>
     public async Task<EpisodeMediaReview> ReviewAsync(string original, string candidate, double duration, CancellationToken token,
-        bool checkAddedSubtitles = false) {
+        bool checkAddedSubtitles = false, bool requireDialogueImprovement = false) {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromMinutes(5));
         var checks = new List<EpisodeMediaCheck>();
@@ -37,6 +37,7 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
             var unchanged = checkAddedSubtitles && a.Width == b.Width && a.Height == b.Height
                 && a.SubtitleStreams is { Count: 0 } && b.SubtitleStreams is { Count: > 0 };
             var details = 0;
+            var preserved = 0;
             var framing = 0;
             var motion = 0;
             var artifacts = 0;
@@ -49,6 +50,7 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
                 unchanged = unchanged && first.Picture.AsSpan().SequenceEqual(second.Picture)
                     && first.Motion.AsSpan().SequenceEqual(second.Motion);
                 if (sample.DetailGain >= .12) details++;
+                if (sample.DetailGain >= -.05) preserved++;
                 if (sample.FramingChanged) framing++;
                 if (sample.MotionChanged) motion++;
                 if (sample.Artifacts) artifacts++;
@@ -59,7 +61,14 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
             checks.Add(new("Framing", $"{framing} of 5 scenes changed borders", framing < 2));
             checks.Add(new("Motion", $"{motion} of 5 scenes show repeated or irregular frames", motion < 2));
             checks.Add(new("Artifacts", $"{artifacts} of 5 scenes show stronger block or comb patterns", artifacts < 2));
-            if (unchanged && !checks.Any(check => check.Passed == false)) {
+            if (requireDialogueImprovement) {
+                // Equivalent pictures are sufficient only with a separate, positive dialogue verdict.
+                // Higher-resolution candidates must still prove they are not upscales.
+                if (b.Width > a.Width || b.Height > a.Height)
+                    checks.Add(new("Resolution", $"{details} of 5 scenes gained at least 12% edge detail", details >= 3));
+                checks.Add(new("Detail", $"{preserved} of 5 scenes retained at least 95% edge detail",
+                    preserved == Fractions.Length && b.Width >= a.Width && b.Height >= a.Height));
+            } else if (unchanged && !checks.Any(check => check.Passed == false)) {
                 // Same decoded picture, measured usability gain. A track label or empty stream is insufficient.
                 var count = await CountCuesAsync(candidate, b.SubtitleStreams!, folder.FullName, duration, timeout.Token);
                 checks.Add(new("Detail", "All five picture and motion samples match the original.", true));
@@ -69,9 +78,11 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
                     + (details < 3 ? ". Possible upscale or softer master." : "."), details >= 3));
             }
             if (!checks.Any(check => check.Passed == false)) {
-                var dialogue = settings == null || (await UpgradeSignals.ReadAsync(settings, timeout.Token)).DialogueBalance;
+                var signals = settings == null ? null : await UpgradeSignals.ReadAsync(settings, timeout.Token);
+                if (requireDialogueImprovement && signals?.CanTryDialogue != true)
+                    return Hold("Dialogue trials are disabled. Both copies were preserved.");
                 await new EpisodeAudio(processes, tools, speech).CheckAsync(original, candidate, a, b, folder.FullName,
-                    duration, checks, dialogue, timeout.Token);
+                    duration, checks, signals?.DialogueBalance != false, timeout.Token, requireDialogueImprovement);
             }
             return Result();
         } catch (OperationCanceledException) when (!token.IsCancellationRequested) {

@@ -9,6 +9,7 @@ public sealed class EpisodeUpgradeRow {
     public Guid Revision { get; set; }
     public string Title { get; set; } = "";
     public string Release { get; set; } = "";
+    public bool RequireDialogueImprovement { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? InstalledAt { get; set; }
     public DateTimeOffset? RestoredAt { get; set; }

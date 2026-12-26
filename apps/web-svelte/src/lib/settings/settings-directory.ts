@@ -24,7 +24,7 @@ export function editorSettingsGroups(catalog: SettingsCatalogResponse | null, id
 // Custom editors expose a subset of the catalog. Never link to unrendered settings.
 const customControls: Partial<Record<SettingsSectionId, SettingKey[]>> = {
   [SETTING_SECTION.assistant]: [
-    settingKeys.upgradeSignalsDialogueBalance, settingKeys.upgradeSignalsVideoBitrate,
+    settingKeys.upgradeSignalsDialogueBalance, settingKeys.upgradeSignalsDialogueTrials, settingKeys.upgradeSignalsVideoBitrate,
     settingKeys.upgradeSignalsRuntime, settingKeys.upgradeSignalsLanguageTags,
   ],
   [SETTING_SECTION.acquisition]: [settingKeys.acquisitionPreferredProtocol],

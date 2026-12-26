@@ -26,7 +26,7 @@ internal sealed partial class EpisodeAudio(ProcessExecutor processes, MediaToolO
             ? null : ReleaseLanguageDetection.Canonicalize(stream.Language);
 
     internal async Task CheckAsync(string original, string candidate, VideoProbeResult left, VideoProbeResult right,
-        string folder, double duration, List<EpisodeMediaCheck> checks, bool checkDialogue, CancellationToken token) {
+        string folder, double duration, List<EpisodeMediaCheck> checks, bool checkDialogue, CancellationToken token, bool requireDialogueImprovement = false) {
         static MediaStreamProbeResult[] Sound(VideoProbeResult video) => (video.Streams ?? [])
             .Where(stream => stream.Type == StreamKind.Audio.ToCode()).OrderByDescending(stream => stream.IsDefault).ToArray();
         var owned = Sound(left);
@@ -43,6 +43,10 @@ internal sealed partial class EpisodeAudio(ProcessExecutor processes, MediaToolO
         checks.Add(new("Audio tracks", $"{Language(a) ?? "Untagged"} · {a.Channels} ch → {Language(b) ?? "Untagged"} · {b.Channels} ch"
             + (lost.Length > 0 ? ". Missing " + string.Join(", ", lost) : ""), preserved));
         if (!preserved) return;
+        if (requireDialogueImprovement && (Language(a) is null || !checkDialogue || !CanMeasure(duration))) {
+            checks.Add(new(DialogueBalance.ImprovementLabel, "Cannot verify the original language or sample enough dialogue.", false));
+            return;
+        }
 
         var matches = 0;
         var detections = new List<string>();
@@ -56,7 +60,7 @@ internal sealed partial class EpisodeAudio(ProcessExecutor processes, MediaToolO
             var second = await DecodeAsync(candidate, b.StreamIndex, start, path, token);
             var (score, lag) = Align(first.Envelope, second.Envelope);
             var aligned = score >= .75 && Math.Abs(lag) <= 100;
-            if (aligned) balance?.Add(scene, first.Samples, second.Samples, lag);
+            if (aligned) balance?.Add(scene, first.Samples, second.Samples, lag, requireDialogueImprovement);
             if (scene >= TimingSamples.Length) continue;
             if (aligned) matches++;
             checks.Add(new(EpisodeSceneCheck.SoundtrackLabel, score < .75 ? "No clear match" : $"{score:P0} envelope match · {lag:+0;-0;0} ms offset",
@@ -67,7 +71,7 @@ internal sealed partial class EpisodeAudio(ProcessExecutor processes, MediaToolO
             }
         }
         checks.Add(new("Audio timing", $"{matches} of 3 samples match within 100 ms", matches >= 2));
-        if (balance != null) checks.Add(balance.Compare());
+        if (balance != null) checks.Add(balance.Compare(requireDialogueImprovement));
         if (!recognize) {
             checks.Add(new("Spoken language", "No local spoken-language model configured.", null));
             return;

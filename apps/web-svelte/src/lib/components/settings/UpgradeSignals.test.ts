@@ -20,13 +20,22 @@ it("saves the selected upgrade signal independently of server AI and other signa
   const dialogue: SettingDescriptor = { key, groupKey, label: "Dialogue balance", description: "Check speech levels",
     type: "boolean", value: true, defaultValue: true, isDefault: true, order: 10, options: [],
     constraints: null, inputKind: null, applyHint: null };
+  const trials = { ...dialogue, key: settingKeys.upgradeSignalsDialogueTrials,
+    label: "Try same-quality copies for quiet dialogue", value: false, defaultValue: false };
   const runtime = { ...dialogue, key: settingKeys.upgradeSignalsRuntime, label: "Episode runtime" };
   vi.mocked(fetchSettings).mockResolvedValue({
-    groups: [{ key: groupKey, label: "AI Upgrade signals", description: "", order: 16, settings: [dialogue, runtime] }],
+    groups: [{ key: groupKey, label: "AI Upgrade signals", description: "", order: 16, settings: [dialogue, trials, runtime] }],
   });
   vi.mocked(updateSetting).mockResolvedValue({ ...dialogue, value: false, isDefault: false });
   render(SettingsSectionPage, { sectionId: SETTING_SECTION.assistant });
   const control = await screen.findByRole("switch", { name: dialogue.label });
+  const trial = screen.getByRole("switch", { name: trials.label });
+  expect(trial).toHaveAttribute("aria-checked", "false");
+  vi.mocked(updateSetting).mockResolvedValueOnce({ ...trials, value: true, isDefault: false });
+  await fireEvent.click(trial);
+  await waitFor(() => expect(trial).toHaveAttribute("aria-checked", "true"));
+  expect(updateSetting).toHaveBeenCalledExactlyOnceWith(trials.key, true);
+  vi.mocked(updateSetting).mockClear();
   await fireEvent.click(control);
   await waitFor(() => expect(control).toHaveAttribute("aria-checked", "false"));
   expect(updateSetting).toHaveBeenCalledExactlyOnceWith(key, false);

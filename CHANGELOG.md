@@ -32,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- In Settings › Assistant, you can let automatic AI Upgrades try same-quality releases for episodes with quiet dialogue. Prismedia keeps the original unless local comparisons confirm clearer dialogue relative to background sound without sacrificing picture quality.
+
 - AI Upgrade can flag quiet dialogue and hold a replacement that makes it harder to hear. Choose whether dialogue balance, video bitrate, runtime and audio language tags guide release selection in Settings › Assistant.
 
 - See your year in review: a full-screen story of your time, favorites, streaks, busiest day and more, ending in a picture you can save or share. It appears at the top of Stats in November, December and January. Earlier years are always available, and **Create review** makes one for the period and filters you are viewing.

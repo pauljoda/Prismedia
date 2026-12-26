@@ -18,7 +18,7 @@ public sealed class DialogueBalanceTests {
         using var changed = new DialogueBalance();
         var delayed = new float[960].Concat(Mix(.01f, .08f)).ToArray();
         changed.Accumulate(0, source, probabilities, delayed, 60);
-        Assert.Null(changed.Describe());
+        Assert.Null(changed.Measure());
         Assert.Null(changed.Compare().Passed);
         changed.Accumulate(1, source, probabilities, delayed, 60);
         Assert.False(changed.Compare().Passed);
@@ -26,14 +26,26 @@ public sealed class DialogueBalanceTests {
         using var recovered = new DialogueBalance();
         using var silence = new DialogueBalance();
         for (int i = 0; i < 2; i++) {
-            gain.Accumulate(i, source, probabilities, Mix(.02f, .04f), 0);
-            recovered.Accumulate(i, Mix(.01f, .08f), probabilities, source, 0);
+            gain.Accumulate(i, source, probabilities, Mix(.02f, .04f), 0, probabilities);
+            recovered.Accumulate(i, Mix(.01f, .08f), probabilities, source, 0, probabilities);
             silence.Accumulate(i, Mix(0, .08f), probabilities, source, 0);
         }
+        Assert.False(gain.Compare(requireImprovement: true).Passed);
+        Assert.False(changed.Compare(requireImprovement: true).Passed);
+        Assert.False(silence.Compare(requireImprovement: true).Passed);
+        Assert.True(recovered.Compare(requireImprovement: true).Passed);
+        using var oneScene = new DialogueBalance();
+        using var missingVoice = new DialogueBalance();
+        for (int i = 0; i < 2; i++) {
+            oneScene.Accumulate(i, Mix(.01f, .08f), probabilities, i == 0 ? source : Mix(.01f, .08f), 0, probabilities);
+            missingVoice.Accumulate(i, Mix(.01f, .08f), probabilities, source, 0, new float[300]);
+        }
+        Assert.False(oneScene.Compare(requireImprovement: true).Passed);
+        Assert.False(missingVoice.Compare(requireImprovement: true).Passed);
         Assert.True(gain.Compare().Passed);
-        Assert.Contains("Possible quiet dialogue", recovered.Describe());
+        Assert.Contains("Possible quiet dialogue", recovered.Measure()?.Describe());
         Assert.True(recovered.Compare().Passed);
-        Assert.Null(silence.Describe());
+        Assert.Null(silence.Measure());
     }
 
     [Fact]
@@ -45,9 +57,20 @@ public sealed class DialogueBalanceTests {
         await settings.GetCatalogAsync(default);
         var enabled = await UpgradeSignals.ReadAsync(settings, default);
         Assert.Contains("dialogue gap", enabled.SystemPrompt());
+        Assert.False(enabled.TryDialogue(true, new(10)));
+        await storage.SaveSettingOverrideAsync(AppSettings.UpgradeSignals.DialogueTrials.Key, "true", default);
+        var trials = await UpgradeSignals.ReadAsync(settings, default);
+        Assert.True(trials.TryDialogue(true, new(8)));
+        Assert.False(trials.TryDialogue(true, new(7.9)));
+        Assert.False(trials.TryDialogue(false, new(10)));
+        Assert.False(trials.TryDialogue(true, null));
+        Assert.DoesNotContain("equal video quality", trials.SystemPrompt());
+        Assert.Contains("equal video quality", trials.SystemPrompt(true));
         await storage.SaveSettingOverrideAsync(AppSettings.UpgradeSignals.DialogueBalance.Key, "false", default);
         var disabled = await UpgradeSignals.ReadAsync(settings, default);
         Assert.False(disabled.DialogueBalance);
+        Assert.False(disabled.TryDialogue(true, new(10)));
+        Assert.DoesNotContain("dialogue", disabled.SystemPrompt(true));
         Assert.DoesNotContain("dialogue", disabled.SystemPrompt());
         Assert.Contains("video bitrate", disabled.SystemPrompt());
         var basic = (disabled with { VideoBitrate = false, LanguageTags = false, Runtime = false }).SystemPrompt();

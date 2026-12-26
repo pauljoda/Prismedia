@@ -31,6 +31,9 @@ public static class AppSettings {
         public static readonly SettingDefinition<bool> DialogueBalance = Bool(
             Group, "upgradeSignals.dialogueBalance", "Dialogue balance",
             "Check for quiet speech compared with music and effects. Audio stays on this server. Hold replacements that make a large gap worse.", true, 10);
+        public static readonly SettingDefinition<bool> DialogueTrials = Bool(
+            Group, "upgradeSignals.dialogueTrials", "Try same-quality copies for quiet dialogue",
+            "Requires Dialogue balance. Automatic plans may download a trial when speech is quiet. Replace only after local checks confirm better balance and preserved picture quality.", false, 15);
         public static readonly SettingDefinition<bool> VideoBitrate = Bool(
             Group, "upgradeSignals.videoBitrate", "Video bitrate",
             "Compare the current copy with similar episodes in the same season when ranking releases.", true, 20);

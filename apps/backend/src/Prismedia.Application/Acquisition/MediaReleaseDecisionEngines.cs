@@ -299,6 +299,12 @@ public sealed class MediaUpgradeSpecification(EntityKind kind) : IReleaseSpecifi
         }
 
         if (candidate == owned) {
+            // The AI episode trial is a provisional comparison only. Require a known source
+            // and matching measured tier. Lower rungs and other profile failures still reject.
+            if (kind == EntityKind.VideoEpisode && rules.RequireDialogueImprovement && owned > 0
+                && rules.OwnedVideoResolutionTier is > 0
+                && MediaQualityLadder.VideoResolutionTierOf(candidateCode) == rules.OwnedVideoResolutionTier)
+                return null;
             // A title cannot prove that a payload contains usable subtitle streams. When the owned video has
             // none, admit an equal-ladder candidate as a speculative download; the replace handler probes both
             // files and rejects/removes/blocklists the candidate unless it really adds embedded or adjacent subtitles.

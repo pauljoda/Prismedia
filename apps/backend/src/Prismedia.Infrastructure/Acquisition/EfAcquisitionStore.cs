@@ -638,6 +638,10 @@ public sealed partial class EfAcquisitionStore(PrismediaDbContext db, IAcquisiti
         return true;
     }
 
+    private Task<bool> IsDialogueTrialAsync(Guid childId, Guid parentId, CancellationToken token) =>
+        db.EpisodeUpgrades.AnyAsync(item => item.ChildId == childId && item.ParentId == parentId
+            && item.RequireDialogueImprovement, token);
+
     public async Task<UpgradeOwnedQuality?> GetUpgradeOwnedQualityAsync(Guid acquisitionId, CancellationToken cancellationToken) {
         var parentId = await db.Acquisitions.AsNoTracking()
             .Where(row => row.Id == acquisitionId)
@@ -667,6 +671,8 @@ public sealed partial class EfAcquisitionStore(PrismediaDbContext db, IAcquisiti
             && await db.EntitySubtitles.AsNoTracking().AnyAsync(row => row.EntityId == entityId, cancellationToken);
         return MediaQualityLadder.IsUpgradeCapableKind(parent.Kind) || MediaQualityLadder.IsAudioKind(parent.Kind)
             ? new UpgradeOwnedQuality(null, parent.OwnedMediaQuality, parent.OwnedMediaRevision, parent.OwnedFormatScore, hasSubtitles) {
+                RequireDialogueImprovement = parent.Kind == EntityKind.VideoEpisode
+                    && await IsDialogueTrialAsync(acquisitionId, id, cancellationToken),
                 VideoResolutionTier = MediaQualityLadder.IsVideoKind(parent.Kind) && parent.EntityId is { } ownerId
                     ? await OwnedVideoEvidence.ReadResolutionAsync(db, ownerId, cancellationToken) : null,
                 VideoSourceShared = MediaQualityLadder.IsVideoKind(parent.Kind) && parent.EntityId is { } sharedOwner
@@ -724,6 +730,8 @@ public sealed partial class EfAcquisitionStore(PrismediaDbContext db, IAcquisiti
             parent.OwnedFormatScore,
             selected?.ManualPick == true,
             parentHasSubtitles) {
+            RequireDialogueImprovement = parent.Kind == EntityKind.VideoEpisode
+                && await IsDialogueTrialAsync(childId, parentId, cancellationToken),
             ParentVideoSourceShared = MediaQualityLadder.IsVideoKind(parent.Kind) && parent.EntityId is { } sharedOwner
                 && await OwnedVideoEvidence.IsSharedAsync(db, sharedOwner, cancellationToken),
             InstalledUpgradePath = installedPath,

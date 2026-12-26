@@ -28,6 +28,7 @@ public static class AcquisitionRuleContext {
             IsUpgradeSearch = true, OwnedQuality = owned.BookRank ?? default, OwnedMediaQuality = owned.MediaQualityCode,
             OwnedMediaRevision = owned.MediaRevision, OwnedFormatScore = owned.FormatScore, OwnedHasSubtitles = owned.HasSubtitles,
             OwnedVideoResolutionTier = owned.VideoResolutionTier, OwnedVideoSourceShared = owned.VideoSourceShared,
+            RequireDialogueImprovement = owned.RequireDialogueImprovement,
             OwnedAudiobookShape = owned.AudiobookShape
         };
     }
@@ -48,9 +49,13 @@ public sealed class AcquisitionCandidateValidator(
     public async Task<IReadOnlyList<ReleaseRejectionReason>> ValidateAsync(Guid acquisitionId, AcquisitionQueueCandidate candidate, CancellationToken cancellationToken) {
         var input = await acquisitions.GetSearchInputAsync(acquisitionId, cancellationToken)
             ?? throw new AcquisitionConfigurationException(ApiProblemCodes.AcquisitionNotFound, "The request no longer exists.");
+        var owned = await acquisitions.GetUpgradeOwnedQualityAsync(acquisitionId, cancellationToken);
+        if (owned is { RequireDialogueImprovement: true }
+            && !(await Assistant.UpgradeSignals.ReadAsync(settings, cancellationToken)).CanTryDialogue)
+            return [ReleaseRejectionReason.NotAnUpgrade];
         var rules = AcquisitionRuleContext.Apply(
             await profiles.GetRulesAsync(input.ProfileId, input.Kind, cancellationToken), input,
-            await acquisitions.GetUpgradeOwnedQualityAsync(acquisitionId, cancellationToken),
+            owned,
             (await settings.GetProperDownloadSettingsAsync(cancellationToken)).Policy,
             await downloadClients.GetEnabledProtocolsAsync(cancellationToken));
         var release = new IndexerRelease(candidate.Title, candidate.SizeBytes, candidate.Seeders, candidate.Peers,

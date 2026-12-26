@@ -40,7 +40,8 @@ public interface ISeriesOptimizationStore {
 /// <summary>Creates an automatic upgrade child with its recovery obligation in the same database transaction.</summary>
 public interface IEpisodeUpgradeQueue {
     /// <summary>Returns the acquisition child id, or null if eligibility changed.</summary>
-    Task<Guid?> PrepareAsync(SeriesReviewClaim claim, EpisodeOptimizationFinding episode, ReviewedReleaseCandidate candidate, CancellationToken token);
+    Task<Guid?> PrepareAsync(SeriesReviewClaim claim, EpisodeOptimizationFinding episode, ReviewedReleaseCandidate candidate, CancellationToken token,
+        bool requireDialogueImprovement = false);
 }
 
 /// <summary>Application policy for the setup approval and progress display.</summary>

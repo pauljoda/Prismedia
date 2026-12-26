@@ -96,8 +96,9 @@ public sealed class EfManualAcquisitionStore(
     }
 
     /// <inheritdoc />
-    public Task<Guid?> PrepareAsync(SeriesReviewClaim claim, EpisodeOptimizationFinding episode, ReviewedReleaseCandidate candidate, CancellationToken token) =>
-        CreateReplacementAsync(episode.EpisodeId, [candidate], token, claim, episode);
+    public Task<Guid?> PrepareAsync(SeriesReviewClaim claim, EpisodeOptimizationFinding episode, ReviewedReleaseCandidate candidate,
+        CancellationToken token, bool requireDialogueImprovement = false) =>
+        CreateReplacementAsync(episode.EpisodeId, [candidate], token, claim, episode, requireDialogueImprovement);
 
     /// <inheritdoc />
     public Task<Guid?> CreateReviewedReplacementAsync(Guid entityId, IReadOnlyList<ReviewedReleaseCandidate> candidates,
@@ -106,7 +107,8 @@ public sealed class EfManualAcquisitionStore(
     private async Task<Guid?> CreateReplacementAsync(
         Guid entityId,
         IReadOnlyList<ReviewedReleaseCandidate> candidates,
-        CancellationToken cancellationToken, SeriesReviewClaim? claim = null, EpisodeOptimizationFinding? episode = null) {
+        CancellationToken cancellationToken, SeriesReviewClaim? claim = null, EpisodeOptimizationFinding? episode = null,
+        bool requireDialogueImprovement = false) {
         var target = await GetSearchTargetAsync(entityId, cancellationToken);
         if (target is null) {
             return null;
@@ -116,7 +118,8 @@ public sealed class EfManualAcquisitionStore(
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
         if (claim is not null) {
-            if (target.Input.Kind != EntityKind.VideoEpisode || episode is null
+            if (requireDialogueImprovement && !claim.Preferences.Automatic
+                || target.Input.Kind != EntityKind.VideoEpisode || episode is null
                 || target.Input.SeasonNumber != episode.Season || target.Input.EpisodeNumber != episode.Episode
                 || !await db.Entities.AnyAsync(item => item.Id == entityId && !item.IsLibraryArchived && item.LifecycleClaimKind == null
                     && (item.ParentEntityId == claim.SeriesId || db.Entities.Any(season => season.Id == item.ParentEntityId
@@ -225,6 +228,7 @@ public sealed class EfManualAcquisitionStore(
         if (claim is not null) {
             db.EpisodeUpgrades.Add(new EpisodeUpgradeRow {
                 ChildId = child.Id, ParentId = parent.Id, SeriesId = claim.SeriesId, Revision = claim.Revision,
+                RequireDialogueImprovement = requireDialogueImprovement,
                 EpisodeId = entityId, Title = episode!.Title, Release = candidates.Single().Release.Release.Title, CreatedAt = createdAt
             });
         }
