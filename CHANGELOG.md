@@ -437,6 +437,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Automatic AI Upgrade plans can send eligible episode releases to Downloads for verification while enforcing the current copy’s measured resolution.
+
 - Accounts without NSFW access can no longer open files, pages, audio or subtitles of NSFW items inside libraries they can use, including episodes and chapters of an NSFW series. Subtitles now follow library access, and other people's private collections stay closed everywhere.
 
 - Converted video and other working files in the cache are no longer reachable without signing in. Artwork, thumbnails and preview clips still load as before.

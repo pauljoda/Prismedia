@@ -5,6 +5,7 @@ using Prismedia.Application.Assistant;
 using Prismedia.Application.Jobs.Scanning;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
+using Prismedia.Infrastructure.Acquisition;
 using Prismedia.Infrastructure.Assistant;
 using Prismedia.Infrastructure.Entities;
 using Prismedia.Infrastructure.Files;
@@ -37,6 +38,43 @@ public sealed class SeriesOptimizationTests {
         Assert.False(OptimizeEpisodesSkill.Matches(plan, candidate with {
             Release = candidate.Release with { Title = candidate.Release.Title + " UPSCALE" }
         }));
+    }
+
+    [Fact]
+    public async Task AutomaticHandoffRechecksTheCurrentMeasuredTier() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var db = database.CreateContext();
+        var user = TestUserContext.Admin();
+        var series = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        var file = Path.GetTempFileName();
+        try {
+            await File.WriteAllTextAsync(file, "test");
+            db.Users.Add(new UserRow { Id = user.UserId, Username = "admin", NormalizedUsername = "ADMIN", Enabled = true, Role = UserRole.Admin });
+            db.Entities.AddRange(new EntityRow { Id = series, KindCode = EntityKind.VideoSeries.ToCode(), Title = "Test series" },
+                new EntityRow { Id = id, ParentEntityId = series, KindCode = EntityKind.VideoEpisode.ToCode(), Title = "Test episode" });
+            db.EntityPositions.AddRange(new EntityPositionRow { EntityId = id, Code = EntityPositionCodes.Season, Value = 1 },
+                new EntityPositionRow { EntityId = id, Code = EntityPositionCodes.Episode, Value = 2 });
+            var source = new EntityFileRow { Id = Guid.NewGuid(), EntityId = id, Path = file, SizeBytes = 4 };
+            db.EntityFiles.Add(source);
+            await db.SaveChangesAsync();
+            var plans = new EfSeriesOptimizationStore(db, TimeProvider.System, user, new(db, user));
+            Assert.True(await plans.ConfigureAsync(series, Plan with { TargetHeight = null, Automatic = true }, default));
+            var claim = Assert.IsType<SeriesReviewClaim>(await plans.ClaimAsync(default));
+            var queue = new EfManualAcquisitionStore(db, AcquisitionTestFactory.Store(db), new EfImportTargetIndex(db));
+            var episode = new EpisodeOptimizationFinding(id, "Test episode", 1, 2, false, false, true, null, []);
+            Task<Guid?> Queue(string title) => queue.PrepareAsync(claim, episode, new(Guid.NewGuid(),
+                new ScoredRelease(new IndexerRelease(title, 1024, 1, 1, DownloadProtocol.Torrent, null, null, null, null,
+                    null, null), null, "Test", true, 1, [])), default);
+            Assert.Null(await Queue("Test series S01E02 1080p"));
+            db.MediaSources.Add(new MediaSourceRow { Id = Guid.NewGuid(), EntityId = id, EntityFileId = source.Id,
+                SizeBytes = 4, Path = file, Width = 1920, Height = 1080 });
+            await db.SaveChangesAsync();
+            Assert.Null(await Queue("Test series S01E02 720p"));
+            Assert.NotNull(await Queue("Test series S01E02 1080p"));
+        } finally {
+            File.Delete(file);
+        }
     }
 
     [Fact]

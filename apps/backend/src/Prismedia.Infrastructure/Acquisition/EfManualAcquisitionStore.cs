@@ -121,7 +121,8 @@ public sealed class EfManualAcquisitionStore(
                 || !await db.Entities.AnyAsync(item => item.Id == entityId && !item.IsLibraryArchived && item.LifecycleClaimKind == null
                     && (item.ParentEntityId == claim.SeriesId || db.Entities.Any(season => season.Id == item.ParentEntityId
                         && season.ParentEntityId == claim.SeriesId && season.KindCode == EntityKind.VideoSeason.ToCode())), cancellationToken)
-                || !OptimizeEpisodesSkill.Matches(claim.Preferences, candidates.Single().Release)
+                || !OptimizeEpisodesSkill.Matches(claim.Preferences, candidates.Single().Release,
+                    claim.Preferences.Automatic ? await OwnedVideoEvidence.ReadResolutionAsync(db, entityId, cancellationToken) : null)
                 || await db.SeriesOptimizations.Where(item => !db.DisabledAi().Any() && item.SeriesId == claim.SeriesId && item.Revision == claim.Revision
                     && item.Enabled && item.LeaseId == claim.Lease && item.LeaseUntil > DateTimeOffset.UtcNow)
                     .ExecuteUpdateAsync(set => set.SetProperty(item => item.Cursor, entityId), cancellationToken) != 1
