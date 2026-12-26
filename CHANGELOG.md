@@ -32,6 +32,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Added
 
+- AI Upgrade can flag quiet dialogue and hold a replacement that makes it harder to hear. Choose whether dialogue balance, video bitrate, runtime and audio language tags guide release selection in Settings › Assistant.
+
 - See your year in review: a full-screen story of your time, favorites, streaks, busiest day and more, ending in a picture you can save or share. It appears at the top of Stats in November, December and January. Earlier years are always available, and **Create review** makes one for the period and filters you are viewing.
 
 - Ask the assistant for something to watch, read or play by genre, length, year, people, rating or what you have not seen. It also finds books, comics, music and people by name, and knows release dates, running times, cast and your progress.

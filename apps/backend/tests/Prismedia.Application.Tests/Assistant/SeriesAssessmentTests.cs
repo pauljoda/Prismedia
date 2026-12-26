@@ -17,10 +17,27 @@ public sealed class SeriesAssessmentTests {
         return id;
     }
 
-    private SeriesAssessment Assess(SeriesOptimizationRequest plan) {
+    private SeriesAssessment Assess(SeriesOptimizationRequest plan, UpgradeSignals? signals = null) {
         AssistantSeriesSnapshot series = new("Series", episodes);
         var report = new AssistantSeriesReview(null!, TimeProvider.System).Evaluate(series, new(Guid.NewGuid(), null), true);
-        return SeriesAssessmentService.Evaluate(plan, series, report, facts);
+        return SeriesAssessmentService.Evaluate(plan, series, report, facts, signals);
+    }
+
+    [Fact]
+    public void DisabledRankingEvidenceCannotExpandTargetTierSearchPermission() {
+        Add(1); Add(2); Add(3); Add(4);
+        var id = Add(5, rate: 800000, runtime: 400, language: "japanese");
+        var plan = Plan with { IncludeLowBitrate = true };
+        var visible = Assess(plan).Episodes.Single(item => item.Episode.EpisodeId == id);
+        Assert.Contains("japanese", visible.Measurements);
+        Assert.Contains(visible.Episode.Reasons, detail => detail.Contains("bitrate"));
+        var hidden = Assess(plan, new(false, false, false, false)).Episodes.Single(item => item.Episode.EpisodeId == id);
+        Assert.False(hidden.Episode.CanSearch);
+        Assert.False(hidden.CanIncludeLowBitrate);
+        Assert.DoesNotContain("japanese", hidden.Measurements);
+        Assert.DoesNotContain("Mbps", hidden.Measurements);
+        Assert.DoesNotContain("min", hidden.Measurements);
+        Assert.DoesNotContain(hidden.Episode.Reasons, detail => detail.Contains("bitrate") || detail.Contains("runtime") || detail.Contains("english"));
     }
 
     [Fact]

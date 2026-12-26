@@ -2278,6 +2278,10 @@ export const SETTING_KEYS = {
   subtitlesPreferredLanguages: "subtitles.preferredLanguages",
   subtitlesStyle: "subtitles.style",
   taxonomyRemoveOrphanTags: "taxonomy.removeOrphanTags",
+  upgradeSignalsDialogueBalance: "upgradeSignals.dialogueBalance",
+  upgradeSignalsLanguageTags: "upgradeSignals.languageTags",
+  upgradeSignalsRuntime: "upgradeSignals.runtime",
+  upgradeSignalsVideoBitrate: "upgradeSignals.videoBitrate",
   visibilityDefaultMode: "visibility.defaultMode",
 } as const;
 

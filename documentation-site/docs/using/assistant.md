@@ -269,6 +269,14 @@ Automatic can also accept a new embedded subtitle track when the original had no
 
 The worker considers one eligible episode per pass. It retries failed searches and unresolved fixed targets daily and checks sooner after a handoff. The model receives the series title, numbering, source details, your request and up to five qualifying release descriptions. Provider charges may apply. Empty shortlists and caught-up series use no model tokens. New episodes in the local catalog wake a caught-up plan.
 
+### AI Upgrade signals
+
+In **Settings › Assistant › AI Upgrade signals**, administrators choose which measurements guide release selection for all approved series on the server. Dialogue balance, video bitrate, episode runtime and audio language tags start on. Each switch removes that signal’s instructions and measured evidence from future ranking requests. The local catalog preview, search permissions and required file checks still apply.
+
+**Dialogue balance** samples seven 12-second passages on the default soundtrack of the episode being searched. A local voice detector identifies speech. The worker compares typical speech passages with louder passages containing little speech. A gap of 8 dB or more flags possible quiet dialogue. The model receives only the measurement and interpretation. Turning this off skips the balance check on both the current copy and proposed replacements.
+
+The check measures the whole mix. Music, effects and intentional dramatic changes can all affect the result. It cannot isolate a voice under music. During verification, the worker compares matching moments in both copies. It holds a replacement if the gap reaches at least 8 dB, grows by at least 4 dB and the typical relative level of speech also falls by at least 4 dB. Too little matched speech or other sound leaves the check inconclusive. A smaller gap alone never authorizes a replacement.
+
 ### Review, file checks and restore
 
 **Assistant › Monitoring › Series upgrades** lists existing plans. Filter by activity or title, expand a series and open **Changes & trash** to see the evidence. **Manage on series** opens the AI Upgrade tab, where you can restore one original for 30 days. If the model is unavailable or AI is off, use **Settings › Assistant › Episode trash**. Restore requires unchanged files and exclusive ownership. Restored episodes are excluded from future automatic upgrades.
@@ -277,9 +285,9 @@ The worker checks the container, runtime, subtitle availability and measured res
 
 Select **Compare picture & sound** on a change to inspect up to five matching frame pairs. Enlarge a frame and switch between copies to check cropping or detail. If soundtrack checks ran, switch between the same moment in up to three pairs of 12-second mono clips. These clips help you compare speech and timing. Use normal playback to judge surround sound and fidelity.
 
-Prismedia verifies both file hashes before decoding, so large files can take a while. Comparisons run locally, one at a time, for up to 30 days after installation or creation of a held review. Both files must still be available and unchanged. No frames or audio go to a model.
+Prismedia verifies both file hashes before decoding, so large files can take a while. Comparisons run locally, one at a time, for up to 30 days after installation or creation of a held review. Both files must still be available and unchanged. No frames or audio leave the server for a provider.
 
-For optional spoken-language checks, configure the worker with a local multilingual whisper.cpp model at `PRISMEDIA_WHISPER_MODEL` and the CLI at `PRISMEDIA_WHISPER_PATH` (default `whisper-cli`). Supply both in the worker environment and restart it. No model is downloaded automatically. When configured, at least two confident detections on the candidate’s default soundtrack must agree with its label. Inconclusive checks hold the replacement. Without a model the report marks speech as unverified. Media samples stay local and are removed after the check.
+For optional spoken-language checks, configure the worker with a local multilingual whisper.cpp model at `PRISMEDIA_WHISPER_MODEL` and the CLI at `PRISMEDIA_WHISPER_PATH` (default `whisper-cli`). Supply both in the worker environment and restart it. No model is downloaded automatically. When configured, at least two confident detections on the candidate’s default soundtrack must agree with its label. Inconclusive checks hold the replacement. Without a language model the report marks spoken language as unverified. Media samples stay local and are removed after the check.
 
 Recovery copies stay beside the original source under a private backup suffix, independently of ordinary recycle-bin settings. Allow space for both files.
 

@@ -5,6 +5,7 @@
   import { Toggle, ToggleGroup, Dialog, Button, Field, Panel, StatusLed } from "@prismedia/ui-svelte";
   import {
     fetchLibraryConfig,
+    fetchSettings,
     fetchLibraryRoots,
     updateSetting,
     type LibraryRoot,
@@ -15,6 +16,7 @@
     catalogToLibrarySettings,
     defaultLibrarySettings,
     findSetting,
+    findSettingsGroup,
     replaceSetting,
     settingKeys,
     settingsInGroup,
@@ -71,6 +73,7 @@
   let catalog = $state<SettingsCatalogResponse | null>(null);
   let roots = $state<LibraryRoot[]>([]);
   let filter = $state("");
+  const upgradeSignals = $derived(findSettingsGroup(catalog, settingKeys.upgradeSignalsDialogueBalance.split(".")[0]));
   const editorGroups = $derived(section ? editorSettingsGroups(catalog, section.id) : []);
   const visibleKeys = $derived(new Set(editorGroups.flatMap(group =>
     group.settings.filter(setting => matchesSetting(setting, filter)).map(setting => setting.key),
@@ -155,7 +158,9 @@
   async function loadConfig() {
     if (!canOpenSection()) return;
     try {
-      if (session.isAdmin && sectionNeedsLibraryConfig()) {
+      if (session.isAdmin && section?.id === SETTING_SECTION.assistant) {
+        catalog = await fetchSettings();
+      } else if (session.isAdmin && sectionNeedsLibraryConfig()) {
         const response = await fetchLibraryConfig();
         catalog = response.settings;
         roots = response.roots;
@@ -488,6 +493,19 @@
       </Panel>
     </section>
     {#if session.ai?.enabled}
+      {#if upgradeSignals}
+        <section class="space-y-2.5">
+          <h2 class="text-kicker text-text-secondary">{upgradeSignals.label}</h2>
+          <p class="text-sm text-text-secondary">{upgradeSignals.description} File safety checks always apply.</p>
+          <Panel class="px-4">
+            <Field.Group class="gap-0 divide-y divide-border-subtle">
+              {#each upgradeSignals.settings as setting (setting.key)}
+                <SettingsControl {setting} onCommit={handleSettingCommit} />
+              {/each}
+            </Field.Group>
+          </Panel>
+        </section>
+      {/if}
       <AssistantSection />
     {/if}
     {#if session.ai && !session.ai.upgradeReady}

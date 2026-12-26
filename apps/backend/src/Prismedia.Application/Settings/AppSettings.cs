@@ -24,6 +24,24 @@ public static class AppSettings {
             Group, "assistant.enabled", "Enable AI", "Show Assistant and allow chat and background AI upgrades for this server.", true, 10);
     }
 
+    /// <summary>Optional evidence for the background model. File safety checks remain mandatory.</summary>
+    public static class UpgradeSignals {
+        public static readonly SettingGroupDefinition Group = new(
+            "upgradeSignals", "AI Upgrade signals", "Choose what the background model considers when ranking episode releases.", 16);
+        public static readonly SettingDefinition<bool> DialogueBalance = Bool(
+            Group, "upgradeSignals.dialogueBalance", "Dialogue balance",
+            "Check for quiet speech compared with music and effects. Audio stays on this server. Hold replacements that make a large gap worse.", true, 10);
+        public static readonly SettingDefinition<bool> VideoBitrate = Bool(
+            Group, "upgradeSignals.videoBitrate", "Video bitrate",
+            "Compare the current copy with similar episodes in the same season when ranking releases.", true, 20);
+        public static readonly SettingDefinition<bool> Runtime = Bool(
+            Group, "upgradeSignals.runtime", "Episode runtime",
+            "Tell the model about unusual running times that could indicate a different cut.", true, 30);
+        public static readonly SettingDefinition<bool> LanguageTags = Bool(
+            Group, "upgradeSignals.languageTags", "Audio language tags",
+            "Share track labels and missing languages common to the season with the model.", true, 40);
+    }
+
     public static class Visibility {
         public static readonly SettingGroupDefinition Group = new(
             "visibility", "Content Visibility", "Default adult-content visibility for new browsers.", 10);

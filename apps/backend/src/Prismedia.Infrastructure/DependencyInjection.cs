@@ -618,6 +618,7 @@ public static class DependencyInjection {
         services.AddScoped<Application.Assistant.ISeriesOptimizationStore, Assistant.EfSeriesOptimizationStore>();
         services.AddScoped<Application.Assistant.IAssistantAvailability, Assistant.EfAssistantAvailability>();
         services.AddScoped<Assistant.EpisodeSceneCheck>();
+        services.AddScoped<Application.Assistant.IEpisodeDialogueProbe, Assistant.EpisodeDialogueProbe>();
         services.AddScoped<Application.Assistant.IEpisodeEvidence, Assistant.EpisodeRecovery>();
         services.AddScoped<Application.Assistant.IEpisodeRecovery, Assistant.EpisodeRecovery>();
         services.AddScoped<IManualReplacementStore>(provider =>

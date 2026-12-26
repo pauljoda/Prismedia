@@ -12,6 +12,7 @@
     <PackageReference Include="Anthropic" Version="13.23.0" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.30.0" />
     <PackageReference Include="MetadataExtractor" Version="2.10.0" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.Extensions" Version="10.0.8" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.8">
@@ -29,6 +30,7 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.1" />
     <PackageReference Include="PdfPig" Version="0.1.14" />
     <PackageReference Include="PDFtoImage" Version="4.1.1" />
+    <PackageReference Include="SileroVad" Version="2.2.0" />
     <PackageReference Include="SkiaSharp" Version="2.88.9" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
     <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.16" />

@@ -15,13 +15,18 @@ public sealed record EpisodeSpeechOptions(string? Model, string Executable, bool
 
 /// <summary>Checks the selected soundtrack, including relative timing against the original. Never sends audio to a provider.</summary>
 internal sealed partial class EpisodeAudio(ProcessExecutor processes, MediaToolOptions tools, EpisodeSpeechOptions? speech) {
+    private static readonly double[] TimingSamples = [.21, .47, .72];
+    internal static readonly double[] BalanceSamples = [.. TimingSamples, .12, .32, .605, .84];
+    // Keep 12-second samples disjoint and away from the credits.
+    internal static bool CanMeasure(double duration) => double.IsFinite(duration) && duration >= 150;
+    internal sealed record Clip(double[] Envelope, float[] Samples);
     private const int WindowBytes = 640; // 20 ms of signed mono PCM at 16 kHz
     private static string? Language(MediaStreamProbeResult stream) =>
         string.IsNullOrWhiteSpace(stream.Language) || stream.Language is SubtitleLanguages.Undetermined or MediaLanguageCodes.Multiple
             ? null : ReleaseLanguageDetection.Canonicalize(stream.Language);
 
     internal async Task CheckAsync(string original, string candidate, VideoProbeResult left, VideoProbeResult right,
-        string folder, double duration, List<EpisodeMediaCheck> checks, CancellationToken token) {
+        string folder, double duration, List<EpisodeMediaCheck> checks, bool checkDialogue, CancellationToken token) {
         static MediaStreamProbeResult[] Sound(VideoProbeResult video) => (video.Streams ?? [])
             .Where(stream => stream.Type == StreamKind.Audio.ToCode()).OrderByDescending(stream => stream.IsDefault).ToArray();
         var owned = Sound(left);
@@ -42,23 +47,29 @@ internal sealed partial class EpisodeAudio(ProcessExecutor processes, MediaToolO
         var matches = 0;
         var detections = new List<string>();
         var recognize = !string.IsNullOrWhiteSpace(speech?.Model);
-        foreach (var fraction in new[] { .21, .47, .72 }) {
-            var start = duration * fraction;
+        using var balance = checkDialogue && CanMeasure(duration) ? new DialogueBalance() : null;
+        var samples = balance == null ? TimingSamples : BalanceSamples;
+        for (var scene = 0; scene < samples.Length; scene++) {
+            var start = duration * samples[scene];
             var path = Path.Combine(folder, "audio.wav");
-            var first = await EnvelopeAsync(original, a.StreamIndex, start, path, token);
-            var second = await EnvelopeAsync(candidate, b.StreamIndex, start, path, token);
-            var (score, lag) = Align(first, second);
-            if (score >= .75 && Math.Abs(lag) <= 100) matches++;
+            var first = await DecodeAsync(original, a.StreamIndex, start, path, token);
+            var second = await DecodeAsync(candidate, b.StreamIndex, start, path, token);
+            var (score, lag) = Align(first.Envelope, second.Envelope);
+            var aligned = score >= .75 && Math.Abs(lag) <= 100;
+            if (aligned) balance?.Add(scene, first.Samples, second.Samples, lag);
+            if (scene >= TimingSamples.Length) continue;
+            if (aligned) matches++;
             checks.Add(new(EpisodeSceneCheck.SoundtrackLabel, score < .75 ? "No clear match" : $"{score:P0} envelope match · {lag:+0;-0;0} ms offset",
                 score < .75 ? null : Math.Abs(lag) <= 100, start));
-            if (recognize && second.Length >= 150 && second.Max() > 100) {
+            if (recognize && second.Envelope.Length >= 150 && second.Envelope.Max() > 100) {
                 var detected = await DetectAsync(path, token);
                 if (detected is not null) detections.Add(detected);
             }
         }
         checks.Add(new("Audio timing", $"{matches} of 3 samples match within 100 ms", matches >= 2));
+        if (balance != null) checks.Add(balance.Compare());
         if (!recognize) {
-            checks.Add(new("Spoken language", "No local speech model configured. Only track tags and sound were compared.", null));
+            checks.Add(new("Spoken language", "No local spoken-language model configured.", null));
             return;
         }
         var agreed = detections.Count >= 2 && detections.Distinct().Count() == 1;
@@ -67,26 +78,28 @@ internal sealed partial class EpisodeAudio(ProcessExecutor processes, MediaToolO
             + (expected is null ? " · no language tag" : $" · labeled {expected}"), agreed && detections[0] == expected));
     }
 
-    private async Task<double[]> EnvelopeAsync(string path, int index, double start, string destination, CancellationToken token) {
+    internal async Task<Clip> DecodeAsync(string path, int index, double start, string destination, CancellationToken token) {
         var run = await processes.RunAsync(tools.FfmpegPath, ["-nostdin", "-v", "error", "-y", "-threads", "1",
             "-ss", start.ToString("F3", CultureInfo.InvariantCulture), "-i", path, "-map", $"0:{index}", "-t", "12",
             "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-map_metadata", "-1", "-f", "wav", destination],
             null, token, lowPriority: true);
-        if (run.ExitCode != 0 || !File.Exists(destination) || new FileInfo(destination).Length > 400000) return [];
+        if (run.ExitCode != 0 || !File.Exists(destination) || new FileInfo(destination).Length > 400000) return new([], []);
         var bytes = await File.ReadAllBytesAsync(destination, token);
         var data = bytes.AsSpan().IndexOf("data"u8);
-        if (data < 0 || data + 8 >= bytes.Length) return [];
+        if (data < 0 || data + 8 >= bytes.Length) return new([], []);
         data += 8;
         var envelope = new double[(bytes.Length - data) / WindowBytes];
+        var samples = new float[envelope.Length * (WindowBytes / 2)];
         for (var i = 0; i < envelope.Length; i++) {
             long energy = 0;
             for (var offset = 0; offset < WindowBytes; offset += 2) {
                 var value = BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(data + i * WindowBytes + offset));
+                samples[(i * WindowBytes + offset) / 2] = value / 32768f;
                 energy += value * value;
             }
             envelope[i] = Math.Sqrt(energy / (WindowBytes / 2d));
         }
-        return envelope;
+        return new(envelope, samples);
     }
 
     internal static (double Score, int Milliseconds) Align(double[] a, double[] b) {

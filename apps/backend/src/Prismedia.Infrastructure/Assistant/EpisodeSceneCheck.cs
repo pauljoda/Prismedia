@@ -1,5 +1,7 @@
 using System.Globalization;
+using Prismedia.Application.Assistant;
 using Prismedia.Application.Assistant.Moments;
+using Prismedia.Application.Settings;
 using Prismedia.Contracts.Assistant;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Media.Processing;
@@ -8,7 +10,7 @@ using Prismedia.Infrastructure.Processes;
 namespace Prismedia.Infrastructure.Assistant;
 
 /// <summary>Local comparison of a decoded candidate against the episode it would replace. Any failed check holds both copies.</summary>
-public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaToolOptions tools, EpisodeSpeechOptions? speech = null) {
+public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaToolOptions tools, EpisodeSpeechOptions? speech = null, SettingsService? settings = null) {
     internal const string SceneLabel = "Scene", SoundtrackLabel = "Soundtrack";
     private static readonly double[] Fractions = [.17, .33, .51, .68, .83];
 
@@ -66,8 +68,11 @@ public sealed partial class EpisodeSceneCheck(ProcessExecutor processes, MediaTo
                 checks.Add(new("Detail", $"{details} of 5 scenes gained at least 12% edge detail over a resized original"
                     + (details < 3 ? ". Possible upscale or softer master." : "."), details >= 3));
             }
-            if (!checks.Any(check => check.Passed == false))
-                await new EpisodeAudio(processes, tools, speech).CheckAsync(original, candidate, a, b, folder.FullName, duration, checks, timeout.Token);
+            if (!checks.Any(check => check.Passed == false)) {
+                var dialogue = settings == null || (await UpgradeSignals.ReadAsync(settings, timeout.Token)).DialogueBalance;
+                await new EpisodeAudio(processes, tools, speech).CheckAsync(original, candidate, a, b, folder.FullName,
+                    duration, checks, dialogue, timeout.Token);
+            }
             return Result();
         } catch (OperationCanceledException) when (!token.IsCancellationRequested) {
             return Hold("Local quality checks exceeded five minutes.");

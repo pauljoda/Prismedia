@@ -33,7 +33,7 @@ public sealed class SeriesAssessmentService(IAssistantSeriesReader reader, Assis
 
     /// <summary>Separates observations from actions. Only requested, safe work enters the scheduler.</summary>
     public static SeriesAssessment Evaluate(SeriesOptimizationRequest plan, AssistantSeriesSnapshot snapshot,
-        AssistantSeriesReport coverage, IReadOnlyDictionary<Guid, EpisodeState> facts) {
+        AssistantSeriesReport coverage, IReadOnlyDictionary<Guid, EpisodeState> facts, UpgradeSignals? signals = null) {
         var exceptions = coverage.Findings.ToDictionary(item => item.Id);
         var episodes = snapshot.Episodes.Where(item => coverage.Scope.SeasonNumber is null || item.Season == coverage.Scope.SeasonNumber)
             .OrderBy(item => item.Season).ThenBy(item => item.Episode).ThenBy(item => item.Id).ToArray();
@@ -65,24 +65,30 @@ public sealed class SeriesAssessmentService(IAssistantSeriesReader reader, Assis
                 var eligibleGap = missing && safe && exception?.Eligible == true;
                 if (eligibleGap) gaps++;
                 var request = eligibleGap && plan.RequestMissing;
+                // Keep safety exclusions independent of which observations the ranking model sees.
                 var observations = new List<string>();
+                var observationCount = 0;
+                void Observe(bool include, string detail) {
+                    observationCount++;
+                    if (include) observations.Add(detail);
+                }
                 var low = false;
                 if (!missing && media is not null) {
-                    if (media.Duration is not > 0) observations.Add("Unknown runtime");
+                    if (media.Duration is not > 0) Observe(signals?.Runtime != false, "Unknown runtime");
                     else if (runtime > 0 && Math.Abs(media.Duration.Value / runtime - 1) > .2)
-                        observations.Add($"Unusual runtime vs {runtime / 60:0.#} min season median. Check the cut.");
-                    if (media.AudioTracks == 0) observations.Add("No audio track recorded. Check the source.");
-                    else if (media.Languages.Length == 0) observations.Add("No recognized audio language tags");
+                        Observe(signals?.Runtime != false, $"Unusual runtime vs {runtime / 60:0.#} min season median. Check the cut.");
+                    if (media.AudioTracks == 0) Observe(true, "No audio track recorded. Check the source.");
+                    else if (media.Languages.Length == 0) Observe(signals?.LanguageTags != false, "No recognized audio language tags");
                     else foreach (var language in languages.Except(media.Languages))
-                        observations.Add($"No {language} tag, common in this season");
+                        Observe(signals?.LanguageTags != false, $"No {language} tag, common in this season");
                     var medianRate = Comparable(media) ? rates.GetValueOrDefault(PeerGroup(media)) : 0;
                     if (medianRate > 0 && media.VideoBitRate < .45 * medianRate) {
                         low = true;
-                        observations.Add($"Low video bitrate vs {medianRate / 1e6:0.##} Mbps median for comparable episodes");
+                        Observe(signals?.VideoBitrate != false, $"Low video bitrate vs {medianRate / 1e6:0.##} Mbps median for comparable episodes");
                     }
                 }
                 var atRisk = low && safe && state is { PreviouslyUpgraded: false, Tier: not null } && state.Tier == plan.TargetHeight
-                    && media is { AudioTracks: > 0, Duration: > 0 } && observations.Count == 1;
+                    && media is { AudioTracks: > 0, Duration: > 0 } && observationCount == 1;
                 var below = !missing && plan.TargetHeight.HasValue && (state?.Tier is null || state.Tier < plan.TargetHeight);
                 var automatic = plan.Automatic && !missing && safe && state is { Tier: > 0, PreviouslyUpgraded: false }
                     && media is { VideoTracks: 1, Duration: > 0 };
@@ -96,7 +102,7 @@ public sealed class SeriesAssessmentService(IAssistantSeriesReader reader, Assis
                 if (notes.Count == 0) notes.Add(plan.TargetHeight is null ? "Keep existing copy" : "Meets the resolution target");
                 var finding = new EpisodeOptimizationFinding(episode.Id, episode.Title, episode.Season, episode.Episode,
                     missing, request, search, state?.Source, notes);
-                results.Add(new(finding, state?.Tier, outstanding, needsReview, atRisk, Describe(media)));
+                results.Add(new(finding, state?.Tier, outstanding, needsReview, atRisk, Describe(media, signals)));
             }
         }
         var waiting = facts.Values.Any(state => state.Busy);
@@ -126,14 +132,14 @@ public sealed class SeriesAssessmentService(IAssistantSeriesReader reader, Assis
         return sorted.Length < 4 ? 0 : (sorted[(sorted.Length - 1) / 2] + sorted[sorted.Length / 2]) / 2;
     }
 
-    private static string? Describe(EpisodeMediaFacts? media) {
+    private static string? Describe(EpisodeMediaFacts? media, UpgradeSignals? signals) {
         if (media is null) return null;
         var details = new List<string>();
-        if (media.Duration > 0) details.Add($"{media.Duration / 60:0.#} min");
+        if (signals?.Runtime != false && media.Duration > 0) details.Add($"{media.Duration / 60:0.#} min");
         if (media.FrameRate > 0) details.Add($"{media.FrameRate:0.##} fps");
-        if (media.VideoBitRate > 0) details.Add($"{media.VideoBitRate / 1e6:0.##} Mbps video");
-        else if (media.TotalBitRate > 0) details.Add($"{media.TotalBitRate / 1e6:0.##} Mbps total");
-        if (media.Languages.Length > 0) details.Add(string.Join(", ", media.Languages));
+        if (signals?.VideoBitrate != false && media.VideoBitRate > 0) details.Add($"{media.VideoBitRate / 1e6:0.##} Mbps video");
+        else if (signals?.VideoBitrate != false && media.TotalBitRate > 0) details.Add($"{media.TotalBitRate / 1e6:0.##} Mbps total");
+        if (signals?.LanguageTags != false && media.Languages.Length > 0) details.Add(string.Join(", ", media.Languages));
         if (media.Channels > 0) details.Add($"{media.Channels} ch");
         return string.Join(" · ", details);
     }
