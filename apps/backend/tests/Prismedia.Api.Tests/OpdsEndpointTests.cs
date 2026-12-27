@@ -176,6 +176,27 @@ public sealed class OpdsEndpointTests : IDisposable {
     }
 
     [Fact]
+    public async Task DownloadHeadProbeReportsTheServerFileNameUnderTheSameAccessRules() {
+        using var factory = CreateFactory();
+        using var anonymous = factory.CreateClient();
+        using var authenticated = factory.CreateAuthenticatedClient();
+
+        using var anonymousProbe = await anonymous.SendAsync(
+            new HttpRequestMessage(HttpMethod.Head, OpdsProtocol.Routes.BookDownload(VisibleBookId)));
+        using var hiddenProbe = await authenticated.SendAsync(
+            new HttpRequestMessage(HttpMethod.Head, OpdsProtocol.Routes.BookDownload(HiddenBookId)));
+        using var probe = await authenticated.SendAsync(
+            new HttpRequestMessage(HttpMethod.Head, OpdsProtocol.Routes.BookDownload(VisibleBookId)));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousProbe.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, hiddenProbe.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, probe.StatusCode);
+        Assert.Equal("visible.epub", probe.Content.Headers.ContentDisposition?.FileName);
+        Assert.Equal(MediaContentTypes.Epub, probe.Content.Headers.ContentType?.MediaType);
+        Assert.Empty(await probe.Content.ReadAsByteArrayAsync());
+    }
+
+    [Fact]
     public async Task SfwProfileCannotSeeNsfwBooksOrDirectLinks() {
         using var factory = CreateFactory();
         using var client = factory.CreateClient();

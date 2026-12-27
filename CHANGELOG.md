@@ -441,6 +441,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- OPDS readers that ask for a book's own filename, such as KOReader with **Use server filenames** on, now get it. Downloads were saved as "download" with no file extension.
+
 - Automatic AI Upgrade plans can send eligible episode releases to Downloads for verification while enforcing the current copy’s measured resolution.
 
 - Accounts without NSFW access can no longer open files, pages, audio or subtitles of NSFW items inside libraries they can use, including episodes and chapters of an NSFW series. Subtitles now follow library access, and other people's private collections stay closed everywhere.

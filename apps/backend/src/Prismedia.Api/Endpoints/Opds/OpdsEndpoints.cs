@@ -134,6 +134,13 @@ public static class OpdsEndpoints {
             .Produces(StatusCodes.Status206PartialContent)
             .Produces<ApiProblem>(StatusCodes.Status404NotFound);
 
+        // Readers such as KOReader probe the download with HEAD to learn its server filename.
+        routes.MapMethods(
+                OpdsProtocol.Routes.BookDownload(default).Replace(Guid.Empty.ToString(), "{bookId:guid}"),
+                [HttpMethods.Head],
+                DownloadAsync)
+            .ExcludeFromDescription();
+
         routes.MapGet(OpdsProtocol.Routes.BookCover(default).Replace(Guid.Empty.ToString(), "{bookId:guid}"), CoverAsync)
             .WithTags("OPDS")
             .WithName("GetOpdsBookCover")
