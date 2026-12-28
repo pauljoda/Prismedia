@@ -777,10 +777,12 @@
             {#if isStandaloneDetailsTab}
               {@render defaultDetailContent()}
             {:else if activeTab.id === managementTab.id && acquisition}
-              {#key card.entity.id}
-                <EntityContentFinder id={card.entity.id} kind={card.entity.kind}
-                  monitored={acquisition.monitorActive} openAcquisition={() => requestTab("acquisition")} />
-              {/key}
+              <div class="detail-tab-sections">
+                {#key card.entity.id}
+                  <EntityContentFinder id={card.entity.id} kind={card.entity.kind}
+                    monitored={acquisition.monitorActive} openAcquisition={() => requestTab("acquisition")} />
+                {/key}
+              </div>
             {:else if isExternalLibraryTab}
               <div class="detail-tab-sections">
                 {@render externalLibraryContent()}
