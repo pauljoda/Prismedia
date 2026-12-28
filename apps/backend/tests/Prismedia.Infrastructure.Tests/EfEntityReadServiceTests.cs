@@ -1218,7 +1218,7 @@ public sealed class EfEntityReadServiceTests {
             });
         db.AudioTrackDetails.Add(new AudioTrackDetailRow {
             EntityId = trackId,
-            EmbeddedArtist = "Guest Artist",
+            EmbeddedArtist = "Guest Artist;Second Guest",
             SectionLabel = "Disc 2"
         });
         db.EntityTechnical.AddRange(
@@ -1249,7 +1249,7 @@ public sealed class EfEntityReadServiceTests {
         Assert.Equal(
             [
                 new EntityThumbnailMeta(EntityThumbnailMetaIcons.Disc, "Disc 2"),
-                new EntityThumbnailMeta(EntityThumbnailMetaIcons.Person, "Guest Artist"),
+                new EntityThumbnailMeta(EntityThumbnailMetaIcons.Person, "Guest Artist, Second Guest"),
                 new EntityThumbnailMeta(EntityThumbnailMetaIcons.Duration, "03:20"),
                 new EntityThumbnailMeta(EntityThumbnailMetaIcons.Audio, "FLAC")
             ],
@@ -1293,7 +1293,7 @@ public sealed class EfEntityReadServiceTests {
         });
         db.AudioTrackDetails.Add(new AudioTrackDetailRow {
             EntityId = firstId,
-            EmbeddedArtist = "Narrator",
+            EmbeddedArtist = "Narrator; Second Narrator",
             EmbeddedAlbum = "Novel",
             SectionLabel = "Disc 1"
         });
@@ -1363,7 +1363,7 @@ public sealed class EfEntityReadServiceTests {
         Assert.True(first.HasSourceMedia);
         Assert.Equal(3_723.75, first.DurationSeconds);
         Assert.Equal(256_000, first.BitRate);
-        Assert.Equal("Narrator", first.EmbeddedArtist);
+        Assert.Equal("Narrator, Second Narrator", first.EmbeddedArtist);
         Assert.Equal("Disc 1", first.SectionLabel);
         Assert.Equal("/assets/audio/part-one.json", first.WaveformPath);
         Assert.Equal(4, first.Rating);

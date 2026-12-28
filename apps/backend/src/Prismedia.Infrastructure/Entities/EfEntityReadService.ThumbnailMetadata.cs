@@ -18,7 +18,7 @@ public sealed partial class EfEntityReadService {
         // Album and artist queues are built from compact thumbnails rather than full Entity
         // documents. Preserve an embedded track artist here so every player can prefer it over
         // the structural album artist while retaining that album value as a fallback.
-        Add(meta, EntityThumbnailMetaIcons.Person, audioDetail?.EmbeddedArtist);
+        Add(meta, EntityThumbnailMetaIcons.Person, CreditNames.ToDisplay(audioDetail?.EmbeddedArtist));
 
         if (technical is null) {
             return meta;
