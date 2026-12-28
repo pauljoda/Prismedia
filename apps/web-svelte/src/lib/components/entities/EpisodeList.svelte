@@ -68,7 +68,7 @@
   li.current { background: var(--color-surface-2); box-shadow: inset 3px 0 var(--color-text-secondary); }
   a { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
   a:hover strong { text-decoration: underline; }
-  .still { position: relative; flex: none; width: clamp(5rem, 16vw, 11rem); aspect-ratio: 16/9; overflow: hidden; border-radius: var(--radius-sm); background: var(--color-surface-2); }
+  .still { position: relative; flex: none; width: clamp(5rem, 16vw, 11rem); aspect-ratio: 16/9; overflow: hidden; border-radius: var(--radius-md); background: var(--color-surface-2); }
   .copy { display: grid; gap: .25rem; overflow-wrap: anywhere; }
   strong { font: 600 1rem/1.3 var(--font-heading); }
   .utility, .duration { display: flex; align-items: center; gap: .3rem; font: var(--text-caption)/1.4 var(--font-body); color: var(--color-text-secondary); }

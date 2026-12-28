@@ -19,25 +19,37 @@
   const END = 92;
 
   const start = $derived(STARTS[[...title].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % STARTS.length]);
-  /** Each sheet lies left of its edge and shows the tone of the gap before it; the first is the deep one. */
-  const sheets = $derived(
-    RAYS.map(({ foot, slope }, index) => {
+  /** How far a sheet reaches under the one above it, which hides the seam and catches its shadow. */
+  const TUCK = 2;
+
+  /**
+   * Each sheet fills the gap before its edge; the first is the deep one. Sheets never lie stacked under one
+   * another: a rounded corner softens every layer separately, so bright papers there would show as a light rim.
+   */
+  const sheets = $derived.by(() => {
+    const edges = RAYS.map(({ foot, slope }) => {
       const x = start + (END - start) * foot;
+      return { top: x + 160 * slope, bottom: x - 60 * slope };
+    });
+    return edges.map(({ top, bottom }, index) => {
+      const from = edges[index - 1] ?? { top: -60, bottom: -60 };
       return {
         tone: index === 0 ? "var(--entity-deep)" : paperTone(RAYS[index - 1].brightness),
-        path: `M-60 -60H${x + 160 * slope}L${x - 60 * slope} 160H-60Z`,
+        path: `M${from.top - TUCK} -60H${top}L${bottom} 160H${from.bottom - TUCK}Z`,
       };
-    }).reverse(),
-  );
+    }).reverse();
+  });
 </script>
 
 <span class={cn("paper-fan", className)} aria-hidden="true">
-  <svg viewBox="0 0 100 100" preserveAspectRatio="xMinYMax slice">
-    {#each sheets as sheet, index (index)}
-      <path d={sheet.path} fill={sheet.tone} />
-    {/each}
-  </svg>
-  <span class="grain"></span>
+  <span class="fan">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="xMinYMax slice">
+      {#each sheets as sheet, index (index)}
+        <path d={sheet.path} fill={sheet.tone} />
+      {/each}
+    </svg>
+    <span class="grain"></span>
+  </span>
   {#if title}<span class="title" data-title={title}></span>{/if}
 </span>
 
@@ -45,18 +57,29 @@
   .paper-fan {
     position: absolute;
     inset: 0;
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
-    container-type: inline-size;
+    container-type: size;
     border-radius: inherit;
     background: color-mix(in srgb, var(--entity-deep) 80%, #000);
+  }
+
+  /* The fan stops just under the title sheet, so its papers stay out of the bottom corners too. */
+  .fan {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin-bottom: -1px;
+    overflow: hidden;
   }
 
   svg,
   .grain {
     position: absolute;
-    inset: 0;
+    inset: 0 0 auto;
     width: 100%;
-    height: 100%;
+    height: 100cqh;
   }
 
   .grain {
@@ -68,8 +91,8 @@
   }
 
   .title {
-    position: absolute;
-    inset: auto 0 0;
+    position: relative;
+    flex: none;
     display: -webkit-box;
     overflow: hidden;
     padding: 0.6em 0.65em 0.7em;

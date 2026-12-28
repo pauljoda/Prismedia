@@ -124,13 +124,13 @@
 
   .photo-box {
     position: absolute;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     background: var(--color-surface-1);
   }
 
   /* Phones run the photos edge to edge, so only the heading keeps the page gutter. */
   .is-compact {
-    --radius-sm: 0px;
+    --radius-md: 0px;
     --color-border-subtle: transparent;
   }
 

@@ -91,6 +91,8 @@ A stack always fills its space. Its rays start at the mark's 18.1° from vertica
 
 Radii run 4, 6, 8, 10 and 12 px. Only play buttons and portraits are round. Separate things with shadow and space before reaching for a border.
 
+A sheet and whatever lies exactly on it share one radius. Never leave a bright sheet hidden under a dark one at a rounded corner: each layer is softened separately there, so the bright one shows as a light rim.
+
 ## Type
 
 | Face | Use |

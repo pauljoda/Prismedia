@@ -48,7 +48,7 @@
 <style>
   .cover-pending {
     height: 100%;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     background: var(--color-surface-1);
   }
 </style>

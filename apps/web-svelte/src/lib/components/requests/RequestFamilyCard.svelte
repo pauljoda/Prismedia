@@ -76,7 +76,7 @@
 </article>
 
 <style>
-  .family { background: var(--entity-deep); transition: transform var(--duration-normal) var(--ease-enter), box-shadow var(--duration-normal) var(--ease-default); }
+  .family { background: var(--color-surface-1); transition: transform var(--duration-normal) var(--ease-enter), box-shadow var(--duration-normal) var(--ease-default); }
   .family:hover { transform: translateY(-3px); box-shadow: var(--shadow-elevated); }
   .cut { position: absolute; inset: 0 0 auto; z-index: -1; height: 5.5rem; }
   .kinds { background: var(--paper-grain) 0 0 / 256px var(--color-surface-1); box-shadow: 0 -2px 6px rgb(0 0 0 / 0.32); }
