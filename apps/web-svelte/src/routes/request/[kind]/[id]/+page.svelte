@@ -39,6 +39,7 @@
   import { resolveEntityHref } from "$lib/entities/entity-codes";
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import {
+    allowsEmptySelection,
     DEFAULT_MONITOR_PRESET,
     MONITOR_PRESET_CUSTOM,
     MONITOR_PRESET_OPTIONS,
@@ -51,6 +52,7 @@
   import {
     deriveRequestReviewSelection,
     requestReviewTargetForExternalId,
+    type RequestReviewSelectionModel,
   } from "$lib/requests/request-review-selection";
   import {
     proposalImageUrl,
@@ -200,7 +202,8 @@
     selectsChildren ? selectedProposalIds : (selection?.initialRootSelection ?? []),
   );
   const hasRequestIntent = $derived(
-    !pending && (requestableSelection.length > 0 || (selectsChildren && !selectionCustomized)),
+    !pending && (requestableSelection.length > 0
+      || (selectsChildren && !selectionCustomized && allowsEmptySelection(chosenPreset))),
   );
   const presetDisplay = $derived<MonitorPresetSelectValue>(
     selectsChildren && selectionCustomized
@@ -331,15 +334,11 @@
       mergeMetadataSelection(rootProposal, null);
       proposalPath = [rootProposal.proposalId];
       selectionCustomized = false;
-      const initialIds = nextSelection.mode === REQUEST_REVIEW_SELECTION.directChildren
-        ? resolvePresetSelection(chosenPreset, nextSelection.presetChildren)
-        : nextSelection.initialRootSelection;
-      selectedProposalIds = initialIds;
-      const picked = new Set(initialIds);
-      selectedCascade = {
-        ...selectedCascade,
-        ...Object.fromEntries(nextSelection.selectableIds.map((proposalId) => [proposalId, picked.has(proposalId)])),
-      };
+      if (nextSelection.mode === REQUEST_REVIEW_SELECTION.directChildren) {
+        selectArrivedChildren(null, nextSelection);
+      } else {
+        selectedProposalIds = nextSelection.initialRootSelection;
+      }
       if (response.enrichment?.running) {
         void pollEnrichment(key, response.enrichment.reviewId);
       }
@@ -349,6 +348,26 @@
     } finally {
       if (key === loadedKey) loading = false;
     }
+  }
+
+  /**
+   * Applies the monitor preset to children that became selectable since the previous answer. Children
+   * the user could already see keep the choice they have, so a refresh never undoes an edit.
+   */
+  function selectArrivedChildren(
+    previous: RequestReviewSelectionModel | null,
+    next: RequestReviewSelectionModel,
+  ) {
+    if (next.mode !== REQUEST_REVIEW_SELECTION.directChildren) return;
+    const known = new Set(previous?.selectableIds ?? []);
+    const arrived = next.presetChildren.filter((child) => child.requestable && !known.has(child.id));
+    if (arrived.length === 0) return;
+    const picked = new Set(resolvePresetSelection(chosenPreset, arrived));
+    selectedProposalIds = Array.from(new Set([...selectedProposalIds, ...picked]));
+    selectedCascade = {
+      ...selectedCascade,
+      ...Object.fromEntries(arrived.map((child) => [child.id, picked.has(child.id)])),
+    };
   }
 
   function applyPreset(value: string) {
@@ -401,8 +420,10 @@
         const response = await fetchRequestReview(reviewId);
         if (key !== loadedKey || response.enrichment?.reviewId !== reviewId) return;
         const previousRoot = proposal ?? null;
+        const previousSelection = selection;
         review = response;
         mergeMetadataSelection(response.proposal as EntityMetadataProposal, previousRoot);
+        selectArrivedChildren(previousSelection, deriveRequestReviewSelection(response));
         enrichmentError = response.enrichment.error;
         if (!response.enrichment.running) return;
       } catch (err) {
@@ -547,7 +568,8 @@
     const selectedIds = selection.mode === REQUEST_REVIEW_SELECTION.directChildren
       ? selectedProposalIds.filter((id) => selection.selectableIds.includes(id))
       : selection.initialRootSelection;
-    if (selectedIds.length === 0 && (!selectsChildren || selectionCustomized)) {
+    if (selectedIds.length === 0
+      && (!selectsChildren || selectionCustomized || !allowsEmptySelection(chosenPreset))) {
       error = selection.mode === REQUEST_REVIEW_SELECTION.directChildren
         ? `Select at least one ${childNoun} to request.`
         : "This proposal is not requestable.";
@@ -879,6 +901,14 @@
         <p class="flex items-center gap-1.5 tabular-nums text-caption text-text-muted" aria-live="polite">
           <Loader2 class="h-3.5 w-3.5 shrink-0 animate-spin" />
           {pending ? "Getting the full details…" : "Identifying children and relationships…"} Request unlocks when finished.
+        </p>
+      {/if}
+
+      {#if review && !enrichmentRunning && selectsChildren && !hasRequestIntent && !managerSelected}
+        <p class="text-caption text-text-muted">
+          {selection && selection.selectableIds.length === 0
+            ? `No ${childrenTitle.toLowerCase()} can be requested yet. Choose Future only to follow new ones.`
+            : `Select at least one ${childNoun} to request.`}
         </p>
       {/if}
 

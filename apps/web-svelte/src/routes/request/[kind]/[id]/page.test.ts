@@ -566,6 +566,58 @@ describe("reviewed request route", () => {
     });
   });
 
+  it("selects seasons that become requestable while details arrive, and keeps earlier edits", async () => {
+    const completed = seriesReview();
+    const enrichment = {
+      reviewId: "11111111-1111-1111-1111-111111111111",
+      running: true,
+      pendingProposalIds: ["season-2"],
+      error: null,
+      updatedAt: "2026-08-09T20:00:00Z",
+    };
+    mocks.reviewRequest.mockResolvedValue({
+      ...completed,
+      targets: completed.targets.filter((target) => target.proposalId !== "season-2"),
+      enrichment,
+    });
+    let finish!: (value: unknown) => void;
+    mocks.fetchRequestReview.mockImplementationOnce(() => new Promise((done) => { finish = done; }));
+    setRoute(
+      REQUEST_MEDIA_KIND.series,
+      completed.externalIdentity.value,
+      `plugin=${completed.pluginId}&namespace=${completed.externalIdentity.namespace}`,
+    );
+
+    render(Page);
+
+    await fireEvent.click(await screen.findByRole("checkbox", { name: "Deselect Season 1" }));
+    finish({ ...completed, enrichment: { ...enrichment, running: false, pendingProposalIds: [] } });
+
+    expect(await screen.findByRole("checkbox", { name: "Deselect Season 2" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select Season 1" })).not.toBeChecked();
+    expect(screen.getAllByRole("button", { name: "Request 1 season" })[0]).toBeEnabled();
+  });
+
+  it("does not request a series that has nothing to request yet", async () => {
+    const review = seriesReview();
+    mocks.reviewRequest.mockResolvedValue({
+      ...review,
+      proposal: { ...review.proposal, children: [] },
+      targets: review.targets.filter((target) => target.proposalId === review.proposal.proposalId),
+    });
+    setRoute(
+      REQUEST_MEDIA_KIND.series,
+      review.externalIdentity.value,
+      `plugin=${review.pluginId}&namespace=${review.externalIdentity.namespace}`,
+    );
+
+    render(Page);
+
+    await screen.findAllByText("TV Default");
+    expect(screen.getAllByRole("button", { name: "Request" })[0]).toBeDisabled();
+    expect(screen.getByText(/No seasons can be requested yet/)).toBeInTheDocument();
+  });
+
   it("commits only selected direct children with the monitor preset and target choices", async () => {
     const review = seriesReview();
     setRoute(

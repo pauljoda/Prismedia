@@ -443,6 +443,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - The AI Management tab on item pages now has the same padding and card layout as the Acquisition tab beside it.
 - Request pages open at once again. The title, artwork and description from your search appear straight away, and people, seasons and episodes fill in as they arrive. Series from a connected manager such as Sonarr no longer wait for every season before showing anything.
+- Seasons, albums and books that become available while a request page is still loading now start out selected, like the rest. A request with nothing in it can no longer be sent, unless you chose **Future only**.
 
 - OPDS readers that ask for a book's own filename, such as KOReader with **Use server filenames** on, now get it. Downloads were saved as "download" with no file extension.
 

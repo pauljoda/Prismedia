@@ -57,6 +57,11 @@ export function resolvePresetSelection(preset: MonitorPresetCode, children: Moni
   }
 }
 
+/** Whether a preset is a complete request with nothing selected: only following future items is. */
+export function allowsEmptySelection(preset: MonitorPresetCode): boolean {
+  return preset === MONITOR_PRESET.future;
+}
+
 /**
  * The preset whose derived selection exactly equals the given selection, or the "custom" sentinel when
  * none matches — lets a manual checkbox edit flip the Select to "Custom" and a preset choice snap it back.
