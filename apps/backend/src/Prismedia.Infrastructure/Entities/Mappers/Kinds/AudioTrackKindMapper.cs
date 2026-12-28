@@ -12,7 +12,7 @@ internal sealed class AudioTrackKindMapper(PrismediaDbContext db) : IEntityKindM
     public async Task<Entity> ConstructAsync(EntityRow row, CancellationToken cancellationToken) {
         var detail = await db.AudioTrackDetails.AsNoTracking()
             .FirstOrDefaultAsync(d => d.EntityId == row.Id, cancellationToken);
-        return new AudioTrack(row.Id, row.Title, detail?.EmbeddedArtist, detail?.EmbeddedAlbum);
+        return new AudioTrack(row.Id, row.Title, CreditNames.ToDisplay(detail?.EmbeddedArtist), detail?.EmbeddedAlbum);
     }
 
 }
