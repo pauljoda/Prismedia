@@ -445,6 +445,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Request pages open at once again. The title, artwork and description from your search appear straight away, and people, seasons and episodes fill in as they arrive. Series from a connected manager such as Sonarr no longer wait for every season before showing anything.
 - Seasons, albums and books that become available while a request page is still loading now start out selected, like the rest. A request with nothing in it can no longer be sent, unless you chose **Future only**.
 
+- Requesting an album now shows all its tracks selected, matching what is requested. Before, every track looked unticked. The same goes for the episodes of a season and the issues of a comic volume.
+
+- Open sections on request and identify pages no longer show a lighter patch behind their title and arrow.
+
 - OPDS readers that ask for a book's own filename, such as KOReader with **Use server filenames** on, now get it. Downloads were saved as "download" with no file extension.
 
 - Automatic AI Upgrade plans can send eligible episode releases to Downloads for verification while enforcing the current copy’s measured resolution.

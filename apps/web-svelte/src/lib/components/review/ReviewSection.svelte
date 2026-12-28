@@ -32,6 +32,7 @@
   const sectionClass = $derived(
     `surface-panel overflow-hidden${lazy ? " review-lazy-section" : ""}${collapsed ? " is-collapsed" : ""}`,
   );
+  // An open section is normal here, not a pressed button, so the triggers stay the colour of the header.
   const chevronClass = $derived(`h-3.5 w-3.5 transition-transform${collapsed ? "" : " rotate-180"}`);
 
 </script>
@@ -39,7 +40,7 @@
 <Collapsible.Root bind:open={() => !collapsed, next => collapsed = !next}>
 <section class={sectionClass}>
   <header class="review-section-header">
-    <Collapsible.Trigger class={cn(buttonVariants({ variant: "ghost", size: "sm" }), "min-w-0 h-auto flex-1 justify-start whitespace-normal px-0 gap-2.5")}
+    <Collapsible.Trigger class={cn(buttonVariants({ variant: "ghost", size: "sm" }), "min-w-0 h-auto flex-1 justify-start whitespace-normal px-0 gap-2.5 hover:bg-transparent aria-expanded:bg-transparent")}
     >
       {@render icon()}
       <span class="text-kicker text-text-accent">{title}</span>
@@ -54,7 +55,7 @@
       </div>
     {/if}
 
-    <Collapsible.Trigger class={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+    <Collapsible.Trigger class={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "aria-expanded:not-hover:bg-transparent")}
       aria-label={collapsed ? "Expand section" : "Collapse section"}
       aria-controls={contentId}
       aria-expanded={!collapsed}

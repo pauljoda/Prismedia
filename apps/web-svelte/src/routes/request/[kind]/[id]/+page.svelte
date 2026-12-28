@@ -130,6 +130,7 @@
     value: params.id,
     hideNsfw: nsfw.mode !== "show",
   }));
+  const selection = $derived(review ? deriveRequestReviewSelection(review) : null);
   const pending = $derived(!review);
   const pendingProposal = $derived(
     pendingRequestProposal(params.kind, pluginQuery ?? managerConnection?.pluginId ?? "", preview),
@@ -159,9 +160,14 @@
       ? selection.selectableIds
       : structuralChildProposals(activeProposal).map((child) => child.proposalId);
   });
+  /** The open proposal's children are the request itself, rather than parts of one item requested whole. */
+  const choosesActiveChildren = $derived(
+    activeProposal?.proposalId === proposal?.proposalId
+      && selection?.mode === REQUEST_REVIEW_SELECTION.directChildren,
+  );
   const activeSelectedProposalIds = $derived.by(() => {
     if (!activeProposal || !proposal) return [];
-    return activeProposal.proposalId === proposal.proposalId
+    return choosesActiveChildren
       ? selectedProposalIds
       : activeSelectableProposalIds.filter((proposalId) => selectedCascade[proposalId] !== false);
   });
@@ -184,7 +190,6 @@
       { getReviewImageSelections: (proposalId) => selectedImagesByProposal[proposalId] },
     ) ?? proposalImageUrl(activeProposal, ["poster", "cover", "thumbnail", "backdrop"]);
   });
-  const selection = $derived(review ? deriveRequestReviewSelection(review) : null);
   const kindInfo = $derived(requestKindInfo(review?.kind ?? params.kind));
   const entityKind = $derived(review?.entityKind ?? kindInfo?.entityKind);
   const identityNamespace = $derived(review?.externalIdentity.namespace ?? namespaceQuery);
@@ -500,7 +505,7 @@
   function setActiveProposalSelected(proposalId: string, selected: boolean) {
     if (submitting || pendingManagerCommit) return;
     if (!activeProposal || !proposal) return;
-    if (activeProposal.proposalId === proposal.proposalId) {
+    if (choosesActiveChildren) {
       toggleProposal(proposalId, selected);
       return;
     }
