@@ -47,9 +47,13 @@
     border-radius: var(--radius-md);
     background: var(--color-surface-1);
     color: var(--color-text-disabled);
-    --radius-sm: 0px;
     --color-border-subtle: transparent;
     transition: filter var(--duration-fast);
+  }
+
+  /* The frame is rounded; the photos inside it meet edge to edge. */
+  .album-photos > :global(*) {
+    --radius-md: 0px;
   }
 
   .album-photos > :global(svg) {

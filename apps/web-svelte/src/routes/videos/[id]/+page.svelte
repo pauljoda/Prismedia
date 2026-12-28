@@ -941,6 +941,5 @@
 
   .player-surface {
     scroll-margin-top: var(--prismedia-canvas-header-height, 3.5rem);
-    background: var(--color-surface-1);
   }
 </style>

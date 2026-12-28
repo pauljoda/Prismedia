@@ -111,7 +111,7 @@
 
   .photo-month-day {
     position: relative;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     box-shadow: inset 0 0 0 1px var(--color-border-subtle);
     color: var(--color-text-disabled);
   }
@@ -127,7 +127,8 @@
     inset: 0 0 auto;
     z-index: 4;
     height: min(2.2rem, 60%);
-    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    /* Slightly squarer than the photo, so its softened corner pixels are shaded too and do not show as a rim. */
+    border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
     background: linear-gradient(180deg, rgb(0 0 0 / 0.6), transparent);
     pointer-events: none;
   }

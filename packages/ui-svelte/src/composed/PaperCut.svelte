@@ -23,14 +23,25 @@
       ? ["var(--color-surface-2)", ...SPECTRUM]
       : ["var(--entity-deep)", ...KIND.map((ray) => paperTone(ray.brightness))],
   );
-  /** The last tone lies under every sheet and reaches the far edge. */
-  const sheets = $derived(paperRays(tones.length - 1).map((ray, index) => ({ ...ray, tone: tones[index] })).reverse());
+  const edges = $derived(paperRays(tones.length - 1));
+  /**
+   * Each sheet starts just under the one above it and the last reaches the far edge. Sheets never lie stacked
+   * under the whole title sheet: a rounded corner softens every layer separately, so bright papers there
+   * would shine through as a light rim.
+   */
+  const sheets = $derived(tones.map((tone, index) => ({ tone, from: edges[index - 1], to: edges[index] })).reverse());
 </script>
 
-<div class={cn("paper-cut", className)} style:--at={at} style:--steps={sheets.length} style:--rest={tones.at(-1)} aria-hidden="true">
-  {#each sheets as sheet (sheet.foot)}
-    <div class="sheet" style:--ray={sheet.slope} style:--foot-at={sheet.foot} style:--tone={sheet.tone}>
-      <div class="face"></div>
+<div class={cn("paper-cut", className)} style:--at={at} style:--steps={edges.length} aria-hidden="true">
+  {#each sheets as { tone, from, to } (tone)}
+    <div class="sheet" style:--tone={tone}>
+      <div
+        class={["face", from && "tucked", !to && "last"]}
+        style:--from-ray={from?.slope}
+        style:--from-at={from?.foot}
+        style:--to-ray={to?.slope}
+        style:--to-at={to?.foot}
+      ></div>
     </div>
   {/each}
 </div>
@@ -41,7 +52,6 @@
     inset: 0;
     overflow: hidden;
     container-type: size;
-    background: var(--paper-grain) 0 0 / 256px var(--rest);
     pointer-events: none;
   }
 
@@ -53,10 +63,24 @@
 
   .face {
     --spread: max(100cqw - var(--at), 1.5rem * var(--steps));
-    --foot: calc(var(--at) + var(--spread) * var(--foot-at) * 0.92);
+    --from-foot: 0px;
+    --from-top: 0px;
+    --to-foot: calc(var(--at) + var(--spread) * var(--to-at) * 0.92);
+    --to-top: calc(var(--to-foot) + 100cqh * var(--to-ray));
     position: absolute;
     inset: 0;
     background: var(--paper-grain) 0 0 / 256px var(--tone);
-    clip-path: polygon(0 0, calc(var(--foot) + 100cqh * var(--ray)) 0, var(--foot) 100%, 0 100%);
+    clip-path: polygon(var(--from-top) 0, var(--to-top) 0, var(--to-foot) 100%, var(--from-foot) 100%);
+  }
+
+  /* The overlap hides the seam and catches the shadow of the sheet above. */
+  .tucked {
+    --from-foot: calc(var(--at) + var(--spread) * var(--from-at) * 0.92 - 2px);
+    --from-top: calc(var(--from-foot) + 100cqh * var(--from-ray));
+  }
+
+  .last {
+    --to-foot: calc(100cqw + 100cqh + var(--spread) * 2);
+    --to-top: calc(var(--to-foot) + 200cqh);
   }
 </style>

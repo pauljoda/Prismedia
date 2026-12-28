@@ -1725,6 +1725,16 @@
     scroll-margin-block-start: var(--prismedia-canvas-header-height, 3.5rem);
   }
 
+  .prismedia-player-surface.fullscreen {
+    border-radius: 0;
+  }
+
+  /* The picture is cut a little rounder than its frame, so a bright one does not rim the corners under the dark controls. */
+  .prismedia-player-surface:not(.fullscreen) .player-layout:not(.editing) :global(media-provider) {
+    overflow: hidden;
+    border-radius: calc(var(--radius-md) + 1px);
+  }
+
   .player-layout, .player-viewport {
     width: 100%;
     min-width: 0;

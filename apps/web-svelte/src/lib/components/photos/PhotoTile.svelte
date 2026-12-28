@@ -94,7 +94,7 @@
     position: absolute;
     inset: 0;
     z-index: 5;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     box-shadow: inset 0 0 0 3px var(--color-accent-300);
     pointer-events: none;
   }

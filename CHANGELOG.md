@@ -441,6 +441,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Rounded corners are clean across the app. Request cards, covers without artwork, item headers and the year in review no longer show a light rim at their corners, and neither do the video player, photos, episode pictures and search fields. Full-screen video fills the screen right into its corners.
+
 - Songs with several artists now read "Artist One, Artist Two" instead of running the names together with semicolons, in track lists, the player and connected apps. Existing music updates without a rescan. PDF and EPUB books that list several authors in one field now credit each author separately when scanned.
 
 - The AI Management tab on item pages now has the same padding and card layout as the Acquisition tab beside it.

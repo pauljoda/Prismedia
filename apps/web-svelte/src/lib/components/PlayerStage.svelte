@@ -17,6 +17,7 @@
     display: grid;
     aspect-ratio: 16 / 9;
     overflow: hidden;
+    border-radius: var(--radius-md);
     background: #000;
   }
 

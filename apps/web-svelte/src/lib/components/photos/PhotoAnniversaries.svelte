@@ -63,7 +63,8 @@
     inset: auto 0 0;
     z-index: 4;
     padding: 1.4rem 0.6rem 0.5rem;
-    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+    /* Slightly squarer than the photo, so its softened corner pixels are shaded too and do not show as a rim. */
+    border-radius: 0 0 calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px);
     background: linear-gradient(180deg, transparent, rgb(0 0 0 / 0.75));
     font-family: var(--font-heading);
     font-size: 1rem;
