@@ -618,6 +618,35 @@ describe("reviewed request route", () => {
     expect(screen.getByText(/No seasons can be requested yet/)).toBeInTheDocument();
   });
 
+  it("does not offer Future only for book volumes that cannot be requested", async () => {
+    const review = seriesReview();
+    mocks.reviewRequest.mockResolvedValue({
+      ...review,
+      kind: REQUEST_MEDIA_KIND.book,
+      entityKind: ENTITY_KIND.book,
+      proposal: {
+        ...review.proposal,
+        targetKind: ENTITY_KIND.book,
+        children: review.proposal.children.map((child) => ({ ...child, targetKind: ENTITY_KIND.book, children: [] })),
+      },
+      targets: [],
+    });
+    setRoute(
+      REQUEST_MEDIA_KIND.book,
+      review.externalIdentity.value,
+      `plugin=${review.pluginId}&namespace=${review.externalIdentity.namespace}`,
+    );
+
+    render(Page);
+
+    expect(await screen.findByText("No volumes can be requested yet.")).toBeInTheDocument();
+    await fireEvent.keyDown(screen.getAllByRole("button", { name: "Monitor" })[0], { key: "ArrowDown" });
+    await fireEvent.pointerUp(
+      within(screen.getByRole("listbox")).getByRole("option", { name: /future only/i }),
+    );
+    expect(screen.getAllByRole("button", { name: "Request" })[0]).toBeDisabled();
+  });
+
   it("commits only selected direct children with the monitor preset and target choices", async () => {
     const review = seriesReview();
     setRoute(

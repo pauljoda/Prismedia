@@ -198,12 +198,17 @@
   const selectsChildren = $derived(
     (selection?.mode ?? kindInfo?.reviewSelection) === REQUEST_REVIEW_SELECTION.directChildren,
   );
+  /** Only a followed container, never a book's volumes, can be requested with nothing selected. */
+  const canRequestNothing = $derived(
+    kindInfo?.reviewSelection === REQUEST_REVIEW_SELECTION.directChildren
+      && !selectionCustomized
+      && allowsEmptySelection(chosenPreset),
+  );
   const requestableSelection = $derived(
     selectsChildren ? selectedProposalIds : (selection?.initialRootSelection ?? []),
   );
   const hasRequestIntent = $derived(
-    !pending && (requestableSelection.length > 0
-      || (selectsChildren && !selectionCustomized && allowsEmptySelection(chosenPreset))),
+    !pending && (requestableSelection.length > 0 || canRequestNothing),
   );
   const presetDisplay = $derived<MonitorPresetSelectValue>(
     selectsChildren && selectionCustomized
@@ -568,8 +573,7 @@
     const selectedIds = selection.mode === REQUEST_REVIEW_SELECTION.directChildren
       ? selectedProposalIds.filter((id) => selection.selectableIds.includes(id))
       : selection.initialRootSelection;
-    if (selectedIds.length === 0
-      && (!selectsChildren || selectionCustomized || !allowsEmptySelection(chosenPreset))) {
+    if (selectedIds.length === 0 && !canRequestNothing) {
       error = selection.mode === REQUEST_REVIEW_SELECTION.directChildren
         ? `Select at least one ${childNoun} to request.`
         : "This proposal is not requestable.";
@@ -907,7 +911,9 @@
       {#if review && !enrichmentRunning && selectsChildren && !hasRequestIntent && !managerSelected}
         <p class="text-caption text-text-muted">
           {selection && selection.selectableIds.length === 0
-            ? `No ${childrenTitle.toLowerCase()} can be requested yet. Choose Future only to follow new ones.`
+            ? `No ${childrenTitle.toLowerCase()} can be requested yet.${
+              kindInfo?.reviewSelection === REQUEST_REVIEW_SELECTION.directChildren
+                ? " Choose Future only to follow new ones." : ""}`
             : `Select at least one ${childNoun} to request.`}
         </p>
       {/if}
