@@ -2370,6 +2370,37 @@ public sealed partial class RequestCommitServiceTests {
         Assert.Equal(MonitorPreset.Future, Assert.Single(monitors.EntityMonitorPresets));
     }
 
+    [Theory]
+    [InlineData(MonitorPreset.All)]
+    [InlineData(MonitorPreset.Missing)]
+    [InlineData(MonitorPreset.None)]
+    public async Task ReviewedContainerWithNothingToRequestIsRejectedUnlessFollowingFutureItems(MonitorPreset preset) {
+        var rootIdentity = new ExternalIdentity("tmdb", "Series:Empty");
+        var proposal = Node("series:empty", "series-metadata", EntityKind.VideoSeries, "Series", rootIdentity);
+        var review = Review(
+            "series-metadata",
+            RequestMediaKind.Series,
+            rootIdentity,
+            proposal,
+            [Target(proposal, RequestMediaKind.Series, rootIdentity)]);
+        var (service, writer, acquisitions, monitors, _) = ReviewedService(proposal, new FakeReviewSource(_ => review));
+
+        await Assert.ThrowsAsync<RequestCommitValidationException>(() => service.CommitReviewedAsync(
+            new ReviewedRequestCommitRequest(
+                RequestMediaKind.Series,
+                "series-metadata",
+                rootIdentity,
+                review.Revision,
+                SelectedProposalIds: [],
+                Preset: preset),
+            hideNsfw: false,
+            CancellationToken.None));
+
+        Assert.Empty(writer.Ensured);
+        Assert.Empty(acquisitions.Created);
+        Assert.Empty(monitors.EntityMonitors);
+    }
+
     [Fact]
     public async Task ReviewedComicSeriesCommitsVolumesAndDirectInstallmentsWithoutInventingAVolume() {
         const string pluginId = "mangadex";

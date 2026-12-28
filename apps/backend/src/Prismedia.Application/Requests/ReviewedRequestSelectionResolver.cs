@@ -78,6 +78,10 @@ internal static class ReviewedRequestSelectionResolver {
                             targets);
                         return new MonitorPresetCandidate(target.ProposalId, Owned: false);
                     }).ToArray());
+                if (selectedIds.Count == 0 && preset.Value != MonitorPreset.Future) {
+                    throw new RequestCommitValidationException(
+                        "There is nothing to request yet. Select at least one item, or follow future items only.");
+                }
             }
 
             return new ReviewedRequestSelection(

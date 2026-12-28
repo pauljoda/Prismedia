@@ -84,9 +84,18 @@ public interface IPluginRequestProgressiveReviewSource {
         CancellationToken cancellationToken);
 
     /// <summary>Enriches the seed and publishes each stable proposal-card replacement as it completes.</summary>
+    /// <param name="seed">Core review whose shells are filled in.</param>
+    /// <param name="hideNsfw">Whether restricted provider results are left out.</param>
+    /// <param name="hydrateRelationships">
+    /// Whether people, studios and tags are looked up too. When false only structural children are expanded,
+    /// so the finished review has the same revision as <see cref="IPluginRequestReviewSource.ReviewAsync"/>.
+    /// </param>
+    /// <param name="publish">Receives each replacement as it completes.</param>
+    /// <param name="cancellationToken">Token cancelling the remaining lookups.</param>
     Task<RequestReviewResponse> EnrichReviewAsync(
         RequestReviewResponse seed,
         bool hideNsfw,
+        bool hydrateRelationships,
         Func<RequestReviewProgressUpdate, CancellationToken, Task> publish,
         CancellationToken cancellationToken);
 }
@@ -98,6 +107,13 @@ public interface IRequestReviewPreparationService {
         RequestReviewRequest request,
         bool hideNsfw,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Expands the structural children of an already resolved core review in the background and returns its
+    /// first snapshot immediately. Identical seeds share one session only while it is running, so reloading
+    /// a finished review always reads current provider evidence.
+    /// </summary>
+    RequestReviewResponse Continue(RequestReviewResponse seed, bool hideNsfw);
 
     /// <summary>Gets the latest immutable snapshot for a progressive review.</summary>
     RequestReviewResponse? Get(Guid reviewId);

@@ -146,7 +146,8 @@ public sealed partial class RequestCommitServiceTests {
     private sealed class IntakeFixture : IIntegrationConnectionStore, IIntegrationPluginGateway, IIntegrationManagerGateway,
         IIntegrationManagerCreationGateway, IIntegrationLibraryGateway, IExternalLibraryMountStore, IManagedTrackingStore,
         IReviewedFulfillmentOwnershipReader, IReviewedManagedRequestCommitScope, IManagedComicIssueWriter,
-        ISettingsPersistence, IPluginRequestReviewSource, IIdentifyProviderService, IPluginIdentityRouter {
+        ISettingsPersistence, IPluginRequestReviewSource, IPluginRequestProgressiveReviewSource,
+        IRequestReviewPreparationService, IIdentifyProviderService, IPluginIdentityRouter {
         private const string PluginId = "fixture-manager";
         private readonly IntegrationConnection _connection;
         private readonly PluginManifest _manifest;
@@ -188,7 +189,7 @@ public sealed partial class RequestCommitServiceTests {
             var externalLibraries = new ExternalLibraryService(this, managedLibrary, new ProviderLibraryService(this, access, this), access, settings);
             var movies = new ReviewedWantedMovieService(Writer, new FakeSuppressionStore(), new MovieRouter(), new MovieLease());
             var books = new ReviewedWantedBookService(Writer, new FakeSuppressionStore(), new BookRouter(), new MovieLease());
-            var discovery = new ManagedDiscoveryService(access, this, this, movies, this, this, this);
+            var discovery = new ManagedDiscoveryService(access, this, this, movies, this, this, this, this, this);
             var requests = new ManagedRequestService(Store, access, this);
             Service = new(discovery, [movies, books], [new ReviewedWantedComicIssueService(this)], access, this,
                 managedLibrary, externalLibraries, this, this, Store, requests, this,
@@ -294,6 +295,13 @@ public sealed partial class RequestCommitServiceTests {
         public Task<bool> DeleteLibraryRootAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<RequestReviewResponse?> ReviewAsync(RequestReviewRequest request, bool hideNsfw, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("The intake must not re-review metadata.");
+        public Task<string?> GetReviewProviderRevisionAsync(RequestReviewRequest request, bool hideNsfw, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<RequestReviewResponse?> StartReviewAsync(RequestReviewRequest request, bool hideNsfw, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<RequestReviewResponse> EnrichReviewAsync(RequestReviewResponse seed, bool hideNsfw, bool hydrateRelationships,
+            Func<RequestReviewProgressUpdate, CancellationToken, Task> publish, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<RequestReviewResponse?> StartAsync(RequestReviewRequest request, bool hideNsfw, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public RequestReviewResponse Continue(RequestReviewResponse seed, bool hideNsfw) => throw new NotSupportedException();
+        public RequestReviewResponse? Get(Guid reviewId) => throw new NotSupportedException();
         public Task<IReadOnlyList<PluginProvider>> ListProvidersAsync(string? entityKind, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<PluginProvider>>([]);
         public Task<IdentifyPluginResponse> IdentifyAsync(Guid entityId, string providerId, IdentifyQuery? query,

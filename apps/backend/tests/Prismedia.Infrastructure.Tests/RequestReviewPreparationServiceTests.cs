@@ -84,6 +84,43 @@ public sealed class RequestReviewPreparationServiceTests {
     }
 
     [Fact]
+    public async Task ContinueReturnsTheSeedAndExpandsOnlyItsChildrenInTheBackground() {
+        var source = new ControlledProgressiveReviewSource();
+        using var services = new ServiceCollection()
+            .AddSingleton<IPluginRequestProgressiveReviewSource>(source)
+            .BuildServiceProvider();
+        var service = new RequestReviewPreparationService(
+            services.GetRequiredService<IServiceScopeFactory>(), new TestApplicationLifetime());
+        var seed = ControlledProgressiveReviewSource.Review(
+            new RequestReviewRequest(RequestMediaKind.Series, "series-metadata", new ExternalIdentity("tmdb", "series:managed")),
+            hydrated: false);
+
+        var first = service.Continue(seed, hideNsfw: false);
+        var repeated = service.Continue(seed, hideNsfw: false);
+
+        Assert.True(first.Enrichment!.Running);
+        Assert.Equal(["season-one"], first.Enrichment.PendingProposalIds);
+        Assert.Equal(first.Enrichment.ReviewId, repeated.Enrichment!.ReviewId);
+        Assert.Equal(0, source.StartCount);
+
+        source.AllowEnrichment.TrySetResult();
+        RequestReviewResponse? completed = null;
+        for (var attempt = 0; attempt < 100; attempt++) {
+            completed = service.Get(first.Enrichment.ReviewId);
+            if (completed?.Enrichment?.Running == false) {
+                break;
+            }
+            await Task.Delay(10);
+        }
+
+        Assert.False(completed!.Enrichment!.Running);
+        Assert.Equal("Episode 1", Assert.Single(Assert.Single(completed.Proposal.Children).Children).Patch.Title);
+        Assert.Equal("Person shell", Assert.Single(completed.Proposal.Relationships).Patch.Title);
+        // A finished review is not handed out again: reloading after a rejected request must read fresh evidence.
+        Assert.NotEqual(first.Enrichment.ReviewId, service.Continue(seed, hideNsfw: false).Enrichment!.ReviewId);
+    }
+
+    [Fact]
     public async Task FailedEnrichmentLeavesThePartialReviewUsableWithoutIdentifyingForever() {
         var source = new ControlledProgressiveReviewSource(fail: true);
         using var services = new ServiceCollection()
@@ -144,12 +181,18 @@ public sealed class RequestReviewPreparationServiceTests {
         public async Task<RequestReviewResponse> EnrichReviewAsync(
             RequestReviewResponse seed,
             bool hideNsfw,
+            bool hydrateRelationships,
             Func<RequestReviewProgressUpdate, CancellationToken, Task> publish,
             CancellationToken cancellationToken) {
             EnrichmentStarted.TrySetResult();
             await AllowEnrichment.Task.WaitAsync(cancellationToken);
             if (fail) {
                 throw new InvalidOperationException("Provider failed.");
+            }
+            if (!hydrateRelationships) {
+                var expanded = seed with { Proposal = seed.Proposal with { Children = [Season(withEpisode: true)] } };
+                await publish(new RequestReviewProgressUpdate("season-one", expanded), cancellationToken);
+                return expanded;
             }
             var relationship = Review(
                 new RequestReviewRequest(seed.Kind, seed.PluginId, seed.ExternalIdentity),
@@ -170,7 +213,7 @@ public sealed class RequestReviewPreparationServiceTests {
             return completed;
         }
 
-        private static RequestReviewResponse Review(RequestReviewRequest request, bool hydrated) {
+        internal static RequestReviewResponse Review(RequestReviewRequest request, bool hydrated) {
             var root = new EntityMetadataProposal(
                 "series-root",
                 request.PluginId,

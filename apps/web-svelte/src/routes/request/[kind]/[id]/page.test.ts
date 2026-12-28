@@ -23,6 +23,7 @@ import type {
 } from "$lib/api/generated/model";
 import { ManagedRequestRejectedError } from "$lib/api/managed-requests";
 import { ApiError } from "$lib/api/orval-fetch";
+import type { RequestPreview } from "$lib/requests/request-preview";
 import { deriveRequestReviewSelection } from "$lib/requests/request-review-selection";
 import Page from "./+page.svelte";
 
@@ -109,6 +110,7 @@ describe("reviewed request route", () => {
     }));
     mocks.saveReviewedManagedRequest.mockResolvedValue({ entityId: "wanted-movie", scopes: [{ rendition: null, targetEntityIds: null, managedRequest: null }] });
     page.params = {};
+    page.state = {};
     page.url = new URL("http://localhost/request") as unknown as typeof page.url;
     mocks.fetchAccessibleLibraryRoots.mockResolvedValue([videoRoot()]);
     mocks.fetchAcquisitionProfiles.mockResolvedValue([tvProfile(), movieProfile()]);
@@ -404,6 +406,108 @@ describe("reviewed request route", () => {
     });
   });
 
+  describe("while the provider is still answering", () => {
+    const preview: RequestPreview = {
+      kind: REQUEST_MEDIA_KIND.series,
+      externalIdentity: { namespace: EXTERNAL_ID_PROVIDER.tmdb, value: "Show:AbC:01" },
+      title: "Andor",
+      year: 2022,
+      overview: "What the search already said.",
+      posterUrl: "https://images.test/andor.jpg",
+      tags: [],
+      hideNsfw: true,
+    };
+    const query = `plugin=cinema-metadata&namespace=${EXTERNAL_ID_PROVIDER.tmdb}`;
+
+    it("opens on the search result, then fills in without restarting the request choices", async () => {
+      let answer!: (value: RequestReviewResponse) => void;
+      mocks.reviewRequest.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+      page.state = { requestPreview: preview };
+      setRoute(REQUEST_MEDIA_KIND.series, "Show:AbC:01", query);
+
+      const { container } = render(Page);
+
+      expect(screen.getByRole("heading", { name: "Andor" })).toBeInTheDocument();
+      expect(screen.getByText("What the search already said.")).toBeInTheDocument();
+      expect(screen.getByText("2022")).toBeInTheDocument();
+      expect(container.querySelector('img[src="https://images.test/andor.jpg"]')).toBeInTheDocument();
+      expect(screen.getByText("Seasons")).toBeInTheDocument();
+      expect(screen.getByText(/Getting the full details/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Request" })).toBeDisabled();
+      expect(screen.getByRole("checkbox", { name: "Accept Title" })).toBeDisabled();
+      await screen.findByText("TV Default");
+
+      answer(seriesReview());
+
+      await waitFor(() => expect(screen.getAllByRole("button", { name: "Request 2 seasons" })[0]).toBeEnabled());
+      expect(screen.queryByText(/Getting the full details/)).not.toBeInTheDocument();
+      expect(screen.queryByText("What the search already said.")).not.toBeInTheDocument();
+      expect(mocks.fetchAcquisitionProfiles).toHaveBeenCalledTimes(1);
+    });
+
+    it("draws the page's frame and choices for a direct link", async () => {
+      mocks.reviewRequest.mockImplementation(() => new Promise(() => {}));
+      setRoute(REQUEST_MEDIA_KIND.series, "Show:AbC:01", query);
+
+      render(Page);
+
+      expect(screen.getByRole("complementary", { name: "Proposal" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+      expect(await screen.findByText("TV Default")).toBeInTheDocument();
+    });
+
+    it.each([
+      ["another title", { ...preview, externalIdentity: { ...preview.externalIdentity, value: "Show:Other" } }],
+      ["a restricted search", { ...preview, hideNsfw: false }],
+    ])("never shows a preview from %s", (_case, stale) => {
+      mocks.reviewRequest.mockImplementation(() => new Promise(() => {}));
+      page.state = { requestPreview: stale };
+      setRoute(REQUEST_MEDIA_KIND.series, "Show:AbC:01", query);
+
+      render(Page);
+
+      expect(screen.queryByText("Andor")).not.toBeInTheDocument();
+    });
+
+    it("replaces the preview with the reason when the lookup fails", async () => {
+      mocks.reviewRequest.mockRejectedValue(new Error("Provider unavailable"));
+      page.state = { requestPreview: preview };
+      setRoute(REQUEST_MEDIA_KIND.series, "Show:AbC:01", query);
+
+      render(Page);
+
+      expect(await screen.findByText("Provider unavailable")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Andor" })).not.toBeInTheDocument();
+    });
+
+    it("names the connected source first and polls the seasons it is still reading", async () => {
+      mocks.isAdmin = true;
+      const completed = seriesReview();
+      const reviewId = "22222222-2222-2222-2222-222222222222";
+      const enrichment = { reviewId, running: true, pendingProposalIds: ["season-1", "season-2"], error: null, updatedAt: "2026-12-28T16:00:00Z" };
+      let answer!: (value: unknown) => void;
+      mocks.fetchConnections.mockResolvedValue([{ id: "manager", pluginId: "sonarr", name: "House Sonarr", enabled: true,
+        status: CONNECTION_STATUS.ready, effectiveCapabilities: [] }]);
+      mocks.reviewManagerTitle.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+      mocks.fetchRequestReview.mockResolvedValue({ ...completed, enrichment: { ...enrichment, running: false, pendingProposalIds: [] } });
+      page.state = { requestPreview: preview };
+      setRoute(REQUEST_MEDIA_KIND.series, "Show:AbC:01", `connection=manager&namespace=${EXTERNAL_ID_PROVIDER.tmdb}`);
+
+      render(Page);
+
+      expect(await screen.findByText("House Sonarr")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Andor" })).toBeInTheDocument();
+      expect(mocks.fetchReviewedManagedRequest).not.toHaveBeenCalled();
+
+      answer({ connectionRevision: 7, review: { ...completed, enrichment } });
+
+      await waitFor(() => expect(mocks.fetchRequestReview).toHaveBeenCalledWith(reviewId));
+      await waitFor(() => expect(mocks.fetchReviewedManagedRequest).toHaveBeenCalledWith("manager", expect.objectContaining({
+        managerDiscoveryRevision: 7,
+      })), { timeout: 3_000 });
+    });
+  });
+
   it("shows the shallow proposal immediately and identifies child cards until enrichment finishes", async () => {
     const completed = seriesReview();
     const reviewId = "11111111-1111-1111-1111-111111111111";
@@ -460,6 +564,87 @@ describe("reviewed request route", () => {
       expect(screen.queryByText("Identifying…")).not.toBeInTheDocument();
       expect(screen.getAllByRole("button", { name: "Request 2 seasons" })[0]).toBeEnabled();
     });
+  });
+
+  it("selects seasons that become requestable while details arrive, and keeps earlier edits", async () => {
+    const completed = seriesReview();
+    const enrichment = {
+      reviewId: "11111111-1111-1111-1111-111111111111",
+      running: true,
+      pendingProposalIds: ["season-2"],
+      error: null,
+      updatedAt: "2026-08-09T20:00:00Z",
+    };
+    mocks.reviewRequest.mockResolvedValue({
+      ...completed,
+      targets: completed.targets.filter((target) => target.proposalId !== "season-2"),
+      enrichment,
+    });
+    let finish!: (value: unknown) => void;
+    mocks.fetchRequestReview.mockImplementationOnce(() => new Promise((done) => { finish = done; }));
+    setRoute(
+      REQUEST_MEDIA_KIND.series,
+      completed.externalIdentity.value,
+      `plugin=${completed.pluginId}&namespace=${completed.externalIdentity.namespace}`,
+    );
+
+    render(Page);
+
+    await fireEvent.click(await screen.findByRole("checkbox", { name: "Deselect Season 1" }));
+    finish({ ...completed, enrichment: { ...enrichment, running: false, pendingProposalIds: [] } });
+
+    expect(await screen.findByRole("checkbox", { name: "Deselect Season 2" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select Season 1" })).not.toBeChecked();
+    expect(screen.getAllByRole("button", { name: "Request 1 season" })[0]).toBeEnabled();
+  });
+
+  it("does not request a series that has nothing to request yet", async () => {
+    const review = seriesReview();
+    mocks.reviewRequest.mockResolvedValue({
+      ...review,
+      proposal: { ...review.proposal, children: [] },
+      targets: review.targets.filter((target) => target.proposalId === review.proposal.proposalId),
+    });
+    setRoute(
+      REQUEST_MEDIA_KIND.series,
+      review.externalIdentity.value,
+      `plugin=${review.pluginId}&namespace=${review.externalIdentity.namespace}`,
+    );
+
+    render(Page);
+
+    await screen.findAllByText("TV Default");
+    expect(screen.getAllByRole("button", { name: "Request" })[0]).toBeDisabled();
+    expect(screen.getByText(/No seasons can be requested yet/)).toBeInTheDocument();
+  });
+
+  it("does not offer Future only for book volumes that cannot be requested", async () => {
+    const review = seriesReview();
+    mocks.reviewRequest.mockResolvedValue({
+      ...review,
+      kind: REQUEST_MEDIA_KIND.book,
+      entityKind: ENTITY_KIND.book,
+      proposal: {
+        ...review.proposal,
+        targetKind: ENTITY_KIND.book,
+        children: review.proposal.children.map((child) => ({ ...child, targetKind: ENTITY_KIND.book, children: [] })),
+      },
+      targets: [],
+    });
+    setRoute(
+      REQUEST_MEDIA_KIND.book,
+      review.externalIdentity.value,
+      `plugin=${review.pluginId}&namespace=${review.externalIdentity.namespace}`,
+    );
+
+    render(Page);
+
+    expect(await screen.findByText("No volumes can be requested yet.")).toBeInTheDocument();
+    await fireEvent.keyDown(screen.getAllByRole("button", { name: "Monitor" })[0], { key: "ArrowDown" });
+    await fireEvent.pointerUp(
+      within(screen.getByRole("listbox")).getByRole("option", { name: /future only/i }),
+    );
+    expect(screen.getAllByRole("button", { name: "Request" })[0]).toBeDisabled();
   });
 
   it("commits only selected direct children with the monitor preset and target choices", async () => {

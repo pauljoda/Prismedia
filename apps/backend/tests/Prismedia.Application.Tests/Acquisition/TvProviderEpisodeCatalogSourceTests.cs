@@ -139,7 +139,7 @@ public sealed class TvProviderEpisodeCatalogSourceTests {
                 node.TargetKind, new(node.Patch.ExternalIds.Single().Key, node.Patch.ExternalIds.Single().Value), true)).ToArray();
             return Task.FromResult<RequestReviewResponse?>(Transform(new(PluginId, request.ExternalIdentity, root.TargetKind, request.Kind, root, "revision", targets)));
         }
-        public Task<RequestReviewResponse> EnrichReviewAsync(RequestReviewResponse seed, bool hideNsfw,
+        public Task<RequestReviewResponse> EnrichReviewAsync(RequestReviewResponse seed, bool hideNsfw, bool hydrateRelationships,
             Func<RequestReviewProgressUpdate, CancellationToken, Task> publish, CancellationToken cancellationToken) =>
             throw new NotSupportedException("Acquisition must not expand an entire series.");
     }
