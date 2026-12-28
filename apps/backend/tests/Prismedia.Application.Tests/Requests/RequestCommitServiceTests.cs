@@ -259,6 +259,24 @@ public sealed partial class RequestCommitServiceTests {
     }
 
     [Fact]
+    public async Task MissingTracksInheritTheArtistOfADirectlyRequestedAlbum() {
+        // An album requested on its own has no artist parent until its import creates one.
+        var (service, writer, acquisitions, _) = ServiceWithMonitors(Container(EntityKind.VideoSeries, "Andor", "TV1"));
+        var albumId = Guid.NewGuid();
+        var trackId = Guid.NewGuid();
+        writer.Containers[albumId] = new MonitorableEntity(albumId, EntityKind.AudioLibrary, "Mario & Chill 2", []);
+        writer.Containers[trackId] = new MonitorableEntity(trackId, EntityKind.AudioTrack, "Luma", [], ParentEntityId: albumId);
+        writer.WantedChildren[albumId] = [trackId];
+        acquisitions.RequestedCreators[albumId] = "Helynt";
+
+        await service.RequestMissingChildrenAsync(albumId, CancellationToken.None);
+
+        var request = Assert.Single(acquisitions.Created);
+        Assert.Equal("Helynt", request.Author);
+        Assert.Equal("Mario & Chill 2", request.Series);
+    }
+
+    [Fact]
     public async Task RequestingAWantedSeriesRequestsItsWantedSeasons() {
         // A container phantom has no acquirable unit of its own: its "Search for release" requests
         // each still-wanted child instead (the series' unrequested seasons as season packs).
@@ -3230,6 +3248,10 @@ public sealed partial class RequestCommitServiceTests {
         public HashSet<Guid> EntitiesWithAcquisitions { get; } = [];
         public List<Guid> EnsuredOpenEntitySearches { get; } = [];
         public Dictionary<Guid, Guid[]> AcquisitionIdsByEntity { get; } = [];
+        public Dictionary<Guid, string> RequestedCreators { get; } = [];
+
+        public Task<string?> GetRequestedCreatorAsync(Guid entityId, CancellationToken cancellationToken) =>
+            Task.FromResult(RequestedCreators.GetValueOrDefault(entityId));
         public List<Guid> Deleted { get; } = [];
 
         public Task<AcquisitionSummary> CreateAndSearchAsync(

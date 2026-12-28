@@ -20,6 +20,28 @@ public sealed class AudioTrackTitleTextTests {
         Assert.Equal(expected, AudioTrackTitleText.MatchesMetadataTitle("Happy", filename, artist, requireArtistMatch: true));
 
     [Theory]
+    [InlineData("Helynt - Mario & Chill 2 - 01 - Fossil Falls", "01 - Fossil Falls")]
+    [InlineData("Helynt - Mario & Chill 2 (2023) - 01 - Fossil Falls", "01 - Fossil Falls")]
+    [InlineData("Helynt - 2023 - Mario & Chill 2 - 01. Fossil Falls", "01. Fossil Falls")]
+    [InlineData("helynt-mario_and_chill_2-01-fossil_falls", "01-fossil_falls")]
+    [InlineData("Mario & Chill 2 - 01 Fossil Falls", "01 Fossil Falls")]
+    [InlineData("Mario & Chill 2 - Helynt - 01 Fossil Falls", "01 Fossil Falls")]
+    [InlineData("Helynt - Mario & Chill - 01 - Fossil Falls", "Helynt - Mario & Chill - 01 - Fossil Falls")]
+    [InlineData("Other - Mario & Chill 2 - 01 - Fossil Falls", "Other - Mario & Chill 2 - 01 - Fossil Falls")]
+    [InlineData("Mario & Chill 2 Reprise", "Mario & Chill 2 Reprise")]
+    [InlineData("Mario & Chill 2", "Mario & Chill 2")]
+    [InlineData("01 - Fossil Falls", "01 - Fossil Falls")]
+    public void OnlyTheExactReleaseIsRemovedFromTheStartOfAFilename(string filename, string expected) =>
+        Assert.Equal(expected, AudioTrackTitleText.WithoutReleasePrefix(filename, "Helynt", "Mario & Chill 2"));
+
+    [Theory]
+    [InlineData("AC/DC", "Who Made Who?", "AC_DC - Who Made Who_ - 03 - Ride On")]
+    [InlineData("Weezer", "Weezer", "Weezer - Weezer - 03 - Ride On")]
+    [InlineData(null, "Album", "Album - 03 - Ride On")]
+    public void ReleasePrefixToleratesFilesystemSpelling(string? artist, string album, string filename) =>
+        Assert.True(AudioTrackTitleText.MatchesMetadataTitle("Ride On", filename, artist, album: album));
+
+    [Theory]
     [InlineData(
         "Bow Down (Inspired by \"Dragon Ball\")",
         "01. Bow Down (Inspired by Dragon Ball )")]

@@ -163,6 +163,7 @@ public sealed partial class RequestCommitService {
 
         string? creator = null;
         string? series = null;
+        Guid? albumId = null;
         var parentId = entity.ParentEntityId;
         var visitedAncestors = new HashSet<Guid>();
         while (parentId is { } id && visitedAncestors.Add(id)) {
@@ -184,7 +185,13 @@ public sealed partial class RequestCommitService {
                     throw new InvalidOperationException(
                         $"Entity kind '{ancestor.Kind.ToCode()}' declares an unsupported acquisition ancestor context role.");
             }
+            if (ancestor.Kind == EntityKind.AudioLibrary) {
+                albumId ??= ancestor.EntityId;
+            }
             parentId = ancestor.ParentEntityId;
+        }
+        if (string.IsNullOrWhiteSpace(creator) && albumId is { } requestedAlbumId) {
+            creator = await acquisitions.GetRequestedCreatorAsync(requestedAlbumId, cancellationToken);
         }
 
         var intentIdentities = primaryIdentity is null

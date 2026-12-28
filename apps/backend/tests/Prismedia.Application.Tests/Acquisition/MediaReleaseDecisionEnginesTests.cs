@@ -564,6 +564,26 @@ public sealed class MediaReleaseDecisionEnginesTests {
         if (!accepted) Assert.Contains(ReleaseRejectionReason.TitleMismatch, result.Rejections);
     }
 
+    [Theory]
+    [InlineData("Helynt", "Music\\Helynt\\2023 - Mario & Chill 2\\02 Bob-omb Battlefield.flac", true)]
+    [InlineData("Helynt", "Music\\Mario & Chill 2\\Helynt - Mario & Chill 2 - 02 - Bob-omb Battlefield.flac", true)]
+    [InlineData(null, "Music\\Helynt\\Mario & Chill 2\\02 Bob-omb Battlefield.flac", true)]
+    [InlineData(null, "Music\\Coffee Date\\Mario Tape\\01 - Bob-omb Battlefield.flac", false)]
+    [InlineData(null, "Music\\Helynt\\Mario & Chill\\02 Bob-omb Battlefield.flac", false)]
+    [InlineData("Helynt", "Music\\Helynt\\Mario & Chill\\02 Bob-omb Battlefield.flac", false)]
+    public void TrackSearchAcceptsOnlyFilesFromTheRequestedAlbum(string? artist, string path, bool accepted) {
+        const string title = "Bob-omb Battlefield";
+        var input = new AcquisitionSearchInput(Guid.NewGuid(), title, artist, EntityKind.AudioTrack, Series: "Mario & Chill 2");
+        var rules = AcquisitionRuleContext.Apply(BookAcquisitionRules.Default, input, owned: null,
+            ProperDownloadPolicy.DoNotPrefer, [DownloadProtocol.Soulseek]);
+        var release = Release(path.Replace("\\", " / ") + " FLAC", seeders: 1, protocol: DownloadProtocol.Soulseek)
+            with { KnownFileNames = [path] };
+
+        var result = Assert.Single(new MusicReleaseDecisionEngine(EntityKind.AudioTrack).Evaluate([(release, null, "Soulseek")], rules));
+
+        Assert.Equal(accepted, result.Accepted);
+    }
+
     [Fact]
     public void MusicEngineUsesSoulseekFolderContextForTrackIdentity() {
         var engine = new MusicReleaseDecisionEngine(EntityKind.AudioTrack);

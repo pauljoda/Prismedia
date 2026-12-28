@@ -14,7 +14,7 @@
   import ReleaseTable from "$lib/components/acquisitions/ReleaseTable.svelte";
   import StatePlaceholder from "$lib/components/StatePlaceholder.svelte";
   import { presentAcquisitionTransfer } from "$lib/requests/acquisition-transfer-presentation";
-  import { ACQUISITION_STATUS } from "$lib/api/generated/codes";
+  import { ACQUISITION_IMPORT_DECISION, ACQUISITION_STATUS } from "$lib/api/generated/codes";
   import { METADATA_PATCH_FIELD } from "$lib/entities/entity-codes";
   import type {
     AcquisitionDetail,
@@ -608,6 +608,9 @@
       <AcquisitionTransferSummary transfer={presentAcquisitionTransfer(transfer)} />
 
       {:else if isDone}
+      {#if status === ACQUISITION_STATUS.imported && detail.summary.statusMessage}
+        <p class="max-w-prose text-sm leading-relaxed text-muted-foreground">{detail.summary.statusMessage}</p>
+      {/if}
       <!-- ── Imported / downloaded files — collapsed once imported so a big pack doesn't fill the page ── -->
       {#if files && files.files.length > 0}
         <Disclosure
@@ -625,7 +628,12 @@
                 <div class="flex min-w-0 items-start justify-between gap-3 border-b border-border-subtle px-3 py-2 last:border-b-0">
                   <span class="flex min-w-0 items-center gap-2 text-sm text-text-primary">
                     <FileText class="h-3.5 w-3.5 shrink-0 text-text-muted" />
-                    <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{f.name}</span>
+                    <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
+                      {f.name}
+                      {#if f.decision === ACQUISITION_IMPORT_DECISION.skipExisting}
+                        <span class="block text-xs text-text-muted">Not added. Your library already had this one.</span>
+                      {/if}
+                    </span>
                   </span>
                   <span class="shrink-0 tabular-nums text-caption text-text-muted">{formatBytes(Number(f.sizeBytes))}</span>
                 </div>

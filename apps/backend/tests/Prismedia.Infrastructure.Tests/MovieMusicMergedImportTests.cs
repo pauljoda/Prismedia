@@ -126,6 +126,25 @@ public sealed class MovieMusicMergedImportTests : IDisposable {
     }
 
     [Fact]
+    public async Task AlbumMergeReportsTracksTheAlbumAlreadyHad() {
+        await using var db = CreateContext();
+        var world = await MusicWorldAsync(db, ownedTracks: ["31 - One.flac"], payloadTracks: ["02 - Two.flac"]);
+        // Two came from this release; One arrived earlier from another download and is no longer wanted.
+        await File.WriteAllTextAsync(Path.Combine(world.Import.ContentPath!, "01 - One.flac"), "payload-bytes");
+        await File.WriteAllTextAsync(Path.Combine(world.Import.ContentPath!, "03 - Bonus.flac"), "payload-bytes");
+
+        await world.Engine.ImportAsync(world.Context, world.Import, CancellationToken.None);
+
+        var checkpoint = (await AcquisitionTestFactory.Store(db).GetImportContextAsync(world.Import.Id, default))!.ImportPlacementCheckpoint!;
+        Assert.Equal("Added 1 of 3 downloaded tracks. The album already had 1 of them and kept its own copy. 1 did not match a requested track.",
+            checkpoint.SuccessMessage);
+        var kept = Assert.Single(checkpoint.ImportFileLedger!.Files, file => file.Status == AcquisitionImportFileStatus.Skipped);
+        Assert.Equal("01 - One.flac", kept.SourceRelativePath);
+        Assert.Equal(AcquisitionImportDecision.SkipExisting, kept.Decision);
+        Assert.Equal("owned-bytes", await File.ReadAllTextAsync(Path.Combine(world.AlbumFolder, "31 - One.flac")));
+    }
+
+    [Fact]
     public async Task AlbumWithNothingNewFailsAndBlocklists() {
         await using var db = CreateContext();
         var world = await MusicWorldAsync(db, ownedTracks: ["01 - One.flac"], payloadTracks: ["01 - One.flac"]);

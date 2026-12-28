@@ -189,7 +189,7 @@ public static partial class MusicImportPlanBuilder {
             .ToArray();
         var requestedSelections = requestedTracks is null
             ? null
-            : SelectRequestedAudio(supportedAudio, requestedTracks, artist, requireArtistMatch);
+            : SelectRequestedAudio(supportedAudio, requestedTracks, artist, requireArtistMatch, album);
         var audio = requestedSelections is null
             ? supportedAudio
             : requestedSelections.Select(selection => selection.File).ToArray();
@@ -228,9 +228,9 @@ public static partial class MusicImportPlanBuilder {
     private static AudioSelection[] SelectRequestedAudio(
         IReadOnlyList<ImportCandidateFile> audio,
         IReadOnlyList<RequestedAudioTrack> requestedTracks,
-        string artist, bool requireArtistMatch) {
+        string artist, bool requireArtistMatch, string album) {
         var titleProposals = requestedTracks
-            .Select(track => ResolveTitleProposal(track, audio, artist, requireArtistMatch))
+            .Select(track => ResolveTitleProposal(track, audio, artist, requireArtistMatch, album))
             .OfType<AudioSelection>()
             .ToArray();
         var selected = RemoveFileConflicts(titleProposals).ToList();
@@ -242,7 +242,7 @@ public static partial class MusicImportPlanBuilder {
                 .ToHashSet(FileSystemPathComparison.Comparer);
             var positionProposals = requestedTracks
                 .Where(track => !selectedTrackIds.Contains(track.EntityId))
-                .Select(track => ResolvePositionProposal(track, audio, preferredDirectory, selectedPaths))
+                .Select(track => ResolvePositionProposal(track, audio, preferredDirectory, selectedPaths, artist, album))
                 .OfType<AudioSelection>();
             selected.AddRange(RemoveFileConflicts(positionProposals));
         }
@@ -255,16 +255,16 @@ public static partial class MusicImportPlanBuilder {
     private static AudioSelection? ResolveTitleProposal(
         RequestedAudioTrack track,
         IReadOnlyList<ImportCandidateFile> audio,
-        string artist, bool requireArtistMatch) {
+        string artist, bool requireArtistMatch, string album) {
         var candidates = audio
             .Where(file => AudioTrackTitleText.MatchesMetadataTitle(
                 track.Title,
-                FileNameWithoutExtension(file.RelativePath), artist, requireArtistMatch))
+                FileNameWithoutExtension(file.RelativePath), artist, requireArtistMatch, album))
             .ToArray();
         var resolved = Unique(candidates);
         if (resolved is null && track.Position is not null) {
             resolved = Unique(candidates.Where(file =>
-                AudioTrackTitleText.ReadLeadingTrackNumber(FileName(file.RelativePath)) == track.Position.Value + 1));
+                TrackNumber(file, artist, album) == track.Position.Value + 1));
         }
 
         return resolved is null ? null : new AudioSelection(track, resolved);
@@ -274,7 +274,8 @@ public static partial class MusicImportPlanBuilder {
         RequestedAudioTrack track,
         IReadOnlyList<ImportCandidateFile> audio,
         string preferredDirectory,
-        IReadOnlySet<string> selectedPaths) {
+        IReadOnlySet<string> selectedPaths,
+        string artist, string album) {
         if (track.Position is null) {
             return null;
         }
@@ -282,9 +283,13 @@ public static partial class MusicImportPlanBuilder {
         var candidate = Unique(audio.Where(file =>
             !selectedPaths.Contains(file.RelativePath)
             && FileSystemPathComparison.Equals(ParentDirectory(file.RelativePath), preferredDirectory)
-            && AudioTrackTitleText.ReadLeadingTrackNumber(FileName(file.RelativePath)) == track.Position.Value + 1));
+            && TrackNumber(file, artist, album) == track.Position.Value + 1));
         return candidate is null ? null : new AudioSelection(track, candidate);
     }
+
+    private static int? TrackNumber(ImportCandidateFile file, string artist, string album) =>
+        AudioTrackTitleText.ReadLeadingTrackNumber(
+            AudioTrackTitleText.WithoutReleasePrefix(FileName(file.RelativePath), artist, album));
 
     private static IReadOnlyList<AudioSelection> RemoveFileConflicts(IEnumerable<AudioSelection> proposals) =>
         proposals

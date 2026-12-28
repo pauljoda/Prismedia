@@ -23,6 +23,10 @@ public sealed partial class AcquisitionService {
         store.FilterOpenEntityIdsAsync(entityIds, bookRendition, cancellationToken);
 
     /// <inheritdoc />
+    public async Task<string?> GetRequestedCreatorAsync(Guid entityId, CancellationToken cancellationToken) =>
+        (await store.GetLatestForEntityAsync(entityId, cancellationToken))?.Summary.Author;
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<Guid>> ListIdsForEntityAsync(Guid entityId, CancellationToken cancellationToken) =>
         store.ListIdsForEntityAsync(entityId, cancellationToken);
 

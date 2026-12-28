@@ -11,7 +11,8 @@ public static class AcquisitionRuleContext {
         UpgradeOwnedQuality? owned, ProperDownloadPolicy properPolicy, IReadOnlyList<DownloadProtocol> protocols) {
         rules = rules with {
             TargetTitle = input.WorkTitle,
-            TargetSeriesTitle = input.Kind is EntityKind.ComicVolume or EntityKind.ComicInstallment ? input.Series : null,
+            TargetSeriesTitle = input.Kind is EntityKind.ComicVolume or EntityKind.ComicInstallment or EntityKind.AudioTrack
+                ? input.Series : null,
             TargetInstallmentNumber = input.Kind == EntityKind.ComicInstallment
                 ? ComicInstallmentNumber.Parse(input.InstallmentLabel) ?? BookReleaseTokens.ParseInstallment(input.Title) : null,
             TargetAlternativeTitles = input.AlternativeWorkTitles,

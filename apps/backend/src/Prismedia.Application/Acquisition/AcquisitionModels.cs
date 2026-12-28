@@ -177,7 +177,10 @@ public sealed record BookAcquisitionRules(
     /// </summary>
     public string? TargetTitle { get; init; }
 
-    /// <summary>The comic run that owns a requested volume or issue, independent of its unit label.</summary>
+    /// <summary>
+    /// The comic run that owns a requested volume or issue, or the album that owns a requested track,
+    /// independent of its unit label.
+    /// </summary>
     public string? TargetSeriesTitle { get; init; }
 
     /// <summary>
@@ -256,6 +259,7 @@ public sealed record IndexerQuery(
     /// <summary>Canonical recording identity, independent of the query chosen for automatic discovery.</summary>
     public string? TrackTitle { get; init; }
     public string? TrackArtist { get; init; }
+    public string? TrackAlbum { get; init; }
 
     /// <summary>Download protocols the caller can acquire; null leaves the provider scope unrestricted.</summary>
     public IReadOnlyList<DownloadProtocol>? Protocols { get; init; }
@@ -331,10 +335,10 @@ public sealed record AcquisitionSearchInput(
                 return string.IsNullOrWhiteSpace(Series) ? Title : Series;
             }
 
-            if (namingFamily == AcquisitionNamingFamily.Music && !string.IsNullOrWhiteSpace(Author)) {
-                return Kind == EntityKind.AudioTrack && !string.IsNullOrWhiteSpace(Series)
-                    ? AcquisitionPolicyQueries.JoinDistinct(Author, Series, Title)
-                    : AcquisitionPolicyQueries.JoinDistinct(Author, Title);
+            // A missing artist must not also drop the album: a bare song title matches unrelated recordings.
+            if (namingFamily == AcquisitionNamingFamily.Music) {
+                return AcquisitionPolicyQueries.JoinDistinct(
+                    Author, Kind == EntityKind.AudioTrack ? Series : null, Title);
             }
 
             if (namingFamily == AcquisitionNamingFamily.Book && !string.IsNullOrWhiteSpace(Series)) {

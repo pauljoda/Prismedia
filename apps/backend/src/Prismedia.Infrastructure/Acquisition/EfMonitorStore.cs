@@ -610,7 +610,7 @@ public sealed partial class EfMonitorStore(
             var structuralChild = structuralUnit is null ? null : RequestKindRegistry.ChildOf(structuralUnit);
             if (structuralChild is not null
                 && row.AcquisitionEntityId is { } structuralParentEntityId
-                && CanFallBackToMissingChildren(row.AcquisitionStatus, row.AcceptedCount)) {
+                && CanFallBackToMissingChildren(monitor.Kind, row.AcquisitionStatus, row.AcceptedCount)) {
                 if (row.AwaitingImportReconcile) {
                     continue; // judge an imported unit only after the scan binds every delivered child
                 }
@@ -768,10 +768,12 @@ public sealed partial class EfMonitorStore(
     /// <summary>
     /// Whether a whole-unit acquisition has reached a state where direct child searches are a better path.
     /// Imported units use this to fill gaps; failed and unimportable units have exhausted their chosen pack;
-    /// a barren review state proves the pack search found nothing actionable.
+    /// a barren review state proves the pack search found nothing actionable. An album held for review
+    /// still has its tracks on disk, so track searches wait until the person maps or rejects it.
     /// </summary>
-    private static bool CanFallBackToMissingChildren(AcquisitionStatus? status, int acceptedCount) =>
-        status is AcquisitionStatus.Imported or AcquisitionStatus.Failed or AcquisitionStatus.ManualImportRequired
+    private static bool CanFallBackToMissingChildren(EntityKind kind, AcquisitionStatus? status, int acceptedCount) =>
+        status is AcquisitionStatus.Imported or AcquisitionStatus.Failed
+        || (status == AcquisitionStatus.ManualImportRequired && kind != EntityKind.AudioLibrary)
         || (status == AcquisitionStatus.AwaitingSelection && acceptedCount == 0);
 
     public async Task<Guid?> CreateUpgradeChildAsync(Guid monitorId, CancellationToken cancellationToken) {

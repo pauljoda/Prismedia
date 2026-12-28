@@ -150,6 +150,20 @@ public sealed class EfMonitorStoreSeasonFallbackTests {
         Assert.Equal(seasonEntityId, fallback.EntityId);
     }
 
+    [Theory]
+    [InlineData(AcquisitionStatus.ManualImportRequired, false)]
+    [InlineData(AcquisitionStatus.Failed, true)]
+    [InlineData(AcquisitionStatus.Imported, true)]
+    public async Task AlbumHeldForReviewDoesNotStartTrackSearches(AcquisitionStatus status, bool searchesTracks) {
+        await using var db = CreateContext();
+        var (store, _, _) = await SeedSeasonAsync(
+            db, status, wantedEpisodes: 2, unitKind: EntityKind.AudioLibrary, childKind: EntityKind.AudioTrack);
+
+        var due = await store.ListDueMonitorsAsync(360, CancellationToken.None);
+
+        Assert.Equal(searchesTracks, due.Any(monitor => monitor.MissingChildFallback));
+    }
+
     [Fact]
     public async Task SeasonWithAnAcceptablePackDoesNotStartEpisodeSearches() {
         await using var db = CreateContext();
@@ -173,16 +187,18 @@ public sealed class EfMonitorStoreSeasonFallbackTests {
         AcquisitionStatus status,
         int wantedEpisodes,
         bool hintConsumed = true,
-        int acceptedCandidates = 0) {
+        int acceptedCandidates = 0,
+        EntityKind unitKind = EntityKind.VideoSeason,
+        EntityKind childKind = EntityKind.VideoEpisode) {
         var now = DateTimeOffset.UtcNow;
         var seasonEntityId = Guid.NewGuid();
         db.Entities.Add(new EntityRow {
-            Id = seasonEntityId, KindCode = EntityKind.VideoSeason.ToCode(), Title = "Season 1",
+            Id = seasonEntityId, KindCode = unitKind.ToCode(), Title = "Season 1",
             CreatedAt = now, UpdatedAt = now
         });
         for (var episode = 1; episode <= wantedEpisodes; episode++) {
             db.Entities.Add(new EntityRow {
-                Id = Guid.NewGuid(), KindCode = EntityKind.VideoEpisode.ToCode(), Title = $"Episode {episode}",
+                Id = Guid.NewGuid(), KindCode = childKind.ToCode(), Title = $"Episode {episode}",
                 ParentEntityId = seasonEntityId, IsWanted = true, SortOrder = episode,
                 CreatedAt = now, UpdatedAt = now
             });
@@ -190,7 +206,7 @@ public sealed class EfMonitorStoreSeasonFallbackTests {
 
         var acquisitionId = Guid.NewGuid();
         db.Acquisitions.Add(new AcquisitionRow {
-            Id = acquisitionId, Kind = EntityKind.VideoSeason, Status = status, Title = "Show S01",
+            Id = acquisitionId, Kind = unitKind, Status = status, Title = "Show S01",
             EntityId = seasonEntityId, ExternalIdsJson = "{}", SourceUrlsJson = "[]", CreatedAt = now, UpdatedAt = now
         });
         if (status == AcquisitionStatus.Imported) {
@@ -215,7 +231,7 @@ public sealed class EfMonitorStoreSeasonFallbackTests {
         await db.SaveChangesAsync();
 
         var store = new EfMonitorStore(db);
-        var view = await store.StartAsync(acquisitionId, EntityKind.VideoSeason, "Show S01", null, CancellationToken.None);
+        var view = await store.StartAsync(acquisitionId, unitKind, "Show S01", null, CancellationToken.None);
         return (store, seasonEntityId, view.Id);
     }
 
