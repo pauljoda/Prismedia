@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Prismedia.Contracts.Playback;
 using Prismedia.Domain.Entities;
+using Prismedia.Domain.Media;
 using Prismedia.Domain.Media.Books;
 
 namespace Prismedia.Infrastructure.Entities;
@@ -57,7 +58,7 @@ public sealed partial class EfEntityReadService {
                 technical == null ? null : technical.SampleRate,
                 technical == null ? null : technical.Channels,
                 technical == null ? null : technical.Codec,
-                detail == null ? null : detail.EmbeddedArtist,
+                CreditNames.ToDisplay(detail == null ? null : detail.EmbeddedArtist),
                 detail == null ? null : detail.EmbeddedAlbum,
                 detail == null ? null : detail.SectionLabel,
                 _db.EntityFiles

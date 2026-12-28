@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using Prismedia.Application.Jobs.Ports;
 using Prismedia.Domain.Entities;
+using Prismedia.Domain.Media;
 using UglyToad.PdfPig;
 using VersOne.Epub;
 
@@ -26,11 +27,10 @@ public sealed partial class BookFileMetadataReader : IBookFileMetadataReader {
             cancellationToken.ThrowIfCancellationRequested();
 
             var info = document.Information;
-            var author = NullIfBlank(info?.Author);
             return new BookFileMetadata {
                 Title = NullIfBlank(info?.Title),
                 Summary = NullIfBlank(info?.Subject),
-                Creators = author is null ? [] : [author],
+                Creators = CreditNames.Split(info?.Author),
                 PageCount = document.NumberOfPages
             };
         } catch (OperationCanceledException) {
@@ -46,9 +46,7 @@ public sealed partial class BookFileMetadataReader : IBookFileMetadataReader {
             cancellationToken.ThrowIfCancellationRequested();
 
             var creators = book.AuthorList
-                .Select(author => author?.Trim())
-                .Where(author => !string.IsNullOrWhiteSpace(author))
-                .Select(author => author!)
+                .SelectMany(CreditNames.Split)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
