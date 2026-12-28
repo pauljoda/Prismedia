@@ -88,6 +88,7 @@ public static partial class AudioTrackTitleText {
     /// Removes the known album, with the known artist and release year beside it, from the start of a
     /// filename so the track number and title that follow can be read. The prefix must be exactly those
     /// names and end at a dash; any other wording leaves the filename untouched rather than guessed at.
+    /// The album alone counts only before a track number, because "Album - Reprise" can be a real title.
     /// </summary>
     public static string? WithoutReleasePrefix(string? value, string? artist, string? album) {
         var albumTokens = PrefixTokens(album);
@@ -96,7 +97,7 @@ public static partial class AudioTrackTitleText {
         }
 
         var artistTokens = PrefixTokens(artist);
-        var segments = ReleaseTitleText.TokenSegments(FilesystemReserved().Replace(value, " "))
+        var segments = ReleaseTitleText.TokenSegments(NonNameCharacters().Replace(value, " "))
             .Select(segment => (Token: PrefixToken(segment.Value), segment.End))
             .Where(segment => segment.Token.Length > 0)
             .ToArray();
@@ -110,8 +111,12 @@ public static partial class AudioTrackTitleText {
             }
             var remainder = value[segments[length - 1].End..];
             var separator = ReleasePrefixSeparator().Match(remainder);
-            if (separator.Success && separator.Length < remainder.Length) {
-                return remainder[separator.Length..];
+            if (!separator.Success || separator.Length == remainder.Length) {
+                continue;
+            }
+            var withoutPrefix = remainder[separator.Length..];
+            if (!ReferenceEquals(prefix, albumTokens) || LeadingTrackNumber().IsMatch(withoutPrefix)) {
+                return withoutPrefix;
             }
         }
         return value;
@@ -135,7 +140,7 @@ public static partial class AudioTrackTitleText {
 
     private static string[] PrefixTokens(string? value) => string.IsNullOrWhiteSpace(value)
         ? []
-        : ReleaseTitleText.TokenSegments(FilesystemReserved().Replace(value, " ")).Select(segment => PrefixToken(segment.Value))
+        : ReleaseTitleText.TokenSegments(NonNameCharacters().Replace(value, " ")).Select(segment => PrefixToken(segment.Value))
             .Where(token => token.Length > 0).ToArray();
 
     // Filenames spell "&" either way.
@@ -173,8 +178,8 @@ public static partial class AudioTrackTitleText {
     private static partial Regex ReleasePrefixSeparator();
 
     // One-for-one replacement keeps offsets into the original filename valid.
-    [GeneratedRegex("[<>\"“”„‟«»‹›/\\\\|?*]", RegexOptions.CultureInvariant)]
-    private static partial Regex FilesystemReserved();
+    [GeneratedRegex("[<>\"“”„‟«»‹›/\\\\|?*–—]", RegexOptions.CultureInvariant)]
+    private static partial Regex NonNameCharacters();
 
     [GeneratedRegex(@"^(?:19|20)\d{2}$", RegexOptions.CultureInvariant)]
     private static partial Regex ReleaseYear();

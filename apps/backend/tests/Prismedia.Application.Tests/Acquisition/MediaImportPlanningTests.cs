@@ -993,6 +993,26 @@ public sealed class MediaImportMergeTests {
     }
 
     [Fact]
+    public void MusicMergeKeepsATrackWhoseRealTitleStartsWithTheAlbum() {
+        var items = new[] { new ImportPlanItem("r/Album - Reprise.flac", "Artist/Album/Album - Reprise.flac") };
+        var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Reprise.flac" };
+
+        var merged = MusicExistingTargetMerge.Plan(items, "/media/music/Artist/Album", existing, "Artist", "Album");
+
+        Assert.Equal(MergeFileAction.PlaceNew, Assert.Single(merged).Action);
+    }
+
+    [Fact]
+    public void AnUnnumberedAlbumPrefixIsNotEnoughToMatchAnotherTrack() {
+        var wanted = new RequestedAudioTrack(Guid.NewGuid(), "Song", 0);
+
+        var plan = MusicImportPlanBuilder.Plan(
+            [File("r/Album - Song.flac"), File("r/Album - Other.flac")], "Artist", "Album", requestedTracks: [wanted]);
+
+        Assert.DoesNotContain(plan.Items, item => item.TargetEntityId == wanted.EntityId);
+    }
+
+    [Fact]
     public void MusicMergeKeepsAmbiguousRepeatedTrackTitles() {
         var items = new[] {
             new ImportPlanItem("release/disc1/01 Intro.flac", "Artist/Album/disc1/01 Intro.flac"),

@@ -28,7 +28,10 @@ public sealed class AudioTrackTitleTextTests {
     [InlineData("Mario & Chill 2 - Helynt - 01 Fossil Falls", "01 Fossil Falls")]
     [InlineData("Helynt - Mario & Chill - 01 - Fossil Falls", "Helynt - Mario & Chill - 01 - Fossil Falls")]
     [InlineData("Other - Mario & Chill 2 - 01 - Fossil Falls", "Other - Mario & Chill 2 - 01 - Fossil Falls")]
+    [InlineData("Helynt – Mario & Chill 2 – 01 – Fossil Falls", "01 – Fossil Falls")]
+    [InlineData("Helynt — Mario & Chill 2 — Fossil Falls", "Fossil Falls")]
     [InlineData("Mario & Chill 2 Reprise", "Mario & Chill 2 Reprise")]
+    [InlineData("Mario & Chill 2 - Reprise", "Mario & Chill 2 - Reprise")]
     [InlineData("Mario & Chill 2", "Mario & Chill 2")]
     [InlineData("01 - Fossil Falls", "01 - Fossil Falls")]
     public void OnlyTheExactReleaseIsRemovedFromTheStartOfAFilename(string filename, string expected) =>

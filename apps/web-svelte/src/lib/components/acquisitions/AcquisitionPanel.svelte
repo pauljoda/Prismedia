@@ -624,7 +624,7 @@
         >
           <div class="min-w-0">
             <div class="overflow-hidden rounded-sm border border-border-subtle">
-              {#each files.files as f (f.name)}
+              {#each files.files as f (f.id ?? f.sourceRelativePath ?? f.destinationRelativePath ?? f.name)}
                 <div class="flex min-w-0 items-start justify-between gap-3 border-b border-border-subtle px-3 py-2 last:border-b-0">
                   <span class="flex min-w-0 items-center gap-2 text-sm text-text-primary">
                     <FileText class="h-3.5 w-3.5 shrink-0 text-text-muted" />
