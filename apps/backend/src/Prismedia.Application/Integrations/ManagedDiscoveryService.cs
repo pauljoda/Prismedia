@@ -17,10 +17,18 @@ public sealed class ManagedDiscoveryService(
     ReviewedWantedMovieService wanted,
     IPluginIdentityRouter identityRouter,
     IPluginRequestReviewSource metadataReviews,
+    IPluginRequestProgressiveReviewSource coreReviews,
+    IRequestReviewPreparationService preparations,
     IIdentifyProviderService identifyProviders) {
     #region Static Variables
 
     private const int MaximumCredits = 1000;
+
+    /// <summary>Reads a series through one exact metadata route, either core details only or the full tree.</summary>
+    private delegate Task<RequestReviewResponse?> SeriesReviewReader(
+        RequestReviewRequest request,
+        bool hideNsfw,
+        CancellationToken cancellationToken);
 
     #endregion
 
@@ -62,12 +70,20 @@ public sealed class ManagedDiscoveryService(
 
     #region Actions - Review
 
-    /// <summary>Builds the shared metadata review shape from a fresh exact manager lookup.</summary>
+    /// <summary>
+    /// Builds the shared metadata review shape from a fresh exact manager lookup. A series returns its core
+    /// details and season shells at once; its episodes arrive through the returned review's enrichment session.
+    /// </summary>
     public async Task<ManagedDiscoveryReviewResponse> ReviewAsync(
         Guid connectionId,
         ManagedDiscoveryReviewRequest input,
         CancellationToken token) {
-        var (connection, review, metadata) = await ResolveReviewAsync(connectionId, input.EntityKind, input.ExternalIdentity, null, token);
+        var (connection, review, metadata) = await ResolveReviewAsync(
+            connectionId, input.EntityKind, input.ExternalIdentity, null, coreReviews.StartReviewAsync, token);
+        if (input.EntityKind == EntityKind.VideoSeries) {
+            review = preparations.Continue(review, hideNsfw: false);
+        }
+
         return new(connection.Connection.State.Revision, review, metadata);
     }
 
@@ -91,6 +107,7 @@ public sealed class ManagedDiscoveryService(
             kind,
             kind == EntityKind.VideoSeries ? ManagerSeriesIdentity(request) : request.RootExternalIdentity,
             request.PluginId,
+            metadataReviews.ReviewAsync,
             token);
         if (connection.Connection.State.Revision != expectedRevision) {
             throw new ConnectionConflictException("The selected manager connection changed. Review the title again.");
@@ -130,7 +147,7 @@ public sealed class ManagedDiscoveryService(
         }
 
         var request = input.Request;
-        var (connection, review, _) = await ResolveReviewAsync(connectionId, EntityKind.Movie, request.RootExternalIdentity, null, token);
+        var (connection, review, _) = await ResolveReviewAsync(connectionId, EntityKind.Movie, request.RootExternalIdentity, null, metadataReviews.ReviewAsync, token);
         if (connection.Connection.State.Revision != input.ConnectionRevision) {
             throw new ConnectionConflictException("The selected manager connection changed. Review the movie again.");
         }
@@ -152,6 +169,7 @@ public sealed class ManagedDiscoveryService(
         EntityKind kind,
         ExternalIdentity identity,
         string? expectedReviewPluginId,
+        SeriesReviewReader readSeries,
         CancellationToken token) {
         if (!SupportedDiscoveryIdentity(kind, identity)) {
             throw new ArgumentException("Select a manager-discovered movie or series with its canonical identity.");
@@ -179,7 +197,7 @@ public sealed class ManagedDiscoveryService(
         ValidateCandidate(new(result.Candidate.EntityKind, result.Candidate.Title, result.Candidate.Year,
             result.Candidate.ExternalIds, result.Candidate.Metadata), kind);
         if (kind == EntityKind.VideoSeries) {
-            var seriesReview = await ResolveSeriesReviewAsync(result.Candidate, expectedReviewPluginId, token);
+            var seriesReview = await ResolveSeriesReviewAsync(result.Candidate, expectedReviewPluginId, readSeries, token);
             return (connection, seriesReview, result.Candidate.Metadata);
         }
 
@@ -201,6 +219,7 @@ public sealed class ManagedDiscoveryService(
     private async Task<RequestReviewResponse> ResolveSeriesReviewAsync(
         ManagedCandidate candidate,
         string? expectedPluginId,
+        SeriesReviewReader readSeries,
         CancellationToken token) {
         var identities = candidate.ExternalIds
             .Where(pair => IsPinningIdentity(EntityKind.VideoSeries, new(pair.Key, pair.Value)))
@@ -223,7 +242,7 @@ public sealed class ManagedDiscoveryService(
             .ThenBy(route => route.Identity.Namespace == ExternalIdProviders.Tmdb ? 0 : 1)
             .ToArray();
         foreach (var route in orderedRoutes) {
-            var review = await metadataReviews.ReviewAsync(
+            var review = await readSeries(
                 new(RequestMediaKind.Series, route.PluginId, route.Identity),
                 hideNsfw: false,
                 token);

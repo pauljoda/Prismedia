@@ -88,12 +88,22 @@ public sealed class ManagedDiscoveryServiceTests {
         Assert.Equal(EntityKind.VideoSeries, reviewed.Review.EntityKind);
         var season = Assert.Single(reviewed.Review.Proposal.Children);
         Assert.Equal(EntityKind.VideoSeason, season.TargetKind);
-        Assert.Equal(EntityKind.VideoEpisode, Assert.Single(season.Children).TargetKind);
+        // The page opens on season shells; reading every episode first is what made it wait.
+        Assert.Empty(season.Children);
+        Assert.True(reviewed.Review.Enrichment!.Running);
         Assert.Equal("81189", reviewed.Review.Proposal.Patch.ExternalIds[ExternalIdProviders.Tvdb]);
         Assert.Equal(1, router.Calls);
-        Assert.Equal(1, reviews.Calls);
+        Assert.Equal(0, reviews.Calls);
+        Assert.Equal(["tmdb"], reviews.CoreCalls);
 
-        var commit = Commit(reviewed.Review, reviewed.Review.Proposal);
+        // Enrichment carries the manager identity forward, so the finished revision passes the commit fence.
+        var completedProposal = reviewed.Review.Proposal with { Children = [SeriesReviewPreparation.Season("tmdb", withEpisode: true)] };
+        var completed = reviewed.Review with {
+            Proposal = completedProposal,
+            Revision = RequestProposalRevision.Compute(completedProposal),
+            Enrichment = null
+        };
+        var commit = Commit(completed, completed.Proposal);
         var canonical = await fixture.Service.CanonicalizeAsync(
             fixture.Connection.State.Id, reviewed.ConnectionRevision, commit, default);
 
@@ -113,7 +123,7 @@ public sealed class ManagedDiscoveryServiceTests {
             new(EntityKind.VideoSeries, new(ExternalIdProviders.Tvdb, "81189")), default);
 
         Assert.Equal("tmdb", reviewed.Review.PluginId);
-        Assert.Equal(["tmdb"], reviews.ProviderCalls);
+        Assert.Equal(["tmdb"], reviews.CoreCalls);
     }
 
     [Fact]
@@ -212,6 +222,7 @@ public sealed class ManagedDiscoveryServiceTests {
         internal IntegrationConnection Connection { get; }
         internal IntegrationConnection OtherConnection { get; }
         internal FakeWriter Writer { get; } = new();
+        internal RecordingPreparations Preparations { get; } = new();
         internal ManagedDiscoveryService Service { get; }
         internal int DiscoveryCalls { get; private set; }
         internal int LookupCalls { get; private set; }
@@ -249,6 +260,7 @@ public sealed class ManagedDiscoveryServiceTests {
             var wanted = new ReviewedWantedMovieService(Writer, new Suppressions(), new NeverRouter(), new Lease());
             Service = new(new(this, this), this, this, wanted,
                 router ?? new NeverRouter(), reviews ?? new NeverReviewSource(),
+                reviews as IPluginRequestProgressiveReviewSource ?? new SeriesReviewPreparation(), Preparations,
                 providers ?? new SeriesProviders("tmdb"));
         }
 
@@ -338,24 +350,41 @@ public sealed class ManagedDiscoveryServiceTests {
                     identities.Single(identity => identity.Namespace == ExternalIdProviders.Tmdb))).ToArray());
         }
     }
-    private sealed class SeriesReviewPreparation : IPluginRequestReviewSource {
+    private sealed class SeriesReviewPreparation : IPluginRequestReviewSource, IPluginRequestProgressiveReviewSource {
         internal int Calls;
-        internal List<string> ProviderCalls { get; } = [];
+        internal List<string> CoreCalls { get; } = [];
         public Task<RequestReviewResponse?> ReviewAsync(
             RequestReviewRequest request,
             bool hideNsfw,
             CancellationToken cancellationToken) {
             Calls++;
-            ProviderCalls.Add(request.PluginId);
-            var episode = Proposal("episode", EntityKind.VideoEpisode, "Pilot",
-                new Dictionary<string, string> { [ExternalIdProviders.Tmdb] = "1396:1:1" }, request.PluginId);
-            var season = Proposal("season", EntityKind.VideoSeason, "Season 1",
-                new Dictionary<string, string> { [ExternalIdProviders.Tmdb] = "1396:1" }, request.PluginId, [episode]);
+            return Task.FromResult<RequestReviewResponse?>(Review(request, withEpisode: true));
+        }
+        public Task<RequestReviewResponse?> StartReviewAsync(
+            RequestReviewRequest request,
+            bool hideNsfw,
+            CancellationToken cancellationToken) {
+            CoreCalls.Add(request.PluginId);
+            return Task.FromResult<RequestReviewResponse?>(Review(request, withEpisode: false));
+        }
+        public Task<string?> GetReviewProviderRevisionAsync(RequestReviewRequest request, bool hideNsfw, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public Task<RequestReviewResponse> EnrichReviewAsync(RequestReviewResponse seed, bool hideNsfw, bool hydrateRelationships,
+            Func<RequestReviewProgressUpdate, CancellationToken, Task> publish, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        internal static EntityMetadataProposal Season(string pluginId, bool withEpisode) =>
+            Proposal("season", EntityKind.VideoSeason, "Season 1",
+                new Dictionary<string, string> { [ExternalIdProviders.Tmdb] = "1396:1" }, pluginId,
+                withEpisode
+                    ? [Proposal("episode", EntityKind.VideoEpisode, "Pilot",
+                        new Dictionary<string, string> { [ExternalIdProviders.Tmdb] = "1396:1:1" }, pluginId)]
+                    : []);
+        private static RequestReviewResponse Review(RequestReviewRequest request, bool withEpisode) {
             var root = Proposal("series", EntityKind.VideoSeries, "Breaking Bad",
                 new Dictionary<string, string> {
                     [ExternalIdProviders.Tmdb] = "1396"
-                }, request.PluginId, [season]);
-            var review = new RequestReviewResponse(
+                }, request.PluginId, [Season(request.PluginId, withEpisode)]);
+            return new RequestReviewResponse(
                 request.PluginId,
                 request.ExternalIdentity,
                 EntityKind.VideoSeries,
@@ -363,7 +392,6 @@ public sealed class ManagedDiscoveryServiceTests {
                 root,
                 RequestProposalRevision.Compute(root),
                 [new(root.ProposalId, RequestMediaKind.Series, EntityKind.VideoSeries, request.ExternalIdentity, true)]);
-            return Task.FromResult<RequestReviewResponse?>(review);
         }
         private static EntityMetadataProposal Proposal(
             string id,
@@ -383,6 +411,14 @@ public sealed class ManagedDiscoveryServiceTests {
                 children ?? [],
                 [],
                 Relationships: []);
+    }
+    private sealed class RecordingPreparations : IRequestReviewPreparationService {
+        public Task<RequestReviewResponse?> StartAsync(RequestReviewRequest request, bool hideNsfw, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+        public RequestReviewResponse Continue(RequestReviewResponse seed, bool hideNsfw) => seed with {
+            Enrichment = new(Guid.NewGuid(), true, ["season"], null, DateTimeOffset.UtcNow)
+        };
+        public RequestReviewResponse? Get(Guid reviewId) => throw new NotSupportedException();
     }
     private sealed class SeriesProviders(params string[] ids) : IIdentifyProviderService {
         public Task<IReadOnlyList<PluginProvider>> ListProvidersAsync(

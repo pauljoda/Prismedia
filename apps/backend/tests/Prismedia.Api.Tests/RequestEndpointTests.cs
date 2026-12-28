@@ -518,6 +518,8 @@ public sealed class RequestEndpointTests {
             return review;
         }
 
+        public RequestReviewResponse Continue(RequestReviewResponse seed, bool hideNsfw) => throw new NotSupportedException();
+
         public RequestReviewResponse? Get(Guid reviewId) => _reviews.GetValueOrDefault(reviewId);
     }
 

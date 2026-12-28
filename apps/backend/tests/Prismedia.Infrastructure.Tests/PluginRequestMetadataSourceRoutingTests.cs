@@ -708,6 +708,7 @@ public sealed class PluginRequestMetadataSourceRoutingTests : IDisposable {
         var completed = await source.EnrichReviewAsync(
             seed,
             hideNsfw: false,
+            hydrateRelationships: true,
             (update, _) => {
                 updates.Add(update);
                 return Task.CompletedTask;
@@ -731,6 +732,37 @@ public sealed class PluginRequestMetadataSourceRoutingTests : IDisposable {
             [EntityKind.VideoSeries, EntityKind.Person, EntityKind.VideoSeason],
             runner.Calls.Select(call => call.Entity.Kind).ToArray());
         Assert.Equal(3, completed.Targets.Count);
+    }
+
+    [Fact]
+    public async Task StructuralEnrichmentFinishesWithTheSameRevisionAsTheFullReview() {
+        await using var db = await CreateSeriesPluginAsync();
+        var catalog = Catalog(db);
+        var runner = new ShallowSeriesRunner();
+        var source = new PluginRequestMetadataSource(
+            catalog,
+            new PluginIdentityRouter(catalog),
+            new IdentifyRunnerSelector([runner]));
+        var request = new RequestReviewRequest(
+            RequestMediaKind.Series, "series-metadata", new ExternalIdentity("tmdb", $"Series:{Guid.NewGuid():N}"));
+        var seed = await source.StartReviewAsync(request, hideNsfw: true, CancellationToken.None);
+        var pending = new List<string>();
+
+        var completed = await source.EnrichReviewAsync(
+            seed!,
+            hideNsfw: true,
+            hydrateRelationships: false,
+            (update, _) => {
+                pending.Add(update.CompletedProposalId);
+                return Task.CompletedTask;
+            },
+            CancellationToken.None);
+        var full = await source.ReviewAsync(request, hideNsfw: true, CancellationToken.None);
+
+        Assert.Equal(["season-one"], pending);
+        Assert.NotEqual(seed!.Revision, completed.Revision);
+        Assert.Equal(full!.Revision, completed.Revision);
+        Assert.DoesNotContain(runner.Calls, call => call.Entity.Kind == EntityKind.Person);
     }
 
     [Fact]

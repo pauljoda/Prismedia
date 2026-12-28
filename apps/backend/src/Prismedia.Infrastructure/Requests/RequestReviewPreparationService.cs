@@ -20,7 +20,9 @@ public sealed class RequestReviewPreparationService(
     private static readonly TimeSpan Retention = TimeSpan.FromMinutes(30);
     private readonly ConcurrentDictionary<Guid, ReviewState> _reviews = new();
     private readonly ConcurrentDictionary<ReviewKey, Guid> _reviewIds = new();
+    private readonly ConcurrentDictionary<SeedKey, Guid> _continuedIds = new();
     private readonly SemaphoreSlim _startGate = new(1, 1);
+    private readonly object _continueGate = new();
 
     /// <inheritdoc />
     public async Task<RequestReviewResponse?> StartAsync(
@@ -50,8 +52,8 @@ public sealed class RequestReviewPreparationService(
                     return null;
                 }
 
-                var pending = PendingProposalIds(seed.Proposal);
-                var state = new ReviewState(Guid.NewGuid(), key, seed, pending);
+                var pending = PendingProposalIds(seed.Proposal, includeRelationships: true);
+                var state = new ReviewState(Guid.NewGuid(), seed, pending);
                 _reviews[state.Id] = state;
                 _reviewIds[key] = state.Id;
                 if (pending.Count == 0) {
@@ -59,7 +61,7 @@ public sealed class RequestReviewPreparationService(
                     await scope.DisposeAsync();
                 } else {
                     _ = Task.Run(
-                        () => EnrichAsync(scope, source, state, hideNsfw),
+                        () => EnrichAsync(scope, source, state, hideNsfw, hydrateRelationships: true),
                         CancellationToken.None);
                 }
 
@@ -74,6 +76,42 @@ public sealed class RequestReviewPreparationService(
     }
 
     /// <inheritdoc />
+    public RequestReviewResponse Continue(RequestReviewResponse seed, bool hideNsfw) {
+        CleanupExpired();
+        var key = new SeedKey(seed.PluginId, seed.ExternalIdentity, seed.Revision, hideNsfw);
+        lock (_continueGate) {
+            if (_continuedIds.TryGetValue(key, out var id)
+                && _reviews.TryGetValue(id, out var existing)
+                && existing.Running) {
+                return existing.Snapshot();
+            }
+
+            var pending = PendingProposalIds(seed.Proposal, includeRelationships: false);
+            var state = new ReviewState(Guid.NewGuid(), seed, pending);
+            _reviews[state.Id] = state;
+            if (pending.Count == 0) {
+                state.Complete(seed);
+                return state.Snapshot();
+            }
+
+            _continuedIds[key] = state.Id;
+            _ = Task.Run(
+                async () => {
+                    var scope = scopeFactory.CreateAsyncScope();
+                    await EnrichAsync(
+                        scope,
+                        scope.ServiceProvider.GetRequiredService<IPluginRequestProgressiveReviewSource>(),
+                        state,
+                        hideNsfw,
+                        hydrateRelationships: false);
+                    _continuedIds.TryRemove(new KeyValuePair<SeedKey, Guid>(key, state.Id));
+                },
+                CancellationToken.None);
+            return state.Snapshot();
+        }
+    }
+
+    /// <inheritdoc />
     public RequestReviewResponse? Get(Guid reviewId) {
         CleanupExpired();
         return _reviews.TryGetValue(reviewId, out var state) ? state.Snapshot() : null;
@@ -83,11 +121,13 @@ public sealed class RequestReviewPreparationService(
         AsyncServiceScope scope,
         IPluginRequestProgressiveReviewSource source,
         ReviewState state,
-        bool hideNsfw) {
+        bool hideNsfw,
+        bool hydrateRelationships) {
         try {
             var completed = await source.EnrichReviewAsync(
                 state.Review,
                 hideNsfw,
+                hydrateRelationships,
                 (update, _) => {
                     state.Update(update);
                     return Task.CompletedTask;
@@ -122,13 +162,17 @@ public sealed class RequestReviewPreparationService(
                 continue;
             }
 
-            _reviewIds.TryRemove(new KeyValuePair<ReviewKey, Guid>(state.Key, id));
+            foreach (var pair in _reviewIds.Where(pair => pair.Value == id)) {
+                _reviewIds.TryRemove(pair);
+            }
         }
     }
 
-    private static IReadOnlyList<string> PendingProposalIds(EntityMetadataProposal proposal) =>
-        EntityMetadataProposalTraversal.Relationships(proposal)
-            .Concat((proposal.Children ?? []).Where(child => child.TargetKind.IsRelationship()))
+    private static IReadOnlyList<string> PendingProposalIds(EntityMetadataProposal proposal, bool includeRelationships) =>
+        (includeRelationships
+            ? EntityMetadataProposalTraversal.Relationships(proposal)
+                .Concat((proposal.Children ?? []).Where(child => child.TargetKind.IsRelationship()))
+            : [])
             .Concat(EntityMetadataProposalTraversal.StructuralChildren(proposal))
             .Select(node => node.ProposalId)
             .Where(id => !string.IsNullOrWhiteSpace(id))
@@ -152,9 +196,11 @@ public sealed class RequestReviewPreparationService(
                 providerRevision);
     }
 
+    /// <summary>Identifies one exact core review, including its content revision.</summary>
+    private sealed record SeedKey(string PluginId, ExternalIdentity Identity, string Revision, bool HideNsfw);
+
     private sealed class ReviewState(
         Guid id,
-        ReviewKey key,
         RequestReviewResponse review,
         IReadOnlyList<string> pending) {
         private readonly object _gate = new();
@@ -165,8 +211,15 @@ public sealed class RequestReviewPreparationService(
         private DateTimeOffset _updatedAt = DateTimeOffset.UtcNow;
 
         public Guid Id { get; } = id;
-        public ReviewKey Key { get; } = key;
         public RequestReviewResponse Review => _review;
+
+        public bool Running {
+            get {
+                lock (_gate) {
+                    return _running;
+                }
+            }
+        }
 
         public bool CanReuse {
             get {

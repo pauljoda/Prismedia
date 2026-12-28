@@ -96,7 +96,7 @@ public sealed class AssistantProviderTitlesTests {
 
         public Task<IReadOnlyList<RequestSearchResult>> SearchAsync(RequestKindDescriptor descriptor, string pluginId, IReadOnlyDictionary<string, string> fields, bool hideNsfw, CancellationToken cancellationToken, int limit) => throw new NotSupportedException();
         public Task<string?> GetReviewProviderRevisionAsync(RequestReviewRequest request, bool hideNsfw, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<RequestReviewResponse> EnrichReviewAsync(RequestReviewResponse seed, bool hideNsfw, Func<RequestReviewProgressUpdate, CancellationToken, Task> publish, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<RequestReviewResponse> EnrichReviewAsync(RequestReviewResponse seed, bool hideNsfw, bool hydrateRelationships, Func<RequestReviewProgressUpdate, CancellationToken, Task> publish, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<EntityExternalId>> ListAsync(Guid entityId, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task WriteAsync(Guid entityId, IReadOnlyCollection<EntityExternalId> identities, ExternalIdentityWriteMode mode, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<PluginProvider>> ListProvidersAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

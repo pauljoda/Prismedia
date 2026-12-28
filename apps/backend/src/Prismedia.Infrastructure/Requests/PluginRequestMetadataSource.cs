@@ -272,6 +272,7 @@ public sealed class PluginRequestMetadataSource(
     public async Task<RequestReviewResponse> EnrichReviewAsync(
         RequestReviewResponse seed,
         bool hideNsfw,
+        bool hydrateRelationships,
         Func<RequestReviewProgressUpdate, CancellationToken, Task> publish,
         CancellationToken cancellationToken) {
         var descriptor = RequestKindRegistry.Find(seed.Kind)
@@ -288,7 +289,7 @@ public sealed class PluginRequestMetadataSource(
         var auth = await catalog.GetAuthAsync(plugin.Manifest, cancellationToken);
         var proposal = seed.Proposal;
 
-        var relationships = EntityMetadataProposalTraversal.Relationships(proposal)
+        var relationships = !hydrateRelationships ? [] : EntityMetadataProposalTraversal.Relationships(proposal)
             .Concat((proposal.Children ?? []).Where(child => child.TargetKind.IsRelationship()))
             .GroupBy(child => child.ProposalId, StringComparer.Ordinal)
             .Select(group => group.First())
