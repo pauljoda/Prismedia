@@ -218,6 +218,11 @@ describe("RequestDiscover", () => {
 
     expect(goto).toHaveBeenCalledWith(
       "/request/series/Show%3A01%2Fpart%3Fx?plugin=cinema-metadata&namespace=tmdb&back=q%3Dandor%26kind%3Dseries",
+      { state: { requestPreview: expect.objectContaining({
+        title: "Ranked second",
+        externalIdentity: { namespace: "tmdb", value: "Show:01/part?x" },
+        hideNsfw: true,
+      }) } },
     );
   });
 
@@ -256,6 +261,7 @@ describe("RequestDiscover", () => {
 
     expect(goto).toHaveBeenCalledWith(
       "/request/audiobook/works%2FOL%3AProject%3AHail%3AMary?plugin=openlibrary&namespace=openlibrary",
+      { state: { requestPreview: expect.objectContaining({ kind: REQUEST_MEDIA_KIND.audiobook, title: "Project Hail Mary" }) } },
     );
   });
 

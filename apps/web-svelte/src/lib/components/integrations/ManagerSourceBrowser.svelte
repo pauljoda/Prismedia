@@ -12,7 +12,9 @@
   import DiscoveryResults from "$lib/components/requests/DiscoveryResults.svelte";
   import { entityReferenceToThumbnailCard } from "$lib/entities/entity-thumbnail";
   import { connectionFeatureKinds, connectionSupports } from "$lib/integrations/connection-features";
+  import { useNsfw } from "$lib/nsfw/store.svelte";
   import { requestKindForEntityKind } from "$lib/requests/request-helpers";
+  import { previewFromManagerResult } from "$lib/requests/request-preview";
   import ConnectedLibraryBrowser from "./ConnectedLibraryBrowser.svelte";
   import ExternalLibraryMappings from "./ExternalLibraryMappings.svelte";
   import ManagedComicRunRequest from "./ManagedComicRunRequest.svelte";
@@ -21,6 +23,7 @@
     connection: ConnectionResponse;
     initialEntityKind?: EntityKind | null;
   } = $props();
+  const nsfw = useNsfw();
   // These are local view labels, not server state codes.
   const findTab = "Find new titles";
   const libraryTab = "In your library";
@@ -77,7 +80,8 @@
       namespace: item.externalIdentity.namespace,
       back: back.toString(),
     });
-    void goto(resolve(`/request/${requestKind}/${encodeURIComponent(item.externalIdentity.value)}?${review}` as "/"));
+    void goto(resolve(`/request/${requestKind}/${encodeURIComponent(item.externalIdentity.value)}?${review}` as "/"),
+      { state: { requestPreview: previewFromManagerResult(requestKind, item, nsfw.mode !== "show") } });
   }
 </script>
 

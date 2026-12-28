@@ -47,6 +47,7 @@
     type MonitorPresetSelectValue,
   } from "$lib/requests/monitor-presets";
   import { requestKindInfo } from "$lib/requests/request-helpers";
+  import { matchingRequestPreview, pendingRequestProposal } from "$lib/requests/request-preview";
   import {
     deriveRequestReviewSelection,
     requestReviewTargetForExternalId,
@@ -98,6 +99,8 @@
   let chosenPreset = $state<MonitorPresetCode>(DEFAULT_MONITOR_PRESET);
   let selectionCustomized = $state(false);
   let loading = $state(true);
+  /** Counts review loads, so the request options start over with each one but not when its details land. */
+  let loadGeneration = $state(0);
   let submitting = $state(false);
   let managerSelected = $state(false);
   let managerRefreshToken = $state(0);
@@ -118,19 +121,35 @@
 
   const proposal = $derived(review?.proposal as EntityMetadataProposal | undefined);
   const activeProposal = $derived(proposal ? proposalAtPath(proposal, proposalPath) ?? proposal : undefined);
+  /** What the search result already knew, drawn at once while the provider looks up the rest. */
+  const preview = $derived(matchingRequestPreview(page.state.requestPreview, {
+    kind: params.kind,
+    namespace: namespaceQuery,
+    value: params.id,
+    hideNsfw: nsfw.mode !== "show",
+  }));
+  const pending = $derived(!review);
+  const pendingProposal = $derived(
+    pendingRequestProposal(params.kind, pluginQuery ?? managerConnection?.pluginId ?? "", preview),
+  );
+  const shownProposal = $derived(activeProposal ?? pendingProposal);
   const activeParent = $derived(proposal && proposalPath.length > 1
     ? proposalAtPath(proposal, proposalPath.slice(0, -1)) ?? proposal
     : proposal);
   const enrichmentRunning = $derived(review?.enrichment?.running === true);
   const pendingProposalIds = $derived(new Set(review?.enrichment?.pendingProposalIds ?? []));
   const activeSelectedFields = $derived(
-    activeProposal ? selectedFieldsByProposal[activeProposal.proposalId] ?? {} : {},
+    activeProposal
+      ? selectedFieldsByProposal[activeProposal.proposalId] ?? {}
+      : defaultFieldSelectionForReview(pendingProposal),
   );
   const activeSelectedImages = $derived(
     activeProposal ? selectedImagesByProposal[activeProposal.proposalId] ?? {} : {},
   );
   const activeSelectedTags = $derived(
-    activeProposal ? selectedTagsByProposal[activeProposal.proposalId] ?? {} : {},
+    activeProposal
+      ? selectedTagsByProposal[activeProposal.proposalId] ?? {}
+      : Object.fromEntries(pendingProposal.patch.tags.map((tag) => [tag, true])),
   );
   const activeSelectableProposalIds = $derived.by(() => {
     if (!activeProposal || !proposal || !selection) return [];
@@ -148,14 +167,13 @@
     const firstChild = activeProposal ? structuralChildProposals(activeProposal).at(0) : null;
     return firstChild ? entityKindLabel(firstChild.targetKind) : childrenTitle;
   });
-  const activeTitle = $derived(activeProposal ? proposalTitle(activeProposal) : "Request");
+  const activeTitle = $derived(activeProposal ? proposalTitle(activeProposal) : preview?.title ?? "Request");
   const activeImageShape = $derived.by(() => {
-    if (!activeProposal) return "portrait" as const;
-    const shape = aspectRatioForKind(activeProposal.targetKind);
+    const shape = aspectRatioForKind(shownProposal.targetKind);
     return shape === "square" ? "square" as const : shape === "wide" ? "wide" as const : "portrait" as const;
   });
   const activePosterUrl = $derived.by(() => {
-    if (!activeProposal) return null;
+    if (!activeProposal) return preview?.posterUrl ?? null;
     return selectedProposalImageUrl(
       activeProposal,
       ["poster", "thumbnail", "cover", "backdrop"],
@@ -165,20 +183,24 @@
     ) ?? proposalImageUrl(activeProposal, ["poster", "cover", "thumbnail", "backdrop"]);
   });
   const selection = $derived(review ? deriveRequestReviewSelection(review) : null);
-  const kindInfo = $derived(review ? requestKindInfo(review.kind) : null);
+  const kindInfo = $derived(requestKindInfo(review?.kind ?? params.kind));
+  const entityKind = $derived(review?.entityKind ?? kindInfo?.entityKind);
+  const identityNamespace = $derived(review?.externalIdentity.namespace ?? namespaceQuery);
   const ebookKindInfo = requestKindInfo(REQUEST_MEDIA_KIND.book);
   const audiobookKindInfo = requestKindInfo(REQUEST_MEDIA_KIND.audiobook);
   const canChooseBookRenditions = $derived(
-    review?.entityKind === ENTITY_KIND.book && selection?.mode === REQUEST_REVIEW_SELECTION.root,
+    entityKind === ENTITY_KIND.book && (!selection || selection.mode === REQUEST_REVIEW_SELECTION.root),
   );
   const childNoun = $derived(kindInfo?.childNoun ?? "item");
   const childrenTitle = $derived(`${capitalize(childNoun)}s`);
-  const selectsChildren = $derived(selection?.mode === REQUEST_REVIEW_SELECTION.directChildren);
+  const selectsChildren = $derived(
+    (selection?.mode ?? kindInfo?.reviewSelection) === REQUEST_REVIEW_SELECTION.directChildren,
+  );
   const requestableSelection = $derived(
     selectsChildren ? selectedProposalIds : (selection?.initialRootSelection ?? []),
   );
   const hasRequestIntent = $derived(
-    requestableSelection.length > 0 || (selectsChildren && !selectionCustomized),
+    !pending && (requestableSelection.length > 0 || (selectsChildren && !selectionCustomized)),
   );
   const presetDisplay = $derived<MonitorPresetSelectValue>(
     selectsChildren && selectionCustomized
@@ -186,7 +208,7 @@
       : chosenPreset,
   );
   const managedSeriesSelected = $derived(
-    managerSelected && review?.entityKind === ENTITY_KIND.videoSeries,
+    managerSelected && entityKind === ENTITY_KIND.videoSeries,
   );
   const managerScope = $derived(managerChoice ? reviewScope(managerChoice.review) : null);
   const managerExpansionCount = $derived(Number(managerScope?.expansion?.newTargetCount ?? 0));
@@ -235,6 +257,7 @@
 
   async function initialize(key: string, input: ReviewLoadInput) {
     loading = true;
+    loadGeneration += 1;
     review = null;
     error = null;
     enrichmentError = null;
@@ -249,7 +272,9 @@
     chosenPreset = DEFAULT_MONITOR_PRESET;
     targetLibraryRootId = null;
     profileId = null;
-    selectedBookRenditions = [];
+    selectedBookRenditions = requestKindInfo(input.kind)?.entityKind === ENTITY_KIND.book
+      ? [input.kind === REQUEST_MEDIA_KIND.audiobook ? BOOK_RENDITION.audiobook : BOOK_RENDITION.ebook]
+      : [];
     ebookTargetLibraryRootId = null;
     ebookProfileId = null;
     audiobookTargetLibraryRootId = null;
@@ -275,14 +300,16 @@
         if (!session.isAdmin) throw new Error("An administrator must review requests through connected applications.");
         const entityKind = requestKindInfo(input.kind)?.entityKind;
         if (!entityKind) throw new Error("This media type cannot be requested through this source.");
-        const [result, connections] = await Promise.all([
+        const [result] = await Promise.all([
           reviewManagerTitle(input.connectionId, { entityKind, externalIdentity }),
-          fetchConnections(),
+          // The source is known long before the title's details, so it names itself first.
+          fetchConnections().then((connections) => {
+            const connection = connections.find(item => item.id === input.connectionId);
+            if (!connection) throw new Error("This connection is no longer available. Return to Request and choose a source.");
+            if (key === loadedKey) managerConnection = connection;
+          }),
         ]);
         if (key !== loadedKey) return;
-        const connection = connections.find(item => item.id === input.connectionId);
-        if (!connection) throw new Error("This connection is no longer available. Return to Request and choose a source.");
-        managerConnection = connection;
         managerRevision = result.connectionRevision;
         response = result.review;
       } else {
@@ -293,8 +320,6 @@
       const nextSelection = deriveRequestReviewSelection(response);
       review = response;
       if (response.entityKind === ENTITY_KIND.book) {
-        selectedBookRenditions = [response.kind === REQUEST_MEDIA_KIND.audiobook
-          ? BOOK_RENDITION.audiobook : BOOK_RENDITION.ebook];
         if (session.isAdmin && response.proposal.patch?.externalIds?.[EXTERNAL_ID_PROVIDER.openLibraryWork]) {
           void fetchConnections().then(connections => {
             if (key !== loadedKey) return;
@@ -657,7 +682,7 @@
   }
 </script>
 
-<svelte:head><title>{activeProposal ? proposalTitle(activeProposal) : "Request"} · Prismedia</title></svelte:head>
+<svelte:head><title>{activeTitle} · Prismedia</title></svelte:head>
 
 {#if !session.canRequestContent}
   <StatePlaceholder
@@ -675,13 +700,9 @@
     Back to search
   </a>
 
-  {#if loading}
-    <div class="surface-panel flex min-h-48 items-center justify-center p-6 text-text-muted" aria-label="Loading request review">
-      <Loader2 class="h-5 w-5 animate-spin" />
-    </div>
-  {:else if error && !review}
+  {#if error && !review}
     <div class="surface-panel p-6 text-[0.75rem] leading-relaxed text-error-text">{error}</div>
-  {:else if review && proposal && selection}
+  {:else if review || loading}
     {#if proposalPath.length > 1 && activeParent}
       <Button
         type="button"
@@ -698,7 +719,7 @@
 
     {#snippet reviewStructure()}
     <ProposalReviewSummary
-      proposal={activeProposal ?? proposal}
+      proposal={shownProposal}
       selectedIds={activeSelectedProposalIds}
       selectableIds={activeSelectableProposalIds}
       onSelectedChange={setActiveProposalSelected}
@@ -712,8 +733,11 @@
     {/snippet}
 
     <ProposalReviewLayout
-      proposal={activeProposal ?? proposal}
+      proposal={shownProposal}
+      {pending}
+      pendingContentsLabel={kindInfo?.childNoun ? childrenTitle : null}
       title={activeTitle}
+      subtitle={pending && preview?.year ? String(preview.year) : null}
       posterUrl={activePosterUrl}
       imageShape={activeImageShape}
       selectedFields={activeSelectedFields}
@@ -728,13 +752,15 @@
       imageSelectionsForProposal={(proposalId) => selectedImagesByProposal[proposalId]}
       onActivate={openProposal}
       statusLabel={identifyingStatus}
-      structure={reviewStructure}
+      structure={review ? reviewStructure : undefined}
       mobileDecision
       sidebar={requestOptions}
       disabled={submitting || !!pendingManagerCommit}
     />
 
     {#snippet requestOptions()}
+    <!-- Nothing is mounted until the first load has begun, so the choices are read once. -->
+    {#if loadGeneration}{#key loadGeneration}
     <section class="space-y-3 rounded-sm border border-border-accent bg-surface-1 p-4">
       <div>
         <h3 class="flex items-center gap-1.5 tabular-nums text-caption font-semibold text-text-secondary">
@@ -769,16 +795,16 @@
             value={presetDisplay}
             size="sm"
             onchange={applyPreset}
-            disabled={submitting || !!pendingManagerCommit}
+            disabled={pending || submitting || !!pendingManagerCommit}
           />
         </label>
       {/if}
 
-      {#if session.isAdmin && review
-        && (review.entityKind === ENTITY_KIND.movie && review.externalIdentity.namespace === EXTERNAL_ID_PROVIDER.tmdb
-          || review.entityKind === ENTITY_KIND.videoSeries
-            && (review.externalIdentity.namespace === EXTERNAL_ID_PROVIDER.tmdb || review.externalIdentity.namespace === EXTERNAL_ID_PROVIDER.tvdb))}
-        <ManagerRequestOptions entityKind={review.entityKind} fixedConnection={managerConnection}
+      {#if session.isAdmin && (managerConnection || !connectionQuery)
+        && (entityKind === ENTITY_KIND.movie && identityNamespace === EXTERNAL_ID_PROVIDER.tmdb
+          || entityKind === ENTITY_KIND.videoSeries
+            && (identityNamespace === EXTERNAL_ID_PROVIDER.tmdb || identityNamespace === EXTERNAL_ID_PROVIDER.tvdb))}
+        <ManagerRequestOptions {entityKind} fixedConnection={managerConnection}
           request={reviewChanged ? null : managerReviewPayload} managerDiscoveryRevision={managerRevision} refreshToken={managerRefreshToken}
           disabled={submitting || !!pendingManagerCommit || enrichmentRunning || !hasRequestIntent}
           onChange={(choice, active, ownership) => {
@@ -849,10 +875,10 @@
         <p class="text-sm text-text-muted">Acceptance could not be confirmed. Retry checks this same request safely.</p>
       {/if}
 
-      {#if enrichmentRunning}
+      {#if pending || enrichmentRunning}
         <p class="flex items-center gap-1.5 tabular-nums text-caption text-text-muted" aria-live="polite">
-          <Loader2 class="h-3.5 w-3.5 animate-spin" />
-          Identifying children and relationships… Request unlocks when finished.
+          <Loader2 class="h-3.5 w-3.5 shrink-0 animate-spin" />
+          {pending ? "Getting the full details…" : "Identifying children and relationships…"} Request unlocks when finished.
         </p>
       {/if}
 
@@ -871,6 +897,7 @@
         <a href={resolve(bookResultHref as "/")} class="text-sm text-text-primary underline">Open book and review each format</a>
       {/if}
     </section>
+    {/key}{/if}
     {/snippet}
   {/if}
 </div>

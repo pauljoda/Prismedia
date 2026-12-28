@@ -6,11 +6,12 @@ import type { ConnectionResponse } from "$lib/api/generated/model";
 import ManagerSourceBrowser from "./ManagerSourceBrowser.svelte";
 
 const mocks = vi.hoisted(() => ({ searchManagerTitles: vi.fn(), fetchManagedLibrary: vi.fn(),
-  fetchManagedComicRunReview: vi.fn(), addManagedComicRun: vi.fn(), goto: vi.fn(async (_url: string) => {}) }));
+  fetchManagedComicRunReview: vi.fn(), addManagedComicRun: vi.fn(), goto: vi.fn(async (_url: string, _options?: { state?: App.PageState }) => {}) }));
 vi.mock("$lib/api/managed-discovery", () => ({ searchManagerTitles: mocks.searchManagerTitles }));
 vi.mock("$lib/api/managed-comic-runs", () => ({ fetchManagedComicRunReview: mocks.fetchManagedComicRunReview, addManagedComicRun: mocks.addManagedComicRun }));
 vi.mock("$lib/api/managed-libraries", () => ({ fetchManagedLibrary: mocks.fetchManagedLibrary }));
 vi.mock("$app/navigation", () => ({ goto: mocks.goto }));
+vi.mock("$lib/nsfw/store.svelte", () => ({ useNsfw: () => ({ mode: "off" }) }));
 
 const connection: ConnectionResponse = {
   id: "movie-manager", pluginId: "fixture", name: "Movie source", baseUrl: "http://manager.test", enabled: true,
@@ -47,6 +48,10 @@ describe("Manager source discovery", () => {
     expect(url.searchParams.get("connection")).toBe(connection.id);
     expect(url.searchParams.get("namespace")).toBe(EXTERNAL_ID_PROVIDER.tmdb);
     expect(new URLSearchParams(url.searchParams.get("back")!).get("managerQuery")).toBe("new film");
+    // The result already on screen goes along, so the review opens on it instead of waiting for the source.
+    expect(mocks.goto.mock.calls[0]![1]?.state?.requestPreview).toMatchObject({
+      title: "A new film", year: 2025, posterUrl: "https://example.test/poster.jpg",
+    });
     expect(mocks.fetchManagedLibrary).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole("tab", { name: "In your library" }));
     await screen.findByText("No matching titles");

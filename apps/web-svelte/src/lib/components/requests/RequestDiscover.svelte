@@ -32,6 +32,7 @@
   import { useNsfw } from "$lib/nsfw/store.svelte";
   import { discoverSearchProviders, discoverSearchSupport } from "$lib/requests/discovery-plugins";
   import { DISCOVERABLE_REQUEST_KINDS, numericValue } from "$lib/requests/request-helpers";
+  import { previewFromSearchResult } from "$lib/requests/request-preview";
   import { requestKindIcon } from "$lib/requests/request-kind-presentation";
   import { canBrowseRequestSource, requestSourceMode } from "$lib/requests/request-source-compatibility";
   import { settingKeys, valueAsStringMap } from "$lib/settings/app-settings";
@@ -417,7 +418,7 @@
     if (back?.trim()) query.set("back", back.trim());
 
     const href = `/request/${encodeURIComponent(selectedKind)}/${encodeURIComponent(result.externalIdentity.value)}?${query.toString()}`;
-    void goto(resolve(href as "/"));
+    void goto(resolve(href as "/"), { state: { requestPreview: previewFromSearchResult(selectedKind, result, hideNsfw) } });
   }
 </script>
 

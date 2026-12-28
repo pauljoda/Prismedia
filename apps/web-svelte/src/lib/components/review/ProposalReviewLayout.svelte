@@ -16,7 +16,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { Check, Loader2 } from "@lucide/svelte";
-  import { Button, cn } from "@prismedia/ui-svelte";
+  import { Button, Skeleton, cn } from "@prismedia/ui-svelte";
   import type { EntityDetailCard } from "$lib/api/entities";
   import type { EntityMetadataProposal } from "$lib/api/identify-types";
   import EntityThumbnail from "$lib/components/thumbnails/EntityThumbnail.svelte";
@@ -68,6 +68,10 @@
     /** On narrow screens, let the reviewer inspect details before reaching the decision. */
     mobileDecision?: boolean;
     disabled?: boolean;
+    /** The proposal holds only what a search already knew. What is still on its way keeps its place in blank paper. */
+    pending?: boolean;
+    /** Heading for the contents on their way, when this kind has any. */
+    pendingContentsLabel?: string | null;
   }
 
   let {
@@ -96,6 +100,8 @@
     sidebar,
     mobileDecision = false,
     disabled = false,
+    pending = false,
+    pendingContentsLabel = null,
   }: Props = $props();
 
   /** Artwork that stands for the item itself, and artwork shaped like a frame. */
@@ -172,7 +178,25 @@
   }
 </script>
 
-<div class="grid min-w-0 items-start gap-3 lg:gap-6 lg:grid-cols-[minmax(17rem,0.4fr)_minmax(0,1fr)]">
+{#snippet blankStrip(label: string | null)}
+  <section class="flex min-w-0 flex-col gap-2" aria-hidden="true">
+    {#if label}
+      <h3 class="font-heading text-sm font-semibold text-text-disabled">{label}</h3>
+    {:else}
+      <Skeleton class="h-4 w-20" />
+    {/if}
+    <div class="flex gap-2.5 overflow-hidden pb-2">
+      {#each Array(8) as _, index (index)}
+        <div class="w-28 shrink-0">
+          <Skeleton class="aspect-[2/3] rounded-lg" />
+          <Skeleton class="mt-2 h-3 w-3/4" />
+        </div>
+      {/each}
+    </div>
+  </section>
+{/snippet}
+
+<div class="grid min-w-0 items-start gap-3 lg:gap-6 lg:grid-cols-[minmax(17rem,0.4fr)_minmax(0,1fr)]" aria-busy={pending}>
   <!-- The proposal as it will look, and the decision, kept in view while the details scroll. -->
   <aside class={cn("flex min-w-0 flex-col gap-4 lg:sticky lg:top-20", mobileDecision && "max-lg:contents")} aria-label="Proposal">
     <div class="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-surface-2)] shadow-[var(--shadow-card)]">
@@ -180,6 +204,8 @@
         <div class="relative w-20 shrink-0 lg:w-1/3" style:aspect-ratio={previewAspect}>
           {#if previewUrl}
             <img src={previewUrl} alt="" class="size-full rounded-[var(--radius-sm)] object-cover" decoding="async" referrerpolicy="no-referrer" />
+          {:else if pending}
+            <Skeleton class="size-full rounded-[var(--radius-sm)] bg-surface-3" />
           {:else}
             <span class="block size-full rounded-[var(--radius-sm)] bg-[var(--color-surface-3)]"></span>
           {/if}
@@ -187,7 +213,12 @@
         </div>
         <div class="flex min-w-0 flex-1 flex-col gap-2 [overflow-wrap:anywhere]">
           <div class="min-w-0">
-            <h2 class="font-heading text-lg font-semibold leading-tight text-text-primary">{title}</h2>
+            {#if pending && !proposal.patch.title}
+              <Skeleton class="h-5 w-4/5 bg-surface-3" aria-hidden="true" />
+              <Skeleton class="mt-2 h-3 w-1/3 bg-surface-3" aria-hidden="true" />
+            {:else}
+              <h2 class="font-heading text-lg font-semibold leading-tight text-text-primary">{title}</h2>
+            {/if}
             {#if shownSubtitle}<p class="text-caption text-text-muted">{shownSubtitle}</p>{/if}
           </div>
           <p class="flex items-center gap-2 text-caption text-text-secondary">
@@ -223,7 +254,7 @@
     {/if}
   </aside>
 
-  <fieldset {disabled} class="flex min-w-0 flex-col gap-4 border-0 p-0">
+  <fieldset disabled={disabled || pending} class="flex min-w-0 flex-col gap-4 border-0 p-0">
     {#if sections.length > 1 || mobileDecision}
       <nav class="flex flex-wrap gap-1 border-b border-[var(--color-border-subtle)] pb-1.5 scrollbar-hidden" aria-label="Review sections">
         {#each sections as section (section.id)}
@@ -239,7 +270,11 @@
     {/if}
 
     <div id="review-details-{proposal.proposalId}" class="scroll-mt-20">
-      <ReviewDetailsList {proposal} {selectedFields} {lockedFields} {currentValue} {onFieldChange} {onAllFields} />
+      {#if pending && !proposal.patch.title}
+        <Skeleton class="h-56 w-full" aria-hidden="true" />
+      {:else}
+        <ReviewDetailsList {proposal} {selectedFields} {lockedFields} {currentValue} {onFieldChange} {onAllFields} />
+      {/if}
     </div>
 
     {#snippet cardStrip(entries: EntityMetadataProposal[], id: string, label: string)}
@@ -279,6 +314,7 @@
       </section>
     {/snippet}
 
+    {#if pending}{@render blankStrip(null)}{/if}
     {#if credits.length > 0}{@render cardStrip(credits, "people", "People")}{/if}
     {#if related.length > 0}{@render cardStrip(related, "related", "Related")}{/if}
 
@@ -359,6 +395,8 @@
         </ul>
       </section>
     {/if}
+
+    {#if pending && pendingContentsLabel}{@render blankStrip(pendingContentsLabel)}{/if}
 
     {#if structure}
       <div id="review-contents-{proposal.proposalId}" class="scroll-mt-20">{@render structure()}</div>
