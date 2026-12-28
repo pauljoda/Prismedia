@@ -221,7 +221,7 @@ public sealed partial class SlskdIndexerClient(
                     var stem = Path.GetFileNameWithoutExtension(file.Filename.Replace('\\', '/'));
                     return string.IsNullOrWhiteSpace(query.TrackTitle)
                         ? sought is null || Normalize(stem).Contains(sought, StringComparison.Ordinal)
-                        : AudioTrackTitleText.MatchesMetadataTitle(query.TrackTitle, stem, query.TrackArtist, requireArtistMatch: true);
+                        : AudioTrackTitleText.MatchesMetadataTitle(query.TrackTitle, stem, query.TrackArtist, requireArtistMatch: true, query.TrackAlbum);
                 })
                 .Select(file => Release(searchId, peer, file.Filename, [file])))
             .ToArray();

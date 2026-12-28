@@ -96,6 +96,13 @@ public interface IAcquisitionRequestService {
     }
 
     /// <summary>
+    /// The creator recorded when this Entity was last requested, or null. An album requested directly has
+    /// no artist parent until it is imported, so this is the only artist its track searches can inherit.
+    /// </summary>
+    Task<string?> GetRequestedCreatorAsync(Guid entityId, CancellationToken cancellationToken) =>
+        Task.FromResult<string?>(null);
+
+    /// <summary>
     /// Every acquisition owned by this library Entity, including upgrade descendants whose stable
     /// ownership is inherited through <c>UpgradeOfAcquisitionId</c>. Destructive Entity lifecycles must
     /// close this complete graph so an in-flight replacement transfer cannot leak.

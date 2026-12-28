@@ -449,6 +449,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Requesting an album now shows all its tracks selected, matching what is requested. Before, every track looked unticked. The same goes for the episodes of a season and the issues of a comic volume.
 
+- Downloaded albums whose files start with the artist and album, such as "Artist - Album - 01 - Title", now match their tracks. Before, none of them matched and the download waited for review.
+
+- An album waiting for your review no longer starts separate searches for each of its tracks at the same time.
+
+- Searches for single tracks only accept files from the requested album. They could pick a song with the same title from another album or artist, and file it under Unknown Artist.
+
+- When only part of an album download is added, its page says how many tracks were added, which ones your library already had, and how many did not match.
+
 - Open sections on request and identify pages no longer show a lighter patch behind their title and arrow.
 
 - OPDS readers that ask for a book's own filename, such as KOReader with **Use server filenames** on, now get it. Downloads were saved as "download" with no file extension.

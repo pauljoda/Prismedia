@@ -99,13 +99,14 @@ public sealed class MusicTitleIdentitySpecification(EntityKind kind = EntityKind
         if (kind == EntityKind.AudioTrack && !string.IsNullOrWhiteSpace(rules.TargetTrackTitle)
             && release.KnownFileNames.Count > 0
             && !release.KnownFileNames.Any(file => AudioTrackTitleText.MatchesMetadataTitle(
-                rules.TargetTrackTitle, Path.GetFileNameWithoutExtension(file.Replace('\\', '/')), rules.TargetAuthor, requireArtistMatch: true))) {
+                rules.TargetTrackTitle, Path.GetFileNameWithoutExtension(file.Replace('\\', '/')), rules.TargetAuthor, requireArtistMatch: true, rules.TargetSeriesTitle))) {
             return Reason;
         }
         // A peer name or quality label must never supply missing artist or album evidence.
         if (kind == EntityKind.AudioTrack && release.Protocol == DownloadProtocol.Soulseek
             && release.KnownFileNames is [var path] && path.IndexOfAny(['/', '\\']) >= 0)
-            return ReleaseTitleIdentity.MatchesSoulseekPath(path, rules.TargetTitle) ? null : Reason;
+            return ReleaseTitleIdentity.MatchesSoulseekPath(path, rules.TargetTitle)
+                && ReleaseTitleIdentity.NamesInSoulseekPath(path, rules.TargetSeriesTitle) ? null : Reason;
         var matched = release.Protocol == DownloadProtocol.Soulseek
             ? ReleaseTitleIdentity.MatchesSoulseekPath(release.Title, rules.TargetTitle)
             : ReleaseTitleIdentity.Match(release.Title, rules.TargetTitle).TitleMatched;

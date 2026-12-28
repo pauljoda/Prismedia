@@ -231,7 +231,8 @@ public sealed class AcquisitionSearchRunner(
             var found = await client.SearchAsync(connection, new IndexerQuery(text, categories, input.Kind) {
                 Protocols = protocols, BookRendition = input.BookRendition,
                 TrackTitle = automatic && input.Kind == EntityKind.AudioTrack ? input.Title : null,
-                TrackArtist = automatic && input.Kind == EntityKind.AudioTrack ? input.Author : null
+                TrackArtist = automatic && input.Kind == EntityKind.AudioTrack ? input.Author : null,
+                TrackAlbum = automatic && input.Kind == EntityKind.AudioTrack ? input.Series : null
             }, cancellationToken);
             return new IndexerSearchResult(config, found, null);
         } catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested) {

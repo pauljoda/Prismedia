@@ -247,7 +247,9 @@ public sealed partial class MusicAcquisitionImportEngine(
         BookImportProfile? profile,
         bool discardRemainingPayload,
         CancellationToken cancellationToken) {
-        var merged = MusicExistingTargetMerge.Plan(rawPlan.Items, albumFolder, target.ExistingRelativeFiles);
+        var albumTitle = AlbumTitleOf(import);
+        var merged = MusicExistingTargetMerge.Plan(
+            rawPlan.Items, albumFolder, target.ExistingRelativeFiles, import.Author, albumTitle);
 
         var placeNew = merged.Where(item => item.Action == MergeFileAction.PlaceNew).ToArray();
         // Cover art alone is not an acquisition result. Gate on new audio before ANY companion file is
@@ -274,11 +276,9 @@ public sealed partial class MusicAcquisitionImportEngine(
                     IsMedia: MusicImportPlanBuilder.IsAudioFile(item.SourceRelativePath));
             }).ToArray(),
             mover);
-        var placed = placeNew.Length;
-        var skipped = merged.Count - placed;
-        var message = skipped == 0
-            ? "Imported into the existing album."
-            : $"Imported {placed} of {merged.Count} file(s) into the existing album; {skipped} already existed.";
+        var alreadyOwned = MusicExistingTargetMerge.AlreadyOwned(
+            payload.Files, rawPlan.Items, albumFolder, target.ExistingRelativeFiles, import.Author, albumTitle);
+        var message = ExistingAlbumMessage(payload, placeNew, [.. merged, .. alreadyOwned]);
         var checkpoint = CreateCheckpoint(
             import,
             context,
@@ -288,7 +288,7 @@ public sealed partial class MusicAcquisitionImportEngine(
             message,
             units);
         checkpoint = checkpoint with {
-            ImportFileLedger = AcquisitionImportFileLedger.Create(checkpoint, merged),
+            ImportFileLedger = AcquisitionImportFileLedger.Create(checkpoint, [.. merged, .. alreadyOwned]),
             DiscardRemainingPayload = discardRemainingPayload || placeNew.Length < merged.Count
         };
         if (!await acquisitions.TryCreateImportPlacementCheckpointAsync(import.Id, checkpoint, cancellationToken)) {
@@ -320,6 +320,35 @@ public sealed partial class MusicAcquisitionImportEngine(
             completed.SuccessMessage,
             completed.DiscardRemainingPayload,
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Counts the release's audio by outcome. "Imported" alone hides that existing tracks were kept, which
+    /// matters when the copy already in the album is not the one the person wanted.
+    /// </summary>
+    private static string ExistingAlbumMessage(
+        DownloadPayload payload,
+        IReadOnlyList<MergedImportItem> placed,
+        IReadOnlyList<MergedImportItem> accounted) {
+        var total = payload.Files.Count(file => MusicImportPlanBuilder.IsAudioFile(file.RelativePath));
+        var added = placed.Count(item => MusicImportPlanBuilder.IsAudioFile(item.SourceRelativePath));
+        if (added == total) {
+            return "Imported into the existing album.";
+        }
+
+        var kept = accounted.Count(item => MusicImportPlanBuilder.IsAudioFile(item.SourceRelativePath)
+            && item.Action != MergeFileAction.PlaceNew);
+        var unmatched = total - added - kept;
+        var message = $"Added {added} of {total} downloaded tracks.";
+        if (kept > 0) {
+            message += kept == 1
+                ? " The album already had 1 of them and kept its own copy."
+                : $" The album already had {kept} of them and kept its own copies.";
+        }
+        if (unmatched > 0) {
+            message += $" {unmatched} did not match a requested track.";
+        }
+        return message;
     }
 
     private static ImportPlacementCheckpoint CreateCheckpoint(

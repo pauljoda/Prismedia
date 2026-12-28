@@ -274,6 +274,17 @@ public static partial class ReleaseTitleIdentity {
     }
 
     /// <summary>
+    /// True when one folder or filename in a Soulseek path contains the whole <paramref name="name"/> in
+    /// order. Tokens scattered across segments do not count, so track number 2 cannot turn a first album
+    /// into its sequel. An empty name matches everything.
+    /// </summary>
+    public static bool NamesInSoulseekPath(string path, string? name) {
+        var target = ComparableSoulseekPathTokens(name);
+        return target.Count == 0 || path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries)
+            .Any(segment => ContainsTokenRun(ComparableSoulseekPathTokens(segment), target));
+    }
+
+    /// <summary>
     /// Comparison tokens specialized for Soulseek's remote path display. Quotes, slashes, backslashes,
     /// and filename punctuation are structural delimiters here; changing the general release-title
     /// normalizer would also weaken strict post-import audio-title reconciliation.

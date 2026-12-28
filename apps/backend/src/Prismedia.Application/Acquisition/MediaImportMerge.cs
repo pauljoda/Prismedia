@@ -196,20 +196,23 @@ public static class TvExistingTargetMerge {
 /// re-anchored from the template-rendered album folder onto the existing one. Exact paths and uniquely
 /// equivalent track titles are dropped — Soulseek peers often spell the same track with different track
 /// prefixes and filesystem punctuation, while track filenames carry no reliable quality signal for replacement.
+/// The known artist and album let names that lead with the release identify the same track.
 /// </summary>
 public static class MusicExistingTargetMerge {
     public static IReadOnlyList<MergedImportItem> Plan(
         IReadOnlyList<ImportPlanItem> items,
         string albumFolderAbsolute,
-        IReadOnlySet<string> existingRelativeFiles) {
-        var incomingTitleCounts = CountTrackTitles(items.Select(item => item.TargetRelativePath));
-        var existingTitleCounts = CountTrackTitles(existingRelativeFiles);
+        IReadOnlySet<string> existingRelativeFiles,
+        string? artist = null,
+        string? album = null) {
+        var incomingTitleCounts = CountTrackTitles(items.Select(item => item.TargetRelativePath), artist, album);
+        var existingTitleCounts = CountTrackTitles(existingRelativeFiles, artist, album);
         var merged = new List<MergedImportItem>(items.Count);
         foreach (var item in items) {
             // Template plans render as "<album folder>/<inner path>"; the inner path (disc folders,
             // track names) is preserved, only the album folder is re-anchored.
             var inner = InnerRelativePath(item.TargetRelativePath);
-            var titleIdentity = TrackTitleIdentity(inner);
+            var titleIdentity = TrackTitleIdentity(inner, artist, album);
             var alreadyOwnsTrack = MusicImportPlanBuilder.IsAudioFile(item.SourceRelativePath)
                 && titleIdentity.Length > 0
                 && incomingTitleCounts.GetValueOrDefault(titleIdentity) == 1
@@ -226,18 +229,47 @@ public static class MusicExistingTargetMerge {
         return merged;
     }
 
-    private static Dictionary<string, int> CountTrackTitles(IEnumerable<string> paths) =>
+    /// <summary>
+    /// Downloaded audio that was left out of the plan because the album already has that track, so the
+    /// import can report it instead of silently adding fewer files than the release contains.
+    /// </summary>
+    public static IReadOnlyList<MergedImportItem> AlreadyOwned(
+        IReadOnlyList<ImportCandidateFile> payload,
+        IReadOnlyList<ImportPlanItem> planned,
+        string albumFolderAbsolute,
+        IReadOnlySet<string> existingRelativeFiles,
+        string? artist = null,
+        string? album = null) {
+        var plannedSources = planned.Select(item => item.SourceRelativePath).ToHashSet(FileSystemPathComparison.Comparer);
+        var existingByTitle = existingRelativeFiles
+            .Where(MusicImportPlanBuilder.IsAudioFile)
+            .GroupBy(path => TrackTitleIdentity(path, artist, album), StringComparer.Ordinal)
+            .Where(group => group.Key.Length > 0 && group.Count() == 1)
+            .ToDictionary(group => group.Key, group => group.Single(), StringComparer.Ordinal);
+        return payload
+            .Where(file => MusicImportPlanBuilder.IsAudioFile(file.RelativePath) && !plannedSources.Contains(file.RelativePath))
+            .Select(file => (File: file, Owned: existingByTitle.GetValueOrDefault(TrackTitleIdentity(file.RelativePath, artist, album))))
+            .Where(match => match.Owned is not null)
+            .Select(match => new MergedImportItem(
+                match.File.RelativePath,
+                Path.Combine(albumFolderAbsolute, match.Owned!),
+                MergeFileAction.DropNotUpgrade))
+            .ToArray();
+    }
+
+    private static Dictionary<string, int> CountTrackTitles(IEnumerable<string> paths, string? artist, string? album) =>
         paths
             .Where(MusicImportPlanBuilder.IsAudioFile)
-            .Select(TrackTitleIdentity)
+            .Select(path => TrackTitleIdentity(path, artist, album))
             .Where(identity => identity.Length > 0)
             .GroupBy(identity => identity, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
 
-    private static string TrackTitleIdentity(string path) {
+    private static string TrackTitleIdentity(string path, string? artist, string? album) {
         var normalized = path.Replace('\\', '/');
         var fileName = normalized[(normalized.LastIndexOf('/') + 1)..];
-        return AudioTrackTitleText.Normalize(Path.GetFileNameWithoutExtension(fileName));
+        return AudioTrackTitleText.Normalize(
+            AudioTrackTitleText.WithoutReleasePrefix(Path.GetFileNameWithoutExtension(fileName), artist, album));
     }
 
     /// <summary>The path inside the album folder: the render's segments beyond the album-folder prefix.</summary>

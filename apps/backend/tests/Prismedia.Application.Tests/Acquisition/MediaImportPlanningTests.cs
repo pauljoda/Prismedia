@@ -142,6 +142,34 @@ public sealed class MusicImportPlanBuilderTests {
     }
 
     [Fact]
+    public void FilesNamedAfterTheReleaseMatchEveryRequestedTrack() {
+        string[] titles = ["Fossil Falls", "Bob-omb Battlefield", "Daisy Circuit", "Honeylune Ridge", "New Donk City",
+            "Flower Garden", "Steam Gardens 2", "Piranha Plant Lullaby", "Luma", "Ending Theme", "Staff Roll"];
+        var tracks = titles.Select((title, index) => new RequestedAudioTrack(Guid.NewGuid(), title, index)).ToArray();
+        var files = titles.Select((title, index) =>
+            File($"Mario & Chill 2 (2023)/Helynt - Mario & Chill 2 - {index + 1:00} - {title}.flac")).ToArray();
+
+        var plan = MusicImportPlanBuilder.Plan(files, "Helynt", "Mario & Chill 2", requestedTracks: tracks);
+
+        Assert.False(plan.Blocked);
+        Assert.Equal(tracks.Select(track => (Guid?)track.EntityId), plan.Items.Select(item => item.TargetEntityId));
+    }
+
+    [Fact]
+    public void ReleasePrefixedFilesStillResolveADecoratedTitleByTrackNumber() {
+        var tracks = new[] { "One", "Two", "Three" }
+            .Select((title, index) => new RequestedAudioTrack(Guid.NewGuid(), title, index)).ToArray();
+
+        var plan = MusicImportPlanBuilder.Plan([
+            File("Release/Artist - Album - 01 - One.flac"),
+            File("Release/Artist - Album - 02 - Two.flac"),
+            File("Release/Artist - Album - 03 - Three (Bonus Mix).flac")
+        ], "Artist", "Album", requestedTracks: tracks);
+
+        Assert.Equal(tracks.Select(track => (Guid?)track.EntityId), plan.Items.Select(item => item.TargetEntityId));
+    }
+
+    [Fact]
     public void DiscSubfoldersArePreserved() {
         var plan = MusicImportPlanBuilder.Plan([
             File("Release/CD1/01.flac"),
@@ -952,6 +980,36 @@ public sealed class MediaImportMergeTests {
             existing);
 
         Assert.Equal(MergeFileAction.DropNotUpgrade, Assert.Single(merged).Action);
+    }
+
+    [Fact]
+    public void MusicMergeRecognizesAnOwnedTrackBehindItsReleasePrefix() {
+        var items = new[] { new ImportPlanItem("r/Artist - Album - 10 - Ending.flac", "Artist/Album/Artist - Album - 10 - Ending.flac") };
+        var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "10 Ending.flac" };
+
+        var merged = MusicExistingTargetMerge.Plan(items, "/media/music/Artist/Album", existing, "Artist", "Album");
+
+        Assert.Equal(MergeFileAction.DropNotUpgrade, Assert.Single(merged).Action);
+    }
+
+    [Fact]
+    public void MusicMergeKeepsATrackWhoseRealTitleStartsWithTheAlbum() {
+        var items = new[] { new ImportPlanItem("r/Album - Reprise.flac", "Artist/Album/Album - Reprise.flac") };
+        var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Reprise.flac" };
+
+        var merged = MusicExistingTargetMerge.Plan(items, "/media/music/Artist/Album", existing, "Artist", "Album");
+
+        Assert.Equal(MergeFileAction.PlaceNew, Assert.Single(merged).Action);
+    }
+
+    [Fact]
+    public void AnUnnumberedAlbumPrefixIsNotEnoughToMatchAnotherTrack() {
+        var wanted = new RequestedAudioTrack(Guid.NewGuid(), "Song", 0);
+
+        var plan = MusicImportPlanBuilder.Plan(
+            [File("r/Album - Song.flac"), File("r/Album - Other.flac")], "Artist", "Album", requestedTracks: [wanted]);
+
+        Assert.DoesNotContain(plan.Items, item => item.TargetEntityId == wanted.EntityId);
     }
 
     [Fact]

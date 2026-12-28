@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ACQUISITION_IMPORT_DECISION,
   ACQUISITION_STATUS,
   DOWNLOAD_PROTOCOL,
   ENTITY_KIND,
@@ -147,6 +148,47 @@ describe("AcquisitionPanel", () => {
 
     await waitFor(() => expect(mocks.fetchAcquisition).toHaveBeenCalledOnce());
     expect(onImported).not.toHaveBeenCalled();
+  });
+
+  it("lists files that share a name on different discs", async () => {
+    const imported = acquisition(ACQUISITION_STATUS.imported);
+    mocks.fetchAcquisition.mockResolvedValue(imported);
+    mocks.fetchAcquisitionFiles.mockResolvedValue({
+      imported: true,
+      files: ["Disc 1", "Disc 2"].map((disc) => ({
+        id: disc,
+        name: "01 - Intro.flac",
+        sourceRelativePath: `${disc}/01 - Intro.flac`,
+        sizeBytes: 10,
+        progress: 1,
+        decision: ACQUISITION_IMPORT_DECISION.skipExisting,
+      })),
+    });
+
+    const view = render(AcquisitionPanel, { acquisitionId: "acquisition-1", detail: imported });
+
+    await fireEvent.click(await view.findByRole("button", { name: /Files/ }));
+    expect(view.getAllByText("01 - Intro.flac")).toHaveLength(2);
+  });
+
+  it("explains which downloaded tracks were left out of a partial import", async () => {
+    const message = "Added 1 of 2 downloaded tracks. The album already had 1 of them and kept its own copy.";
+    const imported = acquisition(ACQUISITION_STATUS.imported);
+    imported.summary.statusMessage = message;
+    mocks.fetchAcquisition.mockResolvedValue(imported);
+    mocks.fetchAcquisitionFiles.mockResolvedValue({
+      imported: true,
+      files: [
+        { name: "05 New Donk City.flac", sizeBytes: 10, progress: 1, decision: ACQUISITION_IMPORT_DECISION.placeNew },
+        { name: "11 Staff Roll.flac", sizeBytes: 10, progress: 1, decision: ACQUISITION_IMPORT_DECISION.skipExisting },
+      ],
+    });
+
+    const view = render(AcquisitionPanel, { acquisitionId: "acquisition-1", detail: imported });
+
+    expect(await view.findByText(message)).toBeInTheDocument();
+    await fireEvent.click(await view.findByRole("button", { name: /Files/ }));
+    expect(view.getAllByText("Not added. Your library already had this one.")).toHaveLength(1);
   });
 
   it("does not reload when refreshed detail is published back through its owner", async () => {
