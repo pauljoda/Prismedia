@@ -960,6 +960,32 @@ describe("reviewed request route", () => {
     expect(mocks.goto).toHaveBeenCalledWith("/movies/movie-entity");
   });
 
+  it("starts an album with every track selected and leaves out the ones unticked", async () => {
+    const review = albumReview();
+    setRoute(
+      REQUEST_MEDIA_KIND.album,
+      review.externalIdentity.value,
+      `plugin=${review.pluginId}&namespace=${review.externalIdentity.namespace}`,
+    );
+    mocks.reviewRequest.mockResolvedValue(review);
+    mocks.commitReviewedRequest.mockResolvedValue({ containerEntityId: null, items: [] });
+
+    render(Page);
+
+    expect(await screen.findByText("2 of 2 selected")).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Deselect all Audio Tracks" }));
+    expect(screen.getByText("0 of 2 selected")).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Select all Audio Tracks" }));
+    await fireEvent.click(screen.getByRole("checkbox", { name: "Deselect Slow Tide" }));
+    expect(screen.getByText("1 of 2 selected")).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Request" }));
+
+    await waitFor(() => expect(mocks.commitReviewedRequest).toHaveBeenCalledOnce());
+    const payload = mocks.commitReviewedRequest.mock.calls[0][0];
+    expect(payload.selectedProposalIds).toEqual(["album-root"]);
+    expect(payload.proposal.children.map((child: EntityMetadataProposal) => child.proposalId)).toEqual(["track-1"]);
+  });
+
   it("commits both Book formats from one review and lands on the shared Book", async () => {
     const review = audiobookReview();
     setRoute(
@@ -1198,6 +1224,31 @@ function movieReview(): RequestReviewResponse {
       externalIdentity,
       requestable: true,
     }],
+  };
+}
+
+function albumReview(): RequestReviewResponse {
+  const tracks = ["Harbour Lights", "Slow Tide"].map((title, index) =>
+    proposal(`track-${index + 1}`, ENTITY_KIND.audioTrack, title));
+  const root = proposal("album-root", ENTITY_KIND.audioLibrary, "Tidewater", tracks);
+  const externalIdentity = { namespace: EXTERNAL_ID_PROVIDER.musicBrainz, value: "album" };
+  return {
+    pluginId: "music-metadata",
+    externalIdentity,
+    entityKind: ENTITY_KIND.audioLibrary,
+    kind: REQUEST_MEDIA_KIND.album,
+    proposal: root,
+    revision: "album-revision",
+    targets: [
+      { proposalId: root.proposalId, kind: REQUEST_MEDIA_KIND.album, entityKind: ENTITY_KIND.audioLibrary, externalIdentity, requestable: true },
+      ...tracks.map((track) => ({
+        proposalId: track.proposalId,
+        kind: REQUEST_MEDIA_KIND.track,
+        entityKind: ENTITY_KIND.audioTrack,
+        externalIdentity: { namespace: EXTERNAL_ID_PROVIDER.musicBrainz, value: track.proposalId },
+        requestable: true,
+      })),
+    ],
   };
 }
 
