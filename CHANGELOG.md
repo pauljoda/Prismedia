@@ -441,6 +441,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- The AI Management tab on item pages now has the same padding and card layout as the Acquisition tab beside it.
+
 - OPDS readers that ask for a book's own filename, such as KOReader with **Use server filenames** on, now get it. Downloads were saved as "download" with no file extension.
 
 - Automatic AI Upgrade plans can send eligible episode releases to Downloads for verification while enforcing the current copy’s measured resolution.

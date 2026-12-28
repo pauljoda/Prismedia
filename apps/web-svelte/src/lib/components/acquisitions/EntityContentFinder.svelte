@@ -2,7 +2,9 @@
   import CheckNow from "../assistant/CheckNow.svelte";
   import SettingsRow from "../settings/SettingsRow.svelte";
   import { onMount } from "svelte";
-  import { Button, Select } from "@prismedia/ui-svelte";
+  import { Sparkles } from "@lucide/svelte";
+  import { Alert, Button, Card, Select, buttonVariants } from "@prismedia/ui-svelte";
+  import StatePlaceholder from "../StatePlaceholder.svelte";
   import { ENTITY_KIND } from "$lib/entities/entity-codes";
   import { checkContentFinder, getContentScope, setContentScope } from "$lib/api/generated/prismedia";
   import type { ContentScopeView } from "$lib/api/generated/model";
@@ -72,41 +74,52 @@
 </script>
 
 {#if error}
-  <p role="alert">{error} <Button size="sm" variant="ghost" disabled={busy} onclick={() => refresh()}>Retry</Button></p>
+  <Alert.Root variant="destructive">
+    <Alert.Title>{error}</Alert.Title>
+    <Alert.Description>
+      <Button size="sm" variant="secondary" class="mt-2" disabled={busy} onclick={() => refresh()}>Retry</Button>
+    </Alert.Description>
+  </Alert.Root>
 {:else if !scope}
-  <p role="status" class="text-sm text-text-secondary">
-    {busy ? "Loading AI settings…" : "AI management is unavailable for this item."}
-  </p>
+  <StatePlaceholder icon={Sparkles} {busy}
+    title={busy ? "Loading AI settings…" : "AI management is unavailable for this item"} />
 {:else if !scope.globalEnabled}
-  <p class="text-sm text-text-secondary">Enable Find missing content in <a href="/settings/assistant#content-finder" class="underline">Assistant settings</a> to use AI with your monitors.</p>
+  <StatePlaceholder icon={Sparkles} title="Find missing content is off"
+    description="Turn it on in Assistant settings to use AI with your monitors.">
+    <a href="/settings/assistant#content-finder" class={buttonVariants({ variant: "secondary", size: "sm" })}>Open Assistant settings</a>
+  </StatePlaceholder>
 {:else}
-  <SettingsRow label="Find missing content" class="py-0">
-    {#snippet description()}
-      {guidance}
-      <span class="mt-1 block">Downloads follow your profile. Only active monitors are included. More specific settings take priority.</span>
-    {/snippet}
-    <div class="w-48 max-w-full">
-      <Select size="sm" ariaLabel="Find missing content" disabled={busy}
-        value={String(scope.localEnabled)}
-        options={choices.map(({ value, label }) => ({ value: String(value), label }))}
-        onchange={next => refresh(choices.find(choice => String(choice.value) === next)?.value)} />
-    </div>
-    {#snippet detail()}
-      <div class="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3 text-sm text-text-secondary">
-        {#if scope?.finding}<p class="basis-full text-text-primary">{scope.finding}</p>{/if}
-        {#if scope?.enabled}
-          <CheckNow schedule={checkNow} disabled={busy} failure="Couldn’t queue a check. Refresh the monitoring settings and try again." />
-        {/if}
-        {#if !monitored}
-          <Button size="sm" variant="secondary" onclick={openAcquisition}>Manage monitoring</Button>
-        {/if}
-        {#if count > 0}
-          <span>{count} eligible for retry{count > 50 ? " · Up to 50 per check" : ""}</span>
-        {:else if !monitored}
-          <span>Turn on monitoring in Acquisition for the items you want to find.</span>
-        {/if}
-        {#if receipt}<p role="status" class="basis-full text-xs">{receipt}</p>{/if}
-      </div>
-    {/snippet}
-  </SettingsRow>
+  <Card.Root size="sm">
+    <Card.Content>
+      <SettingsRow label="Find missing content" class="py-0">
+        {#snippet description()}
+          {guidance}
+          <span class="mt-1 block">Downloads follow your profile. Only active monitors are included. More specific settings take priority.</span>
+        {/snippet}
+        <div class="w-48 max-w-full">
+          <Select size="sm" ariaLabel="Find missing content" disabled={busy}
+            value={String(scope.localEnabled)}
+            options={choices.map(({ value, label }) => ({ value: String(value), label }))}
+            onchange={next => refresh(choices.find(choice => String(choice.value) === next)?.value)} />
+        </div>
+        {#snippet detail()}
+          <div class="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3 text-sm text-text-secondary">
+            {#if scope?.finding}<p class="basis-full text-text-primary">{scope.finding}</p>{/if}
+            {#if scope?.enabled}
+              <CheckNow schedule={checkNow} disabled={busy} failure="Couldn’t queue a check. Refresh the monitoring settings and try again." />
+            {/if}
+            {#if !monitored}
+              <Button size="sm" variant="secondary" onclick={openAcquisition}>Manage monitoring</Button>
+            {/if}
+            {#if count > 0}
+              <span>{count} eligible for retry{count > 50 ? " · Up to 50 per check" : ""}</span>
+            {:else if !monitored}
+              <span>Turn on monitoring in Acquisition for the items you want to find.</span>
+            {/if}
+            {#if receipt}<p role="status" class="basis-full text-xs">{receipt}</p>{/if}
+          </div>
+        {/snippet}
+      </SettingsRow>
+    </Card.Content>
+  </Card.Root>
 {/if}

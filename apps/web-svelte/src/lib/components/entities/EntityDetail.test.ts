@@ -78,6 +78,8 @@ describe("EntityDetail", () => {
       expect(finder.getContentScope).not.toHaveBeenCalled();
       await fireEvent.click(screen.getByRole("tab", { name: "AI Management" }));
       expect(await screen.findByText("Inherited · On")).toBeVisible();
+      // The shared wrapper gives every tab its panel padding.
+      expect(screen.getByText("Find missing content").closest(".detail-tab-sections")).not.toBeNull();
       expect(finder.getContentScope).toHaveBeenCalledWith("music-1");
       await fireEvent.click(screen.getByRole("button", { name: "Check Now" }));
       expect(finder.checkContentFinder).toHaveBeenLastCalledWith({ entityId: "music-1" });
