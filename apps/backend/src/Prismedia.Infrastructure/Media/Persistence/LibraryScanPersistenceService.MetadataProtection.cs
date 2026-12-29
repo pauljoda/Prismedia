@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Prismedia.Domain.Entities;
 using Prismedia.Infrastructure.Persistence.Entities;
 
@@ -9,8 +10,10 @@ public sealed partial class LibraryScanPersistenceService {
     /// Checks current protection inside the lifecycle lease, after scanner reads. Scanner-owned facts
     /// can still change, but protected descriptions and titles retain their latest committed values.
     /// Existing Entity concurrency tokens remain intact: unrelated concurrent edits require a fresh scan.
+    /// Playback and progress reports only touch the Entity's timestamp, so they never fail one.
     /// </summary>
     private async Task SaveProtectedScanChangesAsync(CancellationToken token) {
+        await AcceptActivityOnlyUpdatesAsync(token);
         var titles = _db.ChangeTracker.Entries<EntityRow>()
             .Where(entry => entry.State == EntityState.Added ||
                 entry.State == EntityState.Modified && entry.Property(row => row.Title).IsModified).ToArray();
@@ -92,4 +95,41 @@ public sealed partial class LibraryScanPersistenceService {
             row.Apply(current.WrittenByScan(cleared, observedAt));
         }
     }
+
+    /// <summary>
+    /// Adopts the current concurrency token of every changed Entity whose saved row differs from what the
+    /// scan read only in <see cref="EntityRow.UpdatedAt"/>. User activity bumps that timestamp every few
+    /// seconds during playback, while a large scan can hold its reads for minutes. The lifecycle lease has
+    /// already locked these rows, so an adopted token stays valid until the save. A row with any other
+    /// difference keeps its old token and still conflicts.
+    /// </summary>
+    private async Task AcceptActivityOnlyUpdatesAsync(CancellationToken token) {
+        var concurrencyToken = _db.Model.FindEntityType(typeof(EntityRow))!.GetProperties()
+            .SingleOrDefault(property => property.IsConcurrencyToken)?.Name;
+        // The in-memory test provider has no concurrency token.
+        if (concurrencyToken is null) return;
+
+        var changed = _db.ChangeTracker.Entries<EntityRow>()
+            .Where(entry => entry.State == EntityState.Modified)
+            .ToDictionary(entry => entry.Entity.Id);
+        if (changed.Count == 0) return;
+
+        var saved = await _db.Entities.AsNoTracking().Where(row => changed.Keys.Contains(row.Id))
+            .Select(row => new { Row = row, Token = EF.Property<uint>(row, concurrencyToken) })
+            .ToArrayAsync(token);
+        foreach (var current in saved) {
+            var entry = changed[current.Row.Id];
+            var property = entry.Property<uint>(concurrencyToken);
+            if (property.OriginalValue != current.Token && DiffersOnlyByActivity(entry, current.Row)) {
+                property.OriginalValue = current.Token;
+            }
+        }
+    }
+
+    private static bool DiffersOnlyByActivity(EntityEntry<EntityRow> entry, EntityRow saved) =>
+        entry.Metadata.GetProperties()
+            // CreatedAt never changes, but a row this scan inserted keeps finer ticks than PostgreSQL stores.
+            .Where(property => property.PropertyInfo is not null
+                && property.Name is not (nameof(EntityRow.UpdatedAt) or nameof(EntityRow.CreatedAt)))
+            .All(property => Equals(entry.OriginalValues[property], property.PropertyInfo!.GetValue(saved)));
 }
