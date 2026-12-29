@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Prismedia.Application.Entities;
 using Prismedia.Application.Jobs.Ports;
 using Prismedia.Domain.Entities;
+using Prismedia.Infrastructure.Entities;
 using Prismedia.Infrastructure.Media.Persistence;
 using Prismedia.Infrastructure.Persistence;
 using Prismedia.Infrastructure.Persistence.Entities;
@@ -73,6 +74,55 @@ public sealed class ScanMetadataProtectionTests {
     }
 
     [Fact]
+    public async Task PlaybackDuringAMusicScanDoesNotFailTheScan() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var setupDb = database.CreateContext(); var root = await Root(setupDb);
+        var setup = new LibraryScanPersistenceService(setupDb);
+        var artist = await setup.UpsertMusicArtistAsync("/scan-fixture/Artist", "Artist", root, 0, false, default);
+        var album = await setup.UpsertAudioLibraryAsync("/scan-fixture/Artist/Album", "Album", root, artist, 0, false, default);
+        AudioTrackUpsertItem Track(int number, string title, bool nsfw) => new(
+            $"/scan-fixture/Artist/Album/{number:00}.flac", title, root, album, number, null, 0, nsfw);
+        var tracks = await setup.UpsertAudioTracksBatchAsync([Track(1, "One", false), Track(2, "Two", false)], default);
+
+        await using var scanDb = database.CreateContext();
+        var playbackAt = DateTimeOffset.UtcNow.AddMinutes(1);
+        var lease = new HookedLease(new EfEntityLifecycleMutationLease(scanDb, new EfEntityHierarchyReader(scanDb)), async () => {
+            await using var playbackDb = database.CreateContext();
+            (await playbackDb.Entities.FindAsync(tracks[0]))!.UpdatedAt = playbackAt;
+            await playbackDb.SaveChangesAsync();
+        });
+        await new LibraryScanPersistenceService(scanDb, lifecycle: lease)
+            .UpsertAudioTracksBatchAsync([Track(1, "One again", true), Track(2, "Two again", true)], default);
+
+        Assert.True(lease.Fired);
+        await using var check = database.CreateContext();
+        var saved = await check.Entities.Where(row => tracks.Contains(row.Id)).OrderBy(row => row.SortOrder).ToArrayAsync();
+        Assert.Equal(["One again", "Two again"], saved.Select(row => row.Title));
+        Assert.All(saved, row => Assert.True(row.IsNsfw));
+    }
+
+    [Fact]
+    public async Task ACurationChangeDuringAMusicScanStillRequiresAFreshScan() {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var setupDb = database.CreateContext(); var root = await Root(setupDb);
+        var track = await new LibraryScanPersistenceService(setupDb)
+            .UpsertAudioTrackAsync("/scan-fixture/loose.flac", "Loose", root, null, 0, null, 0, false, default);
+
+        await using var scanDb = database.CreateContext();
+        var lease = new HookedLease(new EfEntityLifecycleMutationLease(scanDb, new EfEntityHierarchyReader(scanDb)), async () => {
+            await using var userDb = database.CreateContext();
+            (await userDb.Entities.FindAsync(track))!.IsOrganized = true;
+            await userDb.SaveChangesAsync();
+        });
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => new LibraryScanPersistenceService(scanDb, lifecycle: lease)
+            .UpsertAudioTrackAsync("/scan-fixture/loose.flac", "Stale title", root, null, 0, null, 0, false, default));
+
+        await using var check = database.CreateContext();
+        var saved = (await check.Entities.FindAsync(track))!;
+        Assert.True(saved.IsOrganized); Assert.Equal("Loose", saved.Title);
+    }
+
+    [Fact]
     public async Task DescriptionProtectionIsReloadedAfterTheScanRead() {
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using var scanDb = database.CreateContext(); var root = await Root(scanDb);
@@ -132,6 +182,16 @@ public sealed class ScanMetadataProtectionTests {
     private sealed class BoundaryLease(Func<Task> before) : IEntityLifecycleMutationLease {
         public async Task<bool> ExecuteAsync(Guid entityId, Func<CancellationToken, Task> mutation, CancellationToken token) {
             await before(); await mutation(token); return true;
+        }
+    }
+    /// <summary>Runs a competing write after the scan has read its rows but before the real lease locks them.</summary>
+    private sealed class HookedLease(IEntityLifecycleMutationLease inner, Func<Task> before) : IEntityLifecycleMutationLease {
+        public bool Fired { get; private set; }
+        public async Task<bool> ExecuteAsync(Guid entityId, Func<CancellationToken, Task> mutation, CancellationToken token) =>
+            await ExecuteManyAsync([entityId], mutation, token);
+        public async Task<bool> ExecuteManyAsync(IReadOnlyCollection<Guid> entityIds, Func<CancellationToken, Task> mutation, CancellationToken token) {
+            if (!Fired) { Fired = true; await before(); }
+            return await inner.ExecuteManyAsync(entityIds, mutation, token);
         }
     }
 }

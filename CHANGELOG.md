@@ -441,6 +441,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Music scans no longer fail while a song is playing. New and moved music now appears even if you keep listening during the scan.
+
 - Rounded corners are clean across the app. Request cards, covers without artwork, item headers and the year in review no longer show a light rim at their corners, and neither do the video player, photos, episode pictures and search fields. Full-screen video fills the screen right into its corners.
 
 - Songs with several artists now read "Artist One, Artist Two" instead of running the names together with semicolons, in track lists, the player and connected apps. Existing music updates without a rescan. PDF and EPUB books that list several authors in one field now credit each author separately when scanned.
